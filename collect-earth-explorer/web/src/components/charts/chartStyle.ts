@@ -83,17 +83,29 @@ export function baseLayout(height: number, yRange: [number, number], rangeButton
   return layout;
 }
 
-/** A ring on the point dated exactly `selected` (the scene on the map), or nothing. */
-export function selectedRing(points: Point[], selected: number | undefined): Data[] {
-  const p = selected === undefined ? undefined : points.find((q) => q.date === selected);
-  if (!p) return [];
+/**
+ * A ring on each point dated exactly `left` or `right` (the scenes on the map), or nothing; with `sides` (comparing)
+ * each ring carries its side's mark above it.
+ */
+export function selectedRing(points: Point[], left: number | undefined, right?: number, sides = false): Data[] {
+  const ps = points.filter((q) => q.date === left || q.date === right);
+  if (!ps.length) return [];
+  const mark = (d: number) => [d === left && t("chart.leftMark"), d === right && t("chart.rightMark")].filter(Boolean).join(" ");
   return [
     {
-      x: [iso(p.date)],
-      y: [p.value],
+      x: ps.map((p) => iso(p.date)),
+      y: ps.map((p) => p.value),
       type: "scatter",
-      mode: "markers",
+      mode: sides ? "markers+text" : "markers",
       marker: { symbol: "circle-open", size: 13, color: "#161922", line: { width: 2, color: "#161922" } },
+      ...(sides && {
+        text: ps.map((p) => mark(p.date)),
+        textposition: "top center",
+        // Bold on a white halo (stacked, to be solid): it must read over the series' own points.
+        textfont: { size: 12, weight: 700, color: "#161922", shadow: "0 0 2px #fff, 0 0 2px #fff, 0 0 2px #fff, 0 0 2px #fff" },
+        // A mark at the plot's edge is drawn in the margin, not cut.
+        cliponaxis: false,
+      }),
       hoverinfo: "skip",
       showlegend: false,
     },

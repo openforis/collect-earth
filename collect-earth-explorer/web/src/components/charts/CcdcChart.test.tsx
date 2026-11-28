@@ -81,6 +81,13 @@ describe("CcdcChart", () => {
     expect(traces()).toHaveLength(1 + DATA.segments.length);
   });
 
+  it("while comparing marks the left and right scenes' rings with their sides", () => {
+    render(<CcdcChart data={DATA} onClickObserved={() => {}} selected={T2} compared={T0} sides />);
+    expect(traces()[traces().length - 1]).toMatchObject({ mode: "markers+text", text: ["R", "L"] });
+    render(<CcdcChart data={DATA} onClickObserved={() => {}} selected={T2} compared={T0} />);
+    expect(traces()[traces().length - 1]).toMatchObject({ mode: "markers" });
+  });
+
   it("re-rendering with the same data hands Plot the same data and layout objects", () => {
     const { rerender } = render(<CcdcChart data={DATA} onClickObserved={() => {}} />);
     const first = last();

@@ -26,7 +26,7 @@ const SERIES = {
 export default function IndexSeriesCard({ type, ...props }: CardProps & { type: keyof typeof SERIES }) {
   const { params, index: position = 0 } = props;
   const { name, sensor, sceneName, file, columns, layer } = SERIES[type];
-  const { plot, start, end, plotId, scene, setScene, canCompareAround, compareAround, compareScenes } = usePlot();
+  const { plot, start, end, plotId, scene, compare, compareScene, setScene, canCompareAround, compareAround, compareScenes } = usePlot();
   const toScene = (p: Point): Scene => ({ sensor, timeStart: p.date, label: `${sceneName(p)} ${isoDay(p.date)}` });
   const index = params.index as string;
   const formula = params.formula === undefined ? undefined : normaliseFormula(params.formula as string);
@@ -53,6 +53,9 @@ export default function IndexSeriesCard({ type, ...props }: CardProps & { type: 
           name={label}
           analyses={params}
           selected={scene?.sensor === sensor ? scene.timeStart : undefined}
+          // The right's scene is kept while Compare is off, but only shown while comparing.
+          compared={compare && compareScene?.sensor === sensor ? compareScene.timeStart : undefined}
+          sides={compare}
           onCompareYears={canCompareAround(layer) ? (y) => compareAround(layer, y) : undefined}
           onClickPoint={(p) => setScene(toScene(p))}
           onCompareScenes={(a, b) => compareScenes(toScene(a), toScene(b))}

@@ -30,11 +30,17 @@ describe("in a Spanish browser", () => {
     expect(screen.getByRole("button", { name: "Capas" }).getAttribute("aria-expanded")).toBe("true");
     expect(screen.getByRole("radio", { name: "Sentinel-2, últimos 12 meses" })).toBeTruthy();
     expect(screen.getByRole("radio", { name: "Escena (clic en un punto del gráfico)" })).toBeTruthy();
-    expect(screen.getByRole("slider", { name: "Año de Landsat" })).toBeTruthy();
+    expect(screen.getByRole("slider", { name: "Año de Sentinel-2" })).toBeTruthy();
     const bands = screen.getByRole("combobox", { name: "Bandas de Landsat" });
     expect([...bands.querySelectorAll("option")].map((o) => o.textContent)).toEqual(["Falso color", "Color real"]);
-    fireEvent.click(screen.getByRole("checkbox", { name: "Comparar con" }));
-    expect(screen.getByRole("combobox", { name: "Capa a comparar" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Comparar dos imágenes" }));
+    const sides = screen.getByRole("group", { name: "Lado a cambiar" });
+    expect([...sides.querySelectorAll("button")].map((b) => b.textContent)).toEqual([
+      "Izquierda: Sentinel-2, últimos 12 meses",
+      "",
+      "Derecha: Sentinel-2 2024",
+    ]);
+    expect(screen.getByRole("button", { name: "Intercambiar lados" })).toBeTruthy();
   });
 
   it("a chart card shows a translated error by its code", () => {

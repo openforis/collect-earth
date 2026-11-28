@@ -148,6 +148,25 @@ describe("SeriesChart", () => {
     expect(traces()).toHaveLength(1);
   });
 
+  it("also rings the right-hand scene's point of a comparison", () => {
+    render(<SeriesChart points={POINTS} name="NDVI" selected={T1} compared={T0} />);
+    expect(traces()).toHaveLength(2);
+    expect(traces()[1].x).toEqual(["2021-01-01T00:00:00.000Z", "2021-01-17T00:00:00.000Z"]);
+    expect(traces()[1].y).toEqual([0.4, 0.6]);
+  });
+
+  it("while comparing marks each ring with its side above the point, a point of both sides with both; otherwise no text", () => {
+    type Ring = Trace & { mode?: string; text?: string[]; textposition?: string };
+    render(<SeriesChart points={POINTS} name="NDVI" selected={T1} compared={T0} />);
+    expect((traces()[1] as Ring).mode).toBe("markers");
+    expect((traces()[1] as Ring).text).toBeUndefined();
+    render(<SeriesChart points={POINTS} name="NDVI" selected={T1} compared={T0} sides />);
+    const ring = traces()[1] as Ring;
+    expect(ring).toMatchObject({ mode: "markers+text", text: ["R", "L"], textposition: "top center", cliponaxis: false });
+    render(<SeriesChart points={POINTS} name="NDVI" selected={T1} compared={T1} sides />);
+    expect((traces()[1] as Ring).text).toEqual(["L R"]);
+  });
+
   /** One point a year: the first and last years get their value in six months too, so yearlyMedian keeps them whole. */
   const padEnds = (pts: Point[]): Point[] => {
     const six = (p: Point) =>

@@ -22,6 +22,7 @@ function Probe() {
       {/* The standard configuration's Landsat entry is at position 1. */}
       <span data-testid="year">{p.yearOf(1)}</span>
       <span data-testid="s2-year">{p.yearOf(0)}</span>
+      <span data-testid="right-year">{p.rightYearOf(1)}</span>
       <span data-testid="active-layer">{p.activeLayer}</span>
       <span data-testid="compare-layer">{p.compareLayer}</span>
       <button onClick={() => p.setScene(SCENE)}>set scene</button>
@@ -39,17 +40,21 @@ function setup(configText?: string) {
 }
 
 const radio = (name: RegExp) => screen.getByRole("radio", { name }) as HTMLInputElement;
-// The standard configuration has three sliders: Sentinel-2's, Landsat's and Sentinel-1's.
+// Only the chosen row has a slider: in the standard configuration Sentinel-2's, Landsat's or Sentinel-1's.
 const slider = () => screen.getByRole("slider", { name: "Landsat year" }) as HTMLInputElement;
 const s2Slider = () => screen.getByRole("slider", { name: "Sentinel-2 year" }) as HTMLInputElement;
 const s2Year = () => screen.getByTestId("s2-year").textContent;
 const bands = (name: string) => screen.getByRole("combobox", { name: `${name} bands` }) as HTMLSelectElement;
 const committedYear = () => Number(screen.getByTestId("year").textContent);
+const rightYear = () => screen.getByTestId("right-year").textContent;
 const activeLayer = () => screen.getByTestId("active-layer").textContent;
-const compareCheckbox = () => screen.getByRole("checkbox", { name: /Compare with/ }) as HTMLInputElement;
-const compareSelect = () => screen.queryByRole("combobox", { name: "Compare layer" }) as HTMLSelectElement | null;
+const compareCheckbox = () => screen.getByRole("checkbox", { name: "Compare two images" }) as HTMLInputElement;
 const compareLayer = () => screen.getByTestId("compare-layer").textContent;
+const tabs = () => screen.queryByRole("group", { name: "Side to change" });
+const leftTab = () => screen.getByRole("button", { name: /^Left:/ });
+const rightTab = () => screen.getByRole("button", { name: /^Right:/ });
 const toggleButton = () => screen.getByRole("button", { name: "Layers" });
+const swapButton = () => screen.getByRole("button", { name: "Swap sides" }) as HTMLButtonElement;
 
 /**
  * jsdom has no `window.matchMedia`. This controllable fake answers the narrow-screen
@@ -92,50 +97,50 @@ describe("LayersPanel", () => {
     vi.unstubAllGlobals();
   });
 
-  it("renders four radios with Sentinel-2 checked and the Scene radio disabled", () => {
+  it("renders four radios with Sentinel-2 checked and the Scene radio disabled; only the chosen row has a slider", () => {
     setup();
     expect(screen.getAllByRole("radio")).toHaveLength(4);
     expect(radio(/Sentinel-2/).checked).toBe(true);
     expect(radio(/Landsat 2024/).checked).toBe(false);
     expect(radio(/Scene/).disabled).toBe(true);
+    expect(screen.getAllByRole("slider")).toEqual([s2Slider()]);
+    fireEvent.click(radio(/Landsat 2024/));
+    expect(screen.getAllByRole("slider")).toEqual([slider()]);
     expect(slider().min).toBe("1984");
     expect(slider().max).toBe("2025");
     expect(slider().value).toBe("2024");
   });
 
-  it("moving the slider updates the label immediately and commits year + layer together after 400 ms", () => {
+  it("moving the slider updates the label immediately and commits the year after 400 ms", () => {
     setup();
+    fireEvent.click(radio(/Landsat 2024/));
     fireEvent.change(slider(), { target: { value: "2010" } });
-    // Only the label follows the drag; the layer and year are committed atomically later.
-    expect(radio(/Landsat 2010/).checked).toBe(false);
-    expect(radio(/Sentinel-2/).checked).toBe(true);
+    // Only the label follows the drag; the year is committed later.
+    expect(radio(/Landsat 2010/).checked).toBe(true);
     expect(committedYear()).toBe(2024);
 
     act(() => vi.advanceTimersByTime(399));
     expect(committedYear()).toBe(2024);
-    expect(radio(/Sentinel-2/).checked).toBe(true);
     act(() => vi.advanceTimersByTime(1));
     expect(committedYear()).toBe(2010);
     expect(radio(/Landsat 2010/).checked).toBe(true);
-    expect(radio(/Sentinel-2/).checked).toBe(false);
+    expect(activeLayer()).toBe("1");
   });
 
   it("two quick slider changes commit only once, with the last value", () => {
     setup();
+    fireEvent.click(radio(/Landsat 2024/));
     fireEvent.change(slider(), { target: { value: "2005" } });
     act(() => vi.advanceTimersByTime(100));
     fireEvent.change(slider(), { target: { value: "2010" } });
     expect(radio(/Landsat 2010/)).toBeTruthy();
-    expect(radio(/Sentinel-2/).checked).toBe(true);
 
     // 400 ms after the first change: the 2005 commit must have been cancelled.
     act(() => vi.advanceTimersByTime(300));
     expect(committedYear()).toBe(2024);
-    expect(radio(/Sentinel-2/).checked).toBe(true);
     // 400 ms after the second change: 2010 is committed.
     act(() => vi.advanceTimersByTime(100));
     expect(committedYear()).toBe(2010);
-    expect(radio(/Landsat 2010/).checked).toBe(true);
   });
 
   it("clicking the Landsat radio selects the layer with the committed year, without a pending commit", () => {
@@ -164,131 +169,149 @@ describe("LayersPanel", () => {
     expect(sceneRadio.checked).toBe(true);
   });
 
-  it("shows the compare layer select only while Compare is ticked", () => {
+  it("puts Compare two images first; ticking shows the two tabs naming each side's image, Right open, and no layer select", () => {
     setup();
+    expect(screen.getAllByRole("checkbox")).toEqual([compareCheckbox()]);
     expect(compareCheckbox().checked).toBe(false);
-    expect(compareSelect()).toBeNull();
+    expect(tabs()).toBeNull();
     fireEvent.click(compareCheckbox());
-    expect(compareCheckbox().checked).toBe(true);
-    expect(compareSelect()!.value).toBe("1");
+    expect(tabs()).toBeTruthy();
+    // The active Sentinel-2 entry against itself at the last full year before the last 12 months (the plot ends in 2025).
+    expect(leftTab().textContent).toBe("Left: Sentinel-2, last 12 months");
+    expect(rightTab().textContent).toBe("Right: Sentinel-2 2024");
+    expect(rightTab().getAttribute("aria-pressed")).toBe("true");
+    expect(leftTab().getAttribute("aria-pressed")).toBe("false");
+    expect(screen.queryByRole("combobox", { name: "Compare layer" })).toBeNull();
+    // The list shows the right side.
+    expect(radio(/Sentinel-2 2024/).checked).toBe(true);
+    expect(s2Slider().value).toBe("2024");
     fireEvent.click(compareCheckbox());
-    expect(compareSelect()).toBeNull();
+    expect(tabs()).toBeNull();
+    expect(radio(/Sentinel-2, last 12 months/).checked).toBe(true);
   });
 
-  it("offers Sentinel-2, Landsat with the committed year, and a Scene option disabled until a scene exists", () => {
+  it("with Right open the radios and the slider change only the right, its tab following; the Left tab then changes only the left", () => {
     setup();
     fireEvent.click(compareCheckbox());
-    const options = Array.from(compareSelect()!.options);
-    expect(options.map((o) => o.value)).toEqual(["0", "1", "2", "scene"]);
-    expect(options[1].textContent).toBe("Landsat 2024");
-    expect(options[2].textContent).toBe("Sentinel-1 2024");
-    expect(options[3].disabled).toBe(true);
-    expect(options[3].textContent).toBe("Scene (click a chart point)");
-
-    // A slider drag updates the radio label at once but the compare option only on commit.
+    fireEvent.click(radio(/Landsat 2024/));
+    expect([activeLayer(), compareLayer()]).toEqual(["0", "1"]);
+    expect(rightTab().textContent).toBe("Right: Landsat 2024");
+    expect(screen.getAllByRole("slider")).toEqual([slider()]);
     fireEvent.change(slider(), { target: { value: "2010" } });
-    expect(radio(/Landsat 2010/)).toBeTruthy();
-    expect(Array.from(compareSelect()!.options)[1].textContent).toBe("Landsat 2024");
+    expect(radio(/Landsat 2010/).checked).toBe(true);
     act(() => vi.advanceTimersByTime(400));
-    expect(Array.from(compareSelect()!.options)[1].textContent).toBe("Landsat 2010");
+    expect(rightYear()).toBe("2010");
+    expect(committedYear()).toBe(2024);
+    expect(rightTab().textContent).toBe("Right: Landsat 2010");
+    expect(leftTab().textContent).toBe("Left: Sentinel-2, last 12 months");
 
-    fireEvent.click(screen.getByRole("button", { name: "set scene" }));
-    const scene = Array.from(compareSelect()!.options)[3];
-    expect(scene.disabled).toBe(false);
-    expect(scene.textContent).toBe("Scene: Landsat 8 2023-11-14");
+    fireEvent.click(leftTab());
+    expect(leftTab().getAttribute("aria-pressed")).toBe("true");
+    expect(radio(/Sentinel-2, last 12 months/).checked).toBe(true);
+    // The left's own Landsat year.
+    expect(radio(/Landsat 2024/).checked).toBe(false);
+    fireEvent.click(radio(/Sentinel-1/));
+    fireEvent.change(screen.getByRole("slider", { name: "Sentinel-1 year" }), { target: { value: "2019" } });
+    act(() => vi.advanceTimersByTime(400));
+    expect([activeLayer(), compareLayer()]).toEqual(["2", "1"]);
+    expect(leftTab().textContent).toBe("Left: Sentinel-1 2019");
+    expect(rightTab().textContent).toBe("Right: Landsat 2010");
   });
 
-  it("selecting a compare layer updates compareLayer in the context", () => {
+  it("a year still pending when the other tab opens is committed at once to its own side", () => {
     setup();
     fireEvent.click(compareCheckbox());
-    expect(compareLayer()).toBe("1");
-    fireEvent.change(compareSelect()!, { target: { value: "0" } });
-    expect(compareLayer()).toBe("0");
-    expect(compareSelect()!.value).toBe("0");
-    // The primary layer is untouched by the compare selection.
-    expect(radio(/Sentinel-2/).checked).toBe(true);
+    fireEvent.change(s2Slider(), { target: { value: "2019" } });
+    fireEvent.click(leftTab());
+    expect(rightTab().textContent).toBe("Right: Sentinel-2 2019");
+    expect(s2Year()).toBe(LAST_12_MONTHS);
+    expect(s2Slider().value).toBe("2026");
+    act(() => vi.advanceTimersByTime(1000));
+    expect(rightTab().textContent).toBe("Right: Sentinel-2 2019");
+    expect(s2Year()).toBe(LAST_12_MONTHS);
   });
 
-  it("offers Difference under the compare select, disabled for radar, the same image and two sensors, with a loss-to-gain legend when ticked", () => {
+  it("ticking on a fixed window keeps the right's layer", () => {
+    setup(JSON.stringify({ v: 1, layers: [{ type: "sentinel2", start: "2022-01-01", end: "2022-07-01" }, { type: "landsat" }] }));
+    fireEvent.click(compareCheckbox());
+    expect(rightTab().textContent).toBe("Right: Landsat 2024");
+  });
+
+  it("ticking on the scene leaves the right empty until a chart click fills it", () => {
+    setup();
+    fireEvent.click(screen.getByRole("button", { name: "set scene" }));
+    fireEvent.click(compareCheckbox());
+    expect(leftTab().textContent).toBe("Left: Landsat 8 2023-11-14");
+    expect(rightTab().textContent).toBe("Right: Scene (click a chart point)");
+    expect(radio(/Scene/).disabled).toBe(true);
+    expect(swapButton().disabled).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "set scene" }));
+    expect(rightTab().textContent).toBe("Right: Landsat 8 2023-11-14");
+    expect(radio(/Scene: Landsat 8/).checked).toBe(true);
+    expect(swapButton().disabled).toBe(false);
+  });
+
+  it("the swap button between the tabs exchanges the two sides", () => {
+    setup();
+    expect(screen.queryByRole("button", { name: "Swap sides" })).toBeNull();
+    fireEvent.click(radio(/Landsat/));
+    fireEvent.click(compareCheckbox());
+    fireEvent.click(radio(/Sentinel-1/));
+    fireEvent.click(swapButton());
+    expect([activeLayer(), compareLayer()]).toEqual(["2", "1"]);
+    expect(leftTab().textContent).toBe("Left: Sentinel-1 2024");
+    expect(rightTab().textContent).toBe("Right: Landsat 2024");
+  });
+
+  it("offers Difference while comparing, disabled with its reason as text for radar, the same image and two sensors, with a loss-to-gain legend when ticked", () => {
     setup();
     const difference = () => screen.queryByRole("checkbox", { name: /Difference \(NDVI change\)/ }) as HTMLInputElement | null;
+    const reason = () => document.getElementById(difference()!.getAttribute("aria-describedby") ?? "")?.textContent;
     expect(difference()).toBeNull();
     fireEvent.click(compareCheckbox());
-    // Sentinel-2 on the left, Landsat on the right: their NDVI differ systematically.
+    // Sentinel-2 against itself at another year.
+    expect(difference()!.disabled).toBe(false);
+    expect(reason()).toBeUndefined();
+    // The right at the left's year: the same image.
+    fireEvent.change(s2Slider(), { target: { value: "2026" } });
+    act(() => vi.advanceTimersByTime(400));
     expect(difference()!.disabled).toBe(true);
-    expect(difference()!.closest("label")!.title).toBe("Only between two images of the same sensor");
+    expect(reason()).toBe("Both sides show the same image");
+    expect(screen.getByText("Both sides show the same image").className).toBe("layer-note");
+    // Sentinel-2 on the left, Landsat on the right: their NDVI differ systematically.
+    fireEvent.click(radio(/Landsat/));
+    expect(reason()).toBe("Only between two images of the same sensor");
 
     // A Landsat scene on the left, the Landsat layer on the right.
+    fireEvent.click(leftTab());
     fireEvent.click(screen.getByRole("button", { name: "set scene" }));
-    expect(activeLayer()).toBe("scene");
-    expect(compareLayer()).toBe("1");
+    expect([activeLayer(), compareLayer()]).toEqual(["scene", "1"]);
     expect(difference()!.disabled).toBe(false);
     expect(screen.queryByText("loss")).toBeNull();
-
     fireEvent.click(difference()!);
     expect(difference()!.checked).toBe(true);
     expect(screen.getByText("loss")).toBeTruthy();
     expect(screen.getByText("gain")).toBeTruthy();
 
     // Sentinel-1 on the right: radar has no NDVI.
-    fireEvent.change(compareSelect()!, { target: { value: "2" } });
-    expect(difference()!.disabled).toBe(true);
-    expect(difference()!.checked).toBe(false);
-    expect(difference()!.closest("label")!.title).toBe("Not available for radar");
-    expect(screen.queryByText("loss")).toBeNull();
-
-    // The same scene on both sides.
-    fireEvent.change(compareSelect()!, { target: { value: "scene" } });
-    expect(difference()!.disabled).toBe(true);
-    expect(difference()!.closest("label")!.title).toBe("Both sides show the same image");
-
-    // A Landsat scene against Sentinel-2.
-    fireEvent.change(compareSelect()!, { target: { value: "0" } });
-    expect(difference()!.disabled).toBe(true);
-    expect(difference()!.closest("label")!.title).toBe("Only between two images of the same sensor");
-
-    // Sentinel-1 on the left.
-    fireEvent.change(compareSelect()!, { target: { value: "1" } });
-    expect(difference()!.disabled).toBe(false);
+    fireEvent.click(rightTab());
     fireEvent.click(radio(/Sentinel-1/));
     expect(difference()!.disabled).toBe(true);
-    expect(difference()!.closest("label")!.title).toBe("Not available for radar");
+    expect(difference()!.checked).toBe(false);
+    expect(reason()).toBe("Not available for radar");
+    expect(screen.queryByText("loss")).toBeNull();
   });
 
-  describe("slider commit in compare mode", () => {
-    it("commits the year for the right-hand Landsat layer without switching the left layer", () => {
-      setup();
-      fireEvent.click(compareCheckbox());
-      expect(activeLayer()).toBe("0");
-      fireEvent.change(slider(), { target: { value: "2010" } });
-      act(() => vi.advanceTimersByTime(400));
-      expect(committedYear()).toBe(2010);
-      expect(activeLayer()).toBe("0");
-      expect(radio(/Sentinel-2/).checked).toBe(true);
-      expect(radio(/Landsat 2010/).checked).toBe(false);
-      expect(Array.from(compareSelect()!.options)[1].textContent).toBe("Landsat 2010");
-    });
-
-    it("leaves a left-hand Landsat layer selected, now at the committed year", () => {
-      setup();
-      fireEvent.click(radio(/Landsat 2024/));
-      fireEvent.click(compareCheckbox());
-      fireEvent.change(slider(), { target: { value: "1999" } });
-      act(() => vi.advanceTimersByTime(400));
-      expect(committedYear()).toBe(1999);
-      expect(activeLayer()).toBe("1");
-      expect(radio(/Landsat 1999/).checked).toBe(true);
-    });
-
-    it("goes back to switching the left layer once Compare is unticked", () => {
-      setup();
-      fireEvent.click(compareCheckbox());
-      fireEvent.click(compareCheckbox());
-      fireEvent.change(slider(), { target: { value: "2010" } });
-      act(() => vi.advanceTimersByTime(400));
-      expect(committedYear()).toBe(2010);
-      expect(activeLayer()).toBe("1");
-    });
+  it("goes back to changing the left once Compare is unticked", () => {
+    setup();
+    fireEvent.click(compareCheckbox());
+    fireEvent.click(compareCheckbox());
+    fireEvent.click(radio(/Landsat/));
+    fireEvent.change(slider(), { target: { value: "2010" } });
+    act(() => vi.advanceTimersByTime(400));
+    expect(committedYear()).toBe(2010);
+    expect(activeLayer()).toBe("1");
+    expect(compareLayer()).toBe("0");
   });
 
   describe("built from the configuration", () => {
@@ -300,17 +323,15 @@ describe("LayersPanel", () => {
       expect(radioNames()).toEqual(["Landsat 2024", "Sentinel-2, last 12 months", "Scene (click a chart point)"]);
       expect(radio(/Landsat 2024/).checked).toBe(true);
       fireEvent.click(compareCheckbox());
-      expect(Array.from(compareSelect()!.options).map((o) => o.textContent)).toEqual([
-        "Landsat 2024",
-        "Sentinel-2, last 12 months",
-        "Scene (click a chart point)",
-      ]);
-      expect(compareSelect()!.value).toBe("1");
+      // The active Landsat entry on the right too, at the year before its own.
+      expect(rightTab().textContent).toBe("Right: Landsat 2023");
+      expect(radioNames()).toEqual(["Landsat 2023", "Sentinel-2, last 12 months", "Scene (click a chart point)"]);
     });
 
     it("uses an entry's label, keeping the year after a Landsat label", () => {
       setup(doc([{ type: "sentinel2", label: "Recent imagery" }, { type: "landsat", label: "Landsat yearly" }]));
       expect(radioNames()).toEqual(["Recent imagery", "Landsat yearly 2024", "Scene (click a chart point)"]);
+      fireEvent.click(radio(/Landsat yearly/));
       expect(screen.getByRole("slider", { name: "Landsat yearly year" })).toBeTruthy();
     });
 
@@ -319,17 +340,18 @@ describe("LayersPanel", () => {
       expect(radioNames()).toEqual(["Sentinel-2 2022-01-01 to 2022-07-01", "Sentinel-2, last 12 months", "Scene (click a chart point)"]);
     });
 
-    it("gives each Landsat entry its own slider and year", () => {
+    it("gives each Landsat entry its own year, the slider on the chosen one", () => {
       setup(doc([{ type: "landsat", label: "A" }, { type: "landsat", label: "B", year: 2000 }]));
-      const [a, b] = screen.getAllByRole("slider") as HTMLInputElement[];
-      expect([a.value, b.value]).toEqual(["2024", "2000"]);
-      fireEvent.change(b, { target: { value: "2005" } });
+      const only = () => screen.getByRole("slider") as HTMLInputElement;
+      expect([only().getAttribute("aria-label"), only().value]).toEqual(["A year", "2024"]);
+      fireEvent.click(radio(/B 2000/));
+      expect([only().getAttribute("aria-label"), only().value]).toEqual(["B year", "2000"]);
+      fireEvent.change(only(), { target: { value: "2005" } });
       expect(radioNames()).toEqual(["A 2024", "B 2005", "Scene (click a chart point)"]);
       act(() => vi.advanceTimersByTime(400));
       expect(committedYear()).toBe(2005);
-      expect(radio(/B 2005/).checked).toBe(true);
-      expect(radio(/A 2024/).checked).toBe(false);
-      expect(a.value).toBe("2024");
+      fireEvent.click(radio(/A 2024/));
+      expect(only().value).toBe("2024");
     });
 
     it("limits a slider to the entry's years", () => {
@@ -357,11 +379,10 @@ describe("LayersPanel", () => {
       expect(s2Year()).toBe(LAST_12_MONTHS);
     });
 
-    it("labels a year at once, commits it after 400 ms making the row active, and returns to the last 12 months", () => {
+    it("labels a year at once, commits it after 400 ms, and returns to the last 12 months", () => {
       setup();
-      fireEvent.click(radio(/Landsat 2024/));
       fireEvent.change(s2Slider(), { target: { value: "2020" } });
-      expect(radio(/Sentinel-2 2020/).checked).toBe(false);
+      expect(radio(/Sentinel-2 2020/).checked).toBe(true);
       act(() => vi.advanceTimersByTime(399));
       expect(s2Year()).toBe(LAST_12_MONTHS);
       act(() => vi.advanceTimersByTime(1));
@@ -373,34 +394,24 @@ describe("LayersPanel", () => {
       expect(s2Year()).toBe(LAST_12_MONTHS);
     });
 
-    it("while comparing sets the year without making the row active", () => {
-      setup();
-      fireEvent.click(radio(/Landsat 2024/));
-      fireEvent.click(compareCheckbox());
-      fireEvent.change(s2Slider(), { target: { value: "2019" } });
-      act(() => vi.advanceTimersByTime(400));
-      expect(s2Year()).toBe("2019");
-      expect(activeLayer()).toBe("1");
-      expect(Array.from(compareSelect()!.options)[0].textContent).toBe("Sentinel-2 2019");
-    });
-
     it("puts the year after a label, starts at the entry's year, limits the stops to its years, and has no slider for a fixed window", () => {
       setup(JSON.stringify({ v: 1, layers: [
         { type: "sentinel2", label: "A", year: 2019 },
         { type: "sentinel2", label: "B", years: [2018, 2020] },
         { type: "sentinel2", start: "2022-01-01", end: "2022-07-01" },
       ] }));
-      const [a, b] = screen.getAllByRole("slider") as HTMLInputElement[];
-      expect(screen.getAllByRole("slider")).toHaveLength(2);
-      expect([a.value, b.min, b.max, b.value]).toEqual(["2019", "2018", "2021", "2021"]);
+      const only = () => screen.getByRole("slider") as HTMLInputElement;
+      expect(only().value).toBe("2019");
       expect(radio(/^A 2019$/)).toBeTruthy();
       expect(radio(/^B$/)).toBeTruthy();
-      fireEvent.change(b, { target: { value: "2018" } });
+      fireEvent.click(radio(/^B$/));
+      expect([only().min, only().max, only().value]).toEqual(["2018", "2021", "2021"]);
+      fireEvent.change(only(), { target: { value: "2018" } });
       expect(radio(/^B 2018$/)).toBeTruthy();
       act(() => vi.advanceTimersByTime(400));
       expect(radio(/^B 2018$/).checked).toBe(true);
-      expect(radio(/^A 2019$/).checked).toBe(false);
-      expect(a.value).toBe("2019");
+      fireEvent.click(radio(/2022-01-01/));
+      expect(screen.queryByRole("slider")).toBeNull();
     });
   });
 
@@ -461,13 +472,17 @@ describe("LayersPanel", () => {
       expect(screen.queryByRole("radio")).toBeNull();
     });
 
-    it("keeps the context state while collapsed", () => {
+    it("keeps the context state while collapsed, committing a year still pending when it folds", () => {
       stubMatchMedia(true);
       setup();
       fireEvent.click(toggleButton());
+      fireEvent.click(radio(/Landsat/));
       fireEvent.change(slider(), { target: { value: "2010" } });
-      act(() => vi.advanceTimersByTime(400));
+      fireEvent.click(toggleButton());
+      expect(committedYear()).toBe(2010);
+      fireEvent.click(toggleButton());
       fireEvent.click(compareCheckbox());
+      fireEvent.click(leftTab());
       fireEvent.click(toggleButton());
       expect(screen.queryByRole("checkbox")).toBeNull();
       expect(committedYear()).toBe(2010);

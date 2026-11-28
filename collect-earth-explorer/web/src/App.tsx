@@ -5,7 +5,7 @@ import MapView from "./components/MapView";
 import CompareMap from "./components/CompareMap";
 import LayersPanel from "./components/LayersPanel";
 import RedrawControl from "./components/RedrawControl";
-import { differenceBlocked, useDifferenceTiles, useLayerTiles } from "./components/LayerSources";
+import { differenceBlocked, sameImage, tileSide, useDifferenceTiles, useLayerTiles } from "./components/LayerSources";
 import type { ApiState } from "./hooks/useApi";
 import { errorText, isRetryable, tileLabel, whenIdle, type TileResponse } from "./lib/api";
 import { warm } from "./lib/prewarm";
@@ -56,17 +56,18 @@ function TileStatus({ side, tiles }: { side?: string; tiles: ApiState<TileRespon
 
 function Viewer() {
   const p = usePlot();
-  const { plot, plotId, start, end, activeLayer, compare, compareLayer, compareYear, compareScene, difference, charts, notices, home } = p;
+  const { plot, plotId, start, end, compare, difference, charts, notices, home } = p;
   const showDifference = compare && difference && !differenceBlocked(p);
   // While the difference is shown the two sides' own tiles are not needed.
-  const tiles = useLayerTiles(activeLayer, { enabled: !showDifference });
+  const tiles = useLayerTiles("left", { enabled: !showDifference });
   const change = useDifferenceTiles({ enabled: showDifference });
-  // Comparing a layer with itself (same id, and so the same request key: an
-  // entry's year and the scene are shared state) just shows the left tiles twice.
-  const sameLayer = compare && activeLayer === compareLayer && compareYear === undefined && !compareScene;
+  // Both sides the same image (the same request): the right shows the left tiles.
+  const sameLayer = compare && sameImage(p);
   // Always mounted (hooks cannot be conditional) but only requested while
-  // comparing a different layer, so a plain page load costs one tile request, not two.
-  const rightOwn = useLayerTiles(compareLayer, { enabled: compare && !sameLayer && !showDifference }, { year: compareYear, scene: compareScene });
+  // comparing a different image, so a plain page load costs one tile request, not two.
+  // The scene on the right with no scene of its own yet: no imagery there until a chart click.
+  const rightEmpty = compare && !tileSide(p, "right");
+  const rightOwn = useLayerTiles("right", { enabled: compare && !sameLayer && !showDifference && !rightEmpty });
   const right = sameLayer ? tiles : rightOwn;
   // The single map, once loaded: Redraw polygon is offered there only, not while comparing.
   const [map, setMap] = useState<MlMap | null>(null);
@@ -82,7 +83,7 @@ function Viewer() {
         {showDifference ? (
           <MapView key="difference" plot={plot} home={home} tileUrl={change.data?.tileUrl} />
         ) : compare ? (
-          <CompareMap key="compare" plot={plot} home={home} leftTileUrl={tiles.data?.tileUrl} rightTileUrl={right.data?.tileUrl} />
+          <CompareMap key="compare" plot={plot} home={home} leftTileUrl={tiles.data?.tileUrl} rightTileUrl={rightEmpty ? undefined : right.data?.tileUrl} />
         ) : (
           <MapView key="single" plot={plot} home={home} tileUrl={tiles.data?.tileUrl} onMap={setMap} />
         )}
@@ -94,7 +95,7 @@ function Viewer() {
           ) : (
             <>
               <TileStatus side={compare ? t("map.left") : undefined} tiles={tiles} />
-              {compare && <TileStatus side={t("map.right")} tiles={right} />}
+              {rightEmpty ? <div>{`${t("map.right")} ${t("layers.sceneNone")}`}</div> : compare && <TileStatus side={t("map.right")} tiles={right} />}
             </>
           )}
         </div>

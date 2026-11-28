@@ -4,10 +4,12 @@ import { yearRange, type ChartEntry, type LayerEntry, type resolveConfig } from 
 import { writePref } from "../lib/prefs";
 import type { Status } from "../hooks/useApi";
 import type { Summary } from "../lib/seriesStats";
-import { storedView, viewKey, type View } from "./view";
+import { storedView, viewKey, yearBefore, type View } from "./view";
 
 /** The position of an entry in `layers`, or the implicit scene layer. */
 export type LayerId = number | "scene";
+/** A side of the comparison; the single map shows the left. */
+export type Side = "left" | "right";
 /** A Sentinel-2 entry's year when it shows the last 12 months (the API's default composite) rather than a calendar year. */
 export const LAST_12_MONTHS = "last-12-months";
 export type Year = number | typeof LAST_12_MONTHS;
@@ -22,32 +24,39 @@ export interface PlotState extends PlotParams {
   layers: LayerEntry[];
   charts: ChartEntry[];
   notices: string[];
+  /** The left side's layer: the single map's. */
   activeLayer: LayerId;
-  setActiveLayer: (l: LayerId) => void;
-  /** The year of Landsat or Sentinel-2 entry `i`; undefined for a Sentinel-2 entry with a fixed window. */
+  /** The left side's year of Landsat or Sentinel-2 entry `i`; undefined for a Sentinel-2 entry with a fixed window. */
   yearOf: (i: number) => Year | undefined;
-  setYear: (i: number, y: Year) => void;
-  /** Sets the year of entry `i` and makes it the active layer in one update. */
-  selectYear: (i: number, y: Year) => void;
-  /** The band combination of entry `i`. */
+  /** The band combination of entry `i`, on both sides. */
   bandsOf: (i: number) => string;
   setBands: (i: number, b: string) => void;
+  /** The left side's scene. */
   scene?: Scene;
+  /** The side a choice (layer, year, chart point) goes to: the open tab while comparing, else the left. */
+  side: Side;
+  setSide: (s: Side) => void;
+  /** Sets the open side's layer. */
+  setLayer: (l: LayerId) => void;
+  /** Sets the year of entry `i` on `side` (named, so a late slider commit cannot land on the other side); the layer stays. */
+  setYear: (side: Side, i: number, y: Year) => void;
+  /** A clicked chart point: the open side's scene, and that side's layer. */
   setScene: (s: Scene) => void;
   compare: boolean;
+  /** Ticking opens the Right tab with what the right last showed, built from the left when it has nothing of its own or the same image. */
   setCompare: (c: boolean) => void;
+  /** The right side's layer, year per entry and scene; kept while Compare is off. */
   compareLayer: LayerId;
-  setCompareLayer: (l: LayerId) => void;
-  /** The year the right-hand side shows instead of its row's year; set by `compareAround`, cleared by the Compare controls. */
-  compareYear?: number;
+  rightYearOf: (i: number) => Year | undefined;
+  compareScene?: Scene;
   /** Whether a `type` entry with a year slider exists for `compareAround`. */
   canCompareAround: (type: LayerEntry["type"]) => boolean;
   /** Compares that entry's composite of the year before `year` (left) with the year after it (right). */
   compareAround: (type: LayerEntry["type"], year: number) => void;
-  /** The scene the right-hand side shows instead of the selected one; set by `compareScenes`, cleared like `compareYear`. */
-  compareScene?: Scene;
-  /** Compares two scenes: `before` becomes the selected scene (left), `after` the right-hand one. */
+  /** Compares two scenes: `before` on the left, `after` on the right. */
   compareScenes: (before: Scene, after: Scene) => void;
+  /** Exchanges the comparison's sides: layers, years and scenes; the bands stay with their rows. */
+  swapSides: () => void;
   /** While comparing: one map of the NDVI change from the left side to the right instead of the swipe. */
   difference: boolean;
   setDifference: (d: boolean) => void;
@@ -97,9 +106,11 @@ export function PlotProvider({
   const [bands, setBandsState] = useState(view.bands);
   const [scene, setSceneState] = useState<Scene>();
   const [compare, setCompareState] = useState(view.compare);
-  const [compareLayer, setCompareLayerState] = useState<LayerId>(view.compareLayer);
-  const [compareYear, setCompareYear] = useState<number>();
+  const [compareLayer, setCompareLayer] = useState<LayerId>(view.compareLayer);
+  const [rightYears, setRightYears] = useState(view.rightYears ?? view.years);
   const [compareScene, setCompareScene] = useState<Scene>();
+  const [tab, setSide] = useState<Side>("right");
+  const side: Side = compare ? tab : "left";
   const [difference, setDifference] = useState(view.difference);
   const [drawn, setDrawn] = useState<Polygon>();
   const [summaries, setSummaries] = useState<Record<number, SeriesSummary | undefined>>({});
@@ -109,29 +120,55 @@ export function PlotProvider({
   useEffect(() => {
     if (activeLayer !== "scene") lastEntry.current.active = activeLayer;
     if (compareLayer !== "scene") lastEntry.current.compareLayer = compareLayer;
-    const stored: View = { ...lastEntry.current, years, bands, compare, difference };
+    const stored: View = { ...lastEntry.current, years, bands, compare, rightYears: compare ? rightYears : undefined, difference };
     writePref(viewKey(config.layers), JSON.stringify(stored));
-  }, [config.layers, activeLayer, years, bands, compare, compareLayer, difference]);
-  // Choosing what to compare by hand drops the right-hand override.
-  const setCompare = useCallback((c: boolean) => {
-    setCompareState(c);
-    setCompareYear(undefined);
-    setCompareScene(undefined);
-    if (!c) setDifference(false);
-  }, []);
-  const setCompareLayer = useCallback((l: LayerId) => {
-    setCompareLayerState(l);
-    setCompareYear(undefined);
-    setCompareScene(undefined);
-  }, []);
-  const compareScenes = useCallback((before: Scene, after: Scene) => {
-    setSceneState(before);
-    setActiveLayer("scene");
-    setCompareLayerState("scene");
-    setCompareYear(undefined);
-    setCompareScene(after);
-    setCompareState(true);
-  }, []);
+  }, [config.layers, activeLayer, years, bands, compare, compareLayer, rightYears, difference]);
+  // Whether the right has nothing of its own yet: no comparison since the page opened with Compare off.
+  const fresh = useRef(view.rightYears === undefined);
+  // The first comparison starts the right's years from the left's.
+  const claimRight = useCallback(() => {
+    if (fresh.current) setRightYears(years);
+    fresh.current = false;
+  }, [years]);
+  // Ticking keeps what the right last showed, unless it has nothing of its own yet or would show the left's image:
+  // then the left entry at the year before, or the scene layer with no scene (the next chart click chooses it).
+  const setCompare = useCallback(
+    (c: boolean) => {
+      setCompareState(c);
+      setSide("right");
+      if (!c) return setDifference(false);
+      const wasFresh = fresh.current;
+      const right = wasFresh ? years : rightYears;
+      claimRight();
+      const same =
+        activeLayer === compareLayer &&
+        (activeLayer === "scene"
+          ? scene?.sensor === compareScene?.sensor && scene?.timeStart === compareScene?.timeStart
+          : years[activeLayer] === right[activeLayer]);
+      if (!wasFresh && !same) return;
+      if (activeLayer === "scene") {
+        setCompareLayer("scene");
+        setCompareScene(undefined);
+        return;
+      }
+      const y = years[activeLayer];
+      if (y === undefined) return;
+      setCompareLayer(activeLayer);
+      setRightYears((ys) => ({ ...ys, [activeLayer]: yearBefore(config.layers[activeLayer], params.end, y) }));
+    },
+    [years, rightYears, claimRight, activeLayer, compareLayer, scene, compareScene, config.layers, params.end],
+  );
+  const compareScenes = useCallback(
+    (before: Scene, after: Scene) => {
+      claimRight();
+      setSceneState(before);
+      setActiveLayer("scene");
+      setCompareLayer("scene");
+      setCompareScene(after);
+      setCompareState(true);
+    },
+    [claimRight],
+  );
   // The first entry of the type whose year can change (not a Sentinel-2 one with a fixed window).
   const yearEntry = useCallback(
     (type: LayerEntry["type"]) => config.layers.findIndex((e) => e.type === type && e.params.start === undefined),
@@ -144,37 +181,48 @@ export function PlotProvider({
       if (i < 0) return;
       const [min, max] = yearRange(config.layers[i], params.end);
       const clamp = (y: number) => Math.min(Math.max(y, min), max);
+      claimRight();
       setYears((ys) => ({ ...ys, [i]: clamp(year - 1) }));
+      setRightYears((ys) => ({ ...ys, [i]: clamp(year + 1) }));
       setActiveLayer(i);
-      setCompareLayerState(i);
-      setCompareYear(clamp(year + 1));
-      setCompareScene(undefined);
+      setCompareLayer(i);
       setCompareState(true);
     },
-    [yearEntry, config.layers, params.end],
+    [yearEntry, config.layers, params.end, claimRight],
   );
-  // React batches the two state updates below into a single render.
-  const setScene = useCallback((s: Scene) => {
-    setSceneState(s);
-    setActiveLayer("scene");
-  }, []);
+  // React batches the state updates below into a single render.
+  const setScene = useCallback(
+    (s: Scene) => {
+      if (side === "left") {
+        setSceneState(s);
+        setActiveLayer("scene");
+      } else {
+        setCompareScene(s);
+        setCompareLayer("scene");
+      }
+    },
+    [side],
+  );
+  const setLayer = useCallback((l: LayerId) => (side === "left" ? setActiveLayer : setCompareLayer)(l), [side]);
+  const swapSides = useCallback(() => {
+    setActiveLayer(compareLayer);
+    setCompareLayer(activeLayer);
+    setYears(rightYears);
+    setRightYears(years);
+    setSceneState(compareScene);
+    setCompareScene(scene);
+  }, [activeLayer, compareLayer, years, rightYears, scene, compareScene]);
   const yearOf = useCallback((i: number) => years[i], [years]);
-  const setYear = useCallback((i: number, y: Year) => setYears((ys) => ({ ...ys, [i]: y })), []);
+  const rightYearOf = useCallback((i: number) => rightYears[i], [rightYears]);
+  const setYear = useCallback((s: Side, i: number, y: Year) => (s === "left" ? setYears : setRightYears)((ys) => ({ ...ys, [i]: y })), []);
   const bandsOf = useCallback((i: number) => bands[i], [bands]);
   const setBands = useCallback((i: number, b: string) => setBandsState((bs) => ({ ...bs, [i]: b })), []);
-  const selectYear = useCallback(
-    (i: number, y: Year) => {
-      setYear(i, y);
-      setActiveLayer(i);
-    },
-    [setYear],
-  );
   const setPlot = useCallback((p?: Polygon) => {
     setDrawn(p);
     setSceneState(undefined);
     setCompareScene(undefined);
     setActiveLayer((l) => (l === "scene" ? lastEntry.current.active : l));
-    setCompareLayerState((l) => (l === "scene" ? lastEntry.current.compareLayer : l));
+    setCompareLayer((l) => (l === "scene" ? lastEntry.current.compareLayer : l));
   }, []);
   const value = useMemo<PlotState>(
     () => ({
@@ -185,29 +233,30 @@ export function PlotProvider({
       setPlot,
       ...config,
       activeLayer,
-      setActiveLayer,
       yearOf,
-      setYear,
-      selectYear,
       bandsOf,
       setBands,
       scene,
+      side,
+      setSide,
+      setLayer,
+      setYear,
       setScene,
       compare,
       setCompare,
       compareLayer,
-      setCompareLayer,
-      compareYear,
+      rightYearOf,
+      compareScene,
       canCompareAround,
       compareAround,
-      compareScene,
       compareScenes,
+      swapSides,
       difference,
       setDifference,
       summaries,
       setSummary,
     }),
-    [params, drawn, setPlot, config, activeLayer, yearOf, setYear, selectYear, bandsOf, setBands, scene, setScene, compare, setCompare, compareLayer, setCompareLayer, compareYear, canCompareAround, compareAround, compareScene, compareScenes, difference, summaries, setSummary],
+    [params, drawn, setPlot, config, activeLayer, yearOf, bandsOf, setBands, scene, side, setLayer, setYear, setScene, compare, setCompare, compareLayer, rightYearOf, compareScene, canCompareAround, compareAround, compareScenes, swapSides, difference, summaries, setSummary],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

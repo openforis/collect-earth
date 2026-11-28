@@ -3,7 +3,7 @@ import { render } from "@testing-library/react";
 import type { ComponentType } from "react";
 import { PlotProvider, usePlot } from "../state/PlotContext";
 import { viewKey } from "../state/view";
-import { differenceBlocked, useDifferenceTiles, useLayerTiles } from "../components/LayerSources";
+import { differenceBlocked, sameImage, useDifferenceTiles, useLayerTiles } from "../components/LayerSources";
 import { foldsKey, type CardProps } from "./folds";
 import CcdcCard from "../components/charts/CcdcCard";
 import LandsatNdviCard from "../components/charts/LandsatNdviCard";
@@ -47,9 +47,9 @@ function bodiesOnOpen(cfg: ReturnType<typeof resolveConfig>) {
   function Map() {
     const p = usePlot();
     const showDifference = p.compare && p.difference && !differenceBlocked(p);
-    useLayerTiles(p.activeLayer, { enabled: !showDifference });
+    useLayerTiles("left", { enabled: !showDifference });
     useDifferenceTiles({ enabled: showDifference });
-    useLayerTiles(p.compareLayer, { enabled: p.compare && p.activeLayer !== p.compareLayer && !showDifference });
+    useLayerTiles("right", { enabled: p.compare && !sameImage(p) && !showDifference });
     return null;
   }
   const { unmount } = render(
@@ -88,6 +88,25 @@ describe("warmRequests", () => {
     const tiles = warmRequests(next, params, cfg).filter((r) => r.path.startsWith("tiles/"));
     expect(tiles.map((r) => [r.path, r.body.year, r.body.bands])).toEqual([["tiles/landsat", 2015, "true-colour"], ["tiles/sentinel2", undefined, undefined]]);
     same(cfg);
+  });
+
+  it("warms a layer compared with itself as the map shows it: the right side at its own year, at the year before without one", () => {
+    const cfg = config();
+    localStorage.setItem(viewKey(cfg.layers), JSON.stringify({ active: 0, compare: true, compareLayer: 0 }));
+    const tiles = () => warmRequests(next, params, cfg).filter((r) => r.path.startsWith("tiles/"));
+    expect(tiles().map((r) => [r.path, r.body.compositeStart])).toEqual([["tiles/sentinel2", undefined], ["tiles/sentinel2", "2025-01-01"]]);
+    same(cfg);
+    localStorage.setItem(viewKey(cfg.layers), JSON.stringify({ active: 1, compare: true, compareLayer: 0, rightYears: { 0: 2020 } }));
+    expect(tiles().map((r) => [r.path, r.body.compositeStart])).toEqual([["tiles/landsat", undefined], ["tiles/sentinel2", "2020-01-01"]]);
+    same(cfg);
+    localStorage.setItem(viewKey(cfg.layers), JSON.stringify({ active: 0, compare: true, compareLayer: 0, rightYears: { 0: 2019 }, difference: true }));
+    expect(tiles().map((r) => [r.path, r.body.right])).toEqual([["tiles/difference", { path: "tiles/sentinel2", compositeStart: "2019-01-01", compositeEnd: "2020-01-01" }]]);
+    same(cfg);
+    // A fixed window on both sides: one image, sent once.
+    const fixed = config({ v: 1, layers: [{ type: "sentinel2", start: "2022-01-01", end: "2022-07-01" }] });
+    localStorage.setItem(viewKey(fixed.layers), JSON.stringify({ active: 0, compare: true, compareLayer: 0 }));
+    expect(warmRequests(next, params, fixed).filter((r) => r.path.startsWith("tiles/")).map((r) => r.path)).toEqual(["tiles/sentinel2"]);
+    same(fixed);
   });
 
   it("warms the difference instead of the two sides when the remembered view shows it", () => {

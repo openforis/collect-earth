@@ -2,7 +2,7 @@ import { useApi, type ApiOptions } from "../hooks/useApi";
 import { postApi, type PlotBody, type TileResponse } from "../lib/api";
 import { nonDefault, type LayerEntry } from "../lib/config";
 import { t } from "../lib/i18n";
-import { usePlot, type LayerId, type PlotState, type Scene, type Year } from "../state/PlotContext";
+import { usePlot, type LayerId, type PlotState, type Scene, type Side, type Year } from "../state/PlotContext";
 
 /**
  * The request fields for an entry's non-default parameters; the standard entries send none.
@@ -32,60 +32,67 @@ export function layerRequest(entry: LayerEntry, year: Year | undefined, p: PlotB
 
 /** A tile request without the plot: the endpoint and its own fields (one side of `tiles/difference`). */
 export type TileSide = { path: string } & Record<string, unknown>;
-type Override = { year?: number; scene?: Scene };
+
+/** What decides the two sides' images. */
+type Sides = Pick<PlotState, "layers" | "yearOf" | "rightYearOf" | "bandsOf" | "activeLayer" | "compareLayer" | "scene" | "compareScene">;
 
 /**
- * The tile request of `layer` (an entry, with its row's year and bands, or the selected scene), `override`
- * replacing the year or the scene; undefined for the scene layer with no scene.
+ * The tile request of one side: its layer (an entry, with that side's year and the row's bands, or that side's
+ * scene); undefined for the scene layer while that side has no scene.
  */
-export function tileSide(p: Pick<PlotState, "layers" | "yearOf" | "bandsOf" | "scene">, layer: LayerId, override: Override = {}): TileSide | undefined {
+export function tileSide(p: Sides, side: Side): TileSide | undefined {
+  const layer = side === "left" ? p.activeLayer : p.compareLayer;
   if (layer === "scene") {
-    const scene = override.scene ?? p.scene;
+    const scene = side === "left" ? p.scene : p.compareScene;
     return scene && { path: "tiles/scene", sensor: scene.sensor, timeStart: scene.timeStart };
   }
   // The row's band selector overrides the entry's bands.
   const entry = { ...p.layers[layer], params: { ...p.layers[layer].params, bands: p.bandsOf(layer) } };
-  return layerSide(entry, override.year ?? p.yearOf(layer));
+  return layerSide(entry, (side === "left" ? p.yearOf : p.rightYearOf)(layer));
 }
 
 /**
- * Fetches the tile URL for one imagery layer; refetches when its inputs change.
+ * Fetches the tile URL for one side's imagery; refetches when its inputs change.
  * Pass `{ enabled: false }` to hold the request (see `ApiOptions.enabled`).
- * `override` replaces the entry's own year or the selected scene (the right-hand side of a before/after comparison).
  */
-export function useLayerTiles(layer: LayerId, options?: ApiOptions, override: Override = {}) {
+export function useLayerTiles(side: Side, options?: ApiOptions) {
   const p = usePlot();
   const { plot, start, end } = p;
-  const side = tileSide(p, layer, override);
+  const request = tileSide(p, side);
   return useApi<TileResponse>(
     (signal) => {
-      if (!side) return Promise.reject(new Error(t("err.noScene")));
-      const { path, ...fields } = side;
+      if (!request) return Promise.reject(new Error(t("err.noScene")));
+      const { path, ...fields } = request;
       return postApi(path, { plot, start, end, ...fields }, signal);
     },
-    [layer, JSON.stringify(side), plot],
+    [JSON.stringify(request), plot],
     options,
   );
 }
 
-/** Why the NDVI difference cannot be shown for the current comparison, or undefined when it can. */
-export function differenceBlocked(p: Pick<PlotState, "layers" | "activeLayer" | "compareLayer" | "compareYear" | "compareScene" | "scene">): string | undefined {
-  const radar = (l: LayerId) => l !== "scene" && p.layers[l].type === "sentinel1";
-  if (radar(p.activeLayer) || radar(p.compareLayer)) return t("layers.blockedRadar");
-  if (p.activeLayer === p.compareLayer && p.compareYear === undefined && !p.compareScene) return t("layers.blockedSame");
-  // Sentinel-2 and Landsat NDVI differ systematically, so a cross-sensor difference shows a false change everywhere.
-  const sensor = (l: LayerId, scene = p.scene) => (l === "scene" ? scene?.sensor : p.layers[l].type);
-  const left = sensor(p.activeLayer);
-  const right = sensor(p.compareLayer, p.compareScene ?? p.scene);
-  if (left && right && left !== right) return t("layers.blockedSensor");
+/** Whether both sides of the comparison show the same image (the right then reuses the left's tiles). */
+export function sameImage(p: Sides): boolean {
+  const left = tileSide(p, "left");
+  return !!left && JSON.stringify(left) === JSON.stringify(tileSide(p, "right"));
 }
 
-/** Fetches the NDVI change from the left side (`activeLayer`) to the right (`compareLayer` and its override). */
+/** Why the NDVI difference cannot be shown for the current comparison, or undefined when it can. */
+export function differenceBlocked(p: Sides): string | undefined {
+  const radar = (l: LayerId) => l !== "scene" && p.layers[l].type === "sentinel1";
+  if (radar(p.activeLayer) || radar(p.compareLayer)) return t("layers.blockedRadar");
+  if (!tileSide(p, "left") || !tileSide(p, "right")) return t("err.noScene");
+  if (sameImage(p)) return t("layers.blockedSame");
+  // Sentinel-2 and Landsat NDVI differ systematically, so a cross-sensor difference shows a false change everywhere.
+  const sensor = (l: LayerId, scene?: Scene) => (l === "scene" ? scene?.sensor : p.layers[l].type);
+  if (sensor(p.activeLayer, p.scene) !== sensor(p.compareLayer, p.compareScene)) return t("layers.blockedSensor");
+}
+
+/** Fetches the NDVI change from the left side to the right. */
 export function useDifferenceTiles(options?: ApiOptions) {
   const p = usePlot();
   const { plot, start, end } = p;
-  const left = tileSide(p, p.activeLayer);
-  const right = tileSide(p, p.compareLayer, { year: p.compareYear, scene: p.compareScene });
+  const left = tileSide(p, "left");
+  const right = tileSide(p, "right");
   return useApi<TileResponse>(
     (signal) => {
       if (!left || !right) return Promise.reject(new Error(t("err.noScene")));

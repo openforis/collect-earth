@@ -13,7 +13,7 @@ const isoDay = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 
 export default function CcdcCard(props: CardProps) {
   const { params } = props;
-  const { plot, start, end, plotId, scene, setScene } = usePlot();
+  const { plot, start, end, plotId, scene, compare, compareScene, setScene } = usePlot();
   // The entry's band is only the initial choice; the select changes it.
   const [band, setBand] = useState<CcdcBand>(params.band as CcdcBand);
   const fold = useFold("ccdc", props);
@@ -39,6 +39,9 @@ export default function CcdcCard(props: CardProps) {
         <CcdcChart
           data={d}
           selected={scene?.sensor === "landsat" ? scene.timeStart : undefined}
+          // The right's scene is kept while Compare is off, but only shown while comparing.
+          compared={compare && compareScene?.sensor === "landsat" ? compareScene.timeStart : undefined}
+          sides={compare}
           onClickObserved={(p) => setScene({ sensor: "landsat", timeStart: p.date, label: `Landsat ${isoDay(p.date)}` })}
         />
       )}

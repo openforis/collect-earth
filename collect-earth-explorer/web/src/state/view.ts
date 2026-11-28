@@ -9,6 +9,8 @@ export interface View {
   bands: Record<number, string>;
   compare: boolean;
   compareLayer: number;
+  /** The right-hand side's year per entry (`PlotContext` `rightYearOf`); only while comparing. */
+  rightYears?: Record<number, Year | undefined>;
   difference: boolean;
 }
 
@@ -25,6 +27,16 @@ function rememberedYear(entry: LayerEntry, end: string, y: unknown): Year | unde
   return Math.min(Math.max(Math.round(y), min), max);
 }
 
+/**
+ * The year to compare `entry` at `y` with: the year before (after it at the first year, the last full year against
+ * the last 12 months), within its range.
+ */
+export function yearBefore(entry: LayerEntry, end: string, y: Year): number {
+  const [min, max] = yearRange(entry, end);
+  const b = y === LAST_12_MONTHS ? max - 1 : y === min ? y + 1 : y - 1;
+  return Math.min(Math.max(b, min), max);
+}
+
 /** The view stored for `layers`, each part checked; what is missing, outdated or broken falls back to the defaults. */
 export function storedView(layers: LayerEntry[], end: string): View {
   let s: Record<string, unknown> = {};
@@ -35,17 +47,26 @@ export function storedView(layers: LayerEntry[], end: string): View {
     // corrupt: the defaults
   }
   const entry = (l: unknown, fallback: number) => (typeof l === "number" && Number.isInteger(l) && l >= 0 && l < layers.length ? l : fallback);
-  const years = (s.years ?? {}) as Record<number, unknown>;
+  const yearsOf = (stored: unknown) => Object.fromEntries(layers.map((e, i) => [i, rememberedYear(e, end, ((stored ?? {}) as Record<number, unknown>)[i])]));
   const bands = (s.bands ?? {}) as Record<number, unknown>;
   const compare = s.compare === true;
+  const active = entry(s.active, 0);
+  const compareLayer = entry(s.compareLayer, layers.length > 1 ? 1 : 0);
+  const years = yearsOf(s.years);
+  // A view stored by an earlier release has no right-hand years: the rows' years then.
+  const rightYears = compare ? yearsOf(s.rightYears ?? s.years) : undefined;
+  // A comparison never opens with the same image on both sides.
+  const y = rightYears?.[active];
+  if (rightYears && compareLayer === active && y !== undefined && y === years[active]) rightYears[active] = yearBefore(layers[active], end, y);
   return {
-    active: entry(s.active, 0),
-    years: Object.fromEntries(layers.map((e, i) => [i, rememberedYear(e, end, years[i])])),
+    active,
+    years,
     bands: Object.fromEntries(
       layers.map((e, i) => [i, layerChoices(e.type, "bands").includes(bands[i] as string) ? (bands[i] as string) : (e.params.bands as string)]),
     ),
     compare,
-    compareLayer: entry(s.compareLayer, layers.length > 1 ? 1 : 0),
+    compareLayer,
+    rightYears,
     difference: compare && s.difference === true,
   };
 }

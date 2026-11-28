@@ -22,6 +22,10 @@ export interface CcdcChartProps {
   onClickObserved: (p: Point) => void;
   /** Date (epoch ms) of the scene on the map; the observed point with exactly that date gets a ring. */
   selected?: number;
+  /** Date of the right-hand scene of a comparison (`compareScene`); its point gets a ring too. */
+  compared?: number;
+  /** While comparing: each ring carries its side's mark. */
+  sides?: boolean;
 }
 
 const SEGMENT_COLORS = ["#587f2e", "#4a9cd5", "#c9772b", "#7a5ea8", "#2a8c82", "#b8475f"];
@@ -36,7 +40,7 @@ const STYLE = { width: "100%", height: 286 };
  * `data` and `layout` are memoised and `uirevision` is constant, so a re-render
  * neither re-plots nor resets the user's zoom.
  */
-export default function CcdcChart({ data, onClickObserved, selected }: CcdcChartProps) {
+export default function CcdcChart({ data, onClickObserved, selected, compared, sides }: CcdcChartProps) {
   const { band, observed, segments, breaks } = data;
 
   const traces = useMemo<Data[]>(
@@ -61,9 +65,9 @@ export default function CcdcChart({ data, onClickObserved, selected }: CcdcChart
           hoverinfo: "skip",
         }),
       ),
-      ...selectedRing(observed, selected),
+      ...selectedRing(observed, selected, compared, sides),
     ],
-    [band, observed, segments, selected],
+    [band, observed, segments, selected, compared, sides],
   );
 
   // A number, so the layout keeps its identity when the points change but their last date does not.

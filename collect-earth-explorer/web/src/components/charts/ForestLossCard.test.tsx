@@ -38,7 +38,7 @@ const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200
 
 function Compare() {
   const p = usePlot();
-  return <span data-testid="compare">{p.compare ? `${p.compareYear}` : ""}</span>;
+  return <span data-testid="compare">{p.compare ? `${p.rightYearOf(p.compareLayer as number)}` : ""}</span>;
 }
 
 function setup(over: Record<string, unknown> = {}) {

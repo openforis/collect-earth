@@ -1,7 +1,7 @@
-import { useEffect, useState } from "react";
-import { LAST_12_MONTHS, usePlot, type LayerId, type Year } from "../state/PlotContext";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { LAST_12_MONTHS, usePlot, type LayerId, type PlotState, type Side, type Year } from "../state/PlotContext";
 import { layerChoices, yearRange, type LayerEntry } from "../lib/config";
-import { differenceBlocked } from "./LayerSources";
+import { differenceBlocked, tileSide } from "./LayerSources";
 import { t } from "../lib/i18n";
 import { usePref } from "../lib/prefs";
 
@@ -43,6 +43,10 @@ function Radio({ id, label, active, disabled, onSelect }: RadioProps) {
   );
 }
 
+/** What one side shows: its layer, its year per entry and its scene. */
+const sideOf = (p: PlotState, side: Side) =>
+  side === "left" ? { layer: p.activeLayer, yearOf: p.yearOf, scene: p.scene } : { layer: p.compareLayer, yearOf: p.rightYearOf, scene: p.compareScene };
+
 /** An entry's name: its label, else its sensor. */
 const SENSOR_NAMES: Record<string, string> = { landsat: "Landsat", sentinel2: "Sentinel-2", sentinel1: "Sentinel-1" };
 const nameOf = (entry: LayerEntry) => (entry.params.label as string | undefined) ?? SENSOR_NAMES[entry.type];
@@ -58,38 +62,78 @@ function labelOf(entry: LayerEntry, year: Year | undefined) {
 const bandsText = (v: string) => (v.length === 2 ? v.toUpperCase() : t(`bands.${v}` as "bands.false-colour"));
 
 /**
- * An imagery entry's radio row with its band selector, and its year slider; each entry owns its pending year.
- * A Sentinel-2 slider has one stop past its last year for the last 12 months; one with a fixed window has none.
+ * A year that follows its slider at once but is handed to `commit` only once it has been stable for COMMIT_DELAY_MS
+ * (and so the tile request), or at once when the row unmounts; `commit` must keep its identity. The pending year is
+ * null while the slider is at rest.
  */
-function LayerRow({ i, entry }: { i: number; entry: LayerEntry }) {
-  const p = usePlot();
-  const { compare, selectYear, setYear } = p;
-  const [min, max] = yearRange(entry, p.end);
-  const lastStop = entry.type === "sentinel2" ? max + 1 : max;
-  // A year the slider has been dragged to but that is not committed yet;
-  // null when the slider is at rest on the committed year.
+function useDraftYear(committed: Year | undefined, commit: (y: Year) => void): [Year | undefined, (y: Year) => void] {
   const [pendingYear, setPendingYear] = useState<Year | null>(null);
-  const draftYear = pendingYear ?? p.yearOf(i);
-
-  // Debounce: the slider updates the label immediately; the context (and so the
-  // tile request) only sees the value once it has been stable for COMMIT_DELAY_MS.
-  // Normally the commit also makes this entry the active layer. While comparing it
-  // only sets the year: a right-hand layer showing this entry follows it, and the
-  // left layer stays as the user chose it.
+  const pending = useRef<Year | null>(null);
+  const setPending = useCallback((y: Year | null) => {
+    pending.current = y;
+    setPendingYear(y);
+  }, []);
   useEffect(() => {
     if (pendingYear === null) return;
     const t = setTimeout(() => {
-      if (compare) setYear(i, pendingYear);
-      else selectYear(i, pendingYear);
-      setPendingYear(null);
+      commit(pendingYear);
+      setPending(null);
     }, COMMIT_DELAY_MS);
     return () => clearTimeout(t);
-  }, [pendingYear, compare, i, selectYear, setYear]);
+  }, [pendingYear, commit, setPending]);
+  // The tab switched or the panel folded mid-drag: the year still goes to its side.
+  useEffect(
+    () => () => {
+      if (pending.current !== null) commit(pending.current);
+    },
+    [commit],
+  );
+  return [pendingYear ?? committed, setPending];
+}
+
+/**
+ * An entry's year slider at `year`, none without a year or with a single stop. A Sentinel-2 slider has one stop past
+ * its last year for the last 12 months.
+ */
+function YearSlider({ entry, year, label, onChange }: { entry: LayerEntry; year: Year | undefined; label: string; onChange: (y: Year) => void }) {
+  const [min, max] = yearRange(entry, usePlot().end);
+  const lastStop = entry.type === "sentinel2" ? max + 1 : max;
+  if (year === undefined || min >= lastStop) return null;
+  return (
+    // A timeline, not a level: the first and last year at its ends and a tick per year (index.css).
+    <div className="year-slider">
+      <span>{min}</span>
+      <input
+        type="range"
+        aria-label={label}
+        min={min}
+        max={lastStop}
+        value={year === LAST_12_MONTHS ? lastStop : year}
+        // The last stop's number is a year that does not exist for this slider: say what it is.
+        aria-valuetext={year === LAST_12_MONTHS ? t("layers.last12") : undefined}
+        onChange={(e) => onChange(Number(e.target.value) > max ? LAST_12_MONTHS : Number(e.target.value))}
+        style={{ "--stops": lastStop - min } as React.CSSProperties}
+      />
+      <span>{lastStop > max ? t("layers.last12Short") : max}</span>
+    </div>
+  );
+}
+
+/**
+ * An imagery entry's radio row for the open side with its band selector, and its year slider while it is that side's
+ * layer; each row owns its pending year, keyed by side so that year never crosses tabs.
+ */
+function LayerRow({ i, entry }: { i: number; entry: LayerEntry }) {
+  const p = usePlot();
+  const { side, setYear } = p;
+  const shown = sideOf(p, side);
+  const commit = useCallback((y: Year) => setYear(side, i, y), [setYear, side, i]);
+  const [draftYear, setDraftYear] = useDraftYear(shown.yearOf(i), commit);
 
   return (
     <>
       <div className="layer-line">
-        <Radio id={i} label={labelOf(entry, draftYear)} active={p.activeLayer} onSelect={p.setActiveLayer} />
+        <Radio id={i} label={labelOf(entry, draftYear)} active={shown.layer} onSelect={p.setLayer} />
         <select aria-label={t("layers.bandsAria", { name: nameOf(entry) })} value={p.bandsOf(i)} onChange={(e) => p.setBands(i, e.target.value)}>
           {layerChoices(entry.type, "bands").map((v) => (
             <option key={v} value={v}>
@@ -98,25 +142,37 @@ function LayerRow({ i, entry }: { i: number; entry: LayerEntry }) {
           ))}
         </select>
       </div>
-      {draftYear !== undefined && min < lastStop && (
-        // A timeline, not a level: the first and last year at its ends and a tick per year (index.css).
-        <div className="year-slider">
-          <span>{min}</span>
-          <input
-            type="range"
-            aria-label={t("layers.yearAria", { name: nameOf(entry) })}
-            min={min}
-            max={lastStop}
-            value={draftYear === LAST_12_MONTHS ? lastStop : draftYear}
-            // The last stop's number is a year that does not exist for this slider: say what it is.
-            aria-valuetext={draftYear === LAST_12_MONTHS ? t("layers.last12") : undefined}
-            onChange={(e) => setPendingYear(Number(e.target.value) > max ? LAST_12_MONTHS : Number(e.target.value))}
-            style={{ "--stops": lastStop - min } as React.CSSProperties}
-          />
-          <span>{lastStop > max ? t("layers.last12Short") : max}</span>
-        </div>
-      )}
+      {shown.layer === i && <YearSlider entry={entry} year={draftYear} label={t("layers.yearAria", { name: nameOf(entry) })} onChange={setDraftYear} />}
     </>
+  );
+}
+
+/** A side's image in words: its entry's row label at its year, its scene's label, or the prompt to click a chart point. */
+function imageOf(p: PlotState, side: Side) {
+  const { layer, yearOf, scene } = sideOf(p, side);
+  if (layer === "scene") return scene ? scene.label : t("layers.sceneNone");
+  return labelOf(p.layers[layer], yearOf(layer));
+}
+
+/** While comparing: the Left and Right tabs, each naming its side's image, choose the side the list below changes. */
+function SideTabs() {
+  const p = usePlot();
+  const tab = (side: Side) => (
+    <button className="side-tab" aria-pressed={p.side === side} onClick={() => p.setSide(side)}>
+      <span className="side-tag">{t(side === "left" ? "map.left" : "map.right")}</span> {imageOf(p, side)}
+    </button>
+  );
+  return (
+    <div className="side-tabs" role="group" aria-label={t("layers.sideAria")}>
+      {tab("left")}
+      {/* Disabled while the right has no image to put on the left. */}
+      <button className="icon-button swap-sides" aria-label={t("layers.swap")} title={t("layers.swap")} disabled={!tileSide(p, "right")} onClick={p.swapSides}>
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M2 5h11M10 2l3 3-3 3M14 11H3M6 8l-3 3 3 3" />
+        </svg>
+      </button>
+      {tab("right")}
+    </div>
   );
 }
 
@@ -126,6 +182,8 @@ export default function LayersPanel() {
   // phone leaves a desktop's alone.
   const narrow = useNarrow();
   const [open, setOpen] = usePref(narrow ? "explorer.layers.narrow" : "explorer.layers", !narrow);
+  const shown = sideOf(p, p.side);
+  const blocked = differenceBlocked(p);
 
   return (
     <div className={open ? "layers-panel" : "layers-panel layers-collapsed"}>
@@ -138,44 +196,41 @@ export default function LayersPanel() {
       </button>
       {open && (
       <>
+        <label className="layer-row">
+          <input type="checkbox" checked={p.compare} onChange={(e) => p.setCompare(e.target.checked)} />
+          {t("layers.compare")}
+        </label>
+        {p.compare && <SideTabs />}
         {p.layers.map((entry, i) => (
-          <LayerRow key={i} i={i} entry={entry} />
+          <LayerRow key={`${p.side}${i}`} i={i} entry={entry} />
         ))}
         <Radio
           id="scene"
-          label={p.scene ? t("layers.scene", { label: p.scene.label }) : t("layers.sceneNone")}
-          active={p.activeLayer}
-          disabled={!p.scene}
-          onSelect={p.setActiveLayer}
+          label={shown.scene ? t("layers.scene", { label: shown.scene.label }) : t("layers.sceneNone")}
+          active={shown.layer}
+          disabled={!shown.scene}
+          onSelect={p.setLayer}
         />
-        <label className="layer-row">
-          <input type="checkbox" checked={p.compare} onChange={(e) => p.setCompare(e.target.checked)} />
-          {t("layers.compareWith")}
-        </label>
         {p.compare && (
-          <select
-            aria-label={t("layers.compareAria")}
-            value={p.compareLayer}
-            onChange={(e) => p.setCompareLayer(e.target.value === "scene" ? "scene" : Number(e.target.value))}
-          >
-            {/* The committed year: the right-hand tiles only change when the slider commits. A before/after comparison shows its own year. */}
-            {p.layers.map((entry, i) => (
-              <option key={i} value={i}>
-                {labelOf(entry, i === p.compareLayer && p.compareYear !== undefined ? p.compareYear : p.yearOf(i))}
-              </option>
-            ))}
-            <option value="scene" disabled={!p.scene}>
-              {p.scene ? t("layers.scene", { label: (p.compareScene ?? p.scene).label }) : t("layers.sceneNone")}
-            </option>
-          </select>
+          <>
+            <label className="layer-row">
+              <input
+                type="checkbox"
+                checked={p.difference && !blocked}
+                disabled={!!blocked}
+                aria-describedby={blocked ? "difference-note" : undefined}
+                onChange={(e) => p.setDifference(e.target.checked)}
+              />
+              {t("layers.difference")}
+            </label>
+            {blocked && (
+              <p className="layer-note" id="difference-note">
+                {blocked}
+              </p>
+            )}
+          </>
         )}
-        {p.compare && (
-          <label className="layer-row" title={differenceBlocked(p)}>
-            <input type="checkbox" checked={p.difference && !differenceBlocked(p)} disabled={!!differenceBlocked(p)} onChange={(e) => p.setDifference(e.target.checked)} />
-            {t("layers.difference")}
-          </label>
-        )}
-        {p.compare && p.difference && !differenceBlocked(p) && (
+        {p.compare && p.difference && !blocked && (
           <div className="difference-legend" aria-label={t("layers.legendAria")}>
             <span>{t("layers.loss")}</span>
             <span className="difference-bar" />

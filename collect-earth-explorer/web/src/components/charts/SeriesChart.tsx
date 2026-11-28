@@ -21,6 +21,10 @@ interface Props {
   yRange?: [number, number];
   /** Date (epoch ms) of the scene on the map; the point with exactly that date gets a ring. */
   selected?: number;
+  /** Date of the right-hand scene of a comparison (`compareScene`); its point gets a ring too. */
+  compared?: number;
+  /** While comparing: each ring carries its side's mark. */
+  sides?: boolean;
   /** The survey's start value per analysis switch (the chart entry's parameters); the standard ones where absent. */
   analyses?: Record<string, unknown>;
   /** Monthly values drawn as bars on a right-hand axis under the line (rainfall under the MODIS index). */
@@ -58,7 +62,7 @@ const yearOf = (ms: number) => new Date(ms).getUTCFullYear();
  * `data` and `layout` are memoised and `uirevision` is constant, so a re-render neither
  * re-plots nor resets the user's zoom.
  */
-export default function SeriesChart({ points, name, color = "#587F2E", markers, onClickPoint, onCompareYears, onCompareScenes, yRange = DEFAULT_Y_RANGE, selected, analyses, bars, bar, colors }: Props) {
+export default function SeriesChart({ points, name, color = "#587F2E", markers, onClickPoint, onCompareYears, onCompareScenes, yRange = DEFAULT_Y_RANGE, selected, compared, sides, analyses, bars, bar, colors }: Props) {
   const [yMin, yMax] = yRange;
   const markerX = markers?.x;
   const markerName = markers?.name;
@@ -154,9 +158,9 @@ export default function SeriesChart({ points, name, color = "#587F2E", markers, 
         hovertemplate: "%{x|%Y-%m-%d}<extra>" + markerName + "</extra>",
       });
     }
-    traces.push(...selectedRing(points, selected));
+    traces.push(...selectedRing(points, selected, compared, sides));
     return traces;
-  }, [points, name, color, markerX, markerName, markerColor, yMax, selected, median, fit, showMedian, showTrend, flags, unusualCount, showUnusual, bars, bar, colors]);
+  }, [points, name, color, markerX, markerName, markerColor, yMax, selected, compared, sides, median, fit, showMedian, showTrend, flags, unusualCount, showUnusual, bars, bar, colors]);
 
   const changeYear = showChange ? change?.year : undefined;
   const changeColor = change && change.p < 0.05 ? RED : GREY;

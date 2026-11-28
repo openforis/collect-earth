@@ -3,7 +3,7 @@ import { postApi, type PlotBody, type TileResponse } from "./api";
 import { chartRequest, type LayerEntry, type resolveConfig } from "./config";
 import { chartOpen } from "./folds";
 import { polygonBounds, type PlotParams, type Polygon } from "./urlParams";
-import { differenceBlocked, layerRequest, tileSide } from "../components/LayerSources";
+import { differenceBlocked, layerRequest, sameImage, tileSide } from "../components/LayerSources";
 import { storedView, type View } from "../state/view";
 
 type Config = ReturnType<typeof resolveConfig>;
@@ -13,17 +13,17 @@ function viewRequests(layers: LayerEntry[], view: View, p: PlotBody) {
   const state = {
     layers,
     yearOf: (i: number) => view.years[i],
+    rightYearOf: (i: number) => (view.rightYears ?? view.years)[i],
     bandsOf: (i: number) => view.bands[i],
     activeLayer: view.active,
     compareLayer: view.compareLayer,
     scene: undefined,
-    compareYear: undefined,
     compareScene: undefined,
   };
   if (view.compare && view.difference && !differenceBlocked(state))
-    return [{ path: "tiles/difference", body: { ...p, left: tileSide(state, view.active), right: tileSide(state, view.compareLayer) } }];
-  const side = (i: number) => layerRequest({ ...layers[i], params: { ...layers[i].params, bands: view.bands[i] } }, view.years[i], p);
-  return view.compare && view.compareLayer !== view.active ? [side(view.active), side(view.compareLayer)] : [side(view.active)];
+    return [{ path: "tiles/difference", body: { ...p, left: tileSide(state, "left"), right: tileSide(state, "right") } }];
+  const side = (i: number, y = view.years[i]) => layerRequest({ ...layers[i], params: { ...layers[i].params, bands: view.bands[i] } }, y, p);
+  return view.compare && !sameImage(state) ? [side(view.active), side(view.compareLayer, state.rightYearOf(view.compareLayer))] : [side(view.active)];
 }
 
 /**

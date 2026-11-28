@@ -23,6 +23,8 @@ interface MockChartProps {
   onCompareYears?: (y: number) => void;
   onCompareScenes?: (a: Point, b: Point) => void;
   selected?: number;
+  compared?: number;
+  sides?: boolean;
   bars?: { points: Point[] };
   bar?: boolean;
 }
@@ -37,6 +39,8 @@ vi.mock("./SeriesChart", () => ({
       data-name={props.name}
       data-markers={props.markers ? props.markers.x.length : ""}
       data-selected={props.selected ?? ""}
+      data-compared={props.compared ?? ""}
+      data-sides={props.sides ? "true" : ""}
       data-bars={props.bars ? props.bars.points.length : ""}
       data-bar={props.bar ? "true" : ""}
       onClick={() => props.onClickPoint?.(props.points[0])}
@@ -67,9 +71,9 @@ function Probe() {
   return (
     <>
       <span data-testid="layer">{p.activeLayer}</span>
-      <span data-testid="compare">{p.compare ? `${p.activeLayer}@${p.yearOf(p.activeLayer as number)} | ${p.compareLayer}@${p.compareYear}` : ""}</span>
-      <span data-testid="compare-scenes">{p.compare && p.compareScene ? `${p.activeLayer}:${p.scene!.label} | ${p.compareLayer}:${p.compareScene.label}` : ""}</span>
-      <button onClick={() => p.setCompareLayer(0)}>pick right</button>
+      <span data-testid="compare">{p.compare ? `${p.activeLayer}@${p.yearOf(p.activeLayer as number)} | ${p.compareLayer}@${p.rightYearOf(p.compareLayer as number)}` : ""}</span>
+      <span data-testid="compare-scenes">{p.compare && p.compareLayer === "scene" && p.compareScene ? `${p.activeLayer}:${p.scene!.label} | ${p.compareLayer}:${p.compareScene.label}` : ""}</span>
+      <button onClick={() => p.setCompare(false)}>stop comparing</button>
       <span data-testid="scene">{p.scene ? JSON.stringify(p.scene) : ""}</span>
     </>
   );
@@ -238,12 +242,19 @@ describe("series cards", () => {
     expect(compare()).toBe("1@2019 | 1@2021");
     fireEvent.doubleClick(sentinel2);
     expect(compare()).toBe("0@2019 | 0@2021");
-    // Choosing the right-hand layer by hand drops the year override.
-    fireEvent.click(screen.getByRole("button", { name: "pick right" }));
-    expect(compare()).toBe("0@2019 | 0@undefined");
     // Two scenes: the first is the selected scene on the left, the second is the right-hand one.
     fireEvent.contextMenu(landsat);
     expect(screen.getByTestId("compare-scenes").textContent).toBe("scene:LANDSAT 8 2021-01-01 | scene:LANDSAT 8 2021-01-02");
+    // The chart rings both: the left scene's point and the right one's.
+    expect(landsat.getAttribute("data-selected")).toBe(String(T0));
+    expect(landsat.getAttribute("data-compared")).toBe(String(T0 + 86400000));
+    expect(sentinel2.getAttribute("data-compared")).toBe("");
+    // Each ring carries its side's mark while comparing; the right's scene, kept, is not ringed once Compare is off.
+    expect(landsat.getAttribute("data-sides")).toBe("true");
+    fireEvent.click(screen.getByRole("button", { name: "stop comparing" }));
+    expect(landsat.getAttribute("data-selected")).toBe(String(T0));
+    expect(landsat.getAttribute("data-compared")).toBe("");
+    expect(landsat.getAttribute("data-sides")).toBe("");
     fireEvent.doubleClick(landsat);
     expect(screen.getByTestId("compare-scenes").textContent).toBe("");
   });

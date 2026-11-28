@@ -26,7 +26,23 @@ const card = (id: string) => ({
 });
 vi.mock("./components/charts/CcdcCard", () => card("ccdc"));
 vi.mock("./components/charts/LandsatNdviCard", () => card("landsat"));
-vi.mock("./components/charts/Sentinel2NdviCard", () => card("sentinel2"));
+// The Sentinel-2 probe also stands for its chart's points: each button is a click on one.
+vi.mock("./components/charts/Sentinel2NdviCard", async () => {
+  const { usePlot } = await import("./state/PlotContext");
+  function Sentinel2Probe(p: { params: object }) {
+    const { setScene } = usePlot();
+    return (
+      <div data-testid="card-sentinel2" data-params={JSON.stringify(p.params)}>
+        {[1600000000000, 1700000000000].map((ms) => (
+          <button key={ms} onClick={() => setScene({ sensor: "sentinel2", timeStart: ms, label: `Sentinel-2 ${ms}` })}>
+            {`point ${ms}`}
+          </button>
+        ))}
+      </div>
+    );
+  }
+  return { default: Sentinel2Probe };
+});
 vi.mock("./components/charts/ModisCard", () => card("modis"));
 vi.mock("./components/charts/Sentinel1Card", () => card("sentinel1"));
 vi.mock("./components/charts/PrecipitationCard", () => card("precipitation"));
@@ -196,30 +212,43 @@ describe("App", () => {
     expect(lastBody(fetchMock)).toEqual(firstBody(fetchMock));
   });
 
-  it("each side of Compare follows its own row's year and bands; a row compared with itself still reuses the left tiles", async () => {
+  it("ticking Compare puts Sentinel-2 on the right too at the year before; each tab moves its own side, with its row's bands", async () => {
     window.history.replaceState({}, "", PLOT_URL);
     render(<App />);
     expect(await screen.findByText(TILE.label)).toBeTruthy();
-    fireEvent.click(screen.getByRole("checkbox", { name: /Compare with/ }));
-    expect(await screen.findByText(`Right: ${LANDSAT_TILE.label}`)).toBeTruthy();
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    fireEvent.click(screen.getByRole("checkbox", { name: "Compare two images" }));
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    // The Right tab is open: the list shows the right side.
+    const right = Number((screen.getByRole("slider", { name: "Sentinel-2 year" }) as HTMLInputElement).value);
+    // The address has no end: the plot ends today, so the year before the last 12 months is last year.
+    expect(right).toBe(new Date().getUTCFullYear() - 1);
+    expect(fetchMock.mock.calls[1][0]).toBe("/api/tiles/sentinel2");
+    expect(lastBody(fetchMock)).toEqual({ ...firstBody(fetchMock), compositeStart: `${right}-01-01`, compositeEnd: `${right + 1}-01-01` });
 
-    fireEvent.change(screen.getByRole("combobox", { name: "Landsat bands" }), { target: { value: "true-colour" } });
-    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3));
-    expect(fetchMock.mock.calls[2][0]).toBe("/api/tiles/landsat");
-    expect(lastBody(fetchMock).bands).toBe("true-colour");
-
+    // The slider changes the right request only.
     fireEvent.change(screen.getByRole("slider", { name: "Sentinel-2 year" }), { target: { value: "2019" } });
-    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(4));
-    expect(fetchMock.mock.calls[3][0]).toBe("/api/tiles/sentinel2");
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3));
     expect(lastBody(fetchMock)).toMatchObject({ compositeStart: "2019-01-01", compositeEnd: "2020-01-01" });
-    expect(lastBody(fetchMock).bands).toBeUndefined();
-    // The slider moved while comparing: Sentinel-2 stays on the left.
-    expect((screen.getByRole("radio", { name: "Sentinel-2 2019" }) as HTMLInputElement).checked).toBe(true);
 
-    fireEvent.change(screen.getByRole("combobox", { name: "Compare layer" }), { target: { value: "0" } });
-    expect(await screen.findByText(`Right: ${TILE.label}`)).toBeTruthy();
-    expect(fetchMock).toHaveBeenCalledTimes(4);
+    // On the Left tab it moves the left side only.
+    fireEvent.click(screen.getByRole("button", { name: /^Left:/ }));
+    fireEvent.change(screen.getByRole("slider", { name: "Sentinel-2 year" }), { target: { value: "2018" } });
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(4));
+    expect(lastBody(fetchMock)).toMatchObject({ compositeStart: "2018-01-01" });
+    expect(screen.getByRole("button", { name: /^Left:/ }).textContent).toBe("Left: Sentinel-2 2018");
+
+    // Another layer on the right; its bands come from its row.
+    fireEvent.click(screen.getByRole("button", { name: /^Right:/ }));
+    fireEvent.click(screen.getByRole("radio", { name: /Landsat/ }));
+    expect(await screen.findByText(`Right: ${LANDSAT_TILE.label}`)).toBeTruthy();
+    fireEvent.change(screen.getByRole("combobox", { name: "Landsat bands" }), { target: { value: "true-colour" } });
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(6));
+    expect(fetchMock.mock.calls[5][0]).toBe("/api/tiles/landsat");
+    expect(lastBody(fetchMock).bands).toBe("true-colour");
+    // Back on Sentinel-2 the right keeps its own year.
+    fireEvent.click(screen.getByRole("radio", { name: /Sentinel-2/ }));
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(7));
+    expect(lastBody(fetchMock)).toMatchObject({ compositeStart: "2019-01-01" });
   });
 
   it("without a configuration shows the six standard cards in order, Sentinel-1 and rainfall collapsed, and no notice", async () => {
@@ -303,28 +332,32 @@ describe("App", () => {
     expect(callsTo(fetchMock, "/api/tiles/sentinel2")).toHaveLength(1);
   });
 
-  it("comparing a layer with itself reuses the left tiles for the right side instead of requesting twice", async () => {
+  it("when both sides show the same image the right reuses the left tiles instead of requesting twice", async () => {
     window.history.replaceState({}, "", PLOT_URL);
     render(<App />);
     expect(await screen.findByText(TILE.label)).toBeTruthy();
-
-    fireEvent.click(screen.getByRole("checkbox", { name: /Compare with/ }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Compare two images" }));
+    fireEvent.click(screen.getByRole("radio", { name: /Landsat/ }));
     expect(await screen.findByText(`Right: ${LANDSAT_TILE.label}`)).toBeTruthy();
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    const calls = fetchMock.mock.calls.length;
 
-    // Right = Sentinel-2 = left: no third request, both sides show the same tiles and label.
-    fireEvent.change(screen.getByRole("combobox", { name: "Compare layer" }), { target: { value: "0" } });
+    // Sentinel-2's last 12 months on both sides: no request, both sides show the same tiles and label.
+    fireEvent.click(screen.getByRole("radio", { name: /Sentinel-2/ }));
+    const slider = screen.getByRole("slider", { name: "Sentinel-2 year" }) as HTMLInputElement;
+    fireEvent.change(slider, { target: { value: slider.max } });
+    expect(await screen.findByText(`Right: ${TILE.label}`)).toBeTruthy();
+    await new Promise((r) => setTimeout(r, 500));
     expect(screen.getByText(`Left: ${TILE.label}`)).toBeTruthy();
     expect(screen.getByText(`Right: ${TILE.label}`)).toBeTruthy();
     const compareMap = screen.getByTestId("compare-map");
     expect(compareMap.getAttribute("data-left")).toBe(TILE.tileUrl);
     expect(compareMap.getAttribute("data-right")).toBe(TILE.tileUrl);
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock.mock.calls.slice(calls).map(([u, init]) => [u, bodyOf([u, init]).compositeStart])).toEqual([["/api/tiles/sentinel2", expect.any(String)]]);
 
     // Moving the right side back to Landsat requests it again (the hook was paused, its data kept).
-    fireEvent.change(screen.getByRole("combobox", { name: "Compare layer" }), { target: { value: "1" } });
+    fireEvent.click(screen.getByRole("radio", { name: /Landsat/ }));
     expect(await screen.findByText(`Right: ${LANDSAT_TILE.label}`)).toBeTruthy();
-    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(callsTo(fetchMock, "/api/tiles/landsat")).toHaveLength(2);
   });
 
   it("ticking Compare swaps the map for the swipe view with both layers' tiles and status lines", async () => {
@@ -333,21 +366,21 @@ describe("App", () => {
     expect(await screen.findByText(TILE.label)).toBeTruthy();
     expect(fetchMock).toHaveBeenCalledTimes(1);
 
-    fireEvent.click(screen.getByRole("checkbox", { name: /Compare with/ }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Compare two images" }));
     expect(screen.queryByTestId("map")).toBeNull();
     expect(screen.getByText(`Left: ${TILE.label}`)).toBeTruthy();
-    // Ticking Compare is what requests the compare layer's tiles.
+    // Ticking Compare is what requests the right side's tiles: Sentinel-2 at another year.
     expect(screen.getByText("Right: Loading imagery…")).toBeTruthy();
-    expect(callsTo(fetchMock, "/api/tiles/landsat")).toHaveLength(1);
-    expect(await screen.findByText(`Right: ${LANDSAT_TILE.label}`)).toBeTruthy();
+    expect(callsTo(fetchMock, "/api/tiles/sentinel2")).toHaveLength(2);
+    expect(await screen.findByText(`Right: ${TILE.label}`)).toBeTruthy();
     const compareMap = screen.getByTestId("compare-map");
     expect(compareMap.getAttribute("data-left")).toBe(TILE.tileUrl);
-    expect(compareMap.getAttribute("data-right")).toBe(LANDSAT_TILE.tileUrl);
+    expect(compareMap.getAttribute("data-right")).toBe(TILE.tileUrl);
     expect(fetchMock).toHaveBeenCalledTimes(2);
-    // Sentinel-2 against Landsat: no difference between two sensors.
-    expect((screen.getByRole("checkbox", { name: /Difference/ }) as HTMLInputElement).disabled).toBe(true);
+    // Two years of one sensor: the difference can be shown.
+    expect((screen.getByRole("checkbox", { name: /Difference/ }) as HTMLInputElement).disabled).toBe(false);
 
-    fireEvent.click(screen.getByRole("checkbox", { name: /Compare with/ }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Compare two images" }));
     expect(screen.getByTestId("map")).toBeTruthy();
     expect(screen.queryByTestId("compare-map")).toBeNull();
     expect(screen.queryByText(/^Right:/)).toBeNull();
@@ -363,15 +396,17 @@ describe("App", () => {
     // Two Landsat years: a difference needs the same sensor on both sides.
     window.history.replaceState({}, "", withConfig({ v: 1, layers: [{ type: "landsat", year: 2010 }, { type: "landsat" }] }));
     render(<App />);
-    fireEvent.click(screen.getByRole("checkbox", { name: /Compare with/ }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Compare two images" }));
     expect(await screen.findByText(`Right: ${LANDSAT_TILE.label}`)).toBeTruthy();
+    // Ticking Compare puts the left entry on the right at the year before.
     const landsatYear = bodyOf(callsTo(fetchMock, "/api/tiles/landsat")[1]).year;
+    expect(landsatYear).toBe(2009);
 
     fireEvent.click(screen.getByRole("checkbox", { name: /Difference/ }));
     expect(await screen.findByText(CHANGE.label)).toBeTruthy();
     expect(screen.queryByTestId("compare-map")).toBeNull();
     expect(screen.getByTestId("map").getAttribute("data-tile")).toBe(CHANGE.tileUrl);
-    expect(screen.queryByText(/^(Left|Right):/)).toBeNull();
+    expect(within(document.querySelector(".map-status") as HTMLElement).queryByText(/^(Left|Right):/)).toBeNull();
     const calls = callsTo(fetchMock, "/api/tiles/difference");
     expect(calls).toHaveLength(1);
     const body = bodyOf(calls[0]);
@@ -383,6 +418,54 @@ describe("App", () => {
     expect(screen.getByTestId("compare-map")).toBeTruthy();
     expect(await screen.findByText(`Right: ${LANDSAT_TILE.label}`)).toBeTruthy();
     expect(callsTo(fetchMock, "/api/tiles/difference")).toHaveLength(1);
+  });
+
+  it("a chart click while comparing goes to the open tab: the right by default, the left once Left is open; Swap exchanges them", async () => {
+    const sceneTile = (ms: number) => ({ tileUrl: `https://tiles.example/scene/${ms}/{z}/{x}/{y}`, label: `Sentinel-2 scene ${ms}` });
+    fetchMock.mockImplementation(async (url: string, init: RequestInit) =>
+      url === "/api/tiles/scene" ? json(sceneTile(JSON.parse(init.body as string).timeStart)) : json(TILE),
+    );
+    window.history.replaceState({}, "", PLOT_URL);
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: "point 1600000000000" }));
+    expect(await screen.findByText("Sentinel-2 scene 1600000000000")).toBeTruthy();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Compare two images" }));
+    // The scene layer on the right with no scene of its own until the next click.
+    expect(screen.getByRole("button", { name: /^Right:/ }).textContent).toBe("Right: Scene (click a chart point)");
+    expect((screen.getByRole("checkbox", { name: /Difference/ }) as HTMLInputElement).disabled).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "point 1700000000000" }));
+    expect(await screen.findByText("Right: Sentinel-2 scene 1700000000000")).toBeTruthy();
+    expect(screen.getByText("Left: Sentinel-2 scene 1600000000000")).toBeTruthy();
+    expect(callsTo(fetchMock, "/api/tiles/scene").map((c) => bodyOf(c).timeStart)).toEqual([1600000000000, 1700000000000]);
+    const compareMap = screen.getByTestId("compare-map");
+    expect(compareMap.getAttribute("data-left")).toBe(sceneTile(1600000000000).tileUrl);
+    expect(compareMap.getAttribute("data-right")).toBe(sceneTile(1700000000000).tileUrl);
+    expect((screen.getByRole("checkbox", { name: /Difference/ }) as HTMLInputElement).disabled).toBe(false);
+
+    fireEvent.click(screen.getByRole("button", { name: "Swap sides" }));
+    expect(await screen.findByText("Left: Sentinel-2 scene 1700000000000")).toBeTruthy();
+    expect(await screen.findByText("Right: Sentinel-2 scene 1600000000000")).toBeTruthy();
+
+    // With the Left tab open a click sets the left.
+    fireEvent.click(screen.getByRole("button", { name: /^Left:/ }));
+    fireEvent.click(screen.getByRole("button", { name: "point 1600000000000" }));
+    expect(await screen.findByText("Left: Sentinel-2 scene 1600000000000")).toBeTruthy();
+    expect(screen.getByText("Right: Sentinel-2 scene 1600000000000")).toBeTruthy();
+  });
+
+  it("the scene on the right without a scene of its own shows no imagery, requests nothing and says so in the status box", async () => {
+    window.history.replaceState({}, "", PLOT_URL);
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: "point 1600000000000" }));
+    await vi.waitFor(() => expect(callsTo(fetchMock, "/api/tiles/scene")).toHaveLength(1));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Compare two images" }));
+    const status = within(document.querySelector(".map-status") as HTMLElement);
+    expect(status.getByText("Right: Scene (click a chart point)")).toBeTruthy();
+    expect(screen.getByTestId("compare-map").getAttribute("data-right")).toBeNull();
+    expect(screen.queryByText(/failed/i)).toBeNull();
+    expect((screen.getByRole("checkbox", { name: /Difference/ }) as HTMLInputElement).disabled).toBe(true);
+    await new Promise((r) => setTimeout(r, 100));
+    expect(callsTo(fetchMock, "/api/tiles/scene")).toHaveLength(1);
   });
 
   // After the tests above: rendering a card here loads the lazy chunks, and one above expects their fallback.
