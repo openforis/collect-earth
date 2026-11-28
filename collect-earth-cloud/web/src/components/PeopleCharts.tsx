@@ -204,7 +204,7 @@ const GAP = 3;
  * The shades of the days, over the paper: the lightest is still 3:1 against an empty day
  * (#f5f5f5) with the theme's green; the darkest is the theme's dark green.
  */
-const SHADES = [0.7, 0.82, 1] as const;
+const SHADES = [0.82, 0.9, 1] as const;
 
 /**
  * The activity calendar: a square per day (weeks as columns, Monday on top), darker for

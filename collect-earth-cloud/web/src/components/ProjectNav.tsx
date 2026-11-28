@@ -80,7 +80,7 @@ function SetupSections({ projectId, view, local, done }: { projectId: string; vi
               px: 1.25,
               py: 0.25,
               color: "text.primary",
-              "&.Mui-selected, &.Mui-selected:hover": { bgcolor: (theme) => alpha(theme.palette.primary.main, 0.09), color: "primary.main", fontWeight: 600 },
+              "&.Mui-selected, &.Mui-selected:hover": { bgcolor: (theme) => alpha(theme.palette.primary.main, 0.09), color: "primary.dark", fontWeight: 600 },
             }}
           >
             <ListItemText primary={t(`view.setup.${section}` as MessageKey)} slotProps={{ primary: { sx: { fontWeight: "inherit", fontSize: "0.85rem" } } }} />
@@ -141,8 +141,8 @@ export function ProjectNav({ projectId, tab, view, tabs, labels }: {
                   mb: 0.25,
                   color: "text.primary",
                   "& .MuiListItemIcon-root": { minWidth: 34, color: selected ? "primary.main" : "text.secondary" },
-                  // the selected section in a light tint of Collect Earth's blue, as a hover is
-                  "&.Mui-selected, &.Mui-selected:hover": { bgcolor: (theme) => alpha(theme.palette.primary.main, 0.09), color: "primary.main", fontWeight: 600 },
+                  // the selected section in a light tint of Collect Earth's green, as a hover is; its text dark green, 4.9:1 on the tint
+                  "&.Mui-selected, &.Mui-selected:hover": { bgcolor: (theme) => alpha(theme.palette.primary.main, 0.09), color: "primary.dark", fontWeight: 600 },
                 }}
               >
                 <ListItemIcon>{ICONS[id]}</ListItemIcon>

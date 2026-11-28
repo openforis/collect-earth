@@ -91,7 +91,7 @@ function CompactLegend({ statuses, shown, counts, onToggle }: {
 function popupElement(t: Translate, map: MapPlots, index: number, projectId: string, local: boolean): HTMLElement {
   const popup = plotPopup(map, index, projectId);
   const root = document.createElement("div");
-  root.style.font = "14px/1.4 Roboto, sans-serif";
+  root.style.font = "14px/1.4 Poppins, sans-serif";
   const title = document.createElement("strong");
   title.textContent = t("map.popupPlot", { plot: popup.label });
   root.appendChild(title);

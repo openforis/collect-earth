@@ -394,7 +394,10 @@ describe("the HTML mails' layout", () => {
 
   it("the body's only link is a button; several are text links; the footer after the rule is small text", () => {
     const html = renderHtml(lines, 'en', 'Cloud');
-    expect(html).toMatch(/<td bgcolor="#1565c0"[^>]*><a href="https:\/\/ce\.example\.org\/p\?a=1&amp;b=&quot;2&quot;"[^>]*color:#ffffff[^>]*>Open the project<\/a>/);
+    expect(html).toMatch(/<td bgcolor="#587F2E"[^>]*><a href="https:\/\/ce\.example\.org\/p\?a=1&amp;b=&quot;2&quot;"[^>]*color:#ffffff[^>]*>Open the project<\/a>/);
+    // The lines between the rows take the theme's colour: no placeholder left unfilled in a plain string.
+    expect(html).toContain('border-bottom:1px solid #E2DDD3');
+    expect(html).not.toContain('${');
     const [body, footer] = html.split('font-size:12px');
     expect(body).toContain('Open the project');
     expect(body).not.toContain('You get this email');
@@ -403,7 +406,7 @@ describe("the HTML mails' layout", () => {
     expect(footer).not.toContain('bgcolor');
     // A digest over several projects: one text link each, no button.
     const two = renderHtml([...lines.slice(0, 5), { kind: 'link', label: 'Second', url: 'https://ce.example.org/q' }], 'en', 'Cloud');
-    expect(two).not.toContain('bgcolor="#1565c0"');
+    expect(two).not.toContain('bgcolor="#587F2E"');
     expect([...two.matchAll(/href="([^"]+)"/g)].map((m) => m[1])).toEqual(['https://ce.example.org/p?a=1&amp;b=&quot;2&quot;', 'https://ce.example.org/q']);
     // No rule, no footer.
     expect(renderHtml(lines.slice(0, 5), 'en', 'Cloud')).not.toContain('font-size:12px');

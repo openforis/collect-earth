@@ -3,12 +3,14 @@
 // web/standalone.config.ts; the server puts the data in it when it is downloaded (src/routes/analysis.ts):
 // window.__CE_ANALYSIS, the gzipped JSON of StandaloneAnalysis in base64.
 // The scripts of its four languages only: every font is inside the file
-import "@fontsource/roboto/latin-400.css";
-import "@fontsource/roboto/latin-500.css";
-import "@fontsource/roboto/latin-700.css";
-import "@fontsource/roboto/latin-ext-400.css";
-import "@fontsource/roboto/latin-ext-500.css";
-import "@fontsource/roboto/latin-ext-700.css";
+import "@fontsource/poppins/latin-400.css";
+import "@fontsource/poppins/latin-500.css";
+import "@fontsource/poppins/latin-600.css";
+import "@fontsource/poppins/latin-700.css";
+import "@fontsource/poppins/latin-ext-400.css";
+import "@fontsource/poppins/latin-ext-500.css";
+import "@fontsource/poppins/latin-ext-600.css";
+import "@fontsource/poppins/latin-ext-700.css";
 import Alert from "@mui/material/Alert";
 import AppBar from "@mui/material/AppBar";
 import Box from "@mui/material/Box";

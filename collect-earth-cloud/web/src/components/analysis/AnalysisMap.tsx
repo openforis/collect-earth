@@ -142,7 +142,7 @@ export function AnalysisMap({
 
   const popup = (plot: string, label: string, field: string | null, value: string | null) => {
     const root = document.createElement("div");
-    root.style.font = "14px/1.4 Roboto, sans-serif";
+    root.style.font = "14px/1.4 Poppins, sans-serif";
     const title = document.createElement("strong");
     title.textContent = t("map.popupPlot", { plot: label });
     root.appendChild(title);

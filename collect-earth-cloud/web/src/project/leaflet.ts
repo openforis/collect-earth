@@ -16,7 +16,7 @@ export function clusterIcon(L: LeafletModule, cluster: Leaflet.MarkerCluster, la
   }
   const label = escapeHtml(t("map.cluster", { n: text }));
   return L.divIcon({
-    html: `<div role="img" aria-label="${label}" style="width:${size}px;height:${size}px;border-radius:50%;background:rgba(33,33,33,0.8);border:2px solid #fff;color:#fff;font:600 12px/1 Roboto,sans-serif;display:flex;align-items:center;justify-content:center;box-sizing:border-box">${text}</div>`,
+    html: `<div role="img" aria-label="${label}" style="width:${size}px;height:${size}px;border-radius:50%;background:rgba(33,33,33,0.8);border:2px solid #fff;color:#fff;font:600 12px/1 Poppins,sans-serif;display:flex;align-items:center;justify-content:center;box-sizing:border-box">${text}</div>`,
     className: "",
     iconSize: L.point(size, size),
   });

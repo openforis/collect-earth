@@ -127,7 +127,7 @@ export function ChangeFlows({
       {!flows && !error && <LinearProgress />}
       {flows && total === 0 && <Typography color="text.secondary">{t("analysis.flows.none")}</Typography>}
       {flows && total > 0 && (
-        <Box component="svg" viewBox={`-4 -4 ${W + 8} ${H + 8}`} sx={{ width: "100%", flex: "1 1 auto", minHeight: 360, maxHeight: "100%", font: "13px Roboto, system-ui, sans-serif" }} role="img" aria-label={t("analysis.flows.label", { from, to })}>
+        <Box component="svg" viewBox={`-4 -4 ${W + 8} ${H + 8}`} sx={{ width: "100%", flex: "1 1 auto", minHeight: 360, maxHeight: "100%", font: "13px Poppins, system-ui, sans-serif" }} role="img" aria-label={t("analysis.flows.label", { from, to })}>
           <defs>
             {layout.links.map((l, i) => (
               <linearGradient key={i} id={`${id}-g${i}`} gradientUnits="userSpaceOnUse" x1={xL + BAR} x2={xR} y1={0} y2={0}>

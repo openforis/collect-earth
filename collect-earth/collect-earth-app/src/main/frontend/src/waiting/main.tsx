@@ -1,4 +1,4 @@
-import "@fontsource/roboto/400.css";
+import "@fontsource/poppins/400.css";
 import "../favicon";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";

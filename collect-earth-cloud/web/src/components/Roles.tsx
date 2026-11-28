@@ -192,7 +192,8 @@ function NoteChip({ icon, label, ariaLabel, role, children, sx }: { icon: ReactE
         aria-label={ariaLabel}
         aria-haspopup="dialog"
         onClick={(e) => setAnchor(e.currentTarget)}
-        sx={sx}
+        // dark green: on the sand page and the app bar, where the green text has less than 4.5:1
+        sx={{ color: "primary.dark", ...sx }}
       />
       <Popover
         open={anchor !== null}

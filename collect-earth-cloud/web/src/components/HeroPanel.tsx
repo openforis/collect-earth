@@ -1,4 +1,3 @@
-import "@fontsource/poppins/500.css";
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
 import type { ReactNode } from "react";
@@ -8,6 +7,7 @@ import { useT } from "../i18n";
 // required): its 1200 px preview, lightly softened and in WebP, ~110 KB
 import hero from "../assets/login-hero.webp";
 import icon from "../shared/collect-earth-icon.png";
+import { collectEarthColors, collectEarthTypography } from "../shared/collectEarthTheme";
 
 // The look of Collect Earth's website (the gh-pages branch, after openforis.org): an aerial photo edge to edge with a
 // blue band under it, the content in a white, see-through, rounded box, Poppins headings and green buttons.
@@ -15,13 +15,13 @@ import icon from "../shared/collect-earth-icon.png";
 /** The credit the photo's terms ask for, shown on it */
 const PHOTO_CREDIT = "© FAO/Guillermo Carlos";
 
-/** The website's colours (its style.css) */
+/** The website's colours (its style.css), which Collect Earth's theme took */
 export const WEBSITE = {
-  blue: "#4A9CD5",
-  green: "#587F2E",
-  greenDark: "#476825",
-  heading: "#161922",
-  font: "Poppins, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif",
+  blue: collectEarthColors.light.secondary.light,
+  green: collectEarthColors.light.primary.main,
+  greenDark: collectEarthColors.light.primary.dark,
+  heading: collectEarthColors.light.text.primary,
+  font: collectEarthTypography.fontFamily,
 } as const;
 
 /** A heading as the website draws one: Poppins, medium, dark slate */

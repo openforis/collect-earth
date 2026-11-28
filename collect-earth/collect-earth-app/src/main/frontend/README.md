@@ -107,4 +107,4 @@ npm run build      # rebuilds target/classes/leafletmap (reload Google Earth Web
   formats, response merges, hierarchical codes, errors), `store.ts` (server traffic, serialized
   autosave, submit), `FormApp.tsx` / `fields.tsx` (UI)
 
-No CDN: fonts (Roboto), icons and Leaflet (the plot preview of the settings page) are bundled.
+No CDN: fonts (Poppins), icons and Leaflet (the plot preview of the settings page) are bundled.

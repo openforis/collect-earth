@@ -6,9 +6,9 @@
  */
 perspective-viewer,
 perspective-viewer[theme] {
-  --psp-interface-monospace--font-family: Roboto, system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
-  --psp-charts--font-family: Roboto, system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
-  font-family: Roboto, system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+  --psp-interface-monospace--font-family: Poppins, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --psp-charts--font-family: Poppins, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-family: Poppins, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --psp--background-color: #ffffff;
   --psp--color: #1f2a30;
   --psp-inactive--color: #7b8790;
