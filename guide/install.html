@@ -82,30 +82,31 @@
     <li>A 64-bit computer with Windows, macOS or Linux. Macs with an Intel or an Apple chip both work.</li>
     <li>Chrome, Edge or Firefox.</li>
     <li>An internet connection, all the time you work: the imagery comes from Google Earth Web and the other imagery services.</li>
-    <li>A download of about 250 MB. You don't need administrator rights.</li>
+    <li>A download of 214 to 278 MB, depending on the system. You don't need administrator rights.</li>
   </ul>
-  <div class="note"><strong>It is a beta.</strong> Collect Earth 2 is still being tested. If Collect Earth 1 is on this computer, the beta installs in its place and opens your projects and data as they are. Before you install it, export your data (<span class="ui">Data Import/Export</span>, as compressed XML) and keep the file somewhere safe. For work with a deadline, you can stay on <a href="https://www.openforis.org/fileadmin/installer/download.html">Collect Earth 1</a> until Collect Earth 2 is final.</div>
+  <div class="note"><strong>It is a beta.</strong> Collect Earth 2 is still being tested. If Collect Earth 1 is on this computer, the beta installs in its place and opens your projects and data as they are. Before you install it, export your data (<span class="ui">Data Import/Export</span>, as compressed XML) and keep the file somewhere safe. Before it opens the data of Collect Earth 1 for the first time, Collect Earth 2 also copies your database and settings to the <code>safetyCopies</code> folder of <a href="#later">your data folder</a> and tells you where; nothing deletes that copy. For work with a deadline, you can stay on <a href="https://www.openforis.org/fileadmin/installer/download.html">Collect Earth 1</a> until Collect Earth 2 is final.</div>
 
   <h2 id="download">Download</h2>
-  <!-- A new beta: put its release tag and version in the three addresses. Keep data-download: it counts the
+  <!-- A new beta: put its release tag and version in the three addresses, its date and the sizes. Keep data-download: it counts the
        download, by system, as the event CE_Beta_Download in Google Analytics (analytics.js). -->
   <div class="dl-grid">
     <div class="dl">
       <h3>Windows</h3>
-      <p>64-bit · <code>.exe</code> installer</p>
+      <p>64-bit · <code>.exe</code> installer · 214&nbsp;MB</p>
       <a class="btn green" href="https://github.com/openforis/collect-earth/releases/download/collect-earth-2.0-beta/collect-earth-installer-2.0-beta-windows.exe" data-download="windows">Download for Windows</a>
     </div>
     <div class="dl">
       <h3>macOS</h3>
-      <p>Intel or Apple chip · <code>.dmg</code></p>
+      <p>Intel or Apple chip · <code>.dmg</code> · 278&nbsp;MB</p>
       <a class="btn green" href="https://github.com/openforis/collect-earth/releases/download/collect-earth-2.0-beta/collect-earth-installer-2.0-beta-osx.dmg" data-download="macos">Download for macOS</a>
     </div>
     <div class="dl">
       <h3>Linux</h3>
-      <p>64-bit · <code>.run</code> installer</p>
+      <p>64-bit · <code>.run</code> installer · 220&nbsp;MB</p>
       <a class="btn green" href="https://github.com/openforis/collect-earth/releases/download/collect-earth-2.0-beta/collect-earth-installer-2.0-beta-linux-x64.run" data-download="linux">Download for Linux</a>
     </div>
   </div>
+  <p><strong>Built on 30 November 2026.</strong> If you installed an earlier beta, install this one over it: the version is still called 2.0-beta, and Collect Earth does not offer it by itself.</p>
   <p>Every version, with its release notes, is on <a href="https://github.com/openforis/collect-earth/releases">GitHub</a>.</p>
   <details class="assumptions">
     <summary>Check the download (optional)</summary>
@@ -227,7 +228,7 @@ start "" "C:\OpenForis\CollectEarth\CollectEarth-launcher.exe"</code></pre></li>
       </tbody>
     </table>
   </div>
-  <p><strong>Going back to Collect Earth 1.</strong> Install it again from the <a href="https://www.openforis.org/fileadmin/installer/download.html">Open Foris download page</a>. If it does not open your project as before, import the data you exported before installing the beta.</p>
+  <p><strong>Going back to Collect Earth 1.</strong> Install it again from the <a href="https://www.openforis.org/fileadmin/installer/download.html">Open Foris download page</a>. If it does not open your project as before, import the data you exported before installing the beta. The zip in <code>safetyCopies</code>, in your data folder, holds the database and settings as Collect Earth 1 left them; keep it until you are sure all your plots are in their place.</p>
   <p><strong>Removing it.</strong> On Windows, open <span class="ui">Settings › Apps › Installed apps</span>, then <span class="ui">Collect Earth › Uninstall</span>, or choose <span class="ui">Uninstall Collect Earth</span> in the Start menu. On macOS and Linux, run the <code>uninstall</code> program in <code>OpenForis/CollectEarth</code> in your home folder.</p>
 
   <h2 id="feedback">Tell us what you find</h2>
