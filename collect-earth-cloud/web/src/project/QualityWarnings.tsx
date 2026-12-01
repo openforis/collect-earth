@@ -200,12 +200,30 @@ function Questions({ w }: { w: EarlyWarning }) {
                   ? t("warn.q.among", { pct: formatRate(q.among.agreeing / q.among.compared, language), kappa: kappaText(q.among.kappa, language) })
                   : "–"}
               </TableCell>
-              <TableCell sx={{ minWidth: 220 }}>{q.reading === null ? "–" : t(`warn.q.reading.${q.reading}` as MessageKey, { who: q.who.join(", ") })}</TableCell>
+              <TableCell sx={{ minWidth: 220 }}>
+                {q.reading === null ? "–" : t(`warn.q.reading.${q.reading}` as MessageKey, { who: q.who.join(", ") })}
+                {q.setAside && (
+                  <Typography variant="body2" sx={{ color: "text.secondary", mt: 0.5 }}>
+                    {t("warn.q.setAside")}
+                  </Typography>
+                )}
+              </TableCell>
             </TableRow>
           ))}
         </TableBody>
       </Table>
     </TableContainer>
+  );
+}
+
+/** The questions layer 3 puts down to the question, which layers 4 and 5 do not count; nothing when there are none. */
+function SetAside({ w }: { w: EarlyWarning }) {
+  const t = useT();
+  if (w.setAside.length === 0) return null;
+  return (
+    <Typography variant="body2" sx={{ color: "text.secondary", wordBreak: "break-word" }}>
+      {t("warn.setAside", { labels: w.setAside.map((q) => q.label).join(", ") })}
+    </Typography>
   );
 }
 
@@ -224,6 +242,7 @@ function People({ projectId, w }: { projectId: string; w: EarlyWarning }) {
           <Typography variant="body2">
             {t("warn.p.counts", { below: n(people.counts.below), watch: n(people.counts.watch), ok: n(people.counts.ok), early: n(people.counts.early) })}
           </Typography>
+          <SetAside w={w} />
           <TableContainer sx={tableFrame}>
             <Table size="small">
               <TableHead>
@@ -286,6 +305,7 @@ function Plots({ projectId, w }: { projectId: string; w: EarlyWarning }) {
   return (
     <Stack spacing={1.5}>
       {plots.total === 0 && w.inUse && <Typography variant="body2">{t(level === "early" ? "warn.plots.early" : "warn.plots.fine")}</Typography>}
+      {w.inUse && <SetAside w={w} />}
       {plots.rows.length > 0 && (
         <>
           <TableContainer sx={tableFrame}>

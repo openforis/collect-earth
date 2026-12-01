@@ -5,6 +5,7 @@ import { qualityFigures } from '../src/answerStats.js';
 import { MIN_PLOTS, qualityReport, type QualityInput, type QualityRecord } from '../src/quality.js';
 import {
   checkMark,
+  externalReferenceFigures,
   MAX_REFERENCE_PLOTS,
   NO_REFERENCE,
   parsePlotList,
@@ -17,6 +18,7 @@ import {
 } from '../src/reference.js';
 import type { Question } from '../src/surveyOutline.js';
 import type { Member, PlotAssignment, ReferencePlot } from '../src/types.js';
+import type { ReferenceFigures } from '../src/wire/checks.js';
 
 const added: RoundInfo = {
   state: 'added',
@@ -87,9 +89,10 @@ describe('referenceFigures: accuracy against the reference', () => {
         // All submitted at the same time: the order of the records, so the last ten are r11..r20.
         recent: { compared: 20, agreeing: 15 },
         earlier: { compared: 20, agreeing: 20 },
+        // Each question split the same way: the five wrong land uses are among the last ten.
         questions: [
-          { key: 'collect_code_land_use', label: 'Land use', compared: 20, agreeing: 15, rate: 0.75 },
-          { key: 'collect_real_canopy', label: 'Canopy', compared: 20, agreeing: 20, rate: 1 },
+          { key: 'collect_code_land_use', label: 'Land use', compared: 20, agreeing: 15, rate: 0.75, recent: { compared: 10, agreeing: 5 }, earlier: { compared: 10, agreeing: 10 } },
+          { key: 'collect_real_canopy', label: 'Canopy', compared: 20, agreeing: 20, rate: 1, recent: { compared: 10, agreeing: 10 }, earlier: { compared: 10, agreeing: 10 } },
         ],
       },
     ]);
@@ -119,9 +122,9 @@ describe('referenceFigures: accuracy against the reference', () => {
     const figures = referenceFigures({ ...input, records });
     expect(figures).toMatchObject({ plots: 3, assessed: 2, checks: 1 });
     expect(figures.byPlot).toEqual([
-      { plot: 'r1', assessor: 'coord', assessed: false, checks: 1, agreeing: 0 },
-      { plot: 'r2', assessor: 'coord', assessed: true, checks: 0, agreeing: 0 },
-      { plot: 'r3', assessor: 'coord', assessed: true, checks: 1, agreeing: 1 },
+      { plot: 'r1', assessor: 'coord', assessed: false, checks: 1, agreeing: 0, misses: [] },
+      { plot: 'r2', assessor: 'coord', assessed: true, checks: 0, agreeing: 0, misses: [] },
+      { plot: 'r3', assessor: 'coord', assessed: true, checks: 1, agreeing: 1, misses: [] },
     ]);
   });
 
@@ -337,6 +340,166 @@ describe('referenceFigures: each person over time, and judgedReference', () => {
     expect(judged.questions[1]).toMatchObject({ compared: 36, agreeing: 36, verdict: 'ok', high: 1 });
     // A stricter target changes the verdicts, not the figures.
     expect(judgedReference(figures, 50).people[0].verdict).toBe('watch');
+  });
+});
+
+describe('referenceFigures: follow-up questions', () => {
+  // grazing is asked only for some land uses (a `relevant` expression); slope is asked always
+  const withFollowUps = new Map<string, Question>(
+    [
+      question('collect_code_land_use', 'choice', { label: 'Land use' }),
+      question('collect_code_grazing', 'choice', { label: 'Grazing', conditional: true }),
+      question('collect_code_slope', 'choice', { label: 'Slope' }),
+    ].map((q) => [q.key, q]),
+  );
+  const input = (records: QualityRecord[]): QualityInput => ({ records, info: added, units: new Set(['r1', 'r2']), copyHolders: new Map(), outline: withFollowUps, margins: {}, reference: new Map([['r1', 'coord'], ['r2', 'coord']]) });
+
+  it('compares a follow-up question only when both answered it: a wrong land use counts once', () => {
+    const figures = referenceFigures(
+      input([
+        // r1: forest, no grazing asked. ana says grassland and answers the grazing it shows: one wrong answer, not two.
+        rec('r1,1', 'coord', { collect_code_land_use: 'forest', collect_code_slope: 'flat' }),
+        rec('r1,2', 'ana', { collect_code_land_use: 'grassland', collect_code_grazing: 'yes', collect_code_slope: 'flat' }),
+        // r2: grassland, grazing no. ana: grazing yes, both answered: compared, and wrong. Her slope is blank where the
+        // reference answered it: not a follow-up, so compared as ever.
+        rec('r2,1', 'coord', { collect_code_land_use: 'grassland', collect_code_grazing: 'no', collect_code_slope: 'steep' }),
+        rec('r2,2', 'ana', { collect_code_land_use: 'grassland', collect_code_grazing: 'yes' }),
+      ]),
+    );
+    expect(figures.questions.map((q) => [q.key, q.compared, q.agreeing])).toEqual([
+      ['collect_code_land_use', 2, 1],
+      ['collect_code_grazing', 1, 0],
+      ['collect_code_slope', 2, 1],
+    ]);
+    expect(figures.people[0].answers).toEqual({ compared: 5, agreeing: 2 });
+  });
+
+  it('the answers a coordinator uploaded too', () => {
+    const figures = externalReferenceFigures({
+      ...input([rec('r1,1', 'ana', { collect_code_land_use: 'grassland', collect_code_grazing: 'yes', collect_code_slope: 'flat' })]),
+      reference: undefined,
+      referenceAnswers: new Map([['r1', { collect_code_land_use: 'forest', collect_code_grazing: '', collect_code_slope: 'flat' }]]),
+    })!;
+    expect(figures.questions.map((q) => [q.key, q.compared, q.agreeing])).toEqual([
+      ['collect_code_land_use', 1, 0],
+      ['collect_code_slope', 1, 1],
+    ]);
+  });
+});
+
+/** A person's figures for judgedReference, each question [key, compared, agreeing], all of it recent. */
+function figuresOfPerson(username: string, questions: [string, number, number][]): ReferenceFigures['people'][number] {
+  const sum = questions.reduce((t, [, c, a]) => ({ compared: t.compared + c, agreeing: t.agreeing + a }), { compared: 0, agreeing: 0 });
+  return {
+    username,
+    plots: { compared: 10, agreeing: 0, rate: null },
+    answers: sum,
+    recent: sum,
+    earlier: null,
+    questions: questions.map(([key, compared, agreeing]) => ({ key, label: key, compared, agreeing, rate: null, recent: { compared, agreeing }, earlier: null })),
+  };
+}
+
+describe('judgedReference: where a question\'s wrong answers come from', () => {
+  const landUse = (compared: number, agreeing: number) => [{ key: 'land_use', label: 'Land use', kind: 'choice' as const, compared, agreeing, rate: null }];
+  const among = (compared: number, agreeing: number) => [{ key: 'land_use', label: 'Land use', plots: 10, compared, agreeing, kappa: 0.5 }];
+
+  it("a few people's: the people layer, not the question; nothing set aside", () => {
+    // 12 wrong answers, 10 of them ben's
+    const people = [['ana', 9], ['ben', 0], ['cleo', 9], ['dan', 10]].map(([n, a]) => figuresOfPerson(n as string, [['land_use', 10, a as number]]));
+    const judged = judgedReference({ questions: landUse(40, 28), among: among(60, 30), people }, 80);
+    expect(judged.questions[0]).toMatchObject({ verdict: 'watch', reading: 'few', who: ['ben'] });
+    expect(judged.setAside).toEqual([]);
+    expect(judged.people.map((p) => [p.username, p.verdict])).toEqual([['ana', 'ok'], ['ben', 'below'], ['cleo', 'ok'], ['dan', 'ok']]);
+  });
+
+  it('shared: the collectors agree with each other, not with the reference; unclear: they disagree with each other too', () => {
+    const people = ['ana', 'ben', 'cleo', 'dan'].map((n) => figuresOfPerson(n, [['land_use', 10, 4]]));
+    expect(judgedReference({ questions: landUse(40, 16), among: among(60, 54), people }, 80).questions[0]).toMatchObject({ reading: 'shared', who: [] });
+    expect(judgedReference({ questions: landUse(40, 16), among: among(60, 24), people }, 80).questions[0]).toMatchObject({ reading: 'unclear', who: [] });
+  });
+
+  it('a number question says its margin; a question on target says nothing', () => {
+    const judged = judgedReference(
+      {
+        questions: [
+          { key: 'land_use', label: 'Land use', kind: 'choice', compared: 40, agreeing: 38, rate: null },
+          { key: 'canopy', label: 'Canopy', kind: 'number', compared: 40, agreeing: 10, rate: null },
+        ],
+        among: among(60, 58),
+        people: [],
+      },
+      80,
+    );
+    expect(judged.questions.map((q) => [q.key, q.reading])).toEqual([
+      ['land_use', null],
+      ['canopy', 'number'],
+    ]);
+    expect(judged.setAside).toEqual(['canopy']);
+  });
+
+  it('a question only to watch is not set aside: too little to take from anyone', () => {
+    const people = ['ana', 'ben'].map((n) => figuresOfPerson(n, [['land_use', 2, 1]]));
+    const judged = judgedReference({ questions: landUse(4, 2), among: among(3, 1), people }, 80);
+    expect(judged.questions[0]).toMatchObject({ verdict: 'watch', reading: 'unclear' });
+    expect(judged.setAside).toEqual([]);
+    expect(judged.people.map((p) => p.verdict)).toEqual(['watch', 'watch']);
+  });
+});
+
+describe('judgedReference: the questions set aside, on a run like Demo 2\'s', () => {
+  // Nine collectors check 20 reference plots. Land use: right, but for g, wrong on 15 plots. Sample location: half of
+  // them say one thing and half the other on every plot, whatever the reference: an unclear question.
+  const withLocation = new Map<string, Question>(
+    [question('collect_code_land_use', 'choice', { label: 'Land use' }), question('collect_code_sample_location', 'choice', { label: 'Sample location' })].map((q) => [q.key, q]),
+  );
+  const nine = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i'];
+  const records: QualityRecord[] = [];
+  const units = new Set<string>();
+  const marked = new Map<string, string>();
+  for (let i = 1; i <= 20; i++) {
+    units.add(`r${i}`);
+    marked.set(`r${i}`, 'coord');
+    records.push(rec(`r${i},1`, 'coord', { collect_code_land_use: 'forest', collect_code_sample_location: 'center' }));
+    nine.forEach((name, k) => {
+      const landUse = name === 'g' && i <= 15 ? 'grassland' : 'forest';
+      records.push(rec(`r${i},2`, name, { collect_code_land_use: landUse, collect_code_sample_location: (i + k) % 2 === 0 ? 'center' : 'borders' }, { firstSubmittedOn: day + i * 60_000 }));
+    });
+  }
+  const figures = referenceFigures({ records, info: added, units, copyHolders: new Map(), outline: withLocation, margins: {}, reference: marked });
+
+  it('sets the unclear question aside: only the person who is wrong is under the target', () => {
+    const judged = judgedReference(figures, 80);
+    expect(judged.questions.map((q) => [q.key, q.verdict, q.reading])).toEqual([
+      ['collect_code_land_use', 'ok', null],
+      ['collect_code_sample_location', 'below', 'unclear'],
+    ]);
+    expect(judged.setAside).toEqual(['collect_code_sample_location']);
+    expect(judged.people.filter((p) => p.verdict === 'below').map((p) => p.username)).toEqual(['g']);
+    const a = judged.people.find((p) => p.username === 'a')!;
+    // Their land use only: 20 of 20. The sample location is still listed and judged, for the Reference plots tab.
+    expect(a.answers).toMatchObject({ compared: 20, agreeing: 20, verdict: 'ok' });
+    expect(a.questions.map((q) => [q.key, q.verdict])).toEqual([
+      ['collect_code_land_use', 'ok'],
+      ['collect_code_sample_location', 'below'],
+    ]);
+    // g: wrong on the first 15 plots, right on the last 5 of their latest ten: better, the sample location aside.
+    expect(judged.people.find((p) => p.username === 'g')!.trend).toBe('better');
+  });
+
+  it("each plot's row leaves it out too: no plot is hard for everyone", () => {
+    // Without setting it aside, under half of the checks of 17 plots of 20 match the reference
+    expect(figures.byPlot.filter((p) => p.agreeing * 2 < p.checks)).toHaveLength(17);
+    const judged = judgedReference(figures, 80);
+    expect(judged.byPlot.map((p) => p.agreeing)).toEqual([...Array.from({ length: 15 }, () => 8), 9, 9, 9, 9, 9]);
+    expect(judged.byPlot[0]).toEqual({ plot: 'r1', assessor: 'coord', assessed: true, checks: 9, agreeing: 8 });
+  });
+
+  it('with nothing set aside, the figures as worked out', () => {
+    const judged = judgedReference({ ...figures, questions: figures.questions.slice(0, 1) }, 80);
+    expect(judged.setAside).toEqual([]);
+    expect(judged.byPlot.map((p) => p.agreeing)).toEqual(figures.byPlot.map((p) => p.agreeing));
+    expect(judged.people[0].answers).toMatchObject(figures.people[0].answers);
   });
 });
 

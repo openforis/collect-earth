@@ -157,7 +157,7 @@ describe('reference plots: marking, copies for every collector, accuracy against
     // Decision 3: the figures per question only, no one's accuracy by name.
     expect(forRita.figures.people).toBeUndefined();
     // The collectors' agreement among themselves is per question too; of the reference answers in doubt, their number.
-    expect(Object.keys(forRita.figures).sort()).toEqual(['among', 'assessed', 'checks', 'computedAt', 'doubtfulTotal', 'plots', 'questions', 'stale', 'target']);
+    expect(Object.keys(forRita.figures).sort()).toEqual(['among', 'assessed', 'checks', 'computedAt', 'doubtfulTotal', 'plots', 'questions', 'setAside', 'stale', 'target']);
     expect(forRita.figures.doubtful).toBeUndefined();
   });
 
@@ -256,14 +256,16 @@ describe('reference plots: marking, copies for every collector, accuracy against
     const got = await settled<any>(() => call('GET', '/reference', owner.token), (b) => b.figures.checks === 4);
     expect(got.figures).toMatchObject({ plots: 3, assessed: 2, checks: 4 });
     // One land use right of two: under the default target of 80%, but two answers are too few to say "below".
-    const one = { key: LAND_USE, label: expect.any(String), compared: 2, agreeing: 1, rate: null, low: expect.any(Number), high: expect.any(Number), verdict: 'watch' };
+    const one = { key: LAND_USE, label: expect.any(String), compared: 2, agreeing: 1, rate: null, recent: { compared: 2, agreeing: 1 }, earlier: null, low: expect.any(Number), high: expect.any(Number), verdict: 'watch' };
     const each = { plots: { compared: 2, agreeing: 1, rate: null }, answers: { compared: 2, agreeing: 1, low: expect.any(Number), high: expect.any(Number), verdict: 'watch' }, recent: { compared: 2, agreeing: 1 }, earlier: null, questions: [one], verdict: 'watch', trend: null };
     expect(got.figures.people).toEqual([
       { username: 'ana', ...each },
       { username: 'jose', ...each },
     ]);
     expect(got.figures.target).toBe(80);
-    expect(got.figures.questions).toEqual([{ key: LAND_USE, label: expect.any(String), kind: 'choice', compared: 4, agreeing: 2, rate: null, low: expect.any(Number), high: expect.any(Number), verdict: 'watch' }]);
+    // Two people, one wrong answer each: neither a few people's nor, with no plot both answered alike against the
+    // reference, a question to set aside.
+    expect(got.figures.questions).toEqual([{ key: LAND_USE, label: expect.any(String), kind: 'choice', compared: 4, agreeing: 2, rate: null, low: expect.any(Number), high: expect.any(Number), verdict: 'watch', reading: 'unclear', who: [] }]);
     expect(got.figures.byPlot).toEqual([
       { plot: '1', assessor: 'owner', assessed: true, checks: 2, agreeing: 1 },
       { plot: '2', assessor: 'owner', assessed: true, checks: 2, agreeing: 1 },

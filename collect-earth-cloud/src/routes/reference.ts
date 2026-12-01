@@ -54,7 +54,7 @@ function recordsOf(state: ProjectState): (username: string, unit: string) => boo
 
 /** What the figures say of the reference plots, for the page: everything for coordinators, no plot list for reviewers. */
 function figuresOf(f: ServedReport, coordinator: boolean, target: number, outline: Parameters<typeof answerOptions>[0] = null): ReferenceFiguresAnswer {
-  const { byPlot, people: _people, questions: _questions, doubtful, external, ...rest } = f.reference;
+  const { byPlot: _byPlot, people: _people, questions: _questions, doubtful, external, ...rest } = f.reference;
   // Every share against the project's accuracy target, with its margin of error (src/accuracy.ts).
   const judged = judgedReference(f.reference, target);
   // Reviewers: the figures per question only (Decision 3: no one's accuracy by name, no plot list;
@@ -63,8 +63,10 @@ function figuresOf(f: ServedReport, coordinator: boolean, target: number, outlin
   return {
     ...rest,
     target,
-    questions: judged.questions,
-    ...(coordinator ? { byPlot, people: judged.people, doubtful, options: answerOptions(outline, doubtful.map((d) => d.key)) } : {}),
+    // A reviewer is told a question's wrong answers are a few people's, not whose (Decision 3)
+    questions: coordinator ? judged.questions : judged.questions.map((q) => ({ ...q, who: [] })),
+    setAside: judged.setAside,
+    ...(coordinator ? { byPlot: judged.byPlot, people: judged.people, doubtful, options: answerOptions(outline, doubtful.map((d) => d.key)) } : {}),
     ...(ext ? { external: ext } : {}),
     computedAt: f.computedAt,
     stale: f.stale,

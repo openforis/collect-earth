@@ -193,7 +193,8 @@ export interface QualityReport extends QualityReportFigures {
 }
 
 export type Kind = 'choice' | 'number';
-export type KeyRule = { compare: false; beyond: boolean } | { compare: true; kind: Kind; label: string };
+/** `conditional`: a follow-up question, shown only for some answers (Question.conditional). */
+export type KeyRule = { compare: false; beyond: boolean } | { compare: true; kind: Kind; label: string; conditional?: boolean };
 
 /**
  * One summary key, looked up once per pair key: its rule and, for a compared key, its
@@ -601,7 +602,10 @@ export function pairFields(
 /**
  * Compares two records' answers as qualityReport compares a pair (the same questions, rules,
  * margins and blanks: a question blank on both sides is not compared), calling `each` once per
- * compared question with whether the two agree. `rules` caches keyRule per key.
+ * compared question with whether the two agree. `rules` caches keyRule per key. With `followUps` 'bothAnswered', a
+ * follow-up question (KeyRule.conditional) is compared only when both answered it (the accuracy against the reference:
+ * a wrong land use then counts once, not again on every question that land use shows or hides). Whether one side
+ * skipped a follow-up it was shown cannot be told on the server, so such a blank is not counted either.
  */
 export function compareAnswers(
   first: Readonly<Record<string, string>>,
@@ -609,13 +613,19 @@ export function compareAnswers(
   rules: (key: string) => KeyRule,
   margins: Readonly<Record<string, number>>,
   each: (key: string, kind: Kind, agrees: boolean) => void,
+  followUps: 'compare' | 'bothAnswered' = 'compare',
 ): void {
   const compare = (key: string) => {
     const a = text(Object.hasOwn(first, key) ? first[key] : undefined);
     const b = text(Object.hasOwn(check, key) ? check[key] : undefined);
-    if (isBlankAnswer(a) && isBlankAnswer(b)) return;
+    const blankA = isBlankAnswer(a);
+    const blankB = isBlankAnswer(b);
+    if (blankA && blankB) return;
     const rule = rules(key);
     if (!rule.compare) return;
+    // A follow-up question answered on one side only was shown to one of them because an earlier answer differs:
+    // that difference is counted on the earlier question already.
+    if (followUps === 'bothAnswered' && rule.conditional && (blankA || blankB)) return;
     each(key, rule.kind, a === b || (rule.kind === 'choice' ? choiceText(a) === choiceText(b) : numbersAgree(a, b, marginOf(margins, key))));
   };
   for (const key of Object.keys(first)) compare(key);
@@ -845,7 +855,7 @@ export function keyRule(key: string, outline: ReadonlyMap<string, Question> | nu
   const q = outline?.get(key);
   if (q) {
     return !q.excluded && (q.kind === 'choice' || q.kind === 'number')
-      ? { compare: true, kind: q.kind, label: q.label }
+      ? { compare: true, kind: q.kind, label: q.label, ...(q.conditional ? { conditional: true } : {}) }
       : { compare: false, beyond: false };
   }
   if (outline) {

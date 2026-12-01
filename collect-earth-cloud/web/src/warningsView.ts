@@ -7,10 +7,11 @@
 //   3. questions  - a question everyone gets wrong is the question's or the training's, not anyone's
 //   4. people     - who is under the accuracy target, on what, and whether they are improving
 //   5. plots      - the reference plots most collectors get wrong (hard plots, to talk through with the team)
+// Layers 4 and 5 leave out the questions layer 3 puts down to the question (the server's judgedReference: setAside).
 //
 // Everything is counted from the first check: a share comes with its margin of error and a verdict (the server's
 // src/accuracy.ts), never hidden for being few.
-import type { AttentionItem, Judged, JudgedPerson, ReferenceAmong, ReferenceAnswer, ReferenceDoubt, Tally, Verdict } from "./api";
+import type { AttentionItem, Judged, JudgedPerson, Reading, ReferenceAmong, ReferenceAnswer, ReferenceDoubt, Tally, Verdict } from "./api";
 import type { Translate } from "./i18n";
 import { formatRate } from "./qualityView";
 
@@ -26,24 +27,18 @@ export const LAYERS: readonly LayerId[] = ["arriving", "reference", "questions",
 const ARRIVING_KINDS = ["neverDownloaded", "quiet", "oldUnsentWork", "oldProjectFile", "oldCollectEarth", "notAssigned"] as const;
 export type ArrivingItem = Extract<AttentionItem, { kind: (typeof ARRIVING_KINDS)[number] }>;
 
-/**
- * Where a question's wrong answers come from, as far as the figures tell:
- * - few: most of them are a few people's (the people layer, not the question);
- * - shared: the collectors agree with each other, not with the reference (the reference, or what all were taught);
- * - unclear: the collectors disagree with each other too (the question or its options are not clear);
- * - number: a number question, compared within its margin (the margin may be too narrow).
- */
-export type Reading = "few" | "shared" | "unclear" | "number";
-
 export interface QuestionRow extends Tally, Judged {
   key: string;
   label: string;
   kind: "choice" | "number";
   /** The collectors among themselves on this question (choice questions with at least two collectors on a plot). */
   among: ReferenceAmong | null;
+  /** Where its wrong answers come from (the server works it out). */
   reading: Reading | null;
   /** For "few": whose wrong answers they mostly are. */
   who: string[];
+  /** Put down to the question: left out of layers 4 and 5. */
+  setAside: boolean;
 }
 
 export interface PersonRow {
@@ -53,7 +48,7 @@ export interface PersonRow {
   /** The most worrying of their questions' verdicts. */
   verdict: Verdict | null;
   trend: JudgedPerson["trend"];
-  /** Their questions under the target (below first), at most three. */
+  /** Their questions under the target (below first), at most three; the questions set aside left out. */
   weak: (Tally & Judged & { key: string; label: string })[];
   /** How many of their copies of the reference plots they have submitted; null when not known. */
   done: { checked: number; copies: number } | null;
@@ -81,6 +76,8 @@ export interface EarlyWarning {
   arriving: ArrivingItem[] | null;
   reference: { unassessed: number; waiting: number; doubtful: ReferenceDoubt[]; doubtfulTotal: number; doubtfulPlots: number };
   questions: QuestionRow[];
+  /** The questions put down to the question (layer 3), in the survey's order: layers 4 and 5 leave them out. */
+  setAside: { key: string; label: string }[];
   /** Null for a reviewer: no one's accuracy by name. */
   people: { rows: PersonRow[]; notStarted: string[]; counts: Record<Verdict, number> } | null;
   /** Null for a reviewer: which plots are reference plots is the coordinators'. */
@@ -96,43 +93,12 @@ const byWorry = <T extends Tally & { verdict: Verdict | null }>(a: T, b: T) => r
 export const MIN_PLOT_CHECKS = 3;
 /** At most this many plots listed in the plots layer. */
 export const MAX_HARD_PLOTS = 20;
-/** The collectors "agree with each other" from this share of same pairs, when it is also well above their accuracy. */
-const SHARED_AMONG = 0.7;
-const SHARED_GAP = 0.15;
-/** A question's wrong answers are "a few people's" when at most two people, and at most half of those who answered, gave this share of them. */
-const FEW_SHARE = 2 / 3;
-
 /** The level of some verdicts: a problem with any "below", to look at with any "watch", fine with any "ok", else too early. */
 function levelOf(verdicts: readonly (Verdict | null)[]): Level {
   if (verdicts.includes("below")) return "problem";
   if (verdicts.includes("watch")) return "look";
   if (verdicts.includes("ok")) return "ok";
   return "early";
-}
-
-function readingOf(q: Tally & { key: string; kind: "choice" | "number"; verdict: Verdict | null }, among: ReferenceAmong | null, people: readonly JudgedPerson[] | undefined): { reading: Reading | null; who: string[] } {
-  if (q.verdict !== "below" && q.verdict !== "watch") return { reading: null, who: [] };
-  const wrong = q.compared - q.agreeing;
-  if (people && wrong > 0) {
-    const misses = people
-      .map((p) => ({ username: p.username, q: p.questions.find((x) => x.key === q.key) }))
-      .filter((x): x is { username: string; q: NonNullable<typeof x.q> } => x.q !== undefined && x.q.compared > 0)
-      .map((x) => ({ username: x.username, wrong: x.q.compared - x.q.agreeing }))
-      .sort((a, b) => b.wrong - a.wrong || a.username.localeCompare(b.username));
-    if (misses.length >= 3) {
-      for (const n of [1, 2]) {
-        if (n * 2 > misses.length) break;
-        const top = misses.slice(0, n);
-        if (top.every((m) => m.wrong > 0) && top.reduce((sum, m) => sum + m.wrong, 0) >= FEW_SHARE * wrong) return { reading: "few", who: top.map((m) => m.username) };
-      }
-    }
-  }
-  if (q.kind === "number") return { reading: "number", who: [] };
-  if (among && among.compared >= 3) {
-    const same = among.agreeing / among.compared;
-    return { reading: same >= SHARED_AMONG && same - shareOf(q) >= SHARED_GAP ? "shared" : "unclear", who: [] };
-  }
-  return { reading: null, who: [] };
 }
 
 /**
@@ -143,9 +109,12 @@ export function earlyWarning(answer: ReferenceAnswer, attention?: readonly Atten
   const f = answer.figures;
   const inUse = answer.count > 0;
   const among = new Map(f.among.map((a) => [a.key, a]));
+  const aside = new Set(f.setAside);
   const questions: QuestionRow[] = f.questions
-    .map((q) => ({ ...q, among: among.get(q.key) ?? null, ...readingOf(q, among.get(q.key) ?? null, f.people) }))
+    .map((q) => ({ ...q, among: among.get(q.key) ?? null, setAside: aside.has(q.key) }))
     .sort((a, b) => byWorry(a, b) || a.label.localeCompare(b.label));
+  const labels = new Map(f.questions.map((q) => [q.key, q.label]));
+  const setAside = f.setAside.map((key) => ({ key, label: labels.get(key) ?? key }));
 
   const arriving = attention ? attention.filter((i): i is ArrivingItem => (ARRIVING_KINDS as readonly string[]).includes(i.kind)) : null;
   const worthALook = attention?.find((i) => i.kind === "worthALook")?.count ?? 0;
@@ -172,7 +141,7 @@ export function earlyWarning(answer: ReferenceAnswer, attention?: readonly Atten
           verdict: p.verdict,
           trend: p.trend,
           weak: p.questions
-            .filter((q) => q.verdict === "below" || q.verdict === "watch")
+            .filter((q) => (q.verdict === "below" || q.verdict === "watch") && !aside.has(q.key))
             .sort(byWorry)
             .slice(0, 3)
             .map(({ key, label, compared, agreeing, low, high, verdict }) => ({ key, label, compared, agreeing, low, high, verdict })),
@@ -226,6 +195,7 @@ export function earlyWarning(answer: ReferenceAnswer, attention?: readonly Atten
     arriving,
     reference: { unassessed, waiting, doubtful, doubtfulTotal: f.doubtfulTotal, doubtfulPlots: order.size },
     questions,
+    setAside,
     people,
     plots,
   };

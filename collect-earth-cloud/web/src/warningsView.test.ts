@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { AttentionItem, JudgedPerson, ReferenceAnswer, ReferenceFiguresAnswer, Verdict } from "./api";
+import type { AttentionItem, JudgedPerson, Reading, ReferenceAnswer, ReferenceFiguresAnswer, Verdict } from "./api";
 import { translator } from "./i18n";
 import { earlyWarning, marginText, rangeText, tallyText } from "./warningsView";
 
@@ -7,11 +7,12 @@ const t = translator("en");
 
 const judged = (compared: number, agreeing: number, verdict: Verdict | null) => ({ compared, agreeing, low: compared ? 0.1 : null, high: compared ? 0.9 : null, verdict });
 const rate = (compared: number, agreeing: number) => ({ compared, agreeing, rate: null });
+const split = (compared: number, agreeing: number) => ({ recent: { compared, agreeing }, earlier: null });
 
 function person(username: string, verdict: Verdict | null, landUse: [number, number, Verdict | null], canopy: [number, number, Verdict | null] = [0, 0, null], trend: JudgedPerson["trend"] = null): JudgedPerson {
   const questions = [
-    { key: "land_use", label: "Land use", ...rate(landUse[0], landUse[1]), ...judged(...landUse) },
-    ...(canopy[0] > 0 ? [{ key: "canopy", label: "Canopy", ...rate(canopy[0], canopy[1]), ...judged(...canopy) }] : []),
+    { key: "land_use", label: "Land use", ...rate(landUse[0], landUse[1]), ...split(landUse[0], landUse[1]), ...judged(...landUse) },
+    ...(canopy[0] > 0 ? [{ key: "canopy", label: "Canopy", ...rate(canopy[0], canopy[1]), ...split(canopy[0], canopy[1]), ...judged(...canopy) }] : []),
   ];
   const compared = landUse[0] + canopy[0];
   const agreeing = landUse[1] + canopy[1];
@@ -19,7 +20,7 @@ function person(username: string, verdict: Verdict | null, landUse: [number, num
 }
 
 function figures(over: Partial<ReferenceFiguresAnswer> = {}): ReferenceFiguresAnswer {
-  return { plots: 10, assessed: 10, checks: 30, target: 80, questions: [], among: [], doubtfulTotal: 0, doubtful: [], byPlot: [], people: [], computedAt: 1, stale: false, ...over };
+  return { plots: 10, assessed: 10, checks: 30, target: 80, questions: [], setAside: [], among: [], doubtfulTotal: 0, doubtful: [], byPlot: [], people: [], computedAt: 1, stale: false, ...over };
 }
 
 function coordinator(f: ReferenceFiguresAnswer, people: { username: string; copies: number; checked: number }[] = []): ReferenceAnswer {
@@ -39,7 +40,15 @@ function coordinator(f: ReferenceFiguresAnswer, people: { username: string; copi
   };
 }
 
-const question = (key: string, label: string, kind: "choice" | "number", compared: number, agreeing: number, verdict: Verdict | null) => ({ key, label, kind, ...rate(compared, agreeing), ...judged(compared, agreeing, verdict) });
+const question = (key: string, label: string, kind: "choice" | "number", compared: number, agreeing: number, verdict: Verdict | null, reading: Reading | null = null, who: string[] = []) => ({
+  key,
+  label,
+  kind,
+  ...rate(compared, agreeing),
+  ...judged(compared, agreeing, verdict),
+  reading,
+  who,
+});
 
 describe("earlyWarning: the layers and where to start", () => {
   it("says nothing is in use without reference plots, and still shows what Progress says of the data coming in", () => {
@@ -61,7 +70,7 @@ describe("earlyWarning: the layers and where to start", () => {
       coordinator: false,
       count: 10,
       max: 500,
-      figures: { plots: 10, assessed: 10, checks: 30, target: 80, questions: [question("land_use", "Land use", "choice", 30, 12, "below")], among: [], doubtfulTotal: 2, computedAt: 1, stale: false },
+      figures: { plots: 10, assessed: 10, checks: 30, target: 80, questions: [question("land_use", "Land use", "choice", 30, 12, "below")], setAside: [], among: [], doubtfulTotal: 2, computedAt: 1, stale: false },
     };
     const w = earlyWarning(answer, null);
     expect(w.arriving).toBeNull();
@@ -138,43 +147,34 @@ describe("earlyWarning: the layers and where to start", () => {
   });
 });
 
-describe("earlyWarning: where a question's wrong answers come from", () => {
-  const among = (compared: number, agreeing: number) => [{ key: "land_use", label: "Land use", plots: 10, compared, agreeing, kappa: 0.5 }];
-
-  it("a few people's: the people layer, not the question", () => {
+describe("earlyWarning: the questions put down to the question", () => {
+  it("shows where each question's wrong answers come from, as the server read it; the most worrying question first", () => {
     const f = figures({
-      questions: [question("land_use", "Land use", "choice", 40, 28, "watch")],
-      among: among(60, 30),
-      // 12 wrong answers, 10 of them ben's
-      people: [person("ana", "ok", [10, 9, "ok"]), person("ben", "below", [10, 0, "below"]), person("cleo", "ok", [10, 9, "ok"]), person("dan", "ok", [10, 10, "ok"])],
-    });
-    expect(earlyWarning(coordinator(f), []).questions[0]).toMatchObject({ reading: "few", who: ["ben"] });
-  });
-
-  it("shared: the collectors agree with each other, not with the reference", () => {
-    const people = ["ana", "ben", "cleo", "dan"].map((n) => person(n, "below", [10, 4, "below"]));
-    const f = figures({ questions: [question("land_use", "Land use", "choice", 40, 16, "below")], among: among(60, 54), people });
-    expect(earlyWarning(coordinator(f), []).questions[0]).toMatchObject({ reading: "shared", who: [] });
-  });
-
-  it("unclear: they disagree with each other too", () => {
-    const people = ["ana", "ben", "cleo", "dan"].map((n) => person(n, "below", [10, 4, "below"]));
-    const f = figures({ questions: [question("land_use", "Land use", "choice", 40, 16, "below")], among: among(60, 24), people });
-    expect(earlyWarning(coordinator(f), []).questions[0].reading).toBe("unclear");
-  });
-
-  it("a number question says its margin; a question on target says nothing; the most worrying question comes first", () => {
-    const f = figures({
-      questions: [question("land_use", "Land use", "choice", 40, 38, "ok"), question("canopy", "Canopy", "number", 40, 10, "below")],
-      among: among(60, 58),
+      questions: [question("land_use", "Land use", "choice", 40, 38, "ok"), question("canopy", "Canopy", "number", 40, 10, "below", "number"), question("slope", "Slope", "choice", 40, 28, "watch", "few", ["ben"])],
+      among: [{ key: "land_use", label: "Land use", plots: 10, compared: 60, agreeing: 58, kappa: 0.9 }],
+      setAside: ["canopy"],
     });
     const w = earlyWarning(coordinator(f), []);
-    expect(w.questions.map((q) => [q.key, q.reading])).toEqual([
-      ["canopy", "number"],
-      ["land_use", null],
+    expect(w.questions.map((q) => [q.key, q.reading, q.who, q.setAside])).toEqual([
+      ["canopy", "number", [], true],
+      ["slope", "few", ["ben"], false],
+      ["land_use", null, [], false],
     ]);
-    expect(w.questions[1].among).toMatchObject({ compared: 60, agreeing: 58 });
+    expect(w.questions[2].among).toMatchObject({ compared: 60, agreeing: 58 });
+    expect(w.setAside).toEqual([{ key: "canopy", label: "Canopy" }]);
     expect(w.levels.questions).toBe("problem");
+  });
+
+  it("a person's weak questions leave out those set aside; their verdict is the server's, without them", () => {
+    const f = figures({
+      questions: [question("land_use", "Land use", "choice", 20, 10, "below", "unclear"), question("canopy", "Canopy", "number", 20, 18, "ok")],
+      setAside: ["land_use"],
+      // ben's land use is below the target, as everyone's: not his. His canopy is to watch.
+      people: [person("ben", "watch", [10, 5, "below"], [10, 7, "watch"])],
+    });
+    const w = earlyWarning(coordinator(f, [{ username: "ben", copies: 10, checked: 10 }]), []);
+    expect(w.people!.rows[0]).toMatchObject({ verdict: "watch", weak: [{ key: "canopy", verdict: "watch" }] });
+    expect(w.levels.people).toBe("look");
   });
 });
 

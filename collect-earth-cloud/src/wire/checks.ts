@@ -139,8 +139,8 @@ export interface ReferencePerson {
    */
   recent: Tally;
   earlier: Tally | null;
-  /** Per question, in the survey's order: their answers compared with the reference's. */
-  questions: { key: string; label: string; compared: number; agreeing: number; rate: number | null }[];
+  /** Per question, in the survey's order: their answers compared with the reference's, and split as `recent` and `earlier` are. */
+  questions: { key: string; label: string; compared: number; agreeing: number; rate: number | null; recent: Tally; earlier: Tally | null }[];
 }
 
 /**
@@ -198,7 +198,10 @@ export interface ReferenceFigures {
   /** Everyone with a check measured, by name. */
   people: ReferencePerson[];
   /** Each reference plot (plot order): its assessor, whether the reference is submitted, how many checks of it are, and how many of them match the reference on every question but those whose reference answer is in doubt on the plot (`doubtful`): a wrong reference answer would make it look hard for everyone. */
-  byPlot: { plot: string; assessor: string; assessed: boolean; checks: number; agreeing: number }[];
+  byPlot: (ReferencePlotFigures & {
+    /** The other checks, grouped by the questions (not in doubt) they do not match on, sorted: for the count without the questions set aside (judgedReference). */
+    misses: { keys: string[]; count: number }[];
+  })[];
   /** The collectors' agreement among themselves, per choice question, in the survey's order. */
   among: ReferenceAmong[];
   /** Reference answers in doubt, the most contradicted first; at most MAX_DOUBTFUL, `doubtfulTotal` counts them all. */
@@ -217,7 +220,7 @@ export interface ExternalReferenceFigures {
   /** Per question, everyone's answers together, in the survey's order: agreeing = the same as the reference. */
   questions: ReferenceQuestion[];
   /** Per person, by name: `answers` every compared answer (its share differing is their disagreement), `plots` all agreeing. */
-  people: (Pick<ReferencePerson, 'username' | 'plots' | 'questions'> & { answers: Rate })[];
+  people: (Pick<ReferencePerson, 'username' | 'plots'> & { answers: Rate; questions: Omit<ReferencePerson['questions'][number], 'recent' | 'earlier'>[] })[];
   /** Per plot (plot order): records compared, and their answers compared and agreeing. */
   byPlot: { plot: string; records: number; compared: number; agreeing: number }[];
 }
@@ -230,9 +233,16 @@ export interface ExternalReferenceFigures {
 export interface ReferenceFiguresAnswer extends Omit<ReferenceFigures, 'byPlot' | 'people' | 'external' | 'questions' | 'doubtful'> {
   /** The project's accuracy target, in percent (its quality settings): what the verdicts are judged against. */
   target: number;
-  /** Per question, with its margin of error and its verdict against the target. */
-  questions: (ReferenceQuestion & Judged)[];
-  byPlot?: ReferenceFigures['byPlot'];
+  /** Per question, with its margin of error, its verdict against the target and where its wrong answers come from. */
+  questions: JudgedQuestion[];
+  /**
+   * The questions under the target for certain (verdict below) whose wrong answers are put down to the question, not
+   * to anyone (reading shared, unclear or number),
+   * in the survey's order: the people's verdicts and trends and the plots' rows leave them out, so one unclear
+   * question does not put everyone under the target and every plot among the hard ones.
+   */
+  setAside: string[];
+  byPlot?: ReferencePlotFigures[];
   /** Coordinators only: each person, with their verdict (the most worrying of their questions') and their trend. */
   people?: JudgedPerson[];
   /** Coordinators only (plots and an assessor's name); reviewers get `doubtfulTotal`. */
@@ -244,16 +254,44 @@ export interface ReferenceFiguresAnswer extends Omit<ReferenceFigures, 'byPlot' 
   stale: boolean;
 }
 
-/** A person's accuracy as served: every question judged, the person by the most worrying of them. */
+/** A question's accuracy as served: judged against the target, and for one under it, where its wrong answers come from. */
+export interface JudgedQuestion extends ReferenceQuestion, Judged {
+  reading: Reading | null;
+  /** For "few": whose wrong answers they mostly are. */
+  who: string[];
+}
+
+/**
+ * A person's accuracy as served: every question judged, the person by the most worrying of them. The questions set
+ * aside (ReferenceFiguresAnswer.setAside) are listed and judged, but left out of `answers`, `verdict` and `trend`.
+ */
 export interface JudgedPerson extends Omit<ReferencePerson, 'questions' | 'answers'> {
-  /** All their answers together, with the margin and the verdict of that share. */
+  /** Their answers together (the questions set aside left out), with the margin and the verdict of that share. */
   answers: Tally & Judged;
   questions: (ReferencePerson['questions'][number] & Judged)[];
-  /** The most worrying verdict of their questions; null when nothing of theirs is compared. */
+  /** The most worrying verdict of their questions not set aside; null when nothing of those is compared. */
   verdict: Verdict | null;
-  /** Their latest answers against their earlier ones; null while there are too few on either side. */
+  /** Their latest answers against their earlier ones, the questions set aside left out; null while there are too few on either side. */
   trend: 'better' | 'worse' | 'same' | null;
 }
+
+/** A reference plot's line of the figures, as served: `agreeing` leaves out the questions set aside too (`setAside`). */
+export interface ReferencePlotFigures {
+  plot: string;
+  assessor: string;
+  assessed: boolean;
+  checks: number;
+  agreeing: number;
+}
+
+/**
+ * Where a question's wrong answers come from, as far as the figures tell (a question under the target or to watch):
+ * - few: most of them are one or two people's (the people layer, not the question);
+ * - shared: the collectors agree with each other, not with the reference (the reference, or what all were taught);
+ * - unclear: the collectors disagree with each other too (the question or its options are not clear);
+ * - number: a number question, compared within its margin (the margin may be too narrow).
+ */
+export type Reading = 'few' | 'shared' | 'unclear' | 'number';
 
 /** A reference plot as coordinators list it. */
 export interface ReferencePlotRow {

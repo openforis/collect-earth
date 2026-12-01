@@ -18,7 +18,7 @@ import { priority } from './sampling.js';
 import type { RoundInfo } from './cep.js';
 import type { Member, PlotAssignment, PlotHoldingKey, ReferencePlot } from './types.js';
 import { judge, trendOf, worst } from './accuracy.js';
-import type { ExternalReferenceFigures, Judged, JudgedPerson, ReferenceDoubt, ReferenceFigures, ReferencePerson, ReferenceQuestion, Tally } from './wire/checks.js';
+import type { ExternalReferenceFigures, JudgedPerson, JudgedQuestion, Reading, ReferenceAmong, ReferenceDoubt, ReferenceFigures, ReferencePerson, ReferencePlotFigures, Tally, Verdict } from './wire/checks.js';
 
 export type { ReferenceFigures } from './wire/checks.js';
 
@@ -86,7 +86,9 @@ export function referenceFigures(input: QualityInput): ReferenceFigures {
   };
   const margins = input.margins ?? {};
   const questions = new Map<string, { kind: 'choice' | 'number'; compared: number; agreeing: number }>();
-  const people = new Map<string, { compared: number; agreeing: number; questions: Map<string, Tally>; checks: (Tally & { at: number })[] }>();
+  // Each check's answers, as compared question by question: for each question's trend, and for the figures without
+  // the questions judgedReference sets aside.
+  const people = new Map<string, { compared: number; agreeing: number; questions: Map<string, Tally>; checks: (Tally & { at: number; results: [string, boolean][] })[] }>();
   // The collectors among themselves, per choice question: the pairs of answers on a plot that are the same (counted
   // from the answers' groups, not pair by pair), and each plot's answers for Fleiss' kappa.
   const among = new Map<string, { plots: number; compared: number; agreeing: number; kappaPlots: string[][] }>();
@@ -95,7 +97,7 @@ export function referenceFigures(input: QualityInput): ReferenceFigures {
   let assessed = 0;
   let checks = 0;
   for (const [plot, p] of plots) {
-    const row = { plot, assessor: reference.get(plot)!, assessed: p.main !== null, checks: p.checks.size, agreeing: 0 };
+    const row: ReferenceFigures['byPlot'][number] = { plot, assessor: reference.get(plot)!, assessed: p.main !== null, checks: p.checks.size, agreeing: 0, misses: [] };
     byPlot.push(row);
     // What the collectors answered to each choice question of this plot, grouped as answers are compared (by their
     // codes): measured with or without the reference assessment, which may come later.
@@ -156,6 +158,9 @@ export function referenceFigures(input: QualityInput): ReferenceFigures {
       let all = true;
       // As `all`, the questions in doubt on this plot left out: what the plot's row counts
       let allButDoubted = true;
+      // The questions not in doubt it does not match on: the plot's row without the questions set aside
+      const missed: string[] = [];
+      const results: [string, boolean][] = [];
       let compared = 0;
       let agreeing = 0;
       compareAnswers(p.main.summary, check.summary, ruleOf, margins, (key, kind, agrees) => {
@@ -176,22 +181,32 @@ export function referenceFigures(input: QualityInput): ReferenceFigures {
         compared += 1;
         q.compared += 1;
         pq.compared += 1;
+        results.push([key, agrees]);
         if (agrees) {
           q.agreeing += 1;
           pq.agreeing += 1;
           agreeing += 1;
         } else {
           all = false;
-          if (!inDoubt.has(key)) allButDoubted = false;
+          if (!inDoubt.has(key)) {
+            allButDoubted = false;
+            missed.push(key);
+          }
         }
-      });
+      }, 'bothAnswered');
       // A check with no question compared (blank wherever the reference is) says nothing: not counted.
       if (compared === 0 || !person) continue;
       checks += 1;
       person.compared += 1;
-      person.checks.push({ at: check.firstSubmittedOn ?? check.modifiedOn, compared, agreeing });
+      person.checks.push({ at: check.firstSubmittedOn ?? check.modifiedOn, compared, agreeing, results });
       if (all) person.agreeing += 1;
       if (allButDoubted) row.agreeing += 1;
+      else {
+        const id = missed.sort().join('\u0000');
+        const group = row.misses.find((m) => m.keys.join('\u0000') === id);
+        if (group) group.count += 1;
+        else row.misses.push({ keys: missed, count: 1 });
+      }
     }
   }
 
@@ -218,13 +233,36 @@ export function referenceFigures(input: QualityInput): ReferenceFigures {
         const inOrder = [...person.checks].sort((a, b) => a.at - b.at);
         const sum = (list: readonly Tally[]): Tally => list.reduce((t, c) => ({ compared: t.compared + c.compared, agreeing: t.agreeing + c.agreeing }), { compared: 0, agreeing: 0 });
         const before = inOrder.slice(0, Math.max(0, inOrder.length - RECENT_CHECKS));
+        const latest = inOrder.slice(before.length);
+        // Each question's answers in some checks, in one pass over them
+        const byQuestion = (list: typeof inOrder): Map<string, Tally> => {
+          const out = new Map<string, Tally>();
+          for (const c of list) {
+            for (const [key, agrees] of c.results) {
+              let t = out.get(key);
+              if (!t) out.set(key, (t = { compared: 0, agreeing: 0 }));
+              t.compared += 1;
+              if (agrees) t.agreeing += 1;
+            }
+          }
+          return out;
+        };
+        const recentBy = byQuestion(latest);
+        const earlierBy = before.length > 0 ? byQuestion(before) : null;
+        const none = (): Tally => ({ compared: 0, agreeing: 0 });
         return {
           username,
           plots: rateOf(person.compared, person.agreeing),
           answers: sum(inOrder),
-          recent: sum(inOrder.slice(before.length)),
+          recent: sum(latest),
           earlier: before.length > 0 ? sum(before) : null,
-          questions: [...person.questions.keys()].sort(byOutline).map((key) => ({ key, label: labelOf(key), ...rateOf(person.questions.get(key)!.compared, person.questions.get(key)!.agreeing) })),
+          questions: [...person.questions.keys()].sort(byOutline).map((key) => ({
+            key,
+            label: labelOf(key),
+            ...rateOf(person.questions.get(key)!.compared, person.questions.get(key)!.agreeing),
+            recent: recentBy.get(key) ?? none(),
+            earlier: earlierBy ? (earlierBy.get(key) ?? none()) : null,
+          })),
         };
       }),
     byPlot: byPlot.sort((a, b) => plotOrder(a.plot, b.plot)),
@@ -241,18 +279,91 @@ export function referenceFigures(input: QualityInput): ReferenceFigures {
   };
 }
 
+/** The collectors "agree with each other" from this share of same pairs, when it is also well above their accuracy. */
+const SHARED_AMONG = 0.7;
+const SHARED_GAP = 0.15;
+/** A question's wrong answers are "a few people's" when at most two people, and at most half of those who answered, gave this share of them. */
+const FEW_SHARE = 2 / 3;
+/** The readings that put a question's wrong answers down to the question (or the reference, or the training), not to anyone. */
+const SET_ASIDE: ReadonlySet<Reading> = new Set(['shared', 'unclear', 'number']);
+
+const shareOf = (t: Tally) => (t.compared > 0 ? t.agreeing / t.compared : 1);
+const plus = (a: Tally, b: Tally): Tally => ({ compared: a.compared + b.compared, agreeing: a.agreeing + b.agreeing });
+
+/** Where a question's wrong answers come from (Reading), for a question under the target or to watch; else null. */
+function readingOf(
+  q: Tally & { key: string; kind: 'choice' | 'number'; verdict: Verdict | null },
+  among: ReferenceAmong | undefined,
+  people: readonly Pick<ReferencePerson, 'username' | 'questions'>[],
+): { reading: Reading | null; who: string[] } {
+  if (q.verdict !== 'below' && q.verdict !== 'watch') return { reading: null, who: [] };
+  const wrong = q.compared - q.agreeing;
+  if (wrong > 0) {
+    const misses = people
+      .map((p) => ({ username: p.username, q: p.questions.find((x) => x.key === q.key) }))
+      .filter((x): x is { username: string; q: NonNullable<typeof x.q> } => x.q !== undefined && x.q.compared > 0)
+      .map((x) => ({ username: x.username, wrong: x.q.compared - x.q.agreeing }))
+      .sort((a, b) => b.wrong - a.wrong || (a.username < b.username ? -1 : a.username > b.username ? 1 : 0));
+    if (misses.length >= 3) {
+      for (const n of [1, 2]) {
+        if (n * 2 > misses.length) break;
+        const top = misses.slice(0, n);
+        if (top.every((m) => m.wrong > 0) && top.reduce((sum, m) => sum + m.wrong, 0) >= FEW_SHARE * wrong) return { reading: 'few', who: top.map((m) => m.username) };
+      }
+    }
+  }
+  if (q.kind === 'number') return { reading: 'number', who: [] };
+  if (among && among.compared >= 3) {
+    const same = among.agreeing / among.compared;
+    return { reading: same >= SHARED_AMONG && same - shareOf(q) >= SHARED_GAP ? 'shared' : 'unclear', who: [] };
+  }
+  return { reading: null, who: [] };
+}
+
 /**
  * The figures with every share judged against the target (percent, the project's quality settings): each question,
- * and each person by the most worrying of their questions, with their trend. The figures themselves do not depend on
- * the target, so changing it needs nothing worked out again.
+ * with where its wrong answers come from (readingOf), and each person by the most worrying of their questions, with
+ * their trend. A question under the target for certain whose wrong answers are put down to the question, not to
+ * anyone, is set aside: left out of each person's answers, verdict and trend, and of each plot's checks matching the
+ * reference, else one unclear question puts everyone under the target and every plot among the hard ones (a run of
+ * Demo 2, Nov 2026). The figures themselves do not depend on the target, so changing it needs nothing worked out again.
  */
-export function judgedReference(f: Pick<ReferenceFigures, 'questions' | 'people'>, target: number): { questions: (ReferenceQuestion & Judged)[]; people: JudgedPerson[] } {
+export function judgedReference(
+  f: Pick<ReferenceFigures, 'questions' | 'people' | 'among'> & Partial<Pick<ReferenceFigures, 'byPlot'>>,
+  target: number,
+): { questions: JudgedQuestion[]; people: JudgedPerson[]; setAside: string[]; byPlot: ReferencePlotFigures[] } {
+  const among = new Map(f.among.map((a) => [a.key, a]));
+  const questions = f.questions.map((q) => {
+    const judged = { ...q, ...judge(q.compared, q.agreeing, target) };
+    return { ...judged, ...readingOf(judged, among.get(q.key), f.people) };
+  });
+  // Only a question under the target for certain: one to watch says too little to take anything away from anyone
+  const setAside = questions.filter((q) => q.verdict === 'below' && q.reading !== null && SET_ASIDE.has(q.reading)).map((q) => q.key);
+  const aside = new Set(setAside);
+  const none: Tally = { compared: 0, agreeing: 0 };
   return {
-    questions: f.questions.map((q) => ({ ...q, ...judge(q.compared, q.agreeing, target) })),
+    questions,
+    setAside,
     people: f.people.map((p) => {
-      const questions = p.questions.map((q) => ({ ...q, ...judge(q.compared, q.agreeing, target) }));
-      return { ...p, answers: { ...p.answers, ...judge(p.answers.compared, p.answers.agreeing, target) }, questions, verdict: worst(questions.map((q) => q.verdict)), trend: trendOf(p.earlier, p.recent) };
+      const judgedQuestions = p.questions.map((q) => ({ ...q, ...judge(q.compared, q.agreeing, target) }));
+      const kept = judgedQuestions.filter((q) => !aside.has(q.key));
+      // Without anything set aside, their totals as worked out (the same sums, kept as they were)
+      const answers = aside.size === 0 ? p.answers : kept.reduce(plus, none);
+      const recent = aside.size === 0 ? p.recent : kept.reduce((t, q) => plus(t, q.recent), none);
+      const earlier = aside.size === 0 || p.earlier === null ? p.earlier : kept.reduce((t, q) => plus(t, q.earlier ?? none), none);
+      return {
+        ...p,
+        answers: { ...answers, ...judge(answers.compared, answers.agreeing, target) },
+        questions: judgedQuestions,
+        verdict: worst(kept.map((q) => q.verdict)),
+        trend: trendOf(earlier, recent),
+      };
     }),
+    // A check missing only questions set aside matches the plot
+    byPlot: (f.byPlot ?? []).map(({ misses, ...row }) => ({
+      ...row,
+      agreeing: row.agreeing + misses.filter((m) => m.keys.every((k) => aside.has(k))).reduce((sum, m) => sum + m.count, 0),
+    })),
   };
 }
 
@@ -581,7 +692,7 @@ export function externalReferenceFigures(input: QualityInput): ExternalReference
         }
         if (agrees) entry.agreeing += 1;
         else all = false;
-      });
+      }, 'bothAnswered');
       if (compared === 0 || !person) continue;
       checks += 1;
       entry.records += 1;
