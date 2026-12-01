@@ -5,6 +5,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+
+## [2.0.0] - 2026-12-01
+The first public release of Collect Earth 2. Installations of Collect Earth 1 are not offered it: it is installed by downloading its installer.
+
 ### Security
 - Dependencies brought up to date after a review of the Dependabot alerts
   - Before the 2.0 release, every library of Collect Earth at its newest stable version, so that fewer are left to update

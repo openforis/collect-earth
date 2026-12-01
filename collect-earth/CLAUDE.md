@@ -179,7 +179,10 @@ exit and starts without it. The updaters do not create the launcher again (`java
 gets the flags from an installer only.
 
 Each bundled Java has an update manifest of its own (`collectEarthUpdateJRE11.xml`, `collectEarthUpdateJRE21.xml`),
-and one release moves the installations from one to the next - 1.20.0 from Java 8 to 11, 2.0.0 from 11 to 21. That
+and one release moves the installations from one to the next - 1.20.0 from Java 8 to 11. From 11 to 21
+none does yet: **2.0.0 is not offered to the 1.x installations** (only who downloads its installer gets it, so
+`autoupdate.previous-manifest.upload` is `false` and the Java 11 manifest stays at 1.23.19). If a later 2.x is, its build
+sets it to `true`; until then keep `java.xml` in `CollectEarthUpdater.xml` and record no baseline. That
 release is published to both manifests (`autoupdate.previous-manifest.upload`), and its updater carries the JRE
 (`CollectEarthUpdater.xml` includes `java.xml`) and everything else, as no baseline is recorded yet.
 
@@ -189,14 +192,14 @@ release that every release since shipped too, unchanged. Every installation on t
 release installed it, as the updaters never delete files. A full updater is ~110 MB, mostly libraries that rarely
 change.
 
-**After releasing 2.0.0**, in the repository (not the release checkout):
+**After the release offered to version 1** (`V` is its version), in the repository (not the release checkout):
 
 ```bash
-# the release checkout of collect-earth-app holds the libraries and resources 2.0.0 shipped
+# the release checkout of collect-earth-app holds the libraries and resources it shipped
 C=collect-earth-app/target/checkout/collect-earth
 python utils/updater_payload.py record --libs $C/collect-earth-app/target/earth-libs \
   --resources $C/collect-earth-app/resources --baseline collect-earth-installer/src/main/updater-baseline.txt \
-  --version 2.0.0
+  --version $V
 ```
 
 then, in `collect-earth-installer`, set `autoupdate.previous-manifest.upload` to `false` in the pom and take `java.xml`

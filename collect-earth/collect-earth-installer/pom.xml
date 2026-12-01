@@ -3,7 +3,7 @@
 	<parent>
 		<groupId>org.openforis.collect.earth</groupId>
 		<artifactId>collect-earth</artifactId>
-		<version>2.0-beta</version>
+		<version>2.0.0</version>
 	</parent>
 	<artifactId>collect-earth-installer</artifactId>
 	<packaging>pom</packaging>
@@ -54,18 +54,22 @@
 
 		<!-- The manifest the installations of this release check (update.ini), one per bundled Java: 2.0 moves from
 		     Java 11 to 21, as 1.20.0 moved from 8 to 11.
-		     The move is made by one release, 2.0, published to both manifests. Through the old one, the 1.x
-		     installations get the 2.0 updater, which carries the JRE (CollectEarthUpdater.xml includes java.xml) and an
-		     update.ini that points them to the new one. From 2.0 on, installations check the new one only.
+		     2.0.0 is NOT offered to the 1.x installations: only who downloads its installer gets it, so
+		     autoupdate.previous-manifest.upload is false and the old manifest stays at 1.23.19. From 2.0 on,
+		     installations check the new one only.
 
-		     AFTER 2.0 IS RELEASED: set autoupdate.previous-manifest.upload to false, and take java.xml out of
-		     CollectEarthUpdater.xml again (installations on 2.0+ have the JRE). The old manifest then stays at 2.0
-		     forever, for the 1.x installations that have not updated yet. And record 2.0 as the baseline of the
-		     updaters, which then carry only what changed since (the updater-payload execution): CLAUDE.md, "After
-		     releasing 2.0.0", has the commands. -->
+		     The release that offers 2.x to the 1.x installations (if it is decided) sets it to true: through the old
+		     manifest they get its updater, which carries the JRE (CollectEarthUpdater.xml includes java.xml) and an
+		     update.ini that points them to the new one. Until then java.xml stays in CollectEarthUpdater.xml and no
+		     baseline of the updaters is recorded.
+
+		     AFTER THAT RELEASE: set it back to false, and take java.xml out of CollectEarthUpdater.xml
+		     (installations on 2.0+ have the JRE). The old manifest then stays at that release forever. And record it
+		     as the baseline of the updaters, which then carry only what changed since (the updater-payload
+		     execution): CLAUDE.md, "After the release offered to version 1", has the commands. -->
 		<autoupdater-xml-file-name>collectEarthUpdateJRE21.xml</autoupdater-xml-file-name>
 		<previous-autoupdater-xml-file-name>collectEarthUpdateJRE11.xml</previous-autoupdater-xml-file-name>
-		<autoupdate.previous-manifest.upload>true</autoupdate.previous-manifest.upload>
+		<autoupdate.previous-manifest.upload>false</autoupdate.previous-manifest.upload>
 		<!-- download.html guesses the platform and offers all three; download-windows.html, -osx.html and
 		     -linux.html redirect straight to one installer with no JavaScript. They are uploaded with the manifest,
 		     so https://www.openforis.org/fileadmin/installer/download.html is a link that never needs editing. -->

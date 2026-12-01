@@ -10,8 +10,8 @@
     <requireInstallationByRootUser>0</requireInstallationByRootUser>
     <requestedExecutionLevel>asInvoker</requestedExecutionLevel>
     <componentList>
-    	<!-- ONLY IN THE UPDATER OF 2.0, which moves the 1.x installations from Java 11 to 21 (see autoupdater-xml-file-name
-    	     in pom.xml). Take java.xml out again, with the launcher variables, once 2.0 is released: the installations on
+    	<!-- ONLY UNTIL THE RELEASE OFFERED TO VERSION 1 (2.0.0 is not), which moves the 1.x installations from Java 11 to 21 (see autoupdater-xml-file-name
+    	     in pom.xml). Take java.xml out again, with the launcher variables, once it is released: the installations on
     	     2.0+ have Java 21, and their updaters need no JRE. java.xml also replaces the old JRE, so nothing of it is
     	     left behind to remove. 1.20.0 did the same for the move from 8 to 11, undone in e02b243f.
     	     The launcher runs ${installdir}/java/bin/java whatever its version, so it is kept (java_create_launcher is 0
