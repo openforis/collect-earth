@@ -117,7 +117,7 @@ public class EarthProjectsServiceTest {
 		properties.saveCloudBinding(new CloudBinding(bound.getPath(), "https://a.org", "p2", "Bound", "ana"));
 
 		assertTrue(projects.loadProjectInFolder(before));
-		assertEquals(new File(before, "plots.csv").getAbsolutePath(), properties.getValue(EarthProperty.SAMPLE_FILE));
+		assertEquals(new File(before, "plots.csv").getAbsolutePath(), new File(properties.getValue(EarthProperty.SAMPLE_FILE)).getAbsolutePath());
 		assertEquals(LocalPropertiesService.WEB_FORM_BALLOON, properties.getWebForm());
 
 		// Downloaded from its server, not bound yet (CloudService)
@@ -133,7 +133,7 @@ public class EarthProjectsServiceTest {
 
 		assertTrue(projects.loadProjectInFolder(before));
 		assertTrue(projects.loadProjectInFolder(local));
-		assertEquals(new File(before, "plots.csv").getAbsolutePath(), properties.getValue(EarthProperty.SAMPLE_FILE), "as before");
+		assertEquals(new File(before, "plots.csv").getAbsolutePath(), new File(properties.getValue(EarthProperty.SAMPLE_FILE)).getAbsolutePath(), "as before");
 	}
 
 	/** Two cloud projects on two servers and a local one, opened in turn: each keeps its own mode, server and account. */
