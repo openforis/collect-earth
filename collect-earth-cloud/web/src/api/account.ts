@@ -5,6 +5,7 @@ import type {
   DigestKind,
   InvitePlots,
   InvitesAnswer,
+  JoinedProject,
   JoinPreview,
   LoginAnswer,
   Me,
@@ -12,6 +13,7 @@ import type {
   Notifications,
   OpenInvite,
   RecoveryCodes,
+  RegisterAnswer,
   ServerInfo,
   Session,
   SignupAnswer,
@@ -33,9 +35,25 @@ export function setup(setupCode: string, username: string, password: string): Pr
   return request<Session>("POST", "/v1/setup", { json: { setupCode, username, password }, noSessionEnd: true });
 }
 
-/** Logs in; with two-step sign-in, the server first answers second_step_required, then takes the code with the password. */
-export function login(username: string, password: string, code?: string): Promise<LoginAnswer> {
-  return request<LoginAnswer>("POST", "/v1/auth/login", { json: code ? { username, password, code } : { username, password }, noSessionEnd: true });
+/**
+ * Logs in; with two-step sign-in, the server first answers second_step_required, then takes the code with the password.
+ * With an invitation, its project joins the account's (the answer names it).
+ */
+export function login(username: string, password: string, code?: string, inviteToken?: string): Promise<LoginAnswer> {
+  const json: Record<string, string> = { username, password };
+  if (code) json.code = code;
+  if (inviteToken) json.inviteToken = inviteToken;
+  return request<LoginAnswer>("POST", "/v1/auth/login", { json, noSessionEnd: true });
+}
+
+/** A new account made with an invitation (as Collect Earth makes one): signed in, in the invitation's project. */
+export function registerWithInvite(username: string, password: string, inviteToken: string): Promise<RegisterAnswer> {
+  return request<RegisterAnswer>("POST", "/v1/auth/register", { json: { username, password, inviteToken }, noSessionEnd: true });
+}
+
+/** The signed-in account takes an invitation: its project joins theirs (a member already keeps their role). */
+export function joinWithInvite(inviteToken: string): Promise<JoinedProject> {
+  return request<JoinedProject>("POST", "/v1/auth/join", { json: { inviteToken } });
 }
 
 /** Creates an account; null when the server signs it in only once the mailed link is opened (sign-up limited to some domains). */

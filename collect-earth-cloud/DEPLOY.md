@@ -356,7 +356,9 @@ curl -fsS -X POST "$BASE/v1/projects" \
 Collectors join with an invite link made in the dashboard (project → *People*):
 `<base>/join/<inviteToken>`. In Collect Earth they use File → *Join cloud
 project…*, register or log in, and the CEP downloads and the app switches to
-cloud mode. This is why the link base (`PUBLIC_BASE_URL` or the request host)
+cloud mode. A coordinator's link is taken on its page in the browser instead (new account,
+existing one, or the signed-in one: `/v1/auth/register`, `/v1/auth/login` or `/v1/auth/join` with the
+`inviteToken`), and the project opens on the dashboard. This is why the link base (`PUBLIC_BASE_URL` or the request host)
 must be the address people really use.
 
 ### Checking error reports
