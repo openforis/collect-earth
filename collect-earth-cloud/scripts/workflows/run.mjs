@@ -1,7 +1,8 @@
 // The workflows of Collect Earth, run with real desktops against a real cloud server on PostgreSQL.
-// node run.mjs [scenario...]   (all by default: alone office cloud alone-to-cloud office-to-cloud office-back mapathon two-computers plots-update standalone accounts)
+// node run.mjs [scenario...]   (all by default: alone office cloud alone-to-cloud office-to-cloud office-back mapathon two-computers plots-update standalone accounts invitations)
 // What it needs and how to start it: README.md beside it.
 import { execFileSync } from 'node:child_process';
+import { createRequire } from 'node:module';
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import {
   APP, CLOUD, E, check, demoPlotFile, cloud, cloudLogin, desk, job, joinFromDesktop, note, plotIds, results, savePlot, setOperator, sleep, sql, sqliteRecords,
@@ -479,6 +480,170 @@ with zipfile.ZipFile(src) as a, zipfile.ZipFile(dst,'w',zipfile.ZIP_DEFLATED) as
     // someone already in the project joins again with the link (a new computer)
     const again = await joinFromDesktop(project.joinUrl, 'ana', 'ana-password', false);
     check('accounts: a member joining again on another computer signs in', again.join?.status === 200, JSON.stringify(again.join?.json).slice(0, 200));
+  },
+
+  // 7. Invitations: a coordinator joins from the link's page on the website; that coordinator invites a collector with
+  // a link (she joins from Collect Earth) and adds someone with an account by username: Collect Earth asks at its start,
+  // and accepting downloads the project; declining and "later" too. Needs a browser (Playwright) and the dashboard built.
+  async invitations() {
+    const { chromium } = createRequire(import.meta.url)('playwright');
+    const admin = await coordinator();
+    const project = await cloudProject(admin, 'Invitations survey');
+    const browser = await chromium.launch();
+    const page = async () => (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
+    try {
+      // 1. A coordinator's link, taken on the website by someone new
+      const coordLink = (await cloud('POST', `/v1/projects/${project.pid}/invites`, { role: 'admin', maxUses: 1, expiresInDays: 7 }, admin)).json.joinUrl;
+      let p = await page();
+      await p.goto(coordLink);
+      await p.getByText('As a coordinator, you run the project on this website').waitFor();
+      check('invitations: a coordinator’s link offers to join on the website, not the Collect Earth steps first',
+        (await p.getByRole('button', { name: 'Join the project' }).count()) === 1 && (await p.getByText('This page is only the invitation').count()) === 0);
+      await p.getByLabel(/^Username/).fill('carla');
+      await p.getByLabel(/^Password/).fill('carla-password-1');
+      await p.getByLabel(/^Type the password again/).fill('carla-password-1');
+      await p.getByRole('button', { name: 'Join the project' }).click();
+      await p.waitForURL(new RegExp(`/projects/${project.pid}`), { timeout: 20000 });
+      await p.getByRole('heading', { name: 'Invitations survey' }).waitFor();
+      check('invitations: the new coordinator lands on the project in the dashboard', true, p.url());
+      await p.screenshot({ path: `${E}/invitations-1-coordinator-joined.png` });
+      const carla = await cloudLogin('carla', 'carla-password-1');
+      const members = async () => {
+        const m = (await cloud('GET', `/v1/projects/${project.pid}/members`, undefined, admin)).json;
+        return Object.fromEntries((m.members ?? m).map((x) => [x.username, x.role]));
+      };
+      check('invitations: carla is a coordinator of the project', (await members()).carla === 'admin', JSON.stringify(await members()));
+      check('invitations: the one-use coordinator link is used up', (await cloud('GET', `/v1/join/${coordLink.split('/join/')[1]}`)).json?.valid === false);
+
+      // 2. Carla invites collectors with a link; its page shows the Collect Earth steps
+      const collectorLink = (await cloud('POST', `/v1/projects/${project.pid}/invites`, { role: 'operator', maxUses: 5, expiresInDays: 7 }, carla)).json?.joinUrl;
+      check('invitations: the new coordinator makes a collectors’ link', !!collectorLink);
+      p = await page();
+      await p.goto(collectorLink);
+      await p.getByText('How to join').waitFor();
+      check('invitations: a collector’s link shows how to join in Collect Earth, with no form', (await p.getByRole('button', { name: 'Join the project' }).count()) === 0);
+
+      // 3. Pia, with no account, joins from Collect Earth with the link
+      rmSync(`${E}/home-pia`, { recursive: true, force: true });
+      await startDesktop('pia');
+      const pia = await joinFromDesktop(collectorLink, 'pia', 'pia-password-1', true);
+      check('invitations: pia joins from Collect Earth by registering with the link', pia.join?.status === 200, JSON.stringify(pia.join?.json ?? pia.preview?.json).slice(0, 200));
+      await waitRestart();
+      let st = (await desk('GET', '/api/cloud/state')).json?.project;
+      check('invitations: pia’s Collect Earth is in the project, signed in as pia', st?.mode === 'cloud' && st.cloudProjectId === project.pid && st.account === 'pia' && st.signedIn, JSON.stringify(st));
+      check('invitations: carla gives pia the plot file', await giveFile(carla, project.pid, project.csvId, 'pia'));
+      check('invitations: pia’s Collect Earth opens her plots', await openCloudPlots());
+      const piaPlot = (await plotIds())[0];
+      check('invitations: pia saves a plot', await savePlot(piaPlot, '30'));
+      let sync = await syncNow();
+      check('invitations: pia’s plot reaches the cloud as hers', sync?.pending === 0 && cloudRows(project.pid).includes(`${piaPlot}:pia`), `${JSON.stringify(sync)} ${cloudRows(project.pid).join(' ')}`);
+
+      // 4. Rosa has an account from another project, joined on her computer
+      const older = await cloudProject(admin, 'Rosa’s older project');
+      rmSync(`${E}/home-rosa`, { recursive: true, force: true });
+      await startDesktop('rosa');
+      const rosa = await joinFromDesktop(older.joinUrl, 'rosa', 'rosa-password-1', true);
+      await waitRestart();
+      st = (await desk('GET', '/api/cloud/state')).json?.project;
+      check('invitations: rosa works in another project, signed in on her computer', rosa.join?.status === 200 && st?.cloudProjectId === older.pid, JSON.stringify(st));
+
+      // 5. Carla adds rosa by username on the People tab
+      p = await page();
+      await p.goto(`${CLOUD}/login`);
+      await p.getByLabel(/^Username/).fill('carla');
+      await p.getByLabel(/^Password/).fill('carla-password-1');
+      await p.getByRole('button', { name: 'Log in' }).click();
+      await p.waitForURL((u) => !u.pathname.startsWith('/login'));
+      await p.goto(`${CLOUD}/projects/${project.pid}/people`);
+      await p.getByRole('button', { name: 'Add by username or email' }).click();
+      const dialog = p.getByRole('dialog');
+      await dialog.getByLabel(/^Username or email address/).fill('rosa');
+      await dialog.getByRole('button', { name: 'Add', exact: true }).click();
+      await dialog.getByRole('status').waitFor();
+      check('invitations: carla adds rosa by username', /rosa was added/.test(await dialog.getByRole('status').innerText()), await dialog.getByRole('status').innerText());
+      await dialog.getByRole('button', { name: 'Close' }).click();
+      await p.getByText('rosa, as Collector, added by carla').waitFor();
+      check('invitations: rosa is listed as waiting to accept, not as a member', !('rosa' in (await members())));
+      await p.screenshot({ path: `${E}/invitations-2-waiting.png`, fullPage: true });
+
+      // 6. Rosa's Collect Earth asks at its start; she accepts and it downloads the project
+      const askedAtStart = async () => {
+        for (let i = 0; i < 30; i++) {
+          const n = ((await desk('GET', '/api/notices')).json?.notices ?? []).find((x) => x.kind === 'cloudProjectOffer');
+          if (n) return n;
+          await sleep(1000);
+        }
+        return null;
+      };
+      await startDesktop('rosa');
+      let asked = await askedAtStart();
+      check('invitations: rosa’s Collect Earth asks at its start whether she accepts',
+        asked && asked.message.includes('carla added you to the project "Invitations survey"') && asked.message.includes('as collector'), asked?.message);
+      check('invitations: she can accept and download, decline, or answer later',
+        asked && asked.options.map((o) => o.id).join() === 'accept,decline,later', JSON.stringify(asked?.options));
+      const answered = await desk('POST', `/api/notices/${asked.id}/answer`, { option: 'accept' });
+      check('invitations: rosa accepts in Collect Earth', answered.status === 200, `HTTP ${answered.status}`);
+      await waitRestart();
+      st = (await desk('GET', '/api/cloud/state')).json?.project;
+      check('invitations: Collect Earth downloads the project and starts again in it, signed in as rosa',
+        st?.mode === 'cloud' && st.cloudProjectId === project.pid && st.account === 'rosa' && st.signedIn, JSON.stringify(st));
+      check('invitations: rosa is now a collector of the project', (await members()).rosa === 'operator', JSON.stringify(await members()));
+      check('invitations: nothing is waiting any more', ((await cloud('GET', `/v1/projects/${project.pid}/offers`, undefined, carla)).json?.offers ?? []).length === 0);
+      check('invitations: carla gives rosa the plot file', await giveFile(carla, project.pid, project.csvId, 'rosa'));
+      check('invitations: rosa’s Collect Earth opens her plots', await openCloudPlots());
+      const rosaPlot = (await plotIds())[1];
+      check('invitations: rosa saves a plot', await savePlot(rosaPlot, '60'));
+      sync = await syncNow();
+      check('invitations: rosa’s plot reaches the cloud as hers', sync?.pending === 0 && cloudRows(project.pid).includes(`${rosaPlot}:rosa`), `${JSON.stringify(sync)} ${cloudRows(project.pid).join(' ')}`);
+      const rosaToken = await cloudLogin('rosa', 'rosa-password-1');
+      const log = sql('cloud', `select action from audit_log where project_id='${project.pid}' and action like 'offer.%' order by at`);
+      check('invitations: the project’s log has the adding and the accepting', log.join() === 'offer.created,offer.accepted', log.join());
+
+      // 7. "Later" asks again at the next start; declining leaves her where she is
+      const third = await cloudProject(admin, 'Third survey');
+      const added = await cloud('POST', `/v1/projects/${third.pid}/offers`, { who: 'rosa', role: 'reviewer' }, admin);
+      check('invitations: rosa is added to a third project, as a reviewer', added.status === 201, JSON.stringify(added.json).slice(0, 160));
+      await startDesktop('rosa');
+      asked = await askedAtStart();
+      check('invitations: asked about the third project, as reviewer', asked?.message.includes('"Third survey"') && asked.message.includes('as reviewer'), asked?.message);
+      await desk('POST', `/api/notices/${asked.id}/answer`, { option: 'later' });
+      await sleep(3000);
+      check('invitations: "later" leaves her in her project, the offer kept',
+        (await desk('GET', '/api/cloud/state')).json?.project?.cloudProjectId === project.pid && ((await cloud('GET', '/v1/me/offers', undefined, rosaToken)).json?.offers ?? []).length === 1);
+      await startDesktop('rosa');
+      asked = await askedAtStart();
+      check('invitations: asked again at the next start', asked?.message.includes('"Third survey"'), asked?.message);
+      await desk('POST', `/api/notices/${asked.id}/answer`, { option: 'decline' });
+      await sleep(3000);
+      const third_members = (await cloud('GET', `/v1/projects/${third.pid}/members`, undefined, admin)).json;
+      check('invitations: declined: not a member, nothing waiting, still in her project',
+        !(third_members.members ?? third_members).some((m) => m.username === 'rosa') && ((await cloud('GET', '/v1/me/offers', undefined, rosaToken)).json?.offers ?? []).length === 0
+          && (await desk('GET', '/api/cloud/state')).json?.project?.cloudProjectId === project.pid);
+      await startDesktop('rosa');
+      await sleep(12000);
+      check('invitations: after declining, nothing is asked at the next start', !((await desk('GET', '/api/notices')).json?.notices ?? []).some((x) => x.kind === 'cloudProjectOffer'));
+
+      // 8. The website's way: pia, a collector, is added to the third project and accepts on her projects page
+      await cloud('POST', `/v1/projects/${third.pid}/offers`, { who: 'pia', role: 'operator' }, admin);
+      p = await page();
+      await p.goto(`${CLOUD}/login`);
+      await p.getByLabel(/^Username/).fill('pia');
+      await p.getByLabel(/^Password/).fill('pia-password-1');
+      await p.getByRole('button', { name: 'Log in' }).click();
+      await p.getByText('You were added to a project').waitFor();
+      await p.screenshot({ path: `${E}/invitations-3-offer-on-website.png` });
+      await p.getByRole('button', { name: 'Accept' }).click();
+      await p.getByRole('status').waitFor();
+      const said = await p.getByRole('status').innerText();
+      check('invitations: pia accepts on the website and is told to open it in Collect Earth', /Switch project/.test(said), said);
+      // and her Collect Earth lists it in Switch project
+      await startDesktop('pia');
+      const listed = (await desk('GET', '/api/cloud/projects')).json?.projects ?? [];
+      check('invitations: Collect Earth lists the project accepted on the website', listed.some((x) => x.projectId === third.pid && !x.onThisComputer), JSON.stringify(listed.map((x) => x.projectName)));
+      note('invitations: no mail server in this run: the emails are checked by the server’s tests (test/offers.test.ts)');
+    } finally {
+      await browser.close();
+    }
   },
 };
 
