@@ -5,7 +5,7 @@ import Download from "@mui/icons-material/Download";
 import { useT } from "../i18n";
 import { CopyField } from "./CopyField";
 
-export const COLLECT_EARTH_DOWNLOAD_URL = "https://www.openforis.org/tools/collect-earth.html";
+export const COLLECT_EARTH_DOWNLOAD_URL = "https://collectearth.org/guide/install.html";
 
 /** The exact steps a collector follows in Collect Earth with an invitation link. */
 export function JoinSteps({ link }: { link: string }) {
