@@ -28,12 +28,12 @@ input[type="radio"], input[type="checkbox"], input[type="range"] { accent-color:
 .viewer { display: flex; height: 100%; }
 .map-pane { position: relative; flex: 1; min-width: 0; overflow: hidden; }
 .side-pane { width: 420px; overflow-y: auto; scrollbar-gutter: stable; padding: 0 16px 12px; background: var(--sand); box-sizing: border-box; }
-/* The logo over the site's blue band, edge to edge of the pane. */
-.brand { display: flex; align-items: center; gap: 10px; margin: 0 -16px 14px; padding: 8px 16px; background: #fff; border-bottom: 4px solid var(--of-blue); }
-.brand img { display: block; height: 56px; width: auto; }
-.brand span { font-size: 20px; font-weight: 500; color: var(--heading); }
-.side-pane h2 { margin: 0 0 2px; font-size: 18px; line-height: 1.3; overflow-wrap: anywhere; }
-.dates { margin: 0 0 12px; font-size: 12px; }
+/* One row over the site's blue band, edge to edge of the pane: the emblem, the plot with its dates (under it when they do not fit) and Help. */
+.brand { display: flex; align-items: center; gap: 8px; margin: 0 -16px 12px; padding: 6px 16px; background: #fff; border-bottom: 4px solid var(--of-blue); }
+.brand img { display: block; width: 28px; height: 28px; }
+.plot-head { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; }
+.side-pane h2 { margin: 0; font-size: 16px; line-height: 1.3; overflow-wrap: anywhere; }
+.dates { font-size: 12px; }
 .config-notice { margin: 0 0 12px; padding: 8px 10px; font-size: 12px; background: #fff; border-left: 4px solid var(--of-blue); border-radius: 6px; overflow-wrap: anywhere; }
 /* The "how to use" guide: compact, so the charts stay near the top. */
 .guide-toggle { margin-left: auto; }
@@ -41,7 +41,7 @@ input[type="radio"], input[type="checkbox"], input[type="range"] { accent-color:
 .guide h3 { margin: 0 0 2px; font-size: 13px; }
 .guide ul { margin: 0 0 6px; padding-left: 16px; }
 .guide li { margin: 1px 0; }
-/* Each series chart's verdict under the dates, wrapping when long; a line is a button that scrolls to its card. */
+/* Each series chart's verdict under the header, wrapping when long; a line is a button that scrolls to its card. */
 .summary { list-style: none; margin: -6px 0 10px; padding: 0; }
 .summary-line, .summary-line:hover { display: block; width: 100%; padding: 1px 2px; background: none; color: var(--heading); font: 400 12px/1.4 var(--font); text-align: left; overflow-wrap: anywhere; }
 .summary-line:hover .summary-name { text-decoration: underline; }

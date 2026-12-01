@@ -101,17 +101,19 @@ function Viewer() {
         </div>
       </div>
       <aside className="side-pane">
+        {/* One row, so the pane's height goes to the charts: the emblem alone (the tab's icon) stands for the logo. */}
         <header className="brand">
           <a href="https://collectearth.org" target="_blank" rel="noreferrer">
-            <img src="/logo.png" alt="Collect Earth · Open Foris" width="129" height="56" />
+            <img src="/favicon.svg" alt="Collect Earth · Open Foris" title="Collect Earth Explorer" width="28" height="28" />
           </a>
-          <span>Explorer</span>
+          <div className="plot-head">
+            <h2>{t("plot.title", { id: plotId || t("plot.noId") })}</h2>
+            <span className="dates">{t("plot.dates", { start, end })}</span>
+          </div>
           <button className="guide-toggle" aria-expanded={guide} onClick={guide ? closeGuide : () => setGuide(true)}>
             {t("guide.help")}
           </button>
         </header>
-        <h2>{t("plot.title", { id: plotId || t("plot.noId") })}</h2>
-        <p className="dates">{t("plot.dates", { start, end })}</p>
         {notices.length > 0 && (
           <p className="config-notice">{t("config.ignored", { notices: notices.join(" ") })}</p>
         )}
