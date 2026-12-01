@@ -4,6 +4,7 @@ import Typography from "@mui/material/Typography";
 import LinkOff from "@mui/icons-material/LinkOff";
 import { ApiError, previewInvite } from "../api";
 import { AppShell } from "../components/AppShell";
+import { CoordinatorJoin } from "../components/CoordinatorJoin";
 import { EmptyState } from "../components/EmptyState";
 import { ErrorAlert } from "../components/ErrorAlert";
 import { Explain } from "../components/Explain";
@@ -11,10 +12,14 @@ import { HeroPanel, WEBSITE_HEADING } from "../components/HeroPanel";
 import { JoinSteps } from "../components/JoinSteps";
 import { Loading } from "../components/Loading";
 import { useT } from "../i18n";
+import { joinsOnWebsite } from "../joinView";
 import { pathFor } from "../router";
 import { useLoad } from "../useLoad";
 
-/** Public page an invitation link opens: what the invite is and how to use it in Collect Earth. */
+/**
+ * Public page an invitation link opens: what the invite is and how to use it in Collect Earth; a coordinator's is taken
+ * here (CoordinatorJoin).
+ */
 export function JoinPage({ token }: { token: string }) {
   const t = useT();
   const preview = useLoad(["app", "previewInvite", token], () => previewInvite(token));
@@ -43,12 +48,19 @@ export function JoinPage({ token }: { token: string }) {
         <Typography sx={{ fontSize: "1.1rem" }}>
           {t("join.project", { project: preview.data.projectName, role: t(`role.${preview.data.role}`) })}
         </Typography>
-        <Alert severity="info">{t("join.notHere")}</Alert>
-        <Explain color="text.primary" text={t("join.coordinatorsSee.short")} more={t("join.coordinatorsSee")} />
-        <Typography variant="h2" sx={WEBSITE_HEADING}>
-          {t("join.stepsTitle")}
-        </Typography>
-        <JoinSteps link={link} />
+        {joinsOnWebsite(preview.data.role) ? (
+          // A coordinator runs the project here and most collect nothing: joined on this page, the project opens
+          <CoordinatorJoin token={token} link={link} />
+        ) : (
+          <>
+            <Alert severity="info">{t("join.notHere")}</Alert>
+            <Explain color="text.primary" text={t("join.coordinatorsSee.short")} more={t("join.coordinatorsSee")} />
+            <Typography variant="h2" sx={WEBSITE_HEADING}>
+              {t("join.stepsTitle")}
+            </Typography>
+            <JoinSteps link={link} />
+          </>
+        )}
       </Stack>
     );
   }
