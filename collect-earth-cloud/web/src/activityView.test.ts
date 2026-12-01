@@ -39,6 +39,13 @@ describe("the log's sentences", () => {
     expect(logSentenceParts(t, record("created"), page, "en")).toEqual({ before: "maria started plot ", plot: "17", after: " (saved, not submitted)" });
     expect(logSentenceParts(t, audit("invite.revoked", {}), page, "en").plot).toBeNull();
   });
+  it("someone added by name is named as they are, joined or not", () => {
+    expect(logSentence(t, audit("offer.created", { userId: "u2", role: "reviewer" }), page, "en")).toBe("ana added ben as Reviewer, waiting for them to accept");
+    expect(logSentence(t, audit("offer.created", { userId: "u3", role: "operator" }), page, "en")).toBe("ana added someone whose account was deleted as Collector, waiting for them to accept");
+    expect(logSentence(t, audit("offer.accepted", { userId: "u1", role: "operator" }), page, "en")).toBe("ana accepted to join the project");
+    expect(logSentence(t, audit("offer.declined", {}, "ben"), page, "en")).toBe("ben declined to join the project");
+    expect(logSentence(t, audit("offer.cancelled", {}), page, "en")).toBe("ana took back adding someone");
+  });
   it("an IPCC export is named by its file (an older entry, without the name, as before)", () => {
     expect(logSentence(t, audit("export.downloaded", { kind: "ipcc", file: "matrix", name: "LU_Matrixes.xlsx", plots: 2 }), page, "en")).toBe("ana downloaded the IPCC export LU_Matrixes.xlsx");
     expect(logSentence(t, audit("export.downloaded", { kind: "ipcc", file: "matrix", plots: 2 }), page, "en")).toBe("ana downloaded an IPCC export");

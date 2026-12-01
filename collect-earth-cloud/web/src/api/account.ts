@@ -9,6 +9,8 @@ import type {
   JoinPreview,
   LoginAnswer,
   Me,
+  MyOffer,
+  MyOffersAnswer,
   NewInvite,
   Notifications,
   OpenInvite,
@@ -227,4 +229,21 @@ export async function revokeInvite(projectId: string, inviteId: string): Promise
 
 export function previewInvite(token: string): Promise<JoinPreview> {
   return request<JoinPreview>("GET", `/v1/join/${encodeURIComponent(token)}`, { noSessionEnd: true });
+}
+
+// --- projects the person was added to, waiting for their answer ------------------------------
+
+export type { JoinedProject, MyOffer } from "../../../src/wire/account";
+
+export async function myOffers(): Promise<MyOffer[]> {
+  return (await request<MyOffersAnswer>("GET", "/v1/me/offers")).offers;
+}
+
+/** Accepts: the person is a member with the role they were added with. */
+export function acceptOffer(offerId: string): Promise<JoinedProject> {
+  return request<JoinedProject>("POST", `/v1/me/offers/${encodeURIComponent(offerId)}/accept`, { json: {} });
+}
+
+export async function declineOffer(offerId: string): Promise<void> {
+  await send("POST", `/v1/me/offers/${encodeURIComponent(offerId)}/decline`, { json: {} });
 }

@@ -79,6 +79,33 @@ export interface InviteRow {
   plots: InvitePlots | null;
 }
 
+/**
+ * Someone a coordinator added by their username or email who has not accepted yet: not a member until they do (in
+ * Collect Earth, or on the dashboard's projects page). GET /v1/projects/:pid/offers.
+ */
+export interface OfferRow {
+  id: string;
+  userId: string;
+  username: string;
+  role: Role;
+  /** The coordinator who added them (null: an account deleted since) */
+  offeredBy: string | null;
+  createdAt: number;
+}
+
+export interface OffersAnswer {
+  offers: OfferRow[];
+}
+
+/**
+ * POST /v1/projects/:pid/offers { who, role }: `who` is a username or the confirmed email of an account. The offer
+ * (the same one, its role changed, when they were added already), and whether an email told them.
+ */
+export interface NewOffer {
+  offer: OfferRow;
+  mailed: boolean;
+}
+
 export interface WeekSummary {
   /** The last 7 days, today last: plots first submitted that day (as the Progress tab's bars). */
   days: { date: string; submitted: number }[];

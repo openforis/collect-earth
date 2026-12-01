@@ -110,6 +110,11 @@ function personOf(t: Translate, page: Pick<ActivityPage, "people">, id: unknown)
   return p.removed ? t("activity.removedNamed", { name: p.name }) : p.name;
 }
 
+/** A person named in an entry's details by their name now, whether or not they are in the project (null: an account deleted). */
+function nameOf(t: Translate, page: Pick<ActivityPage, "people">, id: unknown): string {
+  return (typeof id === "string" ? page.people[id]?.name : null) ?? t("activity.removedPerson");
+}
+
 function fileOf(t: Translate, page: Pick<ActivityPage, "files">, id: unknown): string {
   const name = typeof id === "string" ? page.files[id] : undefined;
   return name ?? t("activity.removedFile");
@@ -184,6 +189,15 @@ export function logSentence(t: Translate, item: LogItem, page: Pick<ActivityPage
       return t("activity.audit.invite", { actor, role: typeof d.role === "string" ? t(`role.${d.role === "admin" || d.role === "reviewer" ? d.role : "operator"}`) : t("role.operator") });
     case "invite.revoked":
       return t("activity.audit.inviteRevoked", { actor });
+    // Someone added by name may never have joined: named as they are, not as a person who left
+    case "offer.created":
+      return t("activity.audit.offer", { actor, person: nameOf(t, page, d.userId), role: t(`role.${d.role === "admin" || d.role === "reviewer" ? d.role : "operator"}`) });
+    case "offer.cancelled":
+      return t("activity.audit.offerCancelled", { actor });
+    case "offer.accepted":
+      return t("activity.audit.offerAccepted", { actor });
+    case "offer.declined":
+      return t("activity.audit.offerDeclined", { actor });
     case "member.removed":
       return t("activity.audit.removed", { actor, person: personOf(t, page, d.userId) });
     case "member.signed_out":

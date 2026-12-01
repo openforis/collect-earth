@@ -16,6 +16,7 @@ import { emailChangedMail, longMoment, passwordChangedMail, resetLinkMail,
   adminMessageMail, testMail, welcomeMail, SELF_RESET_TTL_MS, type MessageAudience, type SecurityContext } from '../securityMail.js';
 import type { Store } from '../store/store.js';
 import { DIGEST_KINDS, MAIL_LANGUAGES, type AccountMail, type DigestKind, type MailLanguage, type Role } from '../types.js';
+import { offerMail } from '../offerMail.js';
 import { joinedMail, joinedSummaryMail, type JoinedPerson } from '../joinMail.js';
 import type { GivenPlots } from '../invitePlots.js';
 import type { DigestView, Notifications, UnsubscribeAnswer } from '../wire/account.js';
@@ -75,6 +76,12 @@ export interface AccountMailHooks {
    * person who joined). In the background: never awaited by the request, never throws (a failure is logged).
    */
   memberJoined?: (request: FastifyRequest, projectId: string, userId: string, role: Role, given?: GivenPlots | null) => void;
+  /**
+   * A coordinator added the account to a project, waiting for it to accept: the mail "you were added", to its confirmed
+   * address. True when it is to go (mail delivers and the account has a confirmed address); sent in the background,
+   * never throws (a failure is logged).
+   */
+  offered?: (request: FastifyRequest, projectId: string, userId: string, role: Role, offeredBy: string | null) => Promise<boolean>;
 }
 
 declare module 'fastify' {
@@ -407,6 +414,25 @@ export async function registerMailRoutes(app: FastifyInstance, store: Store, con
   }
   app.decorate('flushJoinMails', () => flushJoinMails(app.log));
   if (deps.accountMail) deps.accountMail.memberJoined = memberJoined;
+
+  const offered = async (request: FastifyRequest, projectId: string, userId: string, role: Role, offeredBy: string | null): Promise<boolean> => {
+    if (!deps.mailer.delivers) return false;
+    const mail = await confirmedAddress(userId);
+    if (!mail) return false;
+    work.run(request, 'project.offer', async () => {
+      const [project, user, by, settings] = await Promise.all([
+        store.getProject(projectId),
+        store.getUserById(userId),
+        offeredBy === null ? Promise.resolve(null) : store.getUserById(offeredBy),
+        store.getSettings(),
+      ]);
+      if (!project || !user) return;
+      const ctx = { serverName: settings.serverName ?? 'Collect Earth Cloud', language: mail.language ?? 'en', baseUrl };
+      await deps.mailer.send(offerMail(ctx, { projectName: project.name, username: user.username, role, by: by?.username ?? null }, mail.email));
+    });
+    return true;
+  };
+  if (deps.accountMail) deps.accountMail.offered = offered;
 
   /**
    * "Forgot your password?" (no login): `{ login, language? }`, a username or an email address. When

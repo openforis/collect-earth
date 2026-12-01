@@ -42,6 +42,7 @@ import { logServerAction } from './serverActivity.js';
 import { requirePlatformAdmin } from './plugins/projectAuth.js';
 import { registerAuthRoutes } from './routes/auth.js';
 import { registerPlatformRoutes, setProjectFilesCacheMb } from './routes/platform.js';
+import { registerOfferRoutes } from './routes/offers.js';
 import { ProjectStateCache } from './projectState.js';
 import { registerPeopleRoutes } from './routes/people.js';
 import { registerTimeSpentRoutes } from './routes/timeSpent.js';
@@ -417,6 +418,7 @@ export async function buildServer(options: BuildServerOptions): Promise<FastifyI
   await registerSigridRoutes(app, store, places);
   await registerCollectBackupRoutes(app, store, config, limiter, now);
   await registerPlatformRoutes(app, store, config);
+  await registerOfferRoutes(app, store, limiter, accountMail);
   await registerPlotLayoutRoutes(app, store, places);
   const quality = new QualityService(store, new QualityWorker({ maxOldGenerationSizeMb: config.qualityWorkerMaxMb }), {
     minIntervalMs: config.qualityMinIntervalMs,

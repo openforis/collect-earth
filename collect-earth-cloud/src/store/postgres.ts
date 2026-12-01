@@ -57,6 +57,8 @@ import {
   type MemberActivity,
   type MemberActivityPatch,
   type Membership,
+  type MyOffer,
+  type OfferRow,
   type PlatformStats,
   type PlotAssignment,
   type ProgressSettings,
@@ -2315,6 +2317,86 @@ export class PostgresStore implements Store {
       [hashToken(token), new Date(now)],
     );
     return res.rowCount !== null && res.rowCount > 0;
+  }
+
+  // --- People added by a coordinator, waiting to accept: project_offers is global, as invites (migration 055) ---
+
+  async createOffer(input: { projectId: string; userId: string; role: Role; offeredBy: string | null }): Promise<{ id: string; created: boolean }> {
+    // xmax = 0 only for a row this statement inserted: an offer already there keeps its id and says so
+    const res = await this.pool.query(
+      `INSERT INTO project_offers (id, project_id, user_id, role, offered_by) VALUES ($1, $2, $3, $4, $5)
+       ON CONFLICT (project_id, user_id) DO UPDATE SET role = EXCLUDED.role, offered_by = EXCLUDED.offered_by
+       RETURNING id, (xmax = 0) AS created`,
+      [randomUUID(), input.projectId, input.userId, input.role, input.offeredBy],
+    );
+    return { id: res.rows[0].id as string, created: res.rows[0].created as boolean };
+  }
+
+  async listProjectOffers(projectId: string): Promise<OfferRow[]> {
+    const res = await this.pool.query(
+      `SELECT o.id, o.user_id, u.username, o.role, b.username AS offered_by, o.created_at
+         FROM project_offers o JOIN users u ON u.id = o.user_id LEFT JOIN users b ON b.id = o.offered_by
+        WHERE o.project_id = $1
+        ORDER BY o.created_at, o.id`,
+      [projectId],
+    );
+    return res.rows.map((r) => ({
+      id: r.id,
+      userId: r.user_id,
+      username: r.username,
+      role: r.role,
+      offeredBy: (r.offered_by as string | null) ?? null,
+      createdAt: (r.created_at as Date).getTime(),
+    }));
+  }
+
+  async listUserOffers(userId: string): Promise<MyOffer[]> {
+    // As listMemberships: the offers are global, each project's name is read under its own project setting
+    const client = await this.connect();
+    try {
+      await client.query('BEGIN READ ONLY');
+      const offers = await client.query(
+        `SELECT o.id, o.project_id, o.role, b.username AS offered_by, o.created_at
+           FROM project_offers o LEFT JOIN users b ON b.id = o.offered_by
+          WHERE o.user_id = $1
+          ORDER BY o.created_at, o.id`,
+        [userId],
+      );
+      const out: MyOffer[] = [];
+      for (const o of offers.rows) {
+        await client.query('SELECT set_config($1, $2, true)', ['app.current_project', o.project_id]);
+        const p = await client.query('SELECT name FROM projects WHERE id = $1', [o.project_id]);
+        if (p.rowCount === 0) continue;
+        out.push({
+          id: o.id,
+          projectId: o.project_id,
+          projectName: p.rows[0].name,
+          role: o.role,
+          offeredBy: (o.offered_by as string | null) ?? null,
+          createdAt: (o.created_at as Date).getTime(),
+        });
+      }
+      await client.query('COMMIT');
+      return out;
+    } catch (err) {
+      await this.rollback(client);
+      throw err;
+    } finally {
+      client.release();
+    }
+  }
+
+  async cancelOffer(projectId: string, offerId: string): Promise<boolean> {
+    // The project_id predicate is the tenant fence; an id that is no uuid is simply not found
+    if (!isUuid(offerId)) return false;
+    const res = await this.pool.query('DELETE FROM project_offers WHERE id = $1 AND project_id = $2', [offerId, projectId]);
+    return res.rowCount !== null && res.rowCount > 0;
+  }
+
+  async takeOffer(userId: string, offerId: string): Promise<{ projectId: string; role: Role } | null> {
+    if (!isUuid(offerId)) return null;
+    const res = await this.pool.query('DELETE FROM project_offers WHERE id = $1 AND user_id = $2 RETURNING project_id, role', [offerId, userId]);
+    return res.rowCount === 0 ? null : { projectId: res.rows[0].project_id as string, role: res.rows[0].role as Role };
   }
 
   // --- Progress links (Task 18): share_links is project data under RLS (migration 021) ---

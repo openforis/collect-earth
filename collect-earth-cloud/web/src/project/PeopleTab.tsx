@@ -1,4 +1,5 @@
 import PersonAdd from "@mui/icons-material/PersonAddAlt";
+import PersonSearch from "@mui/icons-material/PersonSearch";
 import Alert from "@mui/material/Alert";
 import Chip from "@mui/material/Chip";
 import Grid from "@mui/material/Grid";
@@ -47,10 +48,14 @@ import LinkOff from "@mui/icons-material/LinkOff";
 import { ViewTabs } from "../components/ViewTabs";
 import { useState, type FormEvent } from "react";
 import { FormerMembers } from "../components/FormerMembers";
+import { AddPersonDialog, WaitingList } from "../components/AddPeople";
 import { MovePlotsDialog } from "../components/MovePlotsDialog";
 import {
+  cancelOffer,
   createInvite,
   getPeople,
+  listOffers,
+  type OfferRow,
   listCsvFiles,
   type PeopleAnswer,
   type PeopleInvite,
@@ -933,6 +938,20 @@ export function PeopleTab({ projectId, view = "members" }: { projectId: string; 
   const [inviting, setInviting] = useState(false);
   const [created, setCreated] = useState<NewInvite | null>(null);
   const [revokeError, setRevokeError] = useState<unknown>(null);
+  const offers = useLoad(["project", projectId, "listOffers"], () => listOffers(projectId));
+  const [adding, setAdding] = useState(false);
+  const [cancelError, setCancelError] = useState<unknown>(null);
+
+  const cancel = async (offer: OfferRow) => {
+    setCancelError(null);
+    try {
+      await cancelOffer(projectId, offer.id);
+      offers.reload();
+    } catch (err) {
+      setCancelError(err);
+    }
+  };
+  const waiting = offers.data ?? [];
 
   const revoke = async (invite: Invite) => {
     setRevokeError(null);
@@ -978,6 +997,9 @@ export function PeopleTab({ projectId, view = "members" }: { projectId: string; 
                 <Button variant="contained" startIcon={<PersonAdd />} onClick={() => setInviting(true)}>
                   {t("people.inviteTitle")}
                 </Button>
+                <Button variant="outlined" startIcon={<PersonSearch />} onClick={() => setAdding(true)}>
+                  {t("offers.title")}
+                </Button>
               </Stack>
             </Stack>
             {members.loading && !members.data ? (
@@ -995,6 +1017,24 @@ export function PeopleTab({ projectId, view = "members" }: { projectId: string; 
               />
             )}
           </Paper>
+
+          {/* The people added by username or email who have not answered, when there are some */}
+          {(offers.error || waiting.length > 0) && (
+            <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 } }}>
+              <Typography variant="h2" gutterBottom>
+                {t("offers.waiting")}
+              </Typography>
+              <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+                {t("offers.waitingIntro")}
+              </Typography>
+              {offers.error ? <ErrorAlert error={offers.error} onRetry={offers.reload} /> : <WaitingList offers={waiting} onCancel={cancel} />}
+              {cancelError !== null && (
+                <Box sx={{ mt: 2 }}>
+                  <ErrorAlert error={cancelError} />
+                </Box>
+              )}
+            </Paper>
+          )}
 
           {/* The open links only when there are some: none is said on the invitation dialog */}
           {(invites.error || openLinks.length > 0) && (
@@ -1014,6 +1054,7 @@ export function PeopleTab({ projectId, view = "members" }: { projectId: string; 
         </>
       )}
 
+      <AddPersonDialog projectId={projectId} open={adding} onClose={() => setAdding(false)} onAdded={offers.reload} />
       <Dialog open={inviting} onClose={closeInvite} fullWidth maxWidth="md" aria-labelledby="invite-title">
         <DialogTitle id="invite-title">{t("people.inviteTitle")}</DialogTitle>
         <DialogContent>

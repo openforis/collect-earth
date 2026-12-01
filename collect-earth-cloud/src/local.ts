@@ -123,6 +123,13 @@ export const LOCAL_OFF_ROUTES: readonly string[] = [
   'POST /v1/projects/:pid/invites',
   'GET /v1/projects/:pid/invites',
   'DELETE /v1/projects/:pid/invites/:id',
+  // People added by a coordinator, waiting to accept (offers.ts): alone, there is nobody to add
+  'POST /v1/projects/:pid/offers',
+  'GET /v1/projects/:pid/offers',
+  'DELETE /v1/projects/:pid/offers/:id',
+  'GET /v1/me/offers',
+  'POST /v1/me/offers/:id/accept',
+  'POST /v1/me/offers/:id/decline',
   'GET /v1/join/:token',
   'PUT /v1/projects/:pid/members/:uid',
   'PUT /v1/projects/:pid/members/:uid/excluded',

@@ -33,6 +33,7 @@ import { copyProject, createProject, listProjects, type Membership } from "../ap
 import { useApp } from "../appContext";
 import { AppShell } from "../components/AppShell";
 import { EmptyState } from "../components/EmptyState";
+import { OffersCard } from "../components/OffersCard";
 import { BackupImportDialog } from "./BackupImportDialog";
 import { CeoImportDialog } from "./CeoImportDialog";
 import { ErrorAlert } from "../components/ErrorAlert";
@@ -223,6 +224,8 @@ export function ProjectsPage() {
           </Button>
         )}
       </Stack>
+      {/* Projects a coordinator added this person to, waiting for their answer (none in the local mode) */}
+      {!info.localMode && <OffersCard onJoined={projects.reload} />}
       {archived > 0 && (
         <FormControlLabel
           sx={{ mb: 2 }}

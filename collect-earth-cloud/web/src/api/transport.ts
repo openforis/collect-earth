@@ -52,6 +52,10 @@ const CODE_MESSAGES: Record<string, MessageKey> = {
   last_admin: "error.lastAdmin",
   invite_exhausted: "error.inviteExhausted",
   invalid_invite: "error.inviteInvalid",
+  no_account: "error.noAccount",
+  several_accounts: "error.severalAccounts",
+  already_member: "error.alreadyMember",
+  too_many_offers: "error.tooManyOffers",
   invalid_reset_token: "error.linkUsedOrExpired",
   rate_limited: "error.rateLimited",
   // the project's plots are one set (a plot in one plot file, every file with the same columns)

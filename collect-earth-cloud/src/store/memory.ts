@@ -52,6 +52,8 @@ import {
   type MemberActivity,
   type MemberActivityPatch,
   type Membership,
+  type MyOffer,
+  type OfferRow,
   type PlatformStats,
   type PlotAssignment,
   type ProgressSettings,
@@ -269,6 +271,8 @@ export class InMemoryStore implements Store {
   /** `${projectId} ${userId}` -> left out of the results (Member.excluded). */
   private readonly excludedMembers = new Map<string, { at: number; reason: string | null }>();
   private readonly invites = new Map<string, InviteEntry>(); // invite token hash -> entry
+  /** People added by a coordinator who have not accepted (project_offers, migration 055): offer id -> offer. */
+  private readonly offers = new Map<string, { id: string; projectId: string; userId: string; role: Role; offeredBy: string | null; createdAt: number }>();
   private readonly resets = new Map<string, ResetEntry>(); // reset token hash -> entry
   private readonly guides = new Map<string, { kind: 'file' | 'link'; url: string; filename: string; data: Buffer | null; token: string; updatedAt: number }>(); // project id -> its survey guide
   private readonly uploads = new Map<string, { userId: string; bytes: number; partBytes: number; name: string; createdAt: number; parts: Map<number, Buffer> }>(); // upload id -> a file in parts
@@ -647,6 +651,9 @@ export class InMemoryStore implements Store {
       if (invite.projectId === projectId) {
         this.invites.delete(hash);
       }
+    }
+    for (const [id, offer] of this.offers) {
+      if (offer.projectId === projectId) this.offers.delete(id);
     }
     for (const [hash, link] of this.shareLinks) {
       if (link.projectId === projectId) {
@@ -1125,6 +1132,11 @@ export class InMemoryStore implements Store {
     // invites.for_user_id is ON DELETE CASCADE: a person's own link never becomes anyone's.
     for (const [hash, invite] of this.invites) {
       if (invite.forUserId === userId) this.invites.delete(hash);
+    }
+    // project_offers.user_id is ON DELETE CASCADE, offered_by ON DELETE SET NULL.
+    for (const [id, offer] of this.offers) {
+      if (offer.userId === userId) this.offers.delete(id);
+      else if (offer.offeredBy === userId) offer.offeredBy = null;
     }
     // share_links.created_by is ON DELETE SET NULL.
     for (const link of this.shareLinks.values()) {
@@ -1908,6 +1920,51 @@ export class InMemoryStore implements Store {
       createdBy: e.createdBy === null ? null : (this.users.get(e.createdBy)?.username ?? null),
       lastUsedAt: e.lastUsedAt,
     };
+  }
+
+  async createOffer(input: { projectId: string; userId: string; role: Role; offeredBy: string | null }): Promise<{ id: string; created: boolean }> {
+    for (const offer of this.offers.values()) {
+      if (offer.projectId === input.projectId && offer.userId === input.userId) {
+        offer.role = input.role;
+        offer.offeredBy = input.offeredBy;
+        return { id: offer.id, created: false };
+      }
+    }
+    const id = randomUUID();
+    this.offers.set(id, { id, projectId: input.projectId, userId: input.userId, role: input.role, offeredBy: input.offeredBy, createdAt: Date.now() });
+    return { id, created: true };
+  }
+
+  async listProjectOffers(projectId: string): Promise<OfferRow[]> {
+    const nameOf = (userId: string | null) => (userId === null ? null : (this.users.get(userId)?.username ?? null));
+    return [...this.offers.values()]
+      .filter((o) => o.projectId === projectId && this.users.has(o.userId))
+      .sort((a, b) => a.createdAt - b.createdAt)
+      .map((o) => ({ id: o.id, userId: o.userId, username: nameOf(o.userId)!, role: o.role, offeredBy: nameOf(o.offeredBy), createdAt: o.createdAt }));
+  }
+
+  async listUserOffers(userId: string): Promise<MyOffer[]> {
+    const out: MyOffer[] = [];
+    for (const o of [...this.offers.values()].sort((a, b) => a.createdAt - b.createdAt)) {
+      const project = this.projects.get(o.projectId)?.project;
+      if (o.userId !== userId || !project) continue;
+      const by = o.offeredBy === null ? null : (this.users.get(o.offeredBy)?.username ?? null);
+      out.push({ id: o.id, projectId: o.projectId, projectName: project.name, role: o.role, offeredBy: by, createdAt: o.createdAt });
+    }
+    return out;
+  }
+
+  async cancelOffer(projectId: string, offerId: string): Promise<boolean> {
+    const offer = this.offers.get(offerId);
+    if (!offer || offer.projectId !== projectId) return false;
+    return this.offers.delete(offerId);
+  }
+
+  async takeOffer(userId: string, offerId: string): Promise<{ projectId: string; role: Role } | null> {
+    const offer = this.offers.get(offerId);
+    if (!offer || offer.userId !== userId) return null;
+    this.offers.delete(offerId);
+    return { projectId: offer.projectId, role: offer.role };
   }
 
   async createShareLink(projectId: string, input: { label: string; createdBy: string | null; max: number }): Promise<{ token: string; link: ShareLink } | null> {
@@ -2957,6 +3014,7 @@ export class InMemoryStore implements Store {
     this.userDisabledBy.clear();
     this.memberships.clear();
     this.invites.clear();
+    this.offers.clear();
     this.resets.clear();
     this.settings = { ...DEFAULT_SETTINGS };
   }

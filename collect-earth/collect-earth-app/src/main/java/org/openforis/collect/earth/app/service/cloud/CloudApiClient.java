@@ -497,6 +497,87 @@ public class CloudApiClient {
 	}
 
 	/**
+	 * A project a coordinator added the person to by their username or email, waiting for their answer (GET
+	 * /v1/me/offers): its id, the project, the role and who added them (null when unknown).
+	 */
+	public static class ProjectOffer {
+		private final String id;
+		private final String projectId;
+		private final String projectName;
+		private final String role;
+		private final String offeredBy;
+
+		public ProjectOffer(String id, String projectId, String projectName, String role, String offeredBy) {
+			this.id = id;
+			this.projectId = projectId;
+			this.projectName = projectName;
+			this.role = role;
+			this.offeredBy = offeredBy;
+		}
+
+		public String getId() {
+			return id;
+		}
+
+		public String getProjectId() {
+			return projectId;
+		}
+
+		public String getProjectName() {
+			return projectName;
+		}
+
+		public String getRole() {
+			return role;
+		}
+
+		public String getOfferedBy() {
+			return offeredBy;
+		}
+	}
+
+	/**
+	 * The projects the account was added to and has not answered (GET /v1/me/offers). An older server, which has no such
+	 * list, answers 404: none.
+	 */
+	public List<ProjectOffer> listOffers(String baseUrl, String token) throws IOException {
+		HttpGet request = new HttpGet(normalize(baseUrl) + "/v1/me/offers");
+		prepareWith(request, token);
+		List<ProjectOffer> offers = new ArrayList<>();
+		JsonNode answer;
+		try {
+			answer = executeForJson("listOffers", request);
+		} catch (CloudApiException e) {
+			if (e.getStatus() == 404) {
+				return offers;
+			}
+			throw e;
+		}
+		for (JsonNode offer : answer.path("offers")) {
+			offers.add(new ProjectOffer(textOrNull(offer, "id"), textOrNull(offer, "projectId"), textOrNull(offer, "projectName"),
+					textOrNull(offer, "role"), textOrNull(offer, "offeredBy")));
+		}
+		return offers;
+	}
+
+	/** Accepts an offer: the account is a member of its project (POST /v1/me/offers/:id/accept). The project joined. */
+	public JoinPreview acceptOffer(String baseUrl, String token, String offerId) throws IOException {
+		HttpPost request = new HttpPost(normalize(baseUrl) + "/v1/me/offers/" + offerId + "/accept");
+		prepareWith(request, token);
+		request.setEntity(jsonEntity("{}"));
+		JsonNode project = executeForJson("acceptOffer", request);
+		return new JoinPreview(textOrNull(project, "projectId"), textOrNull(project, "projectName"), textOrNull(project, "role"), true);
+	}
+
+	/** Declines an offer: forgotten, nothing joined (POST /v1/me/offers/:id/decline). */
+	public void declineOffer(String baseUrl, String token, String offerId) throws IOException {
+		HttpPost request = new HttpPost(normalize(baseUrl) + "/v1/me/offers/" + offerId + "/decline");
+		prepareWith(request, token);
+		request.setEntity(jsonEntity("{}"));
+		executeForJson("declineOffer", request);
+	}
+
+	/**
 	 * Downloads the project's CEP zip to a temporary file, authenticated with the
 	 * given session token. The caller loads it via EarthProjectsService and deletes it.
 	 */

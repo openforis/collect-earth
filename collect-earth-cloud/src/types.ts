@@ -8,7 +8,8 @@ import type { DayCount, ServerAction, ServerActionKind, ServerSettings } from '.
 import type { RecordChange } from './wire/activity.js';
 import type { TrainingKind } from './wire/training.js';
 
-export type { DigestKind, InvitePlots, InviteSummary, Membership, ProjectCreation, Role } from './wire/account.js';
+export type { DigestKind, InvitePlots, InviteSummary, Membership, MyOffer, ProjectCreation, Role } from './wire/account.js';
+export type { OfferRow } from './wire/people.js';
 export type { ProgressSettings } from './wire/progress.js';
 export type { ProjectStatus, ShareLink } from './wire/projectSettings.js';
 /** The project calls' types (src/wire/projects.ts); Role and Membership are in src/wire/account.ts. */
@@ -738,6 +739,10 @@ export const AUDIT_ACTIONS = [
   'member.excluded',
   'project.imported',
   'survey.edited',
+  'offer.created',
+  'offer.cancelled',
+  'offer.accepted',
+  'offer.declined',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 

@@ -104,6 +104,25 @@ export interface Membership {
   status: ProjectStatus;
 }
 
+/**
+ * A project a coordinator added the person to, waiting for them to accept or decline (GET /v1/me/offers; Collect Earth
+ * asks at its start, the dashboard on the projects page). Accepting makes them a member (POST /v1/me/offers/:id/accept,
+ * answered with the JoinedProject); declining forgets it (POST /v1/me/offers/:id/decline).
+ */
+export interface MyOffer {
+  id: string;
+  projectId: string;
+  projectName: string;
+  role: Role;
+  /** The coordinator who added them (null: an account deleted since) */
+  offeredBy: string | null;
+  createdAt: number;
+}
+
+export interface MyOffersAnswer {
+  offers: MyOffer[];
+}
+
 /** The server owner's message to everyone signed in; `until`: when it ends (epoch ms), null: until cleared. */
 export interface Announcement {
   text: string;

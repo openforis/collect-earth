@@ -72,7 +72,8 @@ CREATE TABLE IF NOT EXISTS audit_log (
                    'decision.deleted', 'settings.changed', 'export.downloaded', 'survey.replaced', 'sampling.drawn',
                    'reference.changed', 'link.created', 'link.revoked', 'training.changed', 'training.synced',
                    'member.excluded', 'project.imported', 'survey.edited', 'decision.applied',
-                   'corrections.assigned', 'correction.saved')),
+                   'corrections.assigned', 'correction.saved',
+                   'offer.created', 'offer.cancelled', 'offer.accepted', 'offer.declined')),
   details        JSONB NOT NULL DEFAULT '{}'::jsonb
 );
 CREATE INDEX IF NOT EXISTS idx_audit_log_project_at ON audit_log(project_id, at);

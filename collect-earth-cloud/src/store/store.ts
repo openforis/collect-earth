@@ -33,6 +33,8 @@ import type {
   MemberActivity,
   MemberActivityPatch,
   Membership,
+  MyOffer,
+  OfferRow,
   PlatformStats,
   InvitePlots,
   PlotAssignment,
@@ -476,6 +478,22 @@ export interface Store {
   revokeInvite(projectId: string, inviteId: string): Promise<boolean>;
   /** Atomically records one use of an invite; returns false if it is exhausted/expired/revoked. */
   consumeInvite(token: string, now: number): Promise<boolean>;
+
+  // --- People added by a coordinator, waiting to accept (migration 055) ---
+
+  /**
+   * Adds the account to the project as waiting to accept, with this role. One per project and person: when they were
+   * added already, the role and who added them change and the offer keeps its id (`created` false).
+   */
+  createOffer(input: { projectId: string; userId: string; role: Role; offeredBy: string | null }): Promise<{ id: string; created: boolean }>;
+  /** The project's people waiting to accept, the oldest first. */
+  listProjectOffers(projectId: string): Promise<OfferRow[]>;
+  /** The projects the account was added to and has not answered, the oldest first. */
+  listUserOffers(userId: string): Promise<MyOffer[]>;
+  /** A coordinator takes an offer of THIS project back; false when there is no such offer in it. */
+  cancelOffer(projectId: string, offerId: string): Promise<boolean>;
+  /** The account answers its own offer (accepted or declined): it is deleted and given back, or null when not theirs or gone. */
+  takeOffer(userId: string, offerId: string): Promise<{ projectId: string; role: Role } | null>;
 
   // --- Progress links for funders (Task 18) ---
 
