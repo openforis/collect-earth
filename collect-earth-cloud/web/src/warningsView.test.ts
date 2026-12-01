@@ -123,6 +123,18 @@ describe("earlyWarning: the layers and where to start", () => {
     expect(w.first).toBe("people");
   });
 
+  it("says where a person's verdict comes from when all their answers together look better than it", () => {
+    // ana: 4 of 19 land uses, all 19 canopies: 23 of 38 answers together, only to watch; below for her land use
+    const ana = { ...person("ana", "below", [19, 4, "below"], [19, 19, "ok"]), answers: judged(38, 23, "watch") };
+    // ben: below on land use and on all his answers together: nothing to explain
+    const ben = person("ben", "below", [19, 4, "below"], [19, 10, "below"]);
+    const w = earlyWarning(coordinator(figures({ people: [ana, ben] })), []);
+    expect(w.people!.rows.map((r) => [r.username, r.verdictFrom])).toEqual([
+      ["ben", []],
+      ["ana", ["Land use"]],
+    ]);
+  });
+
   it("the people are something to look at when all are on target but someone has not begun", () => {
     const w = earlyWarning(coordinator(figures({ people: [person("ana", "ok", [8, 8, "ok"])] }), [{ username: "ana", copies: 10, checked: 8 }, { username: "eva", copies: 10, checked: 0 }]), []);
     expect(w.levels.people).toBe("look");

@@ -277,6 +277,11 @@ function People({ projectId, w }: { projectId: string; w: EarlyWarning }) {
                               {t("warn.p.weak", { label: q.label, agreeing: n(q.agreeing), count: n(q.compared) })}
                             </Box>
                           ))}
+                      {p.verdictFrom.length > 0 && (
+                        <Typography variant="body2" sx={{ color: "text.secondary", mt: 0.5 }}>
+                          {t("warn.p.verdictFrom", { labels: p.verdictFrom.join(", ") })}
+                        </Typography>
+                      )}
                     </TableCell>
                     <TableCell sx={{ fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>{p.done ? t("warn.doneOf", { checked: n(p.done.checked), copies: n(p.done.copies) }) : "–"}</TableCell>
                   </TableRow>

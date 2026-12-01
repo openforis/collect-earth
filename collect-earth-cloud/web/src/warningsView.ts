@@ -50,6 +50,11 @@ export interface PersonRow {
   trend: JudgedPerson["trend"];
   /** Their questions under the target (below first), at most three; the questions set aside left out. */
   weak: (Tally & Judged & { key: string; label: string })[];
+  /**
+   * When all their answers together look better than their verdict (79% with a margin reaching the target, yet below
+   * target): the questions the verdict comes from, as it is the most worrying of their questions'. Else empty.
+   */
+  verdictFrom: string[];
   /** How many of their copies of the reference plots they have submitted; null when not known. */
   done: { checked: number; copies: number } | null;
 }
@@ -145,6 +150,10 @@ export function earlyWarning(answer: ReferenceAnswer, attention?: readonly Atten
             .sort(byWorry)
             .slice(0, 3)
             .map(({ key, label, compared, agreeing, low, high, verdict }) => ({ key, label, compared, agreeing, low, high, verdict })),
+          verdictFrom:
+            p.verdict !== null && rankOf(p.answers.verdict) > rankOf(p.verdict)
+              ? p.questions.filter((q) => q.verdict === p.verdict && !aside.has(q.key)).map((q) => q.label)
+              : [],
           done: member ? { checked: member.checked, copies: member.copies } : null,
         };
       })
