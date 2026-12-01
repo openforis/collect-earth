@@ -2,6 +2,8 @@ import { parsePlotUrl } from "./lib/urlParams";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent, within } from "@testing-library/react";
 import App from "./App";
+import { resolveConfig } from "./lib/config";
+import { viewKey } from "./state/view";
 
 // What a test makes throw while rendering: the map, or the card of one chart type.
 const crash = vi.hoisted(() => ({ map: false, card: "" }));
@@ -297,7 +299,7 @@ describe("App", () => {
     expect(screen.queryByText("Loading charts…")).toBeNull();
     expect(cardIds()).toEqual([]);
     expect(await screen.findByText(LANDSAT_TILE.label)).toBeTruthy();
-    expect(screen.getAllByRole("radio")).toHaveLength(2);
+    expect(screen.getAllByRole("radio")).toHaveLength(3);
   });
 
   // A 500 the server marks retryable: a 503 or 429 is retried by postApi itself first (api.test.ts).
@@ -466,6 +468,42 @@ describe("App", () => {
     expect((screen.getByRole("checkbox", { name: /Difference/ }) as HTMLInputElement).disabled).toBe(true);
     await new Promise((r) => setTimeout(r, 100));
     expect(callsTo(fetchMock, "/api/tiles/scene")).toHaveLength(1);
+  });
+
+  it("Basemap only takes the imagery off the single map without a request; the first row brings it back", async () => {
+    window.history.replaceState({}, "", PLOT_URL);
+    render(<App />);
+    expect(await screen.findByText(TILE.label)).toBeTruthy();
+    fireEvent.click(screen.getByRole("radio", { name: "Basemap only" }));
+    expect(screen.getByTestId("map").getAttribute("data-tile")).toBeNull();
+    expect(document.querySelector(".map-status")!.textContent).toBe("Basemap only");
+    await new Promise((r) => setTimeout(r, 100));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText(/failed/i)).toBeNull();
+    fireEvent.click(screen.getByRole("radio", { name: /Sentinel-2/ }));
+    await vi.waitFor(() => expect(screen.getByTestId("map").getAttribute("data-tile")).toBe(TILE.tileUrl));
+  });
+
+  it("the basemap on the right while comparing: no imagery there, no request, and the status box says so", async () => {
+    window.history.replaceState({}, "", PLOT_URL);
+    render(<App />);
+    fireEvent.click(screen.getByRole("checkbox", { name: "Compare two images" }));
+    expect(await screen.findByText(`Right: ${TILE.label}`)).toBeTruthy();
+    const calls = fetchMock.mock.calls.length;
+    fireEvent.click(screen.getByRole("radio", { name: "Basemap only" }));
+    expect(within(document.querySelector(".map-status") as HTMLElement).getByText("Right: Basemap only")).toBeTruthy();
+    expect(screen.getByTestId("compare-map").getAttribute("data-right")).toBeNull();
+    await new Promise((r) => setTimeout(r, 100));
+    expect(fetchMock).toHaveBeenCalledTimes(calls);
+  });
+
+  it("a page opening on a remembered basemap sends no tile request", async () => {
+    localStorage.setItem(viewKey(resolveConfig(undefined, new Date().getUTCFullYear()).layers), JSON.stringify({ active: "base" }));
+    window.history.replaceState({}, "", PLOT_URL);
+    render(<App />);
+    await screen.findByTestId("card-ccdc");
+    expect(document.querySelector(".map-status")!.textContent).toBe("Basemap only");
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   // After the tests above: rendering a card here loads the lazy chunks, and one above expects their fallback.

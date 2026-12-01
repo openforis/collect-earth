@@ -22,8 +22,10 @@ function viewRequests(layers: LayerEntry[], view: View, p: PlotBody) {
   };
   if (view.compare && view.difference && !differenceBlocked(state))
     return [{ path: "tiles/difference", body: { ...p, left: tileSide(state, "left"), right: tileSide(state, "right") } }];
-  const side = (i: number, y = view.years[i]) => layerRequest({ ...layers[i], params: { ...layers[i].params, bands: view.bands[i] } }, y, p);
-  return view.compare && !sameImage(state) ? [side(view.active), side(view.compareLayer, state.rightYearOf(view.compareLayer))] : [side(view.active)];
+  // A side showing only the basemap asks for nothing.
+  const side = (l: View["active"], years = view.years) =>
+    l === "base" ? [] : [layerRequest({ ...layers[l], params: { ...layers[l].params, bands: view.bands[l] } }, years[l], p)];
+  return view.compare && !sameImage(state) ? [...side(view.active), ...side(view.compareLayer, view.rightYears ?? view.years)] : side(view.active);
 }
 
 /**

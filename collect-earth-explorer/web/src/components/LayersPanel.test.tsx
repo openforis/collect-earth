@@ -97,12 +97,14 @@ describe("LayersPanel", () => {
     vi.unstubAllGlobals();
   });
 
-  it("renders four radios with Sentinel-2 checked and the Scene radio disabled; only the chosen row has a slider", () => {
+  it("renders five radios with Sentinel-2 checked, the Scene radio disabled and Basemap only last; only the chosen row has a slider", () => {
     setup();
-    expect(screen.getAllByRole("radio")).toHaveLength(4);
+    expect(screen.getAllByRole("radio")).toHaveLength(5);
     expect(radio(/Sentinel-2/).checked).toBe(true);
     expect(radio(/Landsat 2024/).checked).toBe(false);
     expect(radio(/Scene/).disabled).toBe(true);
+    expect(screen.getAllByRole("radio").at(-1)).toBe(radio(/^Basemap only$/));
+    expect(radio(/Basemap only/).disabled).toBe(false);
     expect(screen.getAllByRole("slider")).toEqual([s2Slider()]);
     fireEvent.click(radio(/Landsat 2024/));
     expect(screen.getAllByRole("slider")).toEqual([slider()]);
@@ -251,6 +253,24 @@ describe("LayersPanel", () => {
     expect(swapButton().disabled).toBe(false);
   });
 
+  it("Basemap only leaves no slider; on the right its tab names it, Difference says why it is off, and Swap puts it on the left", () => {
+    setup();
+    fireEvent.click(radio(/Basemap only/));
+    expect(radio(/Basemap only/).checked).toBe(true);
+    expect(screen.queryByRole("slider")).toBeNull();
+    fireEvent.click(radio(/Sentinel-2/));
+    fireEvent.click(compareCheckbox());
+    fireEvent.click(radio(/Basemap only/));
+    expect(rightTab().textContent).toBe("Right: Basemap only");
+    const difference = screen.getByRole("checkbox", { name: /Difference/ }) as HTMLInputElement;
+    expect(difference.disabled).toBe(true);
+    expect(document.getElementById(difference.getAttribute("aria-describedby")!)!.textContent).toBe("Not available for the basemap");
+    expect(swapButton().disabled).toBe(false);
+    fireEvent.click(swapButton());
+    expect(leftTab().textContent).toBe("Left: Basemap only");
+    expect(activeLayer()).toBe("base");
+  });
+
   it("the swap button between the tabs exchanges the two sides", () => {
     setup();
     expect(screen.queryByRole("button", { name: "Swap sides" })).toBeNull();
@@ -318,26 +338,26 @@ describe("LayersPanel", () => {
     const doc = (layers: object[]) => JSON.stringify({ v: 1, layers });
     const radioNames = () => screen.getAllByRole("radio").map((r) => r.parentElement!.textContent);
 
-    it("lists the entries in the document's order, then the scene", () => {
+    it("lists the entries in the document's order, then the scene and the basemap", () => {
       setup(doc([{ type: "landsat" }, { type: "sentinel2" }]));
-      expect(radioNames()).toEqual(["Landsat 2024", "Sentinel-2, last 12 months", "Scene (click a chart point)"]);
+      expect(radioNames()).toEqual(["Landsat 2024", "Sentinel-2, last 12 months", "Scene (click a chart point)", "Basemap only"]);
       expect(radio(/Landsat 2024/).checked).toBe(true);
       fireEvent.click(compareCheckbox());
       // The active Landsat entry on the right too, at the year before its own.
       expect(rightTab().textContent).toBe("Right: Landsat 2023");
-      expect(radioNames()).toEqual(["Landsat 2023", "Sentinel-2, last 12 months", "Scene (click a chart point)"]);
+      expect(radioNames()).toEqual(["Landsat 2023", "Sentinel-2, last 12 months", "Scene (click a chart point)", "Basemap only"]);
     });
 
     it("uses an entry's label, keeping the year after a Landsat label", () => {
       setup(doc([{ type: "sentinel2", label: "Recent imagery" }, { type: "landsat", label: "Landsat yearly" }]));
-      expect(radioNames()).toEqual(["Recent imagery", "Landsat yearly 2024", "Scene (click a chart point)"]);
+      expect(radioNames()).toEqual(["Recent imagery", "Landsat yearly 2024", "Scene (click a chart point)", "Basemap only"]);
       fireEvent.click(radio(/Landsat yearly/));
       expect(screen.getByRole("slider", { name: "Landsat yearly year" })).toBeTruthy();
     });
 
     it("labels an unlabelled Sentinel-2 entry with its dates when it has them", () => {
       setup(doc([{ type: "sentinel2", start: "2022-01-01", end: "2022-07-01" }, { type: "sentinel2" }]));
-      expect(radioNames()).toEqual(["Sentinel-2 2022-01-01 to 2022-07-01", "Sentinel-2, last 12 months", "Scene (click a chart point)"]);
+      expect(radioNames()).toEqual(["Sentinel-2 2022-01-01 to 2022-07-01", "Sentinel-2, last 12 months", "Scene (click a chart point)", "Basemap only"]);
     });
 
     it("gives each Landsat entry its own year, the slider on the chosen one", () => {
@@ -347,7 +367,7 @@ describe("LayersPanel", () => {
       fireEvent.click(radio(/B 2000/));
       expect([only().getAttribute("aria-label"), only().value]).toEqual(["B year", "2000"]);
       fireEvent.change(only(), { target: { value: "2005" } });
-      expect(radioNames()).toEqual(["A 2024", "B 2005", "Scene (click a chart point)"]);
+      expect(radioNames()).toEqual(["A 2024", "B 2005", "Scene (click a chart point)", "Basemap only"]);
       act(() => vi.advanceTimersByTime(400));
       expect(committedYear()).toBe(2005);
       fireEvent.click(radio(/A 2024/));
@@ -464,7 +484,7 @@ describe("LayersPanel", () => {
 
       fireEvent.click(toggleButton());
       expect(toggleButton().getAttribute("aria-expanded")).toBe("true");
-      expect(screen.getAllByRole("radio")).toHaveLength(4);
+      expect(screen.getAllByRole("radio")).toHaveLength(5);
       expect(radio(/Sentinel-2/).checked).toBe(true);
 
       fireEvent.click(toggleButton());
@@ -494,13 +514,13 @@ describe("LayersPanel", () => {
     it("starts open on a wide screen, and its title collapses and reopens it", () => {
       setup();
       expect(toggleButton().getAttribute("aria-expanded")).toBe("true");
-      expect(screen.getAllByRole("radio")).toHaveLength(4);
+      expect(screen.getAllByRole("radio")).toHaveLength(5);
       fireEvent.click(toggleButton());
       expect(toggleButton().getAttribute("aria-expanded")).toBe("false");
       expect(screen.queryByRole("radio")).toBeNull();
       expect(localStorage.getItem("explorer.layers")).toBe("false");
       fireEvent.click(toggleButton());
-      expect(screen.getAllByRole("radio")).toHaveLength(4);
+      expect(screen.getAllByRole("radio")).toHaveLength(5);
     });
 
     it("remembers the choice for the next plot (the page reloads per plot)", () => {
@@ -518,7 +538,7 @@ describe("LayersPanel", () => {
 
     it("collapses when the window narrows and reappears when it is widened again", () => {
       setup();
-      expect(screen.getAllByRole("radio")).toHaveLength(4);
+      expect(screen.getAllByRole("radio")).toHaveLength(5);
 
       resizeTo(true);
       expect(toggleButton().getAttribute("aria-expanded")).toBe("false");
@@ -526,7 +546,7 @@ describe("LayersPanel", () => {
 
       resizeTo(false);
       expect(toggleButton().getAttribute("aria-expanded")).toBe("true");
-      expect(screen.getAllByRole("radio")).toHaveLength(4);
+      expect(screen.getAllByRole("radio")).toHaveLength(5);
     });
 
     it("keeps the narrow and the wide choice apart", () => {
@@ -534,12 +554,12 @@ describe("LayersPanel", () => {
       fireEvent.click(toggleButton()); // closed on the wide screen
       resizeTo(true);
       fireEvent.click(toggleButton()); // opened on the narrow one
-      expect(screen.getAllByRole("radio")).toHaveLength(4);
+      expect(screen.getAllByRole("radio")).toHaveLength(5);
       expect(localStorage.getItem("explorer.layers.narrow")).toBe("true");
       resizeTo(false);
       expect(screen.queryByRole("radio")).toBeNull();
       resizeTo(true);
-      expect(screen.getAllByRole("radio")).toHaveLength(4);
+      expect(screen.getAllByRole("radio")).toHaveLength(5);
     });
 
     it("unsubscribes from the media query on unmount", () => {
@@ -557,7 +577,7 @@ describe("LayersPanel", () => {
       vi.stubGlobal("matchMedia", undefined);
       setup();
       expect(toggleButton().getAttribute("aria-expanded")).toBe("true");
-      expect(screen.getAllByRole("radio")).toHaveLength(4);
+      expect(screen.getAllByRole("radio")).toHaveLength(5);
     });
   });
 });

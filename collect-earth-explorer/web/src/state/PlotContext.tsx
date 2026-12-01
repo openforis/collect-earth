@@ -6,8 +6,8 @@ import type { Status } from "../hooks/useApi";
 import type { Summary } from "../lib/seriesStats";
 import { storedView, viewKey, yearBefore, type View } from "./view";
 
-/** The position of an entry in `layers`, or the implicit scene layer. */
-export type LayerId = number | "scene";
+/** The position of an entry in `layers`, the implicit scene layer, or the basemap alone with no imagery over it. */
+export type LayerId = number | "scene" | "base";
 /** A side of the comparison; the single map shows the left. */
 export type Side = "left" | "right";
 /** A Sentinel-2 entry's year when it shows the last 12 months (the API's default composite) rather than a calendar year. */
@@ -140,6 +140,8 @@ export function PlotProvider({
       const wasFresh = fresh.current;
       const right = wasFresh ? years : rightYears;
       claimRight();
+      // The basemap on the left has nothing to build the right from.
+      if (activeLayer === "base") return;
       const same =
         activeLayer === compareLayer &&
         (activeLayer === "scene"

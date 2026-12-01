@@ -118,6 +118,17 @@ describe("warmRequests", () => {
     same(cfg);
   });
 
+  it("warms no tiles for a side showing the basemap", () => {
+    const cfg = config();
+    const tiles = () => warmRequests(next, params, cfg).filter((r) => r.path.startsWith("tiles/"));
+    localStorage.setItem(viewKey(cfg.layers), JSON.stringify({ active: "base" }));
+    expect(tiles()).toEqual([]);
+    same(cfg);
+    localStorage.setItem(viewKey(cfg.layers), JSON.stringify({ active: "base", compare: true, compareLayer: 1 }));
+    expect(tiles().map((r) => r.path)).toEqual(["tiles/landsat"]);
+    same(cfg);
+  });
+
   it("skips the charts the user folded and warms those the user unfolded", () => {
     const cfg = config();
     localStorage.setItem(foldsKey(cfg.charts), JSON.stringify({ "0:landsat-series": false, "5:precipitation": true }));

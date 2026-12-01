@@ -236,6 +236,27 @@ describe("PlotProvider / usePlot", () => {
     expect([result.current.scene, result.current.compareScene]).toEqual([S2, S1]);
   });
 
+  it("the basemap goes to the left, or the open side while comparing; ticking with it on the left keeps the right's layer and year", () => {
+    const { result } = renderHook(() => usePlot(), { wrapper });
+    act(() => result.current.setLayer("base"));
+    expect([result.current.activeLayer, result.current.compareLayer]).toEqual(["base", 1]);
+    act(() => result.current.setCompare(true));
+    expect([result.current.compareLayer, result.current.rightYearOf(1)]).toEqual([1, 2024]);
+    act(() => result.current.setSide("left"));
+    act(() => result.current.setLayer(0));
+    act(() => result.current.setSide("right"));
+    act(() => result.current.setLayer("base"));
+    expect([result.current.activeLayer, result.current.compareLayer]).toEqual([0, "base"]);
+  });
+
+  it("swapSides moves a basemap side across", () => {
+    const { result } = renderHook(() => usePlot(), { wrapper });
+    act(() => result.current.setCompare(true));
+    act(() => result.current.setLayer("base"));
+    act(() => result.current.swapSides());
+    expect([result.current.activeLayer, result.current.compareLayer]).toEqual(["base", 0]);
+  });
+
   it("compareAround puts the entry's year before on the left and the year after on the right, within its years", () => {
     const { result } = renderHook(() => usePlot(), { wrapper });
     act(() => result.current.compareAround("landsat", 2015));
@@ -351,6 +372,19 @@ describe("the view remembered between plots", () => {
     expect(result.current.compareScene).toBeUndefined();
     // Landsat 2024 on both sides: the right opens a year back.
     expect(result.current.rightYearOf(1)).toBe(2023);
+  });
+
+  it("restores the basemap on either side, whatever the configuration's layers", () => {
+    const first = renderHook(() => usePlot(), { wrapper });
+    act(() => first.result.current.setLayer("base"));
+    act(() => first.result.current.setCompare(true));
+    first.unmount();
+    const { result } = renderHook(() => usePlot(), { wrapper: nextPlot("2025-06-15") });
+    expect([result.current.activeLayer, result.current.compare, result.current.compareLayer]).toEqual(["base", true, 1]);
+    const one = resolveConfig(JSON.stringify({ v: 1, layers: [{ type: "landsat" }] }), 2026);
+    localStorage.setItem(viewKey(one.layers), JSON.stringify({ active: 0, compare: true, compareLayer: "base" }));
+    const other = renderHook(() => usePlot(), { wrapper: nextPlot("2025-06-15", one) }).result;
+    expect([other.current.activeLayer, other.current.compareLayer]).toEqual([0, "base"]);
   });
 
   it("is ignored by a configuration with other layers", () => {

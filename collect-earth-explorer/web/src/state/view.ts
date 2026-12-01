@@ -1,14 +1,14 @@
 import { layerChoices, yearRange, type LayerEntry } from "../lib/config";
 import { hashOf, readPref } from "../lib/prefs";
-import { initialYear, LAST_12_MONTHS, type Year } from "./PlotContext";
+import { initialYear, LAST_12_MONTHS, type LayerId, type Year } from "./PlotContext";
 
 /** The map view remembered between plots (Collect Earth reloads the page for each one). */
 export interface View {
-  active: number;
+  active: Exclude<LayerId, "scene">;
   years: Record<number, Year | undefined>;
   bands: Record<number, string>;
   compare: boolean;
-  compareLayer: number;
+  compareLayer: Exclude<LayerId, "scene">;
   /** The right-hand side's year per entry (`PlotContext` `rightYearOf`); only while comparing. */
   rightYears?: Record<number, Year | undefined>;
   difference: boolean;
@@ -46,7 +46,8 @@ export function storedView(layers: LayerEntry[], end: string): View {
   } catch {
     // corrupt: the defaults
   }
-  const entry = (l: unknown, fallback: number) => (typeof l === "number" && Number.isInteger(l) && l >= 0 && l < layers.length ? l : fallback);
+  const entry = (l: unknown, fallback: number): View["active"] =>
+    l === "base" || (typeof l === "number" && Number.isInteger(l) && l >= 0 && l < layers.length) ? l : fallback;
   const yearsOf = (stored: unknown) => Object.fromEntries(layers.map((e, i) => [i, rememberedYear(e, end, ((stored ?? {}) as Record<number, unknown>)[i])]));
   const bands = (s.bands ?? {}) as Record<number, unknown>;
   const compare = s.compare === true;
@@ -56,8 +57,10 @@ export function storedView(layers: LayerEntry[], end: string): View {
   // A view stored by an earlier release has no right-hand years: the rows' years then.
   const rightYears = compare ? yearsOf(s.rightYears ?? s.years) : undefined;
   // A comparison never opens with the same image on both sides.
-  const y = rightYears?.[active];
-  if (rightYears && compareLayer === active && y !== undefined && y === years[active]) rightYears[active] = yearBefore(layers[active], end, y);
+  if (typeof active === "number") {
+    const y = rightYears?.[active];
+    if (rightYears && compareLayer === active && y !== undefined && y === years[active]) rightYears[active] = yearBefore(layers[active], end, y);
+  }
   return {
     active,
     years,

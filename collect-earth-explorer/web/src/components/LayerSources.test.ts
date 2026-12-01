@@ -36,6 +36,11 @@ describe("tileSide", () => {
     expect(tileSide(state("scene", "scene", rows, LANDSAT), "left")).toMatchObject({ timeStart: LANDSAT.timeStart });
     expect(tileSide(state("scene", "scene", rows, LANDSAT), "right")).toBeUndefined();
   });
+
+  it("the basemap: no request on either side", () => {
+    expect(tileSide(state("base", 1), "left")).toBeUndefined();
+    expect(tileSide(state(1, "base"), "right")).toBeUndefined();
+  });
 });
 
 describe("sameImage and differenceBlocked", () => {
@@ -50,10 +55,12 @@ describe("sameImage and differenceBlocked", () => {
     expect(sameImage(state("scene", "scene"))).toBe(false);
   });
 
-  it("blocks radar on either side, a side without an image, and two sensors", () => {
+  it("blocks radar or the basemap on either side, a side without an image, and two sensors", () => {
     expect(differenceBlocked(state(3, 1))).toBe("Not available for radar");
     expect(differenceBlocked(state(1, 3))).toBe("Not available for radar");
     expect(differenceBlocked(state(1, "scene", rows, LANDSAT))).toBe("No scene selected.");
+    expect(differenceBlocked(state("base", 1))).toBe("Not available for the basemap");
+    expect(differenceBlocked(state(1, "base"))).toBe("Not available for the basemap");
     expect(differenceBlocked(state(0, 1))).toBe("Only between two images of the same sensor");
     expect(differenceBlocked(state("scene", 0, rows, LANDSAT))).toBe("Only between two images of the same sensor");
     // A Landsat scene against the Landsat composite, or two scenes of one sensor.

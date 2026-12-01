@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { LAST_12_MONTHS, usePlot, type LayerId, type PlotState, type Side, type Year } from "../state/PlotContext";
 import { layerChoices, yearRange, type LayerEntry } from "../lib/config";
-import { differenceBlocked, tileSide } from "./LayerSources";
+import { differenceBlocked } from "./LayerSources";
 import { t } from "../lib/i18n";
 import { usePref } from "../lib/prefs";
 
@@ -151,6 +151,7 @@ function LayerRow({ i, entry }: { i: number; entry: LayerEntry }) {
 function imageOf(p: PlotState, side: Side) {
   const { layer, yearOf, scene } = sideOf(p, side);
   if (layer === "scene") return scene ? scene.label : t("layers.sceneNone");
+  if (layer === "base") return t("layers.base");
   return labelOf(p.layers[layer], yearOf(layer));
 }
 
@@ -165,8 +166,8 @@ function SideTabs() {
   return (
     <div className="side-tabs" role="group" aria-label={t("layers.sideAria")}>
       {tab("left")}
-      {/* Disabled while the right has no image to put on the left. */}
-      <button className="icon-button swap-sides" aria-label={t("layers.swap")} title={t("layers.swap")} disabled={!tileSide(p, "right")} onClick={p.swapSides}>
+      {/* Disabled while the right is the scene layer without a scene, which has nothing to put on the left. */}
+      <button className="icon-button swap-sides" aria-label={t("layers.swap")} title={t("layers.swap")} disabled={p.compareLayer === "scene" && !p.compareScene} onClick={p.swapSides}>
         <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <path d="M2 5h11M10 2l3 3-3 3M14 11H3M6 8l-3 3 3 3" />
         </svg>
@@ -211,6 +212,7 @@ export default function LayersPanel() {
           disabled={!shown.scene}
           onSelect={p.setLayer}
         />
+        <Radio id="base" label={t("layers.base")} active={shown.layer} onSelect={p.setLayer} />
         {p.compare && (
           <>
             <label className="layer-row">

@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useState, type ComponentType } from "react";
 import type { Map as MlMap } from "maplibre-gl";
-import { PlotProvider, usePlot } from "./state/PlotContext";
+import { PlotProvider, usePlot, type Side } from "./state/PlotContext";
 import MapView from "./components/MapView";
 import CompareMap from "./components/CompareMap";
 import LayersPanel from "./components/LayersPanel";
@@ -37,8 +37,8 @@ const Guide = lazy(() => import("./components/Guide"));
 const GUIDE_KEY = "explorer.guide";
 const GUIDE_SESSIONS = 3;
 
-/** One line of the map status box: loading / error (with Retry when retryable) / the layer label. */
-function TileStatus({ side, tiles }: { side?: string; tiles: ApiState<TileResponse> }) {
+/** One line of the map status box: `none` for a side without imagery, else loading / error (with Retry when retryable) / the layer label. */
+function TileStatus({ side, tiles, none }: { side?: string; tiles: ApiState<TileResponse>; none?: string }) {
   const text =
     tiles.status === "loading"
       ? t("tile.loading")
@@ -48,7 +48,7 @@ function TileStatus({ side, tiles }: { side?: string; tiles: ApiState<TileRespon
   return (
     <div>
       {side && `${side} `}
-      {text}
+      {none ?? text}
       {tiles.status === "error" && isRetryable(tiles.error) && <button onClick={tiles.retry}>{t("retry")}</button>}
     </div>
   );
@@ -65,10 +65,10 @@ function Viewer() {
   const sameLayer = compare && sameImage(p);
   // Always mounted (hooks cannot be conditional) but only requested while
   // comparing a different image, so a plain page load costs one tile request, not two.
-  // The scene on the right with no scene of its own yet: no imagery there until a chart click.
-  const rightEmpty = compare && !tileSide(p, "right");
-  const rightOwn = useLayerTiles("right", { enabled: compare && !sameLayer && !showDifference && !rightEmpty });
+  const rightOwn = useLayerTiles("right", { enabled: compare && !sameLayer && !showDifference });
   const right = sameLayer ? tiles : rightOwn;
+  // A side without imagery says why: the basemap alone, or the scene layer waiting for a chart click.
+  const none = (side: Side) => (tileSide(p, side) ? undefined : t((side === "left" ? p.activeLayer : p.compareLayer) === "base" ? "layers.base" : "layers.sceneNone"));
   // The single map, once loaded: Redraw polygon is offered there only, not while comparing.
   const [map, setMap] = useState<MlMap | null>(null);
   // Read once per page load: counting the session is a side effect render must not repeat.
@@ -83,7 +83,7 @@ function Viewer() {
         {showDifference ? (
           <MapView key="difference" plot={plot} home={home} tileUrl={change.data?.tileUrl} />
         ) : compare ? (
-          <CompareMap key="compare" plot={plot} home={home} leftTileUrl={tiles.data?.tileUrl} rightTileUrl={rightEmpty ? undefined : right.data?.tileUrl} />
+          <CompareMap key="compare" plot={plot} home={home} leftTileUrl={tiles.data?.tileUrl} rightTileUrl={right.data?.tileUrl} />
         ) : (
           <MapView key="single" plot={plot} home={home} tileUrl={tiles.data?.tileUrl} onMap={setMap} />
         )}
@@ -94,8 +94,8 @@ function Viewer() {
             <TileStatus tiles={change} />
           ) : (
             <>
-              <TileStatus side={compare ? t("map.left") : undefined} tiles={tiles} />
-              {rightEmpty ? <div>{`${t("map.right")} ${t("layers.sceneNone")}`}</div> : compare && <TileStatus side={t("map.right")} tiles={right} />}
+              <TileStatus side={compare ? t("map.left") : undefined} tiles={tiles} none={none("left")} />
+              {compare && <TileStatus side={t("map.right")} tiles={right} none={none("right")} />}
             </>
           )}
         </div>

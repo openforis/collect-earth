@@ -38,10 +38,11 @@ type Sides = Pick<PlotState, "layers" | "yearOf" | "rightYearOf" | "bandsOf" | "
 
 /**
  * The tile request of one side: its layer (an entry, with that side's year and the row's bands, or that side's
- * scene); undefined for the scene layer while that side has no scene.
+ * scene); undefined for the basemap, and for the scene layer while that side has no scene.
  */
 export function tileSide(p: Sides, side: Side): TileSide | undefined {
   const layer = side === "left" ? p.activeLayer : p.compareLayer;
+  if (layer === "base") return undefined;
   if (layer === "scene") {
     const scene = side === "left" ? p.scene : p.compareScene;
     return scene && { path: "tiles/scene", sensor: scene.sensor, timeStart: scene.timeStart };
@@ -53,21 +54,23 @@ export function tileSide(p: Sides, side: Side): TileSide | undefined {
 
 /**
  * Fetches the tile URL for one side's imagery; refetches when its inputs change.
- * Pass `{ enabled: false }` to hold the request (see `ApiOptions.enabled`).
+ * Pass `{ enabled: false }` to hold the request (see `ApiOptions.enabled`). A side without a request (the basemap,
+ * or the scene layer without a scene) asks for nothing and has no tiles.
  */
 export function useLayerTiles(side: Side, options?: ApiOptions) {
   const p = usePlot();
   const { plot, start, end } = p;
   const request = tileSide(p, side);
-  return useApi<TileResponse>(
+  const state = useApi<TileResponse>(
     (signal) => {
-      if (!request) return Promise.reject(new Error(t("err.noScene")));
-      const { path, ...fields } = request;
+      const { path, ...fields } = request!;
       return postApi(path, { plot, start, end, ...fields }, signal);
     },
     [JSON.stringify(request), plot],
-    options,
+    { enabled: (options?.enabled ?? true) && !!request },
   );
+  // useApi keeps the last data while held, which would leave the old imagery on the map.
+  return request ? state : { ...state, data: undefined };
 }
 
 /** Whether both sides of the comparison show the same image (the right then reuses the left's tiles). */
@@ -78,12 +81,13 @@ export function sameImage(p: Sides): boolean {
 
 /** Why the NDVI difference cannot be shown for the current comparison, or undefined when it can. */
 export function differenceBlocked(p: Sides): string | undefined {
-  const radar = (l: LayerId) => l !== "scene" && p.layers[l].type === "sentinel1";
+  const radar = (l: LayerId) => typeof l === "number" && p.layers[l].type === "sentinel1";
   if (radar(p.activeLayer) || radar(p.compareLayer)) return t("layers.blockedRadar");
+  if (p.activeLayer === "base" || p.compareLayer === "base") return t("layers.blockedBase");
   if (!tileSide(p, "left") || !tileSide(p, "right")) return t("err.noScene");
   if (sameImage(p)) return t("layers.blockedSame");
   // Sentinel-2 and Landsat NDVI differ systematically, so a cross-sensor difference shows a false change everywhere.
-  const sensor = (l: LayerId, scene?: Scene) => (l === "scene" ? scene?.sensor : p.layers[l].type);
+  const sensor = (l: LayerId, scene?: Scene) => (typeof l === "number" ? p.layers[l].type : scene?.sensor);
   if (sensor(p.activeLayer, p.scene) !== sensor(p.compareLayer, p.compareScene)) return t("layers.blockedSensor");
 }
 
