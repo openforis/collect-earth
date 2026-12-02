@@ -8,7 +8,7 @@ import { quoteIdent, quoteString, type Cube, type CubeColumn } from "./analysisV
 // Pure, and tested.
 
 /** The cube's column of a survey column (an entity's cube names the plot's columns "plot.<name>"). */
-function plotColumn(cube: Cube, name: string | undefined): CubeColumn | undefined {
+export function plotColumn(cube: Cube, name: string | undefined): CubeColumn | undefined {
   if (!name) return undefined;
   const id = cube.table === "plot" ? name : `plot.${name}`;
   return cube.columns.find((c) => c.id === id);
@@ -63,11 +63,21 @@ export function drillDown(model: AnalysisModel, cube: Cube, q: Question, clicked
 
 // --- land use change flows ------------------------------------------------------------------------------------------
 
-/** The fields a change can be drawn between: the labels of the questions on the main question's list (the land uses). */
+/**
+ * The fields a change can be drawn between: the labels of the questions on the main question's list (the land uses),
+ * and the first level of those that stand alone (a "previous land use subdivision" is then read as its land use, which
+ * is what a change from it to the land use of today is counted on).
+ */
 export function changeFields(model: AnalysisModel, cube: Cube): CubeColumn[] {
-  const list = surveyRoles(model).main?.list;
+  const main = surveyRoles(model).main;
+  const list = main?.list;
   if (!list) return [];
-  return cube.columns.filter((c) => c.list === list && c.kind === "text" && !c.id.includes("#") && (cube.table === "plot" || c.id.startsWith("plot.")));
+  const plot = model.tables.find((x) => x.name === "plot");
+  const alone = (c: CubeColumn) => {
+    const col = plot?.columns.find((x) => x.name === c.source);
+    return !!col && !col.parent && col.name !== main.name;
+  };
+  return cube.columns.filter((c) => c.list === list && c.kind === "text" && (!c.id.includes("#") || (c.id.endsWith("#0") && alone(c))) && (cube.table === "plot" || c.id.startsWith("plot.")));
 }
 
 /** The change drawn first: the land use before (the change matrix's) to the main question, else the first two fields. */
@@ -96,12 +106,13 @@ export function flowsSql(cube: Cube, from: string, to: string, measure: string |
  */
 export function changeChoiceSql(cube: Cube, candidates: readonly string[], to: string, none: string, filters: readonly Filter[]): string {
   const t = quoteIdent(to);
-  const levels = `(SELECT DISTINCT ${t} FROM (${cube.sql}) AS v WHERE ${t} <> ${quoteString(none)})`;
+  // The values of `to` are listed once, beside the rows (a sub-select in each count took seconds in the browser), and
+  // the cube's own query is written once
   const parts = candidates.flatMap((name, i) => {
     const c = quoteIdent(name);
-    return [`count(*) FILTER (WHERE ${c} IN ${levels}) AS a${i}`, `count(*) FILTER (WHERE ${c} IN ${levels} AND ${c} <> ${t}) AS c${i}`];
+    return [`count(*) FILTER (WHERE list_contains(l.levels, ${c})) AS a${i}`, `count(*) FILTER (WHERE list_contains(l.levels, ${c}) AND ${c} <> ${t}) AS c${i}`];
   });
-  return `SELECT ${parts.join(", ")} FROM (${cube.sql}) AS cube WHERE ${whereSql(cube, filters).sql}`;
+  return `WITH the_cube AS MATERIALIZED (SELECT * FROM (${cube.sql}) AS cube), the_levels AS MATERIALIZED (SELECT list(DISTINCT ${t}) AS levels FROM the_cube WHERE ${t} <> ${quoteString(none)}) SELECT ${parts.join(", ")} FROM the_cube, the_levels l WHERE ${whereSql(cube, filters).sql}`;
 }
 
 /**

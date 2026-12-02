@@ -145,6 +145,12 @@ export interface Config {
    */
   mapTiles?: MapTiles;
   /**
+   * The satellite pictures the analysis's map can be put on (MAP_SATELLITE_URL, MAP_SATELLITE_ATTRIBUTION,
+   * MAP_SATELLITE_ATTRIBUTION_URL, MAP_SATELLITE_MAX_ZOOM); undefined = SATELLITE_TILES, null = none
+   * (MAP_SATELLITE_URL=off). Sent to the dashboard in server-info.
+   */
+  mapSatellite?: MapTiles | null;
+  /**
    * Email (Task 19, Decision 5): SMTP_URL (`smtps://user:password@host:465`, or `smtp://…:587` with
    * STARTTLS required; checked by parseSmtpUrl) and MAIL_FROM, required with it. Without SMTP_URL no
    * mail is sent: the log transport writes a summary to the log. A secret: never sent nor logged.
@@ -205,6 +211,17 @@ export const OSM_TILES: MapTiles = {
 };
 
 /**
+ * Esri's World Imagery: satellite and aerial pictures of the whole world, with no key, as the Open Foris
+ * tools already show them; the attribution is the one Esri asks for. Another source, or none: DEPLOY.md.
+ */
+export const SATELLITE_TILES: MapTiles = {
+  url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+  attribution: 'Imagery © Esri, Maxar, Earthstar Geographics and the GIS User Community',
+  attributionUrl: 'https://www.esri.com/en-us/legal/terms/full-master-agreement',
+  maxZoom: 18,
+};
+
+/**
  * Gemini 3.8 Flash, as Vertex AI names it: "Model ID: gemini-3.8-flash", GA since
  * 2 September 2026, on the global endpoint, with function calling, structured output
  * and system instructions (docs.cloud.google.com/gemini-enterprise-agent-platform/
@@ -256,6 +273,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     recordsBatchConcurrency: wholeAtLeast('RECORDS_BATCH_CONCURRENCY', env.RECORDS_BATCH_CONCURRENCY, 0),
     ...aiConfigOf(env, storeBackend),
     mapTiles: mapTilesOf(env),
+    mapSatellite: mapSatelliteOf(env),
     ...mailConfigOf(env),
     ...latestVersionOf(env),
     trustForwardedHost: env.TRUST_FORWARDED_HOST === 'true' || env.TRUST_FORWARDED_HOST === '1',
@@ -304,6 +322,7 @@ function loadLocalConfig(env: NodeJS.ProcessEnv): Config {
     projectStatesKept: wholeAtLeast('PROJECT_STATES_KEPT', env.PROJECT_STATES_KEPT, 1),
     aiConfigured: false,
     mapTiles: mapTilesOf(env),
+    mapSatellite: mapSatelliteOf(env),
   };
 }
 
@@ -367,29 +386,45 @@ function isWebUrl(value: string): boolean {
 }
 
 function mapTilesOf(env: NodeJS.ProcessEnv): MapTiles {
-  const url = nonEmpty(env.MAP_TILE_URL?.trim());
-  const attribution = nonEmpty(env.MAP_TILE_ATTRIBUTION?.trim());
-  const attributionUrl = nonEmpty(env.MAP_TILE_ATTRIBUTION_URL?.trim());
-  const zoom = nonEmpty(env.MAP_TILE_MAX_ZOOM?.trim());
+  return tilesOf(env, 'MAP_TILE', OSM_TILES, 'https://tile.openstreetmap.org/{z}/{x}/{y}.png');
+}
+
+/** The satellite pictures of the analysis's map: Esri's unless another source is set; MAP_SATELLITE_URL=off for none. */
+function mapSatelliteOf(env: NodeJS.ProcessEnv): MapTiles | null {
+  if (['off', 'none'].includes(env.MAP_SATELLITE_URL?.trim().toLowerCase() ?? '')) {
+    for (const rest of ['ATTRIBUTION', 'ATTRIBUTION_URL', 'MAX_ZOOM']) {
+      if (nonEmpty(env[`MAP_SATELLITE_${rest}`]?.trim()) !== undefined) throw new Error(`MAP_SATELLITE_${rest} goes with a MAP_SATELLITE_URL, which is off`);
+    }
+    return null;
+  }
+  return tilesOf(env, 'MAP_SATELLITE', SATELLITE_TILES, SATELLITE_TILES.url);
+}
+
+/** A tile source from `<prefix>_URL`, `_ATTRIBUTION`, `_ATTRIBUTION_URL` and `_MAX_ZOOM`; `fallback` when the URL is unset. */
+function tilesOf(env: NodeJS.ProcessEnv, prefix: 'MAP_TILE' | 'MAP_SATELLITE', fallback: MapTiles, example: string): MapTiles {
+  const url = nonEmpty(env[`${prefix}_URL`]?.trim());
+  const attribution = nonEmpty(env[`${prefix}_ATTRIBUTION`]?.trim());
+  const attributionUrl = nonEmpty(env[`${prefix}_ATTRIBUTION_URL`]?.trim());
+  const zoom = nonEmpty(env[`${prefix}_MAX_ZOOM`]?.trim());
   if (url === undefined) {
     if (attribution !== undefined || attributionUrl !== undefined || zoom !== undefined) {
-      throw new Error('MAP_TILE_ATTRIBUTION, MAP_TILE_ATTRIBUTION_URL and MAP_TILE_MAX_ZOOM go with MAP_TILE_URL, which is not set');
+      throw new Error(`${prefix}_ATTRIBUTION, ${prefix}_ATTRIBUTION_URL and ${prefix}_MAX_ZOOM go with ${prefix}_URL, which is not set`);
     }
-    return OSM_TILES;
+    return fallback;
   }
   const unknown = (url.match(/\{[^}]*\}/g) ?? []).some((p) => !['{z}', '{x}', '{y}', '{-y}', '{s}', '{r}'].includes(p));
   if (unknown || !['{z}', '{x}', '{y}'].every((part) => url.includes(part)) || !isWebUrl(url)) {
-    throw new Error(`Invalid MAP_TILE_URL "${url}" (expected an https URL with {z}, {x} and {y} and no other placeholder than {-y}, {s} or {r}, such as https://tile.openstreetmap.org/{z}/{x}/{y}.png)`);
+    throw new Error(`Invalid ${prefix}_URL "${url}" (expected an https URL with {z}, {x} and {y} and no other placeholder than {-y}, {s} or {r}, such as ${example})`);
   }
   if (attribution === undefined || attribution.length > 300) {
-    throw new Error('MAP_TILE_ATTRIBUTION is needed with MAP_TILE_URL (the text the tile source asks to show, at most 300 characters)');
+    throw new Error(`${prefix}_ATTRIBUTION is needed with ${prefix}_URL (the text the tile source asks to show, at most 300 characters)`);
   }
   if (attributionUrl !== undefined && !isWebUrl(attributionUrl)) {
-    throw new Error(`Invalid MAP_TILE_ATTRIBUTION_URL "${attributionUrl}" (expected an https URL)`);
+    throw new Error(`Invalid ${prefix}_ATTRIBUTION_URL "${attributionUrl}" (expected an https URL)`);
   }
-  const maxZoom = zoom === undefined ? OSM_TILES.maxZoom : Number(zoom);
+  const maxZoom = zoom === undefined ? fallback.maxZoom : Number(zoom);
   if (!Number.isInteger(maxZoom) || maxZoom < 1 || maxZoom > 22) {
-    throw new Error(`Invalid MAP_TILE_MAX_ZOOM "${zoom}" (expected a whole number from 1 to 22)`);
+    throw new Error(`Invalid ${prefix}_MAX_ZOOM "${zoom}" (expected a whole number from 1 to 22)`);
   }
   return { url, attribution, attributionUrl: attributionUrl ?? null, maxZoom };
 }

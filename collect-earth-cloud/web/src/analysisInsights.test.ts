@@ -80,7 +80,8 @@ describe("drill down", () => {
 
 describe("land use change flows", () => {
   it("draws from the land use before to the main one, among the questions on the land uses' list", () => {
-    expect(changeFields(model, cube).map((c) => c.name)).toEqual(["Land use", "Subdivision", "Land use before"]);
+    // a question that stands alone is offered by its first level too: a "previous subdivision" read as its land use
+    expect(changeFields(model, cube).map((c) => c.name)).toEqual(["Land use", "Subdivision", "Land use before", "Land use before (level 1)"]);
     expect(defaultChange(model, cube)).toEqual({ from: "Land use before", to: "Land use" });
   });
 
@@ -94,8 +95,11 @@ describe("land use change flows", () => {
 
   it("scores each field as the land use before by its answers on the same level and its changes", () => {
     const sql = changeChoiceSql(cube, ["Land use before", "Subdivision"], "Land use", "No answer", []);
-    expect(sql).toContain(`count(*) FILTER (WHERE "Land use before" IN (SELECT DISTINCT "Land use" FROM (`);
-    expect(sql).toMatch(/AS a0, count\(\*\) FILTER \(WHERE "Land use before" IN .* AND "Land use before" <> "Land use"\) AS c0, .* AS a1, .* AS c1 FROM/);
+    expect(sql).toContain(`the_levels AS MATERIALIZED (SELECT list(DISTINCT "Land use") AS levels FROM the_cube WHERE "Land use" <> 'No answer')`);
+    expect(sql).toContain(`count(*) FILTER (WHERE list_contains(l.levels, "Land use before")) AS a0`);
+    expect(sql).toMatch(/AS a0, count\(\*\) FILTER \(WHERE list_contains\(l\.levels, "Land use before"\) AND "Land use before" <> "Land use"\) AS c0, .* AS a1, .* AS c1 FROM the_cube, the_levels l WHERE/);
+    // the cube's own query is written once, however many fields are scored
+    expect(sql.split(cube.sql).length - 1).toBe(1);
   });
 
   it("draws first the field with the most changes among those answered on the level of the land use after", () => {

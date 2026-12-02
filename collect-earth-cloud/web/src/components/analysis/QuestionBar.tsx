@@ -32,7 +32,7 @@ const CHART_ICONS: Record<string, ReactNode> = {
   Heatmap: <GridOn fontSize="small" />,
 };
 
-const GROUP_KEYS: Record<ColumnGroup, MessageKey> = {
+export const GROUP_KEYS: Record<ColumnGroup, MessageKey> = {
   entity: "analysis.group.entity",
   survey: "analysis.group.survey",
   plotFile: "analysis.group.plotFile",
@@ -40,7 +40,7 @@ const GROUP_KEYS: Record<ColumnGroup, MessageKey> = {
   area: "analysis.group.area",
 };
 /** The order of the groups in the lists: the answers first, as they are what is analysed. */
-const GROUP_ORDER: ColumnGroup[] = ["entity", "survey", "plotFile", "collection", "area"];
+export const GROUP_ORDER: ColumnGroup[] = ["entity", "survey", "plotFile", "collection", "area"];
 /** What a dragged chip of the rows or columns carries: its bar and its place */
 const FIELD_DRAG = "application/x-analysis-field";
 const MEASURE_KEYS: Record<Measure["group"], MessageKey> = { plots: "analysis.mgroup.plots", area: "analysis.mgroup.area", answers: "analysis.mgroup.answers" };

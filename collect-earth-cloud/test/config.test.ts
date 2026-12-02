@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { loadConfig, OSM_TILES } from '../src/config.js';
+import { loadConfig, OSM_TILES, SATELLITE_TILES } from '../src/config.js';
 
 describe('MIGRATION_DATABASE_URL', () => {
   it('is the owner connection for the migrations, unset when blank', () => {
@@ -7,6 +7,27 @@ describe('MIGRATION_DATABASE_URL', () => {
     expect(loadConfig({ ...env, MIGRATION_DATABASE_URL: ' postgres://ce:b@/db ' }).migrationDatabaseUrl).toBe('postgres://ce:b@/db');
     expect(loadConfig({ ...env, MIGRATION_DATABASE_URL: ' ' }).migrationDatabaseUrl).toBeUndefined();
     expect(loadConfig(env).migrationDatabaseUrl).toBeUndefined();
+  });
+});
+
+describe('MAP_SATELLITE_URL and the satellite pictures of the analysis map', () => {
+  it("uses Esri's World Imagery when unset, another source when set, and none when off", () => {
+    expect(loadConfig({}).mapSatellite).toEqual(SATELLITE_TILES);
+    expect(SATELLITE_TILES.url).toBe('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}');
+    expect(
+      loadConfig({ MAP_SATELLITE_URL: 'https://sat.example.org/{z}/{x}/{y}.jpg', MAP_SATELLITE_ATTRIBUTION: '© Example', MAP_SATELLITE_MAX_ZOOM: '16' }).mapSatellite,
+    ).toEqual({ url: 'https://sat.example.org/{z}/{x}/{y}.jpg', attribution: '© Example', attributionUrl: null, maxZoom: 16 });
+    expect(loadConfig({ MAP_SATELLITE_URL: ' Off ' }).mapSatellite).toBeNull();
+    expect(loadConfig({ MAP_SATELLITE_URL: 'none' }).mapSatellite).toBeNull();
+    // the street map is not touched by it
+    expect(loadConfig({ MAP_SATELLITE_URL: 'off' }).mapTiles).toEqual(OSM_TILES);
+  });
+
+  it('refuses a source without its attribution, a bad URL, and settings that go with nothing', () => {
+    expect(() => loadConfig({ MAP_SATELLITE_URL: 'https://sat.example.org/{z}/{x}/{y}.jpg' })).toThrow(/MAP_SATELLITE_ATTRIBUTION/);
+    expect(() => loadConfig({ MAP_SATELLITE_URL: 'https://sat.example.org/{z}.jpg', MAP_SATELLITE_ATTRIBUTION: 'A' })).toThrow(/MAP_SATELLITE_URL/);
+    expect(() => loadConfig({ MAP_SATELLITE_ATTRIBUTION: 'A' })).toThrow(/MAP_SATELLITE_URL/);
+    expect(() => loadConfig({ MAP_SATELLITE_URL: 'off', MAP_SATELLITE_ATTRIBUTION: 'A' })).toThrow(/MAP_SATELLITE_ATTRIBUTION/);
   });
 });
 

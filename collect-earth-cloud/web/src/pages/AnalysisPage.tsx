@@ -62,9 +62,11 @@ import ToggleButtonGroup from "@mui/material/ToggleButtonGroup";
 import AltRoute from "@mui/icons-material/AltRoute";
 import FormatListBulleted from "@mui/icons-material/FormatListBulleted";
 import MapIcon from "@mui/icons-material/Map";
+import Public from "@mui/icons-material/Public";
 import TableChart from "@mui/icons-material/TableChart";
 import { changeFields, drillDown, quickFilterFields } from "../analysisInsights";
 import { AnalysisMap } from "../components/analysis/AnalysisMap";
+import { MapExplorer } from "../components/analysis/MapExplorer";
 import { ChangeFlows } from "../components/analysis/ChangeFlows";
 import { DrillDialog } from "../components/analysis/DrillDialog";
 import { TeamSummary } from "../components/analysis/TeamSummary";
@@ -223,8 +225,8 @@ export function Pivot({ projectId, projectName, role, data, language, standalone
   const [drill, setDrill] = useState<Filter[] | null>(null);
   const [fullScreen, setFullScreen] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
-  /** What the chart area shows: the pivot, or the land use change flows. */
-  const [mode, setMode] = useState<"pivot" | "flows">("pivot");
+  /** What the chart area shows: the pivot, the land use change flows, or the plots on a map. */
+  const [mode, setMode] = useState<"pivot" | "flows" | "map">("pivot");
   const [showMap, setShowMap] = useState(false);
   /** The views a click went down from (the breadcrumbs), each with what was clicked. */
   const [trail, setTrail] = useState<{ question: Question; label: string }[]>([]);
@@ -633,6 +635,7 @@ export function Pivot({ projectId, projectName, role, data, language, standalone
   const areaColumn = shown?.cube.columns.find((c) => c.id === "expansion_factor")?.name ?? null;
   const flowMeasure = areaColumn && counted === "results" && question?.measures.some((m) => m.startsWith("area")) ? areaColumn : null;
   const flowing = mode === "flows" && canFlow;
+  const mapping = mode === "map" && canMap;
   // How many records the view counts: asked again whenever its filters change
   const filtersKey = question ? JSON.stringify(question.filters) : "";
   useEffect(() => {
@@ -729,19 +732,27 @@ export function Pivot({ projectId, projectName, role, data, language, standalone
           </Tooltip>
         )}
         <Box sx={{ flex: 1 }} />
-        {canFlow && (
-          <ToggleButtonGroup size="small" exclusive value={mode} onChange={(_, v: "pivot" | "flows" | null) => v && setMode(v)} aria-label={t("analysis.mode.label")}>
+        {(canFlow || canMap) && (
+          <ToggleButtonGroup size="small" exclusive value={flowing ? "flows" : mapping ? "map" : "pivot"} onChange={(_, v: "pivot" | "flows" | "map" | null) => v && setMode(v)} aria-label={t("analysis.mode.label")}>
             <ToggleButton value="pivot" sx={{ gap: 0.75, px: 1.5 }}>
               <TableChart fontSize="small" />
               {t("analysis.mode.pivot")}
             </ToggleButton>
-            <ToggleButton value="flows" sx={{ gap: 0.75, px: 1.5 }}>
-              <AltRoute fontSize="small" />
-              {t("analysis.mode.flows")}
-            </ToggleButton>
+            {canFlow && (
+              <ToggleButton value="flows" sx={{ gap: 0.75, px: 1.5 }}>
+                <AltRoute fontSize="small" />
+                {t("analysis.mode.flows")}
+              </ToggleButton>
+            )}
+            {canMap && (
+              <ToggleButton value="map" sx={{ gap: 0.75, px: 1.5 }}>
+                <Public fontSize="small" />
+                {t("analysis.mode.map")}
+              </ToggleButton>
+            )}
           </ToggleButtonGroup>
         )}
-        {canMap && (
+        {canMap && !mapping && (
           <Tooltip title={t(showMap ? "analysis.map.hide" : "analysis.map.show")}>
             <span>
               <IconButton aria-label={t("analysis.map.show")} aria-pressed={showMap} onClick={() => setShowMap((m) => !m)} disabled={!ready} color={showMap ? "primary" : "default"}>
@@ -791,8 +802,8 @@ export function Pivot({ projectId, projectName, role, data, language, standalone
         <Collapse in={!narrow || viewOpen} id="analysis-view-controls">
           <Stack spacing={1.5}>
             {scoped && <CountedBar cube={shown.cube} counted={counted} summary={summary} onChange={(c) => void ask({ ...question, filters: withCounted(shown.cube, question.filters, c) })} disabled={!ready} />}
-            {/* The change flows have their own two fields (From, To): the pivot's Show and By do not apply to them */}
-            {!flowing && <QuestionBar cube={shown.cube} measures={shownMeasures} question={question} onChange={(q) => void ask(q)} disabled={!ready} />}
+            {/* The change flows have their own two fields (From, To), the map its own choices: the pivot's Show and By do not apply to them */}
+            {!flowing && !mapping && <QuestionBar cube={shown.cube} measures={shownMeasures} question={question} onChange={(q) => void ask(q)} disabled={!ready} />}
             <FilterBar cube={shown.cube} filters={question.filters} onChange={(filters) => void ask({ ...question, filters })} loadValues={loadValues} disabled={!ready} suggested={suggested} hidden={scopeColumns} />
           </Stack>
         </Collapse>
@@ -882,11 +893,33 @@ export function Pivot({ projectId, projectName, role, data, language, standalone
         <Box sx={{ display: "flex", flexDirection: { xs: "column", md: "row" }, gap: 1.5, flex: fullScreen ? "1 1 auto" : undefined, height: fullScreen ? undefined : { md: "calc(100vh - 220px)" }, minHeight: 440 }}>
           <Paper variant="outlined" sx={{ position: "relative", flex: "1 1 0", minWidth: 0, height: { xs: "70vh", md: "auto" }, minHeight: 440, overflow: "hidden" }}>
             {step === "ready" && working > 0 && <LinearProgress sx={{ position: "absolute", top: 0, left: 0, right: 0, zIndex: 2 }} aria-label={t("analysis.working")} />}
-            <Box ref={host} sx={{ height: "100%", width: "100%", display: flowing ? "none" : "block" }} data-testid="analysis-pivot" />
+            {/* Under the change flows or the map the pivot keeps its place, out of sight: taken out of the page, Perspective has no view to
+                give when the filters change there */}
+            <Box
+              ref={host}
+              sx={flowing || mapping ? { position: "absolute", inset: 0, visibility: "hidden", pointerEvents: "none" } : { height: "100%", width: "100%" }}
+              aria-hidden={flowing || mapping ? true : undefined}
+              data-testid="analysis-pivot"
+            />
             {/* keyed: its fields are column names, which another table or language does not have */}
             {flowing && shown && question && <ChangeFlows key={`${shown.cube.table}\u0000${shown.language}`} model={data.model} cube={shown.cube} filters={question.filters} measure={flowMeasure} query={query} onPick={setDrill} />}
+            {mapping && shown && question && (
+              <MapExplorer
+                key={`${shown.cube.table}\u0000${shown.language}`}
+                projectId={projectId}
+                model={data.model}
+                cube={shown.cube}
+                filters={question.filters}
+                question={question}
+                query={query}
+                plotLinks
+                fileBase={fileBase()}
+                onKeep={(filters) => void ask({ ...question, filters })}
+                onList={setDrill}
+              />
+            )}
           </Paper>
-          {showMap && canMap && shown && question && (
+          {showMap && canMap && !mapping && shown && question && (
             <Paper variant="outlined" sx={{ flex: { md: "0 0 40%" }, height: { xs: "60vh", md: "auto" }, minHeight: 320, overflow: "hidden" }}>
               <AnalysisMap projectId={projectId} model={data.model} cube={shown.cube} filters={question.filters} colour={question.rows[0] ?? null} query={query} plotLinks />
             </Paper>

@@ -52,6 +52,10 @@ managed Postgres (Option B).
 | `MAP_TILE_ATTRIBUTION` | with `MAP_TILE_URL` | `© OpenStreetMap contributors` | The text the tile source asks to show on the map (plain text, at most 300 characters) |
 | `MAP_TILE_ATTRIBUTION_URL` | no | `https://www.openstreetmap.org/copyright` | Where that text links to (https) |
 | `MAP_TILE_MAX_ZOOM` | no | `19` | The tile source's deepest zoom (1-22) |
+| `MAP_SATELLITE_URL` | no | Esri World Imagery | The satellite pictures the analysis's map can be put on: a tile URL as `MAP_TILE_URL`, or `off` for none. Unset: Esri's World Imagery. See "The map's base map" |
+| `MAP_SATELLITE_ATTRIBUTION` | with `MAP_SATELLITE_URL` | | The text that source asks to show on the map |
+| `MAP_SATELLITE_ATTRIBUTION_URL` | no | | Where that text links to (https) |
+| `MAP_SATELLITE_MAX_ZOOM` | no | `18` | That source's deepest zoom (1-22) |
 | `VITE_EXPLORER_URL` | no | `https://explorer.example.org` | Read when the dashboard is built, not at run time: put it in `web/.env.production` before building the image. The Explorer whose catalogue the Imagery card reads to summarise a project's Explorer window, and whose setup page (`/configure`) its Customize dialog frames. Default `https://explorer.collectearth.org` |
 | `LINK_SECRET` | **required with `SMTP_URL`** (32+ characters) | `<random 32+ chars>` | Signs the Collect Earth backup's one-minute download links (without it: a key worked out from `DATABASE_URL`, the same on every instance; with the memory store, a random key per process) and the weekly emails' unsubscribe and confirmation links, which never use the `DATABASE_URL` key (a database password change would break links in mails already sent): the server does not start with `SMTP_URL` and no `LINK_SECRET` |
 | `TWO_FACTOR_KEY` | recommended (32+ characters; `deploy.sh` creates it) | `<random 32+ chars>` | The key of two-step sign-in's secrets, and of nothing else: set once and **never changed**, so that changing `LINK_SECRET` or the database address locks nobody out. The keys used before it (from `LINK_SECRET`, else `DATABASE_URL`) still read the secrets saved under them, which are saved again under `TWO_FACTOR_KEY` at their owner's next sign-in. At start the server reads the 50 latest secrets and alerts the owner when one cannot be read (its key was lost: put the old `TWO_FACTOR_KEY` back). Without it, the key comes from `LINK_SECRET`, else `DATABASE_URL`, as before |
@@ -686,6 +690,14 @@ roughly where a project's plots are, with the dashboard's address as the referre
 viewer's IP address. Nothing else (no plot ids, names or answers) is sent. When the plots'
 places are sensitive, use a tile source you trust with that, or your own tile server.
 
+**Satellite pictures.** The analysis's Map tab can put the plots on satellite pictures instead
+of the street map: Esri's World Imagery by default (`server.arcgisonline.com`, no key, with
+Esri's attribution on the map), fetched by the browser only when someone chooses "Satellite".
+Another source is set as the street map's is, with `MAP_SATELLITE_URL`,
+`MAP_SATELLITE_ATTRIBUTION`, `MAP_SATELLITE_ATTRIBUTION_URL` and `MAP_SATELLITE_MAX_ZOOM`;
+`MAP_SATELLITE_URL=off` takes the choice away (`mapSatellite` in `GET /v1/server-info` is then
+null). What is said above of what a tile source learns holds for this one too.
+
 ## AI assistant (optional)
 
 An optional assistant on the Quality tab reviews a project's quality figures with
@@ -1141,8 +1153,8 @@ caches to the 1 GiB column (`gcloud run services update collect-earth-cloud --re
 - **Personal reports name no one,** but when a single person checks a collector's
   plots, the collector can tell who that is.
 - **No Content-Security-Policy header** is sent by the server. If you add one (in a proxy
-  in front of it), `img-src` must allow the map's tile host (`tile.openstreetmap.org`, or the
-  host of `MAP_TILE_URL`) and `style-src` must allow inline styles, which Leaflet and the
+  in front of it), `img-src` must allow the map's tile hosts (`tile.openstreetmap.org` and
+  `server.arcgisonline.com`, or the hosts of `MAP_TILE_URL` and `MAP_SATELLITE_URL`) and `style-src` must allow inline styles, which Leaflet and the
   dashboard's components set.
 - **AI limits are per project** and checked before a run starts, so the server's
   monthly total can reach the limit times the number of projects, plus one run each. A

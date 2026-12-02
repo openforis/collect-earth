@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { FastifyInstance } from 'fastify';
-import { OSM_TILES } from '../src/config.js';
+import { OSM_TILES, SATELLITE_TILES } from '../src/config.js';
 import {
   batchRequest,
   bearer,
@@ -57,7 +57,7 @@ describe('first-run setup and server info', () => {
     expect(res.json().mapTiles).toEqual(OSM_TILES);
     // Every field of the dashboard's ServerInfo (src/wire/account.ts), localMode included
     expect(Object.keys(res.json()).sort()).toEqual([
-      'aiAvailable', 'contactEmail', 'dashboardBuild', 'localMode', 'mapTiles', 'minPasswordLength', 'needsSetup', 'projectCreation',
+      'aiAvailable', 'contactEmail', 'dashboardBuild', 'localMode', 'mapSatellite', 'mapTiles', 'minPasswordLength', 'needsSetup', 'projectCreation',
       'selfServiceReset', 'serverName', 'signupDomains', 'signupOpen', 'telemetry', 'termsUrl', 'version',
     ]);
     expect(res.json().localMode).toBe(false);
@@ -68,6 +68,11 @@ describe('first-run setup and server info', () => {
     const other = await makeContext({ mapTiles: tiles });
     expect((await other.app.inject({ method: 'GET', url: '/v1/server-info' })).json().mapTiles).toEqual(tiles);
     await other.app.close();
+    // the satellite pictures of the analysis's map: Esri's unless the server sets another, or none
+    expect((await ctx.app.inject({ method: 'GET', url: '/v1/server-info' })).json().mapSatellite).toEqual(SATELLITE_TILES);
+    const none = await makeContext({ mapSatellite: null });
+    expect((await none.app.inject({ method: 'GET', url: '/v1/server-info' })).json().mapSatellite).toBeNull();
+    await none.app.close();
   });
 
   it('rejects a wrong code, creates the admin with the right one, then refuses a second setup', async () => {

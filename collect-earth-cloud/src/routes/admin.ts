@@ -5,7 +5,7 @@ import { limitWindows } from '../ai/service.js';
 import { checkCredentials, checkPassword, emailInDomains, isEmailAddress, isUuid, parseSignupDomains, publicBaseUrl, setupCodesMatch } from '../accountRules.js';
 import { parseWebhookUrl } from '../alertWebhook.js';
 import { thresholdsOf } from '../ownerAlerts.js';
-import { OSM_TILES, type Config } from '../config.js';
+import { OSM_TILES, SATELLITE_TILES, type Config } from '../config.js';
 import { hashPassword } from '../password.js';
 import { requirePlatformAdmin } from '../plugins/projectAuth.js';
 import type { RateLimiter } from '../rateLimit.js';
@@ -167,6 +167,7 @@ export async function registerAdminRoutes(
         minPasswordLength: (await store.getSettings()).minPasswordLength,
         signupDomains: null,
         mapTiles: config.mapTiles ?? OSM_TILES,
+        mapSatellite: config.mapSatellite === undefined ? SATELLITE_TILES : config.mapSatellite,
         telemetry: null,
         dashboardBuild: options.dashboardBuild ?? null,
       } satisfies ServerInfo);
@@ -190,6 +191,8 @@ export async function registerAdminRoutes(
       signupDomains: settings.signupDomains ? settings.signupDomains.split(',') : null,
       // The map of progress's base map (OpenStreetMap unless the server sets another).
       mapTiles: config.mapTiles ?? OSM_TILES,
+      // The satellite pictures the analysis's map can be put on; null when the server offers none.
+      mapSatellite: config.mapSatellite === undefined ? SATELLITE_TILES : config.mapSatellite,
       // The dashboard's error reports (Sentry), when the server sends them: its public DSN only.
       telemetry: telemetry.dashboardConfig(),
       dashboardBuild: options.dashboardBuild ?? null,

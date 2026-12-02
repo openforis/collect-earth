@@ -110,6 +110,7 @@ const SERVER_INFO: ServerInfo = {
   minPasswordLength: 8,
   signupDomains: null,
   mapTiles: OSM_TILES,
+  mapSatellite: null,
   localMode: false,
   telemetry: null,
   dashboardBuild: "0a1b2c3d4e5f6a7b",

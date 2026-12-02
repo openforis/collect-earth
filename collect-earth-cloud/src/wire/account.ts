@@ -52,6 +52,8 @@ export interface ServerInfo {
   signupDomains: string[] | null;
   /** The map of progress's base map (OpenStreetMap unless the server sets another). */
   mapTiles: MapTiles;
+  /** The satellite pictures the analysis's map can be put on (Esri's unless the server sets another); null for none. */
+  mapSatellite: MapTiles | null;
   /**
    * The dashboard runs on the person's own computer, for one person working alone (the server's
    * LOCAL_MODE): what is about other people or the server is hidden (src/localMode.ts).

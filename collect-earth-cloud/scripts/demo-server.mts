@@ -117,7 +117,35 @@ const answer = (id: string, accuracy: number): [string, string] => {
   const wrong = CONFUSED[cat];
   return [wrong, pick(LAND.find((l) => l[0] === wrong)![1])];
 };
+// One plot in six changed its land use since 2000 (the same for everyone who assesses it): what it was before and the
+// year, taken from the plot's id so the other answers of the demonstration stay what they were.
+const hashOf = (text: string) => {
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
+  return h >>> 0;
+};
+const BEFORE: Record<string, string[]> = { G: ['F', 'F', 'C'], C: ['F', 'F', 'G'], F: ['G', 'C'], S: ['C', 'G', 'F'], W: ['G'], O: ['G', 'F'] };
+const changeOf = (id: string, cat: string): { before: string; beforeSub: string; year: string } | null => {
+  const h = hashOf(`change ${id}`);
+  if (h % 6 !== 0) return null;
+  const options = BEFORE[cat] ?? ['G'];
+  const before = options[(h >>> 4) % options.length];
+  const subs = LAND.find((l) => l[0] === before)![1];
+  // more changes in the later years
+  const year = 2001 + Math.floor(24 * Math.sqrt(((h >>> 8) % 1000) / 1000));
+  return { before, beforeSub: subs[(h >>> 12) % subs.length], year: String(year) };
+};
 const COMMENTS = ['Cloud cover on the 2023 imagery, used 2022.', 'Recent clearing on the east side.', 'Seasonal flooding visible in Sentinel-2.', 'Tree crowns hard to tell from shrubs.', 'Cashew plantation?'];
+function changeAnswers(id: string, cat: string): Record<string, string> {
+  const change = changeOf(id, cat);
+  if (!change) return { collect_code_land_use_subcategory: `${cat}${cat}`, collect_boolean_land_use_category_has_changed: 'false' };
+  return {
+    collect_code_land_use_subcategory: `${change.before}${cat}`,
+    collect_boolean_land_use_category_has_changed: 'true',
+    collect_code_land_use_subcategory_year_of_change: change.year,
+    collect_code_land_use_initial_subdivision: change.beforeSub,
+  };
+}
 function summary(p: Plot, round: string, [cat, sub]: [string, string], confident: boolean): Record<string, string> {
   return {
     collect_text_id: p.id,
@@ -125,6 +153,7 @@ function summary(p: Plot, round: string, [cat, sub]: [string, string], confident
     collect_code_land_use_category: cat,
     collect_code_land_use_subdivision: sub,
     collect_boolean_land_use_assessment_confidence: String(confident),
+    ...changeAnswers(p.id, cat),
     collect_text_country: 'Benin',
     collect_text_province: 'Borgou',
     collect_text_district: p.district,
