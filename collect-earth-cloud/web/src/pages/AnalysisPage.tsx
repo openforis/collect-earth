@@ -44,7 +44,7 @@ import OfflineShare from "@mui/icons-material/OfflineShare";
 import { useLocalMode } from "../appContext";
 import AutoAwesome from "@mui/icons-material/AutoAwesome";
 import ListItemText from "@mui/material/ListItemText";
-import { applyQuestion, decodeView, drillColumns, encodeView, measuresOf, questionOf, valuesSql, type Filter, type Measure, type Question } from "../analysisQuestion";
+import { decodeView, drillColumns, encodeView, questionOf, valuesSql, type Filter, type Measure, type Question } from "../analysisQuestion";
 import { chartStyle, seriesOfPaths, takesOut, TREES } from "../analysisColors";
 import { templatesOf, viewOfProposal, viewTitle, type Template } from "../analysisSuggest";
 import { startErrorText } from "../aiView";
@@ -69,6 +69,8 @@ import { ChangeFlows } from "../components/analysis/ChangeFlows";
 import { DrillDialog } from "../components/analysis/DrillDialog";
 import { TeamSummary } from "../components/analysis/TeamSummary";
 import { FilterBar } from "../components/analysis/FilterBar";
+import { CountedBar, CountedWarning } from "../components/analysis/CountedBar";
+import { applyCounted, countedColumns, countedOf, hasCounted, measureSets, measuresFor, summaryOf, summarySql, withCounted, type Counted, type CountedSummary, type MeasureSets } from "../analysisCounted";
 import { QuestionBar } from "../components/analysis/QuestionBar";
 import { linkProps, pathFor } from "../router";
 import { csvBlob } from "../csv";
@@ -152,7 +154,10 @@ export function AnalysisPage({ projectId }: { projectId: string }) {
 /** What is shown: the cube, its measures and ready-made views, and the language its names are in. */
 interface Shown {
   cube: Cube;
+  /** The measures when each plot is counted once (what the ready-made views are made with) */
   measures: Measure[];
+  /** The measures by what is counted: "plots" for the results, "assessments" when a plot can be counted twice */
+  sets: MeasureSets;
   templates: Template[];
   language: string;
 }
@@ -176,6 +181,9 @@ function keepable(config: ViewConfig): ViewConfig {
   const { table: _table, title: _title, ...rest } = config;
   return rest;
 }
+
+/** The measures a view of the cube shown goes with: by what its filters count (analysisCounted.ts). */
+const measuresOfView = (s: Shown, filters: readonly Filter[] | undefined) => measuresFor(s.cube, s.sets, filters ?? []);
 
 /**
  * The pivot and its bars. `standalone`: in the stand-alone file (src/standalone.tsx), with no server: no team views, no
@@ -221,6 +229,8 @@ export function Pivot({ projectId, projectName, role, data, language, standalone
   /** The views a click went down from (the breadcrumbs), each with what was clicked. */
   const [trail, setTrail] = useState<{ question: Question; label: string }[]>([]);
   const tables = useMemo(() => tableChoices(data.model, language, t), [data, language, t]);
+  /** What the project's records are (plots, answers, checks, reference plots): counted once the tables are loaded */
+  const [summary, setSummary] = useState<CountedSummary | null>(null);
   // The AI assistant's views: for coordinators of a project where it is on (never in the local mode, which has none)
   const ai = useLoad(["project", projectId, "AnalysisPage.ai", coordinator, local], () => (coordinator && !local ? getProjectAi(projectId).catch(() => null) : Promise.resolve(null)));
   const canAskAi = !!ai.data?.enabled && !!ai.data.available;
@@ -290,7 +300,7 @@ export function Pivot({ projectId, projectName, role, data, language, standalone
     const [kind, ...rest] = selectedRef.current.split(":");
     const id = rest.join(":");
     const tpl = kind === "tpl" ? s.templates.find((x) => x.id === id) : kind === "ai" ? aiTemplates(proposalsRef.current, s, t).find((x) => x.id === id) : undefined;
-    if (tpl) return viewTitle(tpl, questionOf(config, s.measures), t);
+    if (tpl) return viewTitle(tpl, questionOf(config, measuresOfView(s, config.filter)), t);
     return kind === "team" || kind === "mine" ? id : tableLabel;
   };
 
@@ -301,8 +311,9 @@ export function Pivot({ projectId, projectName, role, data, language, standalone
       const v = viewer.current;
       if (!e || !v) return;
       const cube = cubeOf(data, nextTable, language, t);
-      const measures = measuresOf(cube, t);
-      const next: Shown = { cube, measures, templates: templatesOf(data, cube, measures, t), language };
+      const sets = measureSets(cube, t);
+      const measures = sets.once;
+      const next: Shown = { cube, measures, sets, templates: templatesOf(data, cube, measures, t), language };
       const before = shownRef.current;
       const current = before ? await v.save() : null;
       const viewConfig = fitToCube(make(next, before, current), cube);
@@ -323,14 +334,14 @@ export function Pivot({ projectId, projectName, role, data, language, standalone
   const templateConfig = (id: string, next: Shown, current: ViewConfig | null, from: Template[] = next.templates) => {
     const tpl = from.find((x) => x.id === id) ?? next.templates[0];
     const base = current ? { ...keepable(current), expressions: {}, aggregates: {}, columns_config: {} } : keepable(defaultView(data, next.cube, t));
-    return applyQuestion(base, tpl.question, next.measures, next.cube);
+    return applyCounted(base, tpl.question, next.cube, next.sets);
   };
 
   /** A click in the pivot (the listener, set once, calls what this render knows): down a level, else the plots. */
   const clickRef = useRef<(clicked: Filter[]) => void>(() => {});
   clickRef.current = (clicked) => {
     const s = shownRef.current;
-    const q = s && config ? questionOf(config, s.measures) : null;
+    const q = s && config ? questionOf(config, measuresOfView(s, config.filter)) : null;
     const step = s && q ? drillDown(data.model, s.cube, q, clicked) : null;
     if (!step || !q) return setDrill(clicked);
     setTrail((tr) => [...tr, { question: q, label: `${step.field}: ${String(step.value)}` }]);
@@ -398,6 +409,11 @@ export function Pivot({ projectId, projectName, role, data, language, standalone
         const linkedTable = linked && data.model.tables.some((x) => x.name === linked.table) ? linked.table : "plot";
         await show(linkedTable, (next) => (linked ? savedConfig(linked, next) : templateConfig("default", next, null)));
         if (linked) setSelected("");
+        // A coordinator's tables say which rows are answers, checks and reference plots: counted for the strip
+        if (data.scope === "project") {
+          const hasReference = data.tables.find((x) => x.name === "plot")?.columns.some(([n]) => n === "_reference") ?? false;
+          void e.rows(summarySql(hasReference)).then((r) => !closed && setSummary(summaryOf(r[0])), () => undefined);
+        }
         if (!closed) setStep("ready");
       } catch (e) {
         if (!closed) setError(e);
@@ -432,7 +448,11 @@ export function Pivot({ projectId, projectName, role, data, language, standalone
     return () => window.removeEventListener("keydown", onKey);
   }, [fullScreen]);
 
-  const question = shown && config ? questionOf(config, shown.measures) : null;
+  const question = shown && config ? questionOf(config, measuresOfView(shown, config.filter)) : null;
+  /** What the view counts: each plot once (the results), or something else, said in amber */
+  const counted: Counted = shown && question ? countedOf(shown.cube, question.filters) : "results";
+  const scoped = !!shown && hasCounted(shown.cube);
+  const shownMeasures = shown && question ? measuresOfView(shown, question.filters) : [];
 
   /** The bars' changes: the view shown with the question asked, its other settings kept. */
   const ask = (q: Question) =>
@@ -440,7 +460,7 @@ export function Pivot({ projectId, projectName, role, data, language, standalone
       const v = viewer.current;
       const s = shownRef.current;
       if (!v || !s) return;
-      const next = applyQuestion(await v.save(), q, s.measures, s.cube);
+      const next = applyCounted(await v.save(), q, s.cube, s.sets);
       setConfig(next);
       setChanged(true);
       changedRef.current = true;
@@ -597,12 +617,14 @@ export function Pivot({ projectId, projectName, role, data, language, standalone
   const myAi = aiTemplates(proposals, shown, t);
   const canDelete = selected.startsWith("mine:") || (selected.startsWith("team:") && coordinator);
   const plotRows = data.tables.find((x) => x.name === "plot")?.rows ?? 0;
-  const drillCols = shown && question ? drillColumns(shown.cube, question, shown.measures) : [];
-  const suggested = useMemo(() => (shown ? quickFilterFields(data.model, shown.cube) : []), [data.model, shown]);
+  const drillCols = shown && question ? drillColumns(shown.cube, question, shownMeasures) : [];
+  // What is counted is chosen above the filters, not among them
+  const scopeColumns = useMemo(() => (shown ? countedColumns(shown.cube) : []), [shown]);
+  const suggested = useMemo(() => (shown ? quickFilterFields(data.model, shown.cube).filter((f) => !scopeColumns.includes(f)) : []), [data.model, shown, scopeColumns]);
   const canFlow = useMemo(() => !!shown && changeFields(data.model, shown.cube).length >= 2, [data.model, shown]);
   const canMap = !standalone && role !== "operator" && !!shown?.cube.columns.some((c) => c.id === "_plot");
   const areaColumn = shown?.cube.columns.find((c) => c.id === "expansion_factor")?.name ?? null;
-  const flowMeasure = areaColumn && question?.measures.some((m) => m.startsWith("area")) ? areaColumn : null;
+  const flowMeasure = areaColumn && counted === "results" && question?.measures.some((m) => m.startsWith("area")) ? areaColumn : null;
   const flowing = mode === "flows" && canFlow;
 
   const toolbar = (
@@ -747,8 +769,9 @@ export function Pivot({ projectId, projectName, role, data, language, standalone
         // On a phone the view's controls are folded, so the chart comes first
         <Collapse in={!narrow || viewOpen} id="analysis-view-controls">
           <Stack spacing={1.5}>
-            <QuestionBar cube={shown.cube} measures={shown.measures} question={question} onChange={(q) => void ask(q)} disabled={!ready} />
-            <FilterBar cube={shown.cube} filters={question.filters} onChange={(filters) => void ask({ ...question, filters })} loadValues={loadValues} disabled={!ready} suggested={suggested} />
+            {scoped && <CountedBar cube={shown.cube} counted={counted} summary={summary} onChange={(c) => void ask({ ...question, filters: withCounted(shown.cube, question.filters, c) })} disabled={!ready} />}
+            <QuestionBar cube={shown.cube} measures={shownMeasures} question={question} onChange={(q) => void ask(q)} disabled={!ready} />
+            <FilterBar cube={shown.cube} filters={question.filters} onChange={(filters) => void ask({ ...question, filters })} loadValues={loadValues} disabled={!ready} suggested={suggested} hidden={scopeColumns} />
           </Stack>
         </Collapse>
       )}
@@ -811,6 +834,9 @@ export function Pivot({ projectId, projectName, role, data, language, standalone
         <Paper variant="outlined" sx={{ p: 2 }}>
           {toolbar}
         </Paper>
+        {scoped && question && shown && (
+          <CountedWarning counted={counted} onBack={() => void ask({ ...question, filters: withCounted(shown.cube, question.filters, "results") })} disabled={!ready} />
+        )}
         {trail.length > 0 && question && (
           <Paper variant="outlined" sx={{ px: 2, py: 0.75, display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap" }}>
             <Breadcrumbs aria-label={t("analysis.drill.label")} sx={{ flex: "1 1 auto" }}>

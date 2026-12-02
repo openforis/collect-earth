@@ -70,6 +70,10 @@ export function DataTab({ projectId }: { projectId: string }) {
   // Records to download: your last download and the survey's questions come from the server.
   const choices = useLoad(["project", projectId, "getExportChoices"], () => getExportChoices(projectId));
   const [which, setWhich] = useState<RecordsChoice>("all");
+  // A plot checked by a second person has two records: the download starts with one answer per plot, what results are
+  // counted from (alone, in the local mode, every record is the person's own: all of them)
+  const [assessments, setAssessments] = useState<"answers" | "all">("answers");
+  const answersOnly = !local && assessments === "answers";
   const [from, setFrom] = useState("");
   const [questionKey, setQuestionKey] = useState("");
   const [value, setValue] = useState("");
@@ -85,7 +89,7 @@ export function DataTab({ projectId }: { projectId: string }) {
     setError(null);
     setDone(false);
     try {
-      const { blob, filename } = await downloadExport(projectId, format, { language, withoutPositions: noPositions, includeExcluded, labels, records: chosen });
+      const { blob, filename } = await downloadExport(projectId, format, { language, withoutPositions: noPositions, includeExcluded, labels, records: chosen, answersOnly });
       saveBlob(blob, filename);
       setDone(true);
       choices.reload();
@@ -126,6 +130,12 @@ export function DataTab({ projectId }: { projectId: string }) {
               control={<Checkbox checked={includeExcluded} onChange={(e) => setIncludeExcluded(e.target.checked)} />}
               label={t("data.includeExcluded", { names: (excluded.data ?? []).map((m) => m.username).join(", ") })}
             />
+          )}
+          {!local && (
+            <TextField select size="small" label={t("data.which")} value={assessments} onChange={(e) => setAssessments(e.target.value as "answers" | "all")} helperText={t(`data.which.${assessments}.help`)} sx={{ maxWidth: 560 }}>
+              <MenuItem value="answers">{t("data.which.answers")}</MenuItem>
+              <MenuItem value="all">{t("data.which.all")}</MenuItem>
+            </TextField>
           )}
           <Stack direction={{ xs: "column", sm: "row" }} spacing={2} sx={{ alignItems: { sm: "center" }, flexWrap: "wrap" }} useFlexGap>
             <TextField select size="small" label={t("data.records")} value={which} onChange={(e) => setWhich(e.target.value as RecordsChoice)} sx={{ minWidth: 240 }}>

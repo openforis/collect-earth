@@ -237,11 +237,11 @@ describe('GET export.csv', () => {
     await batchRequest(ctx.app, pid, maria.token, [envelope({ recordKey: '1', operator: 'maria', summary: {} }), envelope({ recordKey: '3', operator: 'maria', summary: {} })]);
     await batchRequest(ctx.app, pid, jose.token, [envelope({ recordKey: '1', operator: 'jose', summary: {} }), envelope({ recordKey: '2', operator: 'jose', summary: {} })]);
     expect(await exported()).toEqual([
-      'record_key,plot,round,assessment,final,reference,operator,actively_saved,modified_on',
-      '1,1,2,check,,,jose,true,1970-01-01T00:00:01.000Z',
-      '1,1,1,main,,,maria,true,1970-01-01T00:00:01.000Z',
-      '2,2,1,main,,,jose,true,1970-01-01T00:00:01.000Z',
-      '3,3,1,main,,,maria,true,1970-01-01T00:00:01.000Z',
+      'record_key,plot,round,assessment,final,answer,reference,operator,actively_saved,modified_on',
+      '1,1,2,check,,,,jose,true,1970-01-01T00:00:01.000Z',
+      '1,1,1,main,,yes,,maria,true,1970-01-01T00:00:01.000Z',
+      '2,2,1,main,,yes,,jose,true,1970-01-01T00:00:01.000Z',
+      '3,3,1,main,,yes,,maria,true,1970-01-01T00:00:01.000Z',
     ]);
   });
 
@@ -260,9 +260,9 @@ describe('GET export.csv', () => {
     ]);
     await batchRequest(ctx.app, pid, maria.token, [envelope({ recordKey: '1', operator: 'maria', summary: {} }), envelope({ recordKey: '2', operator: 'maria', summary: {} })]);
     expect(await exported()).toEqual([
-      'record_key,plot,round,assessment,final,reference,operator,actively_saved,modified_on',
-      '1,1,1,main,,,maria,true,1970-01-01T00:00:01.000Z',
-      '2,2,2,check,,,maria,true,1970-01-01T00:00:01.000Z',
+      'record_key,plot,round,assessment,final,answer,reference,operator,actively_saved,modified_on',
+      '1,1,1,main,,yes,,maria,true,1970-01-01T00:00:01.000Z',
+      '2,2,2,check,,,,maria,true,1970-01-01T00:00:01.000Z',
     ]);
   });
 
@@ -286,11 +286,11 @@ describe('GET export.csv', () => {
       envelope({ recordKey: '=1+1', operator: 'maria', summary: {} }),
     ]);
     expect(await exported()).toEqual([
-      'record_key,plot,round,assessment,final,reference,operator,actively_saved,modified_on',
-      '1,1,2,check,,,maria,true,1970-01-01T00:00:01.000Z',
-      '99,99,1,main,,,maria,true,1970-01-01T00:00:01.000Z',
+      'record_key,plot,round,assessment,final,answer,reference,operator,actively_saved,modified_on',
+      '1,1,2,check,,,,maria,true,1970-01-01T00:00:01.000Z',
+      '99,99,1,main,,,,maria,true,1970-01-01T00:00:01.000Z',
       // A formula-like key is neutralised in both the record_key and plot columns.
-      "'=1+1,'=1+1,1,main,,,maria,true,1970-01-01T00:00:01.000Z",
+      "'=1+1,'=1+1,1,main,,,,maria,true,1970-01-01T00:00:01.000Z",
     ]);
   });
 
@@ -309,9 +309,9 @@ describe('GET export.csv', () => {
       envelope({ recordKey: '17,2', operator: 'maria', summary: {} }),
     ]);
     expect(await exported()).toEqual([
-      'record_key,plot,round,assessment,final,reference,operator,actively_saved,modified_on',
-      '"17,1",17,1,main,,,maria,true,1970-01-01T00:00:01.000Z',
-      '"17,2",17,2,check,,,maria,true,1970-01-01T00:00:01.000Z',
+      'record_key,plot,round,assessment,final,answer,reference,operator,actively_saved,modified_on',
+      '"17,1",17,1,main,,yes,,maria,true,1970-01-01T00:00:01.000Z',
+      '"17,2",17,2,check,,,,maria,true,1970-01-01T00:00:01.000Z',
     ]);
   });
 
@@ -323,9 +323,9 @@ describe('GET export.csv', () => {
       envelope({ recordKey: '2', operator: 'maria', summary: { collect_code_land_use_category: null, collect_text_comments: 'cloudy' } as never }),
     ]);
     expect(await exported()).toEqual([
-      'record_key,plot,round,assessment,final,reference,operator,actively_saved,modified_on,collect_code_land_use_category,collect_text_comments',
-      '1,1,1,main,,,maria,true,1970-01-01T00:00:01.000Z,F,',
-      '2,2,1,main,,,maria,true,1970-01-01T00:00:01.000Z,,cloudy',
+      'record_key,plot,round,assessment,final,answer,reference,operator,actively_saved,modified_on,collect_code_land_use_category,collect_text_comments',
+      '1,1,1,main,,yes,,maria,true,1970-01-01T00:00:01.000Z,F,',
+      '2,2,1,main,,yes,,maria,true,1970-01-01T00:00:01.000Z,,cloudy',
     ]);
   });
 
@@ -346,12 +346,43 @@ describe('GET export.csv', () => {
     await ctx.store.setAreaSettings(pid, { mode: 'total', area: 300 });
     // the check and the draft: blank, so a sum of the column counts each plot once
     expect(await exported()).toEqual([
-      'record_key,plot,round,assessment,final,reference,operator,actively_saved,modified_on,expansion_factor,plot_weight',
-      '1,1,2,check,,,jose,true,1970-01-01T00:00:01.000Z,,',
-      '1,1,1,main,,,maria,true,1970-01-01T00:00:01.000Z,150,1',
-      '2,2,1,main,,,jose,true,1970-01-01T00:00:01.000Z,150,1',
-      '3,3,1,main,,,maria,false,1970-01-01T00:00:01.000Z,,',
+      'record_key,plot,round,assessment,final,answer,reference,operator,actively_saved,modified_on,expansion_factor,plot_weight',
+      '1,1,2,check,,,,jose,true,1970-01-01T00:00:01.000Z,,',
+      '1,1,1,main,,yes,,maria,true,1970-01-01T00:00:01.000Z,150,1',
+      '2,2,1,main,,yes,,jose,true,1970-01-01T00:00:01.000Z,150,1',
+      '3,3,1,main,,,,maria,false,1970-01-01T00:00:01.000Z,,',
     ]);
+  });
+
+  it('says which row is each plot\'s answer, and with ?records=answers keeps those rows only: one per plot', async () => {
+    const maria = await join('maria');
+    const jose = await join('jose');
+    const divided = await uploadPlots('id,lat,lon\n1,0,0\n2,0,0\n3,0,0\n');
+    await ctx.store.setDivision(pid, divided, { mode: 'manual' }, [
+      { plotKey: '1', userId: maria.userId, overlap: false },
+      { plotKey: '1', userId: jose.userId, overlap: true },
+      { plotKey: '2', userId: jose.userId, overlap: false },
+      { plotKey: '3', userId: maria.userId, overlap: false },
+    ]);
+    await batchRequest(ctx.app, pid, maria.token, [envelope({ recordKey: '1', operator: 'maria', summary: {} }), envelope({ recordKey: '3', operator: 'maria', activelySaved: false, summary: {} })]);
+    await batchRequest(ctx.app, pid, jose.token, [envelope({ recordKey: '1', operator: 'jose', summary: {} }), envelope({ recordKey: '2', operator: 'jose', summary: {} })]);
+    // every record: the check and the draft are no plot's answer
+    expect((await exported()).map((l) => l.split(',').slice(0, 8).join(','))).toEqual([
+      'record_key,plot,round,assessment,final,answer,reference,operator',
+      '1,1,2,check,,,,jose',
+      '1,1,1,main,,yes,,maria',
+      '2,2,1,main,,yes,,jose',
+      '3,3,1,main,,,,maria',
+    ]);
+    // one answer per plot: what the results are counted from
+    const answers = (await ctx.app.inject({ method: 'GET', url: `/v1/projects/${pid}/export.csv?records=answers`, headers: bearer(admin) })).rawPayload.subarray(3).toString('utf8').split('\r\n').filter((l) => l !== '');
+    expect(answers.map((l) => l.split(',').slice(0, 8).join(','))).toEqual([
+      'record_key,plot,round,assessment,final,answer,reference,operator',
+      '1,1,1,main,,yes,,maria',
+      '2,2,1,main,,yes,,jose',
+    ]);
+    const log = await ctx.store.listAudit(pid, { limit: 5, action: 'export.downloaded' });
+    expect(log[0].details).toMatchObject({ records: 2, answersOnly: true });
   });
 
   it('is written in the person\'s language, keeps the records changed from a date, and refuses a wrong choice', async () => {
@@ -361,8 +392,8 @@ describe('GET export.csv', () => {
       envelope({ recordKey: '2', operator: 'maria', modifiedOn: Date.UTC(2026, 9, 30), summary: { collect_real_area: '1' } }),
     ]);
     expect(await exported('?lang=pt&since=2026-11-01')).toEqual([
-      'record_key;plot;round;assessment;final;reference;operator;actively_saved;modified_on;collect_real_area',
-      '1;1;1;main;;;maria;true;2026-11-02T00:00:00.000Z;2,5',
+      'record_key;plot;round;assessment;final;answer;reference;operator;actively_saved;modified_on;collect_real_area',
+      '1;1;1;main;;;;maria;true;2026-11-02T00:00:00.000Z;2,5',
     ]);
     for (const [query, reason] of [
       ['?since=yesterday', /not a date/],

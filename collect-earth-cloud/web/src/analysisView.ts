@@ -147,6 +147,15 @@ const FIXED: { id: string; key: MessageKey; sql: (alias: string, t: Translate) =
     rounds: true,
     values: (t) => ({ true: t("common.yes"), false: t("common.no") }),
   },
+  // Whether the plot is a reference plot: its assessments measure the collectors against the coordinators' reference
+  {
+    id: "_reference",
+    key: "analysis.col.reference",
+    sql: (a, t) => `CASE WHEN ${a}._reference THEN ${quoteString(t("common.yes"))} ELSE ${quoteString(t("common.no"))} END`,
+    kind: "text",
+    rounds: true,
+    values: (t) => ({ true: t("common.yes"), false: t("common.no") }),
+  },
   { id: "_submitted", key: "analysis.col.submitted", sql: (a) => `${a}._submitted`, kind: "boolean" },
   { id: "_saved_on", key: "analysis.col.savedOn", sql: (a) => `${a}._saved_on`, kind: "date", time: true },
   // The month and the week, to follow the work over time (Saiku split the save date into year, month and day)

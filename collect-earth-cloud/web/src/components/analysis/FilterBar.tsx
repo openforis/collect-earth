@@ -64,6 +64,7 @@ export function FilterBar({
   loadValues,
   disabled,
   suggested = [],
+  hidden = [],
 }: {
   cube: Cube;
   filters: Filter[];
@@ -72,12 +73,14 @@ export function FilterBar({
   disabled?: boolean;
   /** Fields offered as one-click filters (a chip with a drop-down) while they are not filtered. */
   suggested?: string[];
+  /** Fields whose filters are shown elsewhere (what is counted: CountedBar): no chip, not offered; their filters are kept. */
+  hidden?: string[];
 }) {
   const t = useT();
   const [editing, setEditing] = useState<string | null>(null);
   const [choosing, setChoosing] = useState(false);
-  const columns = [...new Set(filters.map(([c]) => c))];
-  const fields = fieldOptions(cube);
+  const columns = [...new Set(filters.map(([c]) => c))].filter((c) => !hidden.includes(c));
+  const fields = fieldOptions(cube).filter((f) => !hidden.includes(f.name));
   const offered = suggested.filter((s) => !columns.includes(s) && cube.columns.some((c) => c.name === s));
   return (
     <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1, alignItems: "center" }} role="group" aria-label={t("analysis.f.label")}>

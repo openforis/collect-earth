@@ -87,6 +87,7 @@ describe("the cube of a table", () => {
       "Round",
       "Assessment",
       "Plot's answer",
+      "Reference plot",
       "Submitted",
       "Saved on",
       "Month saved",

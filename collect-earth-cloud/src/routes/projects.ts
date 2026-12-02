@@ -7,7 +7,7 @@ import { bearerToken } from '../auth.js';
 import type { Config } from '../config.js';
 import { attachment } from '../download.js';
 import { NOTE_SUMMARY_KEY, noteColumn, zipCep } from '../cep.js';
-import type { AnalysisModel } from '../analysis.js';
+import { answerId, type AnalysisModel } from '../analysis.js';
 import { answerLabels, csvFormatOf, exportRoundOf, recordsCsv, recordsTable, type ExportOptions } from '../export.js';
 import { storageSummary } from '../limits.js';
 import { geojsonOf, kmlOf, rowGeometries, shapefileOf } from '../mapExport.js';
@@ -325,7 +325,7 @@ export async function registerProjectRoutes(
         store.listMembers(projectId),
         surveyOf(store, projectId),
       ]);
-      const query = (request.query ?? {}) as { excluded?: unknown; lang?: unknown; labels?: unknown };
+      const query = (request.query ?? {}) as { excluded?: unknown; lang?: unknown; labels?: unknown; records?: unknown };
       const choice = await recordsChoice(store, request, parsed.model);
       if (typeof choice === 'string') return reply.code(400).send({ error: 'bad_request', reason: choice });
       // The records of people left out of the results are not in it, unless ?excluded=include.
@@ -365,8 +365,15 @@ export async function registerProjectRoutes(
       // The person's language (?lang=): the CSV's separators, and the labels of the answers when asked (?labels=include)
       const language = typeof query.lang === 'string' ? query.lang : 'en';
       const labels = query.labels === 'include';
+      // Which row is each plot's answer, said on every row (`answer`); ?records=answers keeps those rows only: one per
+      // plot, what the results are counted from (the checks and the other assessments left out)
+      const answers = new Set([...firsts.values()].map((f) => answerId(f.recordKey, f.operator, f.correction === true)));
+      const answersOnly = query.records === 'answers';
+      const isAnswer = (r: RecordRow) => answers.has(answerId(r.recordKey, r.operator, correctionRows.has(r)));
+      const keep = answersOnly ? (r: RecordRow) => isAnswer(r) && (choice.keep?.(r) ?? true) : choice.keep;
       const options: ExportOptions = {
-        keep: choice.keep,
+        keep,
+        answers,
         labelsOf: labels ? answerLabels(parsed.model, language) : undefined,
         weights: factors ? factorsByRecord(factors, firsts) : undefined,
         format: csvFormatOf(language),
@@ -386,8 +393,8 @@ export async function registerProjectRoutes(
           : format === 'kml' ? kmlOf(table, geometries, project.name)
           : zipCep(shapefileOf(table, geometries, 'plots', new Date()), new Date());
       }
-      const count = choice.keep ? records.filter(choice.keep).length : records.length;
-      await audit(store, request, 'export.downloaded', { records: count, ...(format === 'csv' ? {} : { format }), ...(noPositions ? { coordinates: false } : {}), ...(labels ? { labels: true } : {}), ...choice.details });
+      const count = keep ? exported.filter(keep).length : records.length;
+      await audit(store, request, 'export.downloaded', { records: count, ...(format === 'csv' ? {} : { format }), ...(noPositions ? { coordinates: false } : {}), ...(labels ? { labels: true } : {}), ...(answersOnly ? { answersOnly: true } : {}), ...choice.details });
       return reply
         .header('content-type', type)
         .header('content-disposition', attachment(`${project.name}-${file}`, `export-${file}`))

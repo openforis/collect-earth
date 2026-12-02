@@ -403,10 +403,19 @@ describe('reference plots: marking, copies for every collector, accuracy against
     expect(bulk.json().count).toBe(0);
     // The export: reference "yes" on the reference plots' records, final blank for them (the old decision on 3 too).
     const csv = (await call('GET', '/export.csv', owner.token)).rawPayload.subarray(3).toString('utf8').split(CRLF);
-    expect(csv[0]).toMatch(/^record_key,plot,round,assessment,final,reference,operator,/);
-    const row = (key: string, op: string) => csv.find((l) => l.startsWith(`"${key}",`) && l.includes(`,${op},`))!.split(',').slice(0, 9).join(',');
-    expect(row('3,1', 'owner')).toBe('"3,1",3,1,main,,yes,owner,true');
-    expect(row('3,2', 'maria')).toBe('"3,2",3,2,check,,yes,maria,true');
+    expect(csv[0]).toMatch(/^record_key,plot,round,assessment,final,answer,reference,operator,/);
+    const row = (key: string, op: string) => csv.find((l) => l.startsWith(`"${key}",`) && l.includes(`,${op},`))!.split(',').slice(0, 10).join(',');
+    expect(row('3,1', 'owner')).toBe('"3,1",3,1,main,,yes,yes,owner,true');
+    expect(row('3,2', 'maria')).toBe('"3,2",3,2,check,,,yes,maria,true');
+    // The analysis says which rows are of reference plots, so they can be counted apart
+    const analysis = (await call('GET', '/analysis', owner.token)).json();
+    const plotTable = analysis.tables.find((t: { name: string }) => t.name === 'plot');
+    const names = plotTable.columns.map((c: [string, string]) => c[0]);
+    // (a record key such as "3,1" is quoted: its comma is no separator)
+    const lines = (plotTable.csv as string).trim().split('\n').slice(1).map((l: string) => [...l.matchAll(/("(?:[^"]|"")*"|[^,]*)(?:,|$)/g)].map((m) => m[1]));
+    const referenceOf = (plot: string) => [...new Set(lines.filter((l: string[]) => l[names.indexOf('_plot')] === plot).map((l: string[]) => l[names.indexOf('_reference')]))];
+    expect(referenceOf('3')).toEqual(['true']);
+    expect(lines.every((l: string[]) => ['true', 'false'].includes(l[names.indexOf('_reference')]))).toBe(true);
   });
 
   it('a plot sent back before it was marked a reference plot is no longer sent back (M-1)', async () => {

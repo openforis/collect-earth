@@ -257,6 +257,7 @@ export async function registerAnalysisRoutes(app: FastifyInstance, store: Store,
         modifiedOn: r.modifiedOn,
         summary: withEarlier(r.summary, round.plot),
         answer: answers ? answers.has(answerId(r.recordKey, r.operator)) : null,
+        reference: everyone ? unit !== null && context.reference.has(unit) : null,
       });
     }
     // The plots' corrections (coordinators): a row of their own, each its plot's answer
@@ -273,6 +274,7 @@ export async function registerAnalysisRoutes(app: FastifyInstance, store: Store,
           modifiedOn: c.correctedAt,
           summary: withEarlier(c.summary, round.plot),
           answer: answers!.has(answerId(c.recordKey, c.operator, true)),
+          reference: context.reference.has(c.plot),
         });
       }
     }

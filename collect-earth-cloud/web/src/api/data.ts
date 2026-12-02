@@ -33,6 +33,8 @@ export interface ExportOptions {
   /** Each code answer's label after it. */
   labels?: boolean;
   records?: ExportRecords;
+  /** Only each plot's answer (its correction, else the answer a decision took, else its first assessment): one row per plot. */
+  answersOnly?: boolean;
 }
 
 /** The collected data as a CSV or map file (fetched with the session, then saved by the page). */
@@ -41,6 +43,7 @@ export async function downloadExport(projectId: string, format: ExportFormat, op
   if (format === "csv" && options.withoutPositions) query.set("coordinates", "none");
   if (options.includeExcluded) query.set("excluded", "include");
   if (options.labels) query.set("labels", "include");
+  if (options.answersOnly) query.set("records", "answers");
   const records = options.records;
   if (records?.kind === "last") query.set("since", "last");
   if (records?.kind === "date") query.set("since", new Date(records.since).toISOString());

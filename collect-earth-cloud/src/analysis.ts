@@ -21,6 +21,8 @@ export const ROW_COLUMNS = [
   ['_assessment', 'VARCHAR'],
   // Whether the row is its plot's answer: its correction, else its first submitted assessment (what the areas count)
   ['_answer', 'BOOLEAN'],
+  // Whether the plot is a reference plot (its assessments measure the collectors against the coordinators' reference)
+  ['_reference', 'BOOLEAN'],
   ['_operator', 'VARCHAR'],
   ['_submitted', 'BOOLEAN'],
   ['_saved_on', 'DATE'],
@@ -219,6 +221,8 @@ export interface AnalysisRecord {
   summary: Record<string, string>;
   /** Whether it is its plot's answer (its correction, else its first submitted assessment); null: not said (a collector's own records) */
   answer?: boolean | null;
+  /** Whether its plot is a reference plot; null: not said (a collector's own records) */
+  reference?: boolean | null;
 }
 
 /** Whether a raw answer is usable for its type: "" is NULL, a number must parse, a boolean be true or false… */
@@ -281,6 +285,7 @@ export function analysisTables(
     options.hideRounds ? '' : r.round,
     options.hideRounds ? '' : r.assessment,
     options.hideRounds || r.answer === undefined || r.answer === null ? '' : String(r.answer),
+    options.hideRounds || r.reference === undefined || r.reference === null ? '' : String(r.reference),
     r.operator,
     String(r.submitted),
     isoDay(r.modifiedOn),

@@ -50,6 +50,12 @@ export interface ExportOptions {
   format?: CsvFormat;
   /** Rows that are a plot's correction (docs/plans/2026-11-20-review-at-scale.md): "correction" in the assessment column */
   corrections?: ReadonlySet<RecordRow>;
+  /**
+   * The rows that are their plot's answer, by answerId (its correction, else the record a coordinator's decision took,
+   * else its first submitted assessment: what the analysis counts): an `answer` column says "yes" on them, so whoever
+   * opens the file in a spreadsheet counts each plot once. Absent: no such column.
+   */
+  answers?: ReadonlySet<string>;
 }
 
 /**
@@ -139,10 +145,11 @@ export function recordsTable(
   const kept = (options.keep ? all.filter(options.keep) : all).sort((a, b) => compare(a.recordKey, b.recordKey) || compare(a.operator, b.operator));
   const summaryKeys = [...new Set(all.flatMap((r) => Object.keys(r.summary)))].filter((k) => !leaveOut.has(k)).sort(compare);
   const labels = summaryKeys.map((k) => options.labelsOf?.(k));
-  const { weights } = options;
+  const { weights, answers: answerIds } = options;
   const rows = kept.map((r) => {
     const { plot, round, assessment } = roundOf(r);
-    const fixed = [r.recordKey, plot, round, options.corrections?.has(r) ? 'correction' : assessment, finalOf(r), referenceOf(r) ? 'yes' : '', r.operator, String(r.activelySaved), new Date(r.modifiedOn).toISOString()];
+    const correction = options.corrections?.has(r) === true;
+    const fixed = [r.recordKey, plot, round, correction ? 'correction' : assessment, finalOf(r), ...(answerIds ? [answerIds.has(answerId(r.recordKey, r.operator, correction)) ? 'yes' : ''] : []), referenceOf(r) ? 'yes' : '', r.operator, String(r.activelySaved), new Date(r.modifiedOn).toISOString()];
     const answers = summaryKeys.flatMap((k, i) => {
       const value = r.summary[k] ?? '';
       return labels[i] ? [value, value === '' ? '' : labels[i](value)] : [value];
@@ -152,7 +159,9 @@ export function recordsTable(
     return [...fixed, ...answers, ...(weights ? (weight ? [String(weight.factor), String(weight.weight)] : ['', '']) : [])];
   });
   const answerColumns = summaryKeys.flatMap((k, i) => (labels[i] ? [k, `${k}_label`] : [k]));
-  return { columns: [...FIXED_COLUMNS, ...answerColumns, ...(weights ? WEIGHT_COLUMNS : [])], rows };
+  // "answer" after "final": which row to count, beside what the coordinator decided
+  const fixedColumns = answerIds ? FIXED_COLUMNS.flatMap((c) => (c === 'final' ? [c, 'answer'] : [c])) : FIXED_COLUMNS;
+  return { columns: [...fixedColumns, ...answerColumns, ...(weights ? WEIGHT_COLUMNS : [])], rows };
 }
 
 export function csvField(raw: string, separator = ','): string {
