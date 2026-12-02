@@ -124,7 +124,15 @@ export function ChangeFlows({
         )}
       </Box>
       <ErrorAlert error={error} />
-      {!flows && !error && <LinearProgress />}
+      {!flows && !error && (
+        <Box role="status">
+          {/* While the "before" is being chosen from the data, nothing is drawn: said, so the tab is not a blank */}
+          <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+            {t(from ? "analysis.flows.drawing" : "analysis.flows.finding")}
+          </Typography>
+          <LinearProgress />
+        </Box>
+      )}
       {flows && total === 0 && <Typography color="text.secondary">{t("analysis.flows.none")}</Typography>}
       {flows && total > 0 && (
         <Box component="svg" viewBox={`-4 -4 ${W + 8} ${H + 8}`} sx={{ width: "100%", flex: "1 1 auto", minHeight: 360, maxHeight: "100%", font: "13px Poppins, system-ui, sans-serif" }} role="img" aria-label={t("analysis.flows.label", { from, to })}>

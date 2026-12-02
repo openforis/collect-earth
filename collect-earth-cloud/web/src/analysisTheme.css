@@ -28,3 +28,15 @@ perspective-viewer[theme] {
   --psp-datagrid--pos-cell--color: #1565c0;
   --psp-datagrid--neg-cell--color: #c62828;
 }
+
+/*
+ * Perspective's theme also sets its monospace font on what is inside the viewer (its table and chart elements carry the
+ * theme themselves), which the rule above does not reach: the pivot table was the one place of the dashboard in a
+ * typewriter font. The dashboard's font there too, at the size of its other tables.
+ */
+perspective-viewer[theme] [theme],
+perspective-viewer perspective-viewer-datagrid,
+perspective-viewer regular-table {
+  font-family: Poppins, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-size: 13px;
+}

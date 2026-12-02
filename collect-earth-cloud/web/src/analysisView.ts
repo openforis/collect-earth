@@ -390,3 +390,15 @@ export function readCsvSql(name: string, file: string, columns: readonly [string
   const types = columns.map(([n, ty]) => `${quoteString(n)}: ${quoteString(ty)}`).join(", ");
   return `CREATE OR REPLACE TABLE ${quoteIdent(name)} AS SELECT * FROM read_csv(${quoteString(file)}, header = true, auto_detect = false, delim = ',', quote = '"', escape = '"', ignore_errors = true, columns = {${types}})`;
 }
+
+/** The table the cube shown is kept as in DuckDB. */
+export const CUBE_TABLE = "_cube_shown";
+
+/**
+ * A query written over a cube's own query ("FROM (<cube.sql>) AS cube", as the pure builders of analysisQuestion.ts and
+ * analysisInsights.ts write it) reading the table the cube is kept as instead: the same rows, without running the
+ * cube's joins again. A query over another cube's query is left as it is.
+ */
+export function overCubeTable(sql: string, cubeSql: string | null): string {
+  return cubeSql ? sql.split(`(${cubeSql})`).join(CUBE_TABLE) : sql;
+}

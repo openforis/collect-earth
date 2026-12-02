@@ -15,7 +15,7 @@ import viewerPt from "@perspective-dev/viewer/dist/css/intl/pt.css?inline";
 import { tableFromIPC } from "apache-arrow";
 import { analysisAssets } from "./analysisAssets";
 import type { AnalysisAnswer } from "./api";
-import { codesCsv, pivotCsv, readCsvSql, type Cube, type ViewConfig } from "./analysisView";
+import { codesCsv, CUBE_TABLE, overCubeTable, pivotCsv, readCsvSql, type Cube, type ViewConfig } from "./analysisView";
 
 type PerspectiveClient = Awaited<ReturnType<typeof perspective.worker>>;
 type PerspectiveTable = Awaited<ReturnType<PerspectiveClient["table"]>>;
@@ -104,7 +104,12 @@ export class AnalysisEngine {
     // The Arrow bytes DuckDB wrote, given to Perspective as they are. Not read into JavaScript and written again:
     // apache-arrow's writer leaves out the values of a boolean column whose rows are all null (a yes/no question
     // nobody answered), which Perspective refuses ("Buffer #1 too small in array of type bool").
-    const bytes = await this.conn.useUnsafe((bindings, conn) => bindings.runQuery(conn, cube.sql));
+    // The cube is kept as a table of DuckDB: every other question about it (the plots of a cell, a field's values, the
+    // map, the change flows, the counts) reads that table (rows), not the cube's query with its join per code list again
+    this.cubeSql = null;
+    await this.conn.query(`CREATE OR REPLACE TABLE ${CUBE_TABLE} AS ${cube.sql}`);
+    this.cubeSql = cube.sql;
+    const bytes = await this.conn.useUnsafe((bindings, conn) => bindings.runQuery(conn, `SELECT * FROM ${CUBE_TABLE}`));
     const rows = tableFromIPC(bytes);
     const name = `${cube.table}_${++this.shown}`;
     const table = await this.client.table(toBuffer(bytes), { name });
@@ -121,10 +126,12 @@ export class AnalysisEngine {
 
   private shown = 0;
   private readonly viewers = new WeakSet<Viewer>();
+  /** The query of the cube kept as CUBE_TABLE (null: none yet) */
+  private cubeSql: string | null = null;
 
   /** The rows of a query as plain objects (numbers for DuckDB's big integers, ISO days for dates). */
   async rows(sql: string): Promise<Record<string, unknown>[]> {
-    const result = await this.conn.query(sql);
+    const result = await this.conn.query(overCubeTable(sql, this.cubeSql));
     const dates = new Set(result.schema.fields.filter((f) => String(f.type).startsWith("Date")).map((f) => f.name));
     return result.toArray().map((row: { toJSON(): Record<string, unknown> }) => {
       const out: Record<string, unknown> = {};

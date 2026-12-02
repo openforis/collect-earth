@@ -1,7 +1,7 @@
 import type { AnalysisColumn, AnalysisAnswer, AnalysisModel, ProposedView } from "./api";
 import type { Translate } from "./i18n";
 import type { Filter, Measure, Question } from "./analysisQuestion";
-import { isYearList, type Cube, type CubeColumn } from "./analysisView";
+import { isYearList, quoteIdent, quoteString, type Cube, type CubeColumn } from "./analysisView";
 
 // The views the analysis page suggests: ready-made ones worked out from the survey by rules (what a Collect Earth
 // analyst asks first: the land use, its subdivisions, its change, the year of the change, disturbances, the
@@ -274,4 +274,30 @@ export function viewOfProposal(p: ProposedView, cube: Cube, measures: readonly M
     chart,
     order: p.order === "largest" ? "desc" : p.order === "smallest" ? "asc" : "name",
   };
+}
+
+// --- the views whose questions nobody answered yet --------------------------------------------------------------------
+
+/** The fields the ready-made views count by (their rows and columns), each once. */
+export function templateFields(templates: readonly Template[]): string[] {
+  return [...new Set(templates.flatMap((x) => [...x.question.rows, ...x.question.columns]))];
+}
+
+/** The SQL counting, for each field, the rows of the cube with an answer (`none` is the cube's "No answer"): one row, a<i>. */
+export function answeredSql(cube: Cube, fields: readonly string[], none: string): string {
+  const parts = fields.map((f, i) => `count(*) FILTER (WHERE ${quoteIdent(f)} IS NOT NULL AND CAST(${quoteIdent(f)} AS VARCHAR) <> ${quoteString(none)}) AS a${i}`);
+  return `SELECT ${parts.length ? parts.join(", ") : "0 AS a"} FROM (${cube.sql}) AS cube`;
+}
+
+/**
+ * The ready-made views that would show nothing: one of their fields has no answer in any record (a survey's question
+ * about the land use before, in a project whose collectors have not reached it). The first view, the one the page
+ * opens with, is never among them.
+ */
+export function unansweredTemplates(templates: readonly Template[], fields: readonly string[], row: Record<string, unknown> | undefined): Set<string> {
+  const out = new Set<string>();
+  if (!row) return out;
+  const empty = new Set(fields.filter((_, i) => Number(row[`a${i}`] ?? 0) === 0));
+  for (const x of templates.slice(1)) if ([...x.question.rows, ...x.question.columns].some((f) => empty.has(f))) out.add(x.id);
+  return out;
 }

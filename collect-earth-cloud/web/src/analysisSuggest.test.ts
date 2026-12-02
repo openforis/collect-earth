@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { AnalysisColumn, AnalysisAnswer, AnalysisModel, ProposedView } from "./api";
 import { applyQuestion, measuresOf } from "./analysisQuestion";
-import { mainQuestion, surveyRoles, templatesOf, viewOfProposal, viewTitle } from "./analysisSuggest";
+import { answeredSql, mainQuestion, surveyRoles, templateFields, templatesOf, unansweredTemplates, viewOfProposal, viewTitle, type Template } from "./analysisSuggest";
 import { cubeOf } from "./analysisView";
 import { translator } from "./i18n";
 
@@ -214,5 +214,35 @@ describe("the AI assistant's proposals", () => {
     expect(viewOfProposal(proposal({ chart: "lines" }), cube, measures, t)?.chart).toBe("Y Bar");
     expect(viewOfProposal(proposal({ rows: ["_saved_week"], chart: "lines" }), cube, measures, t)?.chart).toBe("Y Line");
     expect(viewOfProposal(proposal({ measures: ["nothing"] }), cube, measures, t)?.measures).toEqual(["plots"]);
+  });
+});
+
+describe("the views whose questions nobody answered yet", () => {
+  const tpl = (id: string, rows: string[], columns: string[] = []): Template => ({ id, label: id, question: { rows, columns, measures: ["plots"], extra: [], filters: [], chart: "Datagrid", order: "name" } });
+  const tpls = [tpl("first", ["Land use"]), tpl("change", ["From LU"], ["Land use"]), tpl("people", ["Operator"]), tpl("all", [])];
+
+  it("each field the views count by is asked about once", () => {
+    expect(templateFields(tpls)).toEqual(["Land use", "From LU", "Operator"]);
+    expect(templateFields([])).toEqual([]);
+  });
+
+  it("the SQL counts, for each field, the rows with an answer", () => {
+    const sql = answeredSql(cube, ["Land use", 'A "quoted" one'], "No answer");
+    expect(sql).toContain(`count(*) FILTER (WHERE "Land use" IS NOT NULL AND CAST("Land use" AS VARCHAR) <> 'No answer') AS a0`);
+    expect(sql).toContain(`"A ""quoted"" one"`);
+    expect(sql).toContain("AS a1");
+    expect(sql.endsWith(`FROM (${cube.sql}) AS cube`)).toBe(true);
+    // no field: still a statement
+    expect(answeredSql(cube, [], "No answer")).toBe(`SELECT 0 AS a FROM (${cube.sql}) AS cube`);
+  });
+
+  it("a view with a field nobody answered is named, never the first, and none before the counts are known", () => {
+    const fields = templateFields(tpls);
+    expect([...unansweredTemplates(tpls, fields, { a0: 12, a1: 0, a2: 3 })]).toEqual(["change"]);
+    // DuckDB's counts come as BigInt
+    expect([...unansweredTemplates(tpls, fields, { a0: 12n, a1: 0n, a2: 0n })]).toEqual(["change", "people"]);
+    // the view the page opens with stays, even with nothing to show; a view of no field too
+    expect([...unansweredTemplates(tpls, fields, { a0: 0, a1: 5, a2: 5 })]).toEqual(["change"]);
+    expect(unansweredTemplates(tpls, fields, undefined).size).toBe(0);
   });
 });

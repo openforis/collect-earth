@@ -266,3 +266,15 @@ describe("the analysis downloads escape formulas", () => {
     expect(pivotCsv(columns, schema, ["Land use"], "en")).toBe("Land use,2026|Count,Saved\r\n,3,\r\n'=cmd(),1,2026-01-02\r\nForest,2,2026-01-03\r\n");
   });
 });
+
+describe("the cube kept as a table", () => {
+  it("is read by the queries written over the cube's own query, and only by those", async () => {
+    const { CUBE_TABLE, overCubeTable } = await import("./analysisView");
+    const cubeSql = 'SELECT t._plot AS "Plot" FROM plot t LEFT JOIN _codes c0 ON c0.code = t.x';
+    const query = `SELECT count(*) AS n FROM (${cubeSql}) AS cube WHERE "Plot" IN (SELECT "Plot" FROM (${cubeSql}) AS v)`;
+    expect(overCubeTable(query, cubeSql)).toBe(`SELECT count(*) AS n FROM ${CUBE_TABLE} AS cube WHERE "Plot" IN (SELECT "Plot" FROM ${CUBE_TABLE} AS v)`);
+    // no cube kept yet, or a query over another cube: as written
+    expect(overCubeTable(query, null)).toBe(query);
+    expect(overCubeTable(query, "SELECT 1")).toBe(query);
+  });
+});

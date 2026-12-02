@@ -44,9 +44,9 @@ import OfflineShare from "@mui/icons-material/OfflineShare";
 import { useLocalMode } from "../appContext";
 import AutoAwesome from "@mui/icons-material/AutoAwesome";
 import ListItemText from "@mui/material/ListItemText";
-import { decodeView, drillColumns, encodeView, questionOf, valuesSql, type Filter, type Measure, type Question } from "../analysisQuestion";
+import { decodeView, drillColumns, drillCountSql, encodeView, questionOf, valuesSql, type Filter, type Measure, type Question } from "../analysisQuestion";
 import { chartStyle, seriesOfPaths, takesOut, TREES } from "../analysisColors";
-import { templatesOf, viewOfProposal, viewTitle, type Template } from "../analysisSuggest";
+import { answeredSql, templateFields, templatesOf, unansweredTemplates, viewOfProposal, viewTitle, type Template } from "../analysisSuggest";
 import { startErrorText } from "../aiView";
 import { cubeOf, defaultView, fitToCube, parseSavedViews, tableChoices, translateView, withSavedView, type Cube, type SavedView, type ViewConfig } from "../analysisView";
 import type { AnalysisEngine, Step, Viewer } from "../analysisEngine";
@@ -231,6 +231,10 @@ export function Pivot({ projectId, projectName, role, data, language, standalone
   const tables = useMemo(() => tableChoices(data.model, language, t), [data, language, t]);
   /** What the project's records are (plots, answers, checks, reference plots): counted once the tables are loaded */
   const [summary, setSummary] = useState<CountedSummary | null>(null);
+  /** The ready-made views one of whose questions has no answer in any record: offered greyed */
+  const [noAnswers, setNoAnswers] = useState<Set<string>>(new Set());
+  /** The records the view counts, once its filters (and what is counted) are applied */
+  const [countedRows, setCountedRows] = useState<number | null>(null);
   // The AI assistant's views: for coordinators of a project where it is on (never in the local mode, which has none)
   const ai = useLoad(["project", projectId, "AnalysisPage.ai", coordinator, local], () => (coordinator && !local ? getProjectAi(projectId).catch(() => null) : Promise.resolve(null)));
   const canAskAi = !!ai.data?.enabled && !!ai.data.available;
@@ -327,6 +331,9 @@ export function Pivot({ projectId, projectName, role, data, language, standalone
       setShown(next);
       setTable(nextTable);
       setConfig(await v.save());
+      // Which ready-made views have something to show: asked beside, the page does not wait for it
+      const fields = templateFields(next.templates);
+      void e.rows(answeredSql(cube, fields, t("analysis.noAnswer"))).then((r) => shownRef.current === next && setNoAnswers(unansweredTemplates(next.templates, fields, r[0])), () => undefined);
     });
 
   const savedConfig = (view: { table: string; language: string; config: ViewConfig }, next: Shown) =>
@@ -626,6 +633,19 @@ export function Pivot({ projectId, projectName, role, data, language, standalone
   const areaColumn = shown?.cube.columns.find((c) => c.id === "expansion_factor")?.name ?? null;
   const flowMeasure = areaColumn && counted === "results" && question?.measures.some((m) => m.startsWith("area")) ? areaColumn : null;
   const flowing = mode === "flows" && canFlow;
+  // How many records the view counts: asked again whenever its filters change
+  const filtersKey = question ? JSON.stringify(question.filters) : "";
+  useEffect(() => {
+    const s = shownRef.current;
+    const e = engine.current;
+    if (!s || !e || !question) return;
+    let live = true;
+    e.rows(drillCountSql(s.cube, question.filters)).then((r) => live && setCountedRows(Number(r[0]?.n ?? 0)), () => live && setCountedRows(null));
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shown, filtersKey]);
 
   const toolbar = (
     <Stack spacing={1.5}>
@@ -649,8 +669,9 @@ export function Pivot({ projectId, projectName, role, data, language, standalone
         >
           <ListSubheader>{t("analysis.views.ready")}</ListSubheader>
           {(shown?.templates ?? []).map((x) => (
-            <MenuItem key={x.id} value={`tpl:${x.id}`}>
-              {x.label}
+            // A view whose question nobody answered yet would show one "No answer" block: said, not opened
+            <MenuItem key={x.id} value={`tpl:${x.id}`} disabled={noAnswers.has(x.id)}>
+              <ListItemText primary={x.label} secondary={noAnswers.has(x.id) ? t("analysis.views.noAnswers") : undefined} slotProps={{ secondary: { variant: "caption" } }} sx={{ my: 0 }} />
             </MenuItem>
           ))}
           {myAi.length > 0 && <ListSubheader>{t("analysis.ai.group")}</ListSubheader>}
@@ -770,7 +791,8 @@ export function Pivot({ projectId, projectName, role, data, language, standalone
         <Collapse in={!narrow || viewOpen} id="analysis-view-controls">
           <Stack spacing={1.5}>
             {scoped && <CountedBar cube={shown.cube} counted={counted} summary={summary} onChange={(c) => void ask({ ...question, filters: withCounted(shown.cube, question.filters, c) })} disabled={!ready} />}
-            <QuestionBar cube={shown.cube} measures={shownMeasures} question={question} onChange={(q) => void ask(q)} disabled={!ready} />
+            {/* The change flows have their own two fields (From, To): the pivot's Show and By do not apply to them */}
+            {!flowing && <QuestionBar cube={shown.cube} measures={shownMeasures} question={question} onChange={(q) => void ask(q)} disabled={!ready} />}
             <FilterBar cube={shown.cube} filters={question.filters} onChange={(filters) => void ask({ ...question, filters })} loadValues={loadValues} disabled={!ready} suggested={suggested} hidden={scopeColumns} />
           </Stack>
         </Collapse>
@@ -873,7 +895,9 @@ export function Pivot({ projectId, projectName, role, data, language, standalone
         <Box sx={{ display: "flex", gap: 2, flexWrap: "wrap" }}>
           {rows !== null && (
             <Typography variant="body2" color="text.secondary">
-              {t("analysis.rows", { count: formatNumber(rows, language) })}
+              {countedRows !== null && countedRows !== rows
+                ? t("analysis.rowsCounted", { counted: formatNumber(countedRows, language), count: formatNumber(rows, language) })
+                : t("analysis.rows", { count: formatNumber(rows, language) })}
             </Typography>
           )}
           <Explain variant="body2" text={t("analysis.help.short")} more={t("analysis.help")} />
