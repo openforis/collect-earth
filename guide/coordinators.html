@@ -66,6 +66,7 @@
       <li><a href="#training">Training the team</a></li>
       <li><a href="#mapathon">A mapathon to start: train together, then start for real</a></li>
       <li><a href="#data">Getting the data out</a></li>
+      <li><a href="#analysis">Analysing the data</a></li>
       <li><a href="#settings">The rest of Setup</a></li>
       <li><a href="#ceo">Bringing in a Collect Earth Online project</a></li>
     </ol>
@@ -251,13 +252,53 @@
   <h2 id="data">Getting the data out</h2>
   <p>On the <span class="ui">Data</span> tab:</p>
   <ul>
-    <li><span class="ui">Download the data</span>: every answer, with the coordinator's final decision for each plot, as a <span class="ui">Spreadsheet (CSV)</span> or as a map file (GeoJSON, KML for Google Earth, or a zipped shapefile). Under <span class="ui">Records to download</span>, take all records, those changed since your last download or from a date, or those with a given answer. Tick <span class="ui">Add the labels of the answers</span> for a column with the names of the answers after each column of codes, in your language when the survey has it, and <span class="ui">Leave out where the plots are</span> to share it without coordinates. The spreadsheet follows your language's number format, and when the project has areas each plot comes with its expansion factor and weight.</li>
-    <li><span class="ui">Open the analysis</span>: tables and charts in the browser, a stand-alone file to share, and the <span class="ui">Uncertainty (IPCC)</span> of the land areas.</li>
+    <li><span class="ui">Download the data</span>: every answer, with the coordinator's final decision for each plot, as a <span class="ui">Spreadsheet (CSV)</span> or as a map file (GeoJSON, KML for Google Earth, or a zipped shapefile). <span class="ui">Assessments to include</span> starts on <span class="ui">One answer per plot (for results)</span>: each plot once, by its correction, else the answer chosen in review, else its first submitted assessment. Choose <span class="ui">Every assessment, with the quality checks</span> to get a line for each person who assessed a plot; the column <code>answer</code> then says <code>yes</code> on the line to count for results. Under <span class="ui">Records to download</span>, take all records, those changed since your last download or from a date, or those with a given answer. Tick <span class="ui">Add the labels of the answers</span> for a column with the names of the answers after each column of codes, in your language when the survey has it, and <span class="ui">Leave out where the plots are</span> to share it without coordinates. The spreadsheet follows your language's number format, and when the project has areas each plot comes with its expansion factor and weight.</li>
+    <li><span class="ui">Open the analysis</span>: tables, charts and maps in the browser, margins of error, a report to print, a stand-alone file to share, and the <span class="ui">Uncertainty (IPCC)</span> of the land areas. See <a href="#analysis">Analysing the data</a>.</li>
     <li><span class="ui">IPCC exports</span>: the files of Collect Earth's IPCC tool, from the plots' first assessments: land use change matrices (Excel, also by climate, soil and ecological zone), the land uses of each plot year by year, the land units, the land use changes as XML, and a file for the IPCC Inventory Software. Give the strata their areas first (<a href="#plots">Setup › Areas</a>).</li>
     <li><span class="ui">Collect Earth backup</span>: the survey and all records in one file, first assessments only or every round: a zip that Collect Earth imports with <span class="ui">Data Import/Export › Import data (ZIP or CSV)</span>, or an Open Foris Collect backup (<code>.collect-backup</code>) that Collect restores. Either can also start a new project on another server.</li>
     <li><span class="ui">Import data from Collect Earth</span>: bring in plots assessed in a stand-alone Collect Earth (its compressed XML export), matching each person in the file to an account. Each person can also send their records from Collect Earth itself, with <span class="ui">Data Import/Export › Send this computer's records to the cloud project</span>.</li>
   </ul>
   <figure><img src="../img/screens/data.png" alt="The Data tab" loading="lazy"><figcaption>Downloads, the analysis and the IPCC exports.</figcaption></figure>
+
+  <h2 id="analysis">Analysing the data</h2>
+  <p><span class="ui">Data › Open the analysis</span> counts plots and adds up areas by any question of the survey, in your browser, on the data as it is now. It has three tabs: <span class="ui">Pivot &amp; charts</span>, <span class="ui">Land use change</span> and <span class="ui">Map</span>.</p>
+
+  <h3 id="analysis-counted">Each plot counted once</h3>
+  <p>A plot can have several records: a quality check by a second person, a reference plot assessed by everyone, a correction. Results must count it once, so every view starts with <span class="ui">Plots counted</span> on <span class="ui">Results: one answer per plot</span>: the plot's correction, else the answer chosen in review, else its first submitted assessment.</p>
+  <p>The strip beside it says what the project's records are: its plots, those with an answer, the quality checks, the reference plots. Click one to count those instead (<span class="ui">Quality checks only</span>, <span class="ui">Reference plots only</span>, <span class="ui">Every assessment</span>), for example to compare people. An amber line then says that the figures are not results, with <span class="ui">Back to results</span>; areas are left out, because a plot's area belongs to its answer only.</p>
+  <figure><img src="../img/screens/analysis.png" alt="The analysis: Plots counted on Results, the question bar, and a bar chart of plots by land use" loading="lazy"><figcaption>The analysis: what is counted, the question asked, the filters, and the chart.</figcaption></figure>
+
+  <h3 id="analysis-pivot">Tables and charts</h3>
+  <ul>
+    <li><strong>Start from a view.</strong> <span class="ui">View</span> lists the <span class="ui">Suggested views</span> worked out from your survey (the land uses, their subdivisions, the change matrix, the work by person and by week). A view whose question nobody has answered yet is greyed. <span class="ui">Save the view…</span> keeps yours; <span class="ui">Share with the team…</span> gives it to everyone in the project.</li>
+    <li><strong>Ask your own question.</strong> <span class="ui">Show</span> a figure (the number of plots, their share, the area when the project has <a href="#plots">areas</a>, the average of a number) <span class="ui">By (rows)</span> <span class="ui">And by (columns)</span>, as a table or one of seven charts. The lists show the survey's questions and the fields you used lately; type to find the rest: a question's codes, the levels of its list, the ranges of a number (<em>Elevation (ranges)</em>), the year or month of a date. Drag a field between the rows and the columns to move it, or onto the filters to filter by it.</li>
+    <li><strong>Filter and tidy.</strong> The chips under the question filter by a field's values; <span class="ui">Add a filter</span> takes any field. <span class="ui">Hide “No answer”</span> leaves the unanswered out, <span class="ui">Keep the largest</span> keeps the 5, 10 or 20 answers with the most plots, and a table can show its <span class="ui">Totals and subtotals</span>. The line under the chart says how many records the filters count.</li>
+    <li><strong>Look inside.</strong> Click a bar or a row to go down a level (a land use, then its subdivisions); at the last level the click lists its plots, each a link to its page.</li>
+    <li><strong>Land use change.</strong> The second tab draws the flows from the land use before to the one after, in plots or hectares. It picks the two questions from your data; change them with <span class="ui">From (before)</span> and <span class="ui">To (after)</span>.</li>
+    <li><strong>Take it away.</strong> <span class="ui">Download</span> saves the table as CSV, <span class="ui">Picture</span> a chart as PNG, <span class="ui">Copy link</span> gives a link that opens the same view, and <span class="ui">Offline file</span> is the whole analysis in one file that opens without an account or a connection.</li>
+  </ul>
+
+  <h3 id="analysis-margins">Margins of error</h3>
+  <p>The plots are a sample, so every figure has a margin. <span class="ui">Margins of error</span> gives, for a question of the view, each answer's plots, its share and, when the project has areas, its hectares, each with its 95% margin, among the plots the filters keep. It is worked out as the <span class="ui">Uncertainty (IPCC)</span> page does, stratum by stratum. A margin wider than half its figure is shown in amber: too uncertain to report on its own, so collect more plots or group the answers. The table downloads as CSV.</p>
+  <figure><img src="../img/screens/analysis-margins.png" alt="The Margins of error dialog: each land use with its plots, its share and the margin" loading="lazy"><figcaption>Each answer with its share and its 95% margin.</figcaption></figure>
+
+  <h3 id="analysis-map">The map</h3>
+  <p>The <span class="ui">Map</span> tab shows the plots of the view, with the same filters and the same plots counted.</p>
+  <ul>
+    <li><span class="ui">Colour the plots by</span> any question: answers in words get the charts' colours, numbers five classes from light to dark. Click an answer in the legend to pick out its plots; click a plot for its answers and a link to its page.</li>
+    <li>Draw them as <span class="ui">Plots</span>, as a <span class="ui">Grid</span> of cells (the most common answer in each, or the share of the answer picked in the legend; the cells split as you zoom in), or as <span class="ui">Regions</span>: choose a GeoJSON file of boundaries (provinces, districts, strata) and each region is coloured from the plots that fall in it. The file stays in your browser.</li>
+    <li>The background is the street <span class="ui">Map</span> or <span class="ui">Satellite</span> pictures (Esri World Imagery, unless your server's administrator set another source or none).</li>
+    <li><span class="ui">Land use, year by year</span>, at the top of the colour list when the survey asks the land use before and the year of the change: each plot shows its land use at the end of the year on the slider, and the plots that had changed by then have a dark outline. Press play to watch the years go by, or tick <span class="ui">Only the plots that changed</span>.</li>
+    <li><span class="ui">Select plots</span>: drag a box on the map (hold Ctrl for another), then <span class="ui">Keep only these</span> to continue the analysis with those plots (the tables and charts follow), or <span class="ui">List them</span>.</li>
+    <li><span class="ui">Download</span>: the map as a picture, with its legend and credits, or its plots with their answers as GeoJSON for a GIS or KML for Google Earth.</li>
+  </ul>
+  <figure><img src="../img/screens/analysis-map.png" alt="The Map tab: the plots coloured by land use, with a legend" loading="lazy"><figcaption>The plots of the view, coloured by their land use.</figcaption></figure>
+  <figure><img src="../img/screens/analysis-map-years.jpg" alt="Land use year by year on satellite pictures, with a slider of years" loading="lazy"><figcaption><span class="ui">Land use, year by year</span>: the land use at the end of 2016, the plots changed by then outlined.</figcaption></figure>
+
+  <h3 id="analysis-report">A report to print or send</h3>
+  <p><span class="ui">Add to report</span> pins what is on the screen: a table, a chart, the land use change or the map, as it is at that moment, with what it counts and its filters. <span class="ui">Report</span> then opens the list: give the report a title, change each item's title, put them in order, and <span class="ui">Print or save as PDF</span>, or <span class="ui">Download (HTML)</span> for one file that holds everything and opens in any browser.</p>
+  <div class="note">The report lives in the page: it is gone when you close or reload it, and nothing of it is kept on the server. Print or download it before you leave.</div>
+  <figure><img src="../img/screens/analysis-report.png" alt="The report dialog with a chart, the land use change and a map" loading="lazy"><figcaption>The report: what was pinned, ready to print or download.</figcaption></figure>
 
   <h2 id="settings">The rest of Setup</h2>
   <ul>
