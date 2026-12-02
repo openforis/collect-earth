@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { AnalysisAnswer, AnalysisModel } from "./api";
-import { codesCsv, cubeOf, defaultView, fitToCube, labelIn, parseSavedViews, pivotCsv, readCsvSql, tableChoices, translateView, withSavedView } from "./analysisView";
+import { codesCsv, cubeOf, defaultView, fitToCube, isVariant, labelIn, niceStep, numberRangeQueries, parseSavedViews, pivotCsv, rangeSql, rangesOfRow, readCsvSql, tableChoices, translateView, withSavedView } from "./analysisView";
 import { recordsCsv } from "./csv";
 import { translator } from "./i18n";
 
@@ -276,5 +276,65 @@ describe("the cube kept as a table", () => {
     // no cube kept yet, or a query over another cube: as written
     expect(overCubeTable(query, null)).toBe(query);
     expect(overCubeTable(query, "SELECT 1")).toBe(query);
+  });
+});
+
+describe("numbers in ranges, dates by year and month", () => {
+  const numbers: AnalysisModel = {
+    languages: ["en"],
+    tables: [
+      {
+        name: "plot",
+        labels: {},
+        keyColumn: null,
+        columns: [
+          { name: "id", key: "collect_text_id", labels: {}, type: "text", list: null, calculated: false, multiple: false, fromPlotFile: false, keyAttr: true, parent: null, relevantIf: null },
+          { name: "trees", key: "collect_integer_trees", labels: { en: "Trees (%)" }, type: "integer", list: null, calculated: false, multiple: false, fromPlotFile: false, keyAttr: false, parent: null, relevantIf: null },
+          { name: "slope", key: "collect_real_slope", labels: { en: "Slope" }, type: "real", list: null, calculated: false, multiple: false, fromPlotFile: false, keyAttr: false, parent: null, relevantIf: null },
+          { name: "visited", key: "collect_date_visited", labels: { en: "Visited" }, type: "date", list: null, calculated: false, multiple: false, fromPlotFile: false, keyAttr: false, parent: null, relevantIf: null },
+        ],
+      },
+    ],
+    lists: {},
+  };
+  const t = translator("en");
+
+  it("finds a round step for about six ranges", () => {
+    expect(niceStep(0, 100, true)).toBe(20);
+    expect(niceStep(260, 480, true)).toBe(50);
+    expect(niceStep(0, 3, true)).toBe(1);
+    expect(niceStep(0, 1, false)).toBe(0.2);
+    expect(niceStep(0, 0.05, false)).toBe(0.01);
+    expect(niceStep(5, 5, true)).toBeNull();
+    expect(niceStep(Number.NaN, 5, true)).toBeNull();
+  });
+
+  it("asks each table for the smallest and largest value of its numbers", () => {
+    const queries = numberRangeQueries(numbers);
+    expect(queries).toEqual([{ sql: `SELECT min("trees") AS a0, max("trees") AS b0, min("slope") AS a1, max("slope") AS b1 FROM "plot"`, keys: ["plot.trees", "plot.slope"] }]);
+    expect(rangesOfRow(queries[0].keys, { a0: 0n, b0: 100n, a1: null, b1: null })).toEqual({ "plot.trees": { min: 0, max: 100 } });
+    expect(rangesOfRow(queries[0].keys, undefined)).toEqual({});
+  });
+
+  it("writes a range in words, padded so the ranges sort as their numbers", () => {
+    expect(rangeSql("t.x", 20, 100, "'No answer'")).toBe(
+      `CASE WHEN t.x IS NULL THEN 'No answer' ELSE lpad(CAST(CAST(floor(t.x / 20) * 20 AS BIGINT) AS VARCHAR), 3, ' ') || ' – ' || CAST(CAST(floor(t.x / 20) * 20 + 20 AS BIGINT) AS VARCHAR) END`,
+    );
+    expect(rangeSql("t.x", 0.2, 1, "'-'")).toContain(`lpad(printf('%.1f', CAST(floor(t.x / 0.2) * 0.2 AS DOUBLE)), 3, ' ')`);
+  });
+
+  it("adds them to the cube: a number's ranges when its values are known, a date's year and month", () => {
+    const data: AnalysisAnswer = { model: numbers, scope: "project", areas: null, tables: [] };
+    const plain = cubeOf(data, "plot", "en", t);
+    expect(plain.columns.some((c) => c.id.endsWith("#range"))).toBe(false);
+    const cube = cubeOf(data, "plot", "en", t, { "plot.trees": { min: 0, max: 100 }, "plot.slope": { min: 3, max: 3 } });
+    const byId = new Map(cube.columns.map((c) => [c.id, c]));
+    expect(byId.get("trees#range")).toMatchObject({ name: "Trees (%) (ranges)", kind: "text", source: "trees" });
+    // every slope is the same: nothing to cut
+    expect(byId.has("slope#range")).toBe(false);
+    expect(byId.get("visited#year")).toMatchObject({ name: "Visited (year)", kind: "text", time: true });
+    expect(byId.get("visited#month")).toMatchObject({ name: "Visited (month)", kind: "text", time: true });
+    expect(isVariant(byId.get("trees#range")!)).toBe(true);
+    expect(isVariant(byId.get("trees")!)).toBe(false);
   });
 });

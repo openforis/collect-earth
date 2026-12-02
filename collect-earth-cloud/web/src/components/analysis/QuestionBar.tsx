@@ -1,7 +1,14 @@
 import Autocomplete from "@mui/material/Autocomplete";
 import Box from "@mui/material/Box";
 import Chip from "@mui/material/Chip";
+import Button from "@mui/material/Button";
+import Checkbox from "@mui/material/Checkbox";
+import FormControlLabel from "@mui/material/FormControlLabel";
 import IconButton from "@mui/material/IconButton";
+import Menu from "@mui/material/Menu";
+import Paper, { type PaperProps } from "@mui/material/Paper";
+import Typography from "@mui/material/Typography";
+import FilterList from "@mui/icons-material/FilterList";
 import MenuItem from "@mui/material/MenuItem";
 import TextField from "@mui/material/TextField";
 import ToggleButton from "@mui/material/ToggleButton";
@@ -16,9 +23,9 @@ import StackedLineChart from "@mui/icons-material/StackedLineChart";
 import SwapHoriz from "@mui/icons-material/SwapHoriz";
 import TableChart from "@mui/icons-material/TableChart";
 import ViewQuilt from "@mui/icons-material/ViewQuilt";
-import type { DragEvent, ReactNode } from "react";
-import { CHARTS, moveField, overTime, swapAxes, type FieldPlace, type Measure, type Question } from "../../analysisQuestion";
-import type { ColumnGroup, Cube, CubeColumn } from "../../analysisView";
+import { useState, type DragEvent, type ReactNode } from "react";
+import { CHARTS, hidesNoAnswer, moveField, overTime, swapAxes, withNoAnswerHidden, type FieldPlace, type Measure, type Question } from "../../analysisQuestion";
+import { isVariant, type ColumnGroup, type Cube, type CubeColumn } from "../../analysisView";
 import { useT, type MessageKey } from "../../i18n";
 
 const CHART_ICONS: Record<string, ReactNode> = {
@@ -50,15 +57,62 @@ export function fieldOptions(cube: Cube): CubeColumn[] {
   return [...cube.columns].filter((c) => c.group !== "area").sort((a, b) => GROUP_ORDER.indexOf(a.group) - GROUP_ORDER.indexOf(b.group));
 }
 
+/** The most fields kept as used lately. */
+export const RECENT_FIELDS = 6;
+/** How many answers "keep the largest" offers to keep. */
+const TOPS = [5, 10, 20];
+
+/** The list of fields, with what else can be found by typing said under it. */
+function FieldsPaper({ children, ...props }: PaperProps) {
+  const t = useT();
+  return (
+    <Paper {...props}>
+      {children}
+      <Typography variant="caption" color="text.secondary" sx={{ display: "block", px: 2, py: 1, borderTop: 1, borderColor: "divider" }}>
+        {t("analysis.q.moreFields")}
+      </Typography>
+    </Paper>
+  );
+}
+
 /**
  * The question bar: "Show <measures> by <rows> and <columns>, as <table or chart>", with the order of the rows and a
  * button that swaps rows and columns. Every list is searchable and grouped, so a survey of a hundred questions stays
  * easy to go through.
  */
-export function QuestionBar({ cube, measures, question, onChange, disabled }: { cube: Cube; measures: Measure[]; question: Question; onChange: (q: Question) => void; disabled?: boolean }) {
+export function QuestionBar({
+  cube,
+  measures,
+  question,
+  onChange,
+  disabled,
+  recent = [],
+  onTop,
+  totals,
+  onTotals,
+}: {
+  cube: Cube;
+  measures: Measure[];
+  question: Question;
+  onChange: (q: Question) => void;
+  disabled?: boolean;
+  /** The fields used lately, the latest first: offered first */
+  recent?: readonly string[];
+  /** Keep the answers of the first row field with the most plots (null: all of them again) */
+  onTop?: (count: number | null) => void;
+  /** A table's totals and subtotals are shown, and the way to show or hide them */
+  totals?: boolean;
+  onTotals?: (on: boolean) => void;
+}) {
   const t = useT();
-  const fields = fieldOptions(cube);
-  const fieldByName = new Map(fields.map((f) => [f.name, f]));
+  const all = fieldOptions(cube);
+  const fieldByName = new Map(all.map((f) => [f.name, f]));
+  // Used lately first, then the others in their groups
+  const lately = recent.filter((n) => fieldByName.has(n)).slice(0, RECENT_FIELDS);
+  const latelySet = new Set(lately);
+  const fields = [...lately.map((n) => fieldByName.get(n)!), ...all.filter((f) => !latelySet.has(f.name))];
+  const none = t("analysis.noAnswer");
+  const [topMenu, setTopMenu] = useState<HTMLElement | null>(null);
   const measureById = new Map(measures.map((m) => [m.id, m]));
   const set = (patch: Partial<Question>) => onChange({ ...question, ...patch });
   const alongTime = overTime(cube, question.rows);
@@ -120,7 +174,14 @@ export function QuestionBar({ cube, measures, question, onChange, disabled }: { 
       size="small"
       disabled={disabled}
       options={fields.map((f) => f.name).filter((n) => !used.has(n) || question[which].includes(n))}
-      groupBy={(n) => t(GROUP_KEYS[fieldByName.get(n)?.group ?? "survey"])}
+      groupBy={(n) => (latelySet.has(n) ? t("analysis.group.recent") : t(GROUP_KEYS[fieldByName.get(n)?.group ?? "survey"]))}
+      // A survey has hundreds of fields once each code, level and range is counted: the list shows the questions themselves (and what was
+      // used lately), and typing finds the rest
+      filterOptions={(options, state) => {
+        const typed = state.inputValue.trim().toLowerCase();
+        return options.filter((n) => (typed ? n.toLowerCase().includes(typed) : latelySet.has(n) || !isVariant(fieldByName.get(n) ?? { id: "" })));
+      }}
+      slots={{ paper: FieldsPaper }}
       value={question[which]}
       onChange={(_, v) => set({ [which]: v } as Partial<Question>)}
       filterSelectedOptions
@@ -178,6 +239,57 @@ export function QuestionBar({ cube, measures, question, onChange, disabled }: { 
           <MenuItem value="desc">{t("analysis.q.orderDesc")}</MenuItem>
           <MenuItem value="asc">{t("analysis.q.orderAsc")}</MenuItem>
         </TextField>
+        <FormControlLabel
+          control={
+            <Checkbox
+              size="small"
+              checked={hidesNoAnswer(question, none)}
+              onChange={(e) => onChange(withNoAnswerHidden(question, none, e.target.checked))}
+              disabled={disabled || (!question.rows.length && !question.columns.length)}
+            />
+          }
+          label={<Typography variant="body2">{t("analysis.q.hideNone")}</Typography>}
+          sx={{ mr: 0 }}
+        />
+        {onTotals && question.chart === "Datagrid" && (
+          <FormControlLabel
+            control={<Checkbox size="small" checked={!!totals} onChange={(e) => onTotals(e.target.checked)} disabled={disabled || !question.rows.length} />}
+            label={<Typography variant="body2">{t("analysis.q.totals")}</Typography>}
+            sx={{ mr: 0 }}
+          />
+        )}
+        {onTop && (
+          <>
+            <Tooltip title={t("analysis.q.topHelp")} describeChild>
+              <span>
+                <Button size="small" color="inherit" startIcon={<FilterList />} onClick={(e) => setTopMenu(e.currentTarget)} disabled={disabled || !question.rows.length} aria-haspopup="menu" sx={{ textTransform: "none", color: "text.secondary" }}>
+                  {t("analysis.q.top")}
+                </Button>
+              </span>
+            </Tooltip>
+            <Menu anchorEl={topMenu} open={topMenu !== null} onClose={() => setTopMenu(null)}>
+              {TOPS.map((count) => (
+                <MenuItem
+                  key={count}
+                  onClick={() => {
+                    setTopMenu(null);
+                    onTop(count);
+                  }}
+                >
+                  {t("analysis.q.topN", { count })}
+                </MenuItem>
+              ))}
+              <MenuItem
+                onClick={() => {
+                  setTopMenu(null);
+                  onTop(null);
+                }}
+              >
+                {t("analysis.q.topAll")}
+              </MenuItem>
+            </Menu>
+          </>
+        )}
       </Box>
     </Box>
   );

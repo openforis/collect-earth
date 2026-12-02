@@ -365,3 +365,33 @@ export function decodeView(text: string | null | undefined): LinkedView | null {
     return null;
   }
 }
+
+// --- quick ways to tidy a view ---------------------------------------------------------------------------------------
+
+/** Whether "No answer" is hidden: each field of the rows and the columns is filtered to its answers. */
+export function hidesNoAnswer(q: Pick<Question, "rows" | "columns" | "filters">, none: string): boolean {
+  const fields = [...q.rows, ...q.columns];
+  return fields.length > 0 && fields.every((f) => q.filters.some(([c, op, v]) => c === f && op === "!=" && v === none));
+}
+
+/** The question with "No answer" hidden in its rows and columns (a filter on each), or shown again. */
+export function withNoAnswerHidden(q: Question, none: string, hide: boolean): Question {
+  const fields = new Set([...q.rows, ...q.columns]);
+  const others = q.filters.filter(([c, op, v]) => !(fields.has(c) && op === "!=" && v === none));
+  return { ...q, filters: hide ? [...others, ...[...fields].map((f): Filter => [f, "!=", none])] : others };
+}
+
+/**
+ * The SQL of the values of a field with the most rows (plots), the largest first: what "keep the largest" keeps. The
+ * field's own filter is left out (it is what is being replaced), and "No answer" is never one of them.
+ */
+export function topValuesSql(cube: Cube, field: string, filters: readonly Filter[], count: number, none: string): string {
+  const others = filters.filter(([c]) => c !== field);
+  const f = quoteIdent(field);
+  return `SELECT ${f} AS value, count(*) AS n FROM (${cube.sql}) AS cube WHERE ${whereSql(cube, others).sql} AND ${f} IS NOT NULL AND CAST(${f} AS VARCHAR) <> ${quoteString(none)} GROUP BY 1 ORDER BY n DESC, 1 LIMIT ${Math.max(1, Math.floor(count))}`;
+}
+
+/** The question keeping only these values of a field (its earlier filter replaced). */
+export function withOnly(q: Question, field: string, values: readonly unknown[]): Question {
+  return { ...q, filters: [...q.filters.filter(([c]) => c !== field), [field, "in", [...values]]] };
+}

@@ -163,11 +163,69 @@ const FIXED: { id: string; key: MessageKey; sql: (alias: string, t: Translate) =
   { id: "_saved_week", key: "analysis.col.savedWeek", sql: (a) => `strftime(${a}._saved_on, '%G-W%V')`, kind: "text", time: true },
 ];
 
+// --- numbers in ranges ------------------------------------------------------------------------------------------------
+
+/** The smallest and largest value of each number column, by "<table>.<column>": what their ranges are made from. */
+export type NumberRanges = Record<string, { min: number; max: number }>;
+
+/** The queries that read the ranges: one per table, over the tables as the server sent them, with the keys of its columns. */
+export function numberRangeQueries(model: AnalysisModel): { sql: string; keys: string[] }[] {
+  return model.tables.flatMap((table) => {
+    const numbers = table.columns.filter((c) => (c.type === "integer" || c.type === "real") && !c.multiple);
+    if (numbers.length === 0) return [];
+    const parts = numbers.flatMap((c, i) => [`min(${quoteIdent(c.name)}) AS a${i}`, `max(${quoteIdent(c.name)}) AS b${i}`]);
+    return [{ sql: `SELECT ${parts.join(", ")} FROM ${quoteIdent(table.name)}`, keys: numbers.map((c) => `${table.name}.${c.name}`) }];
+  });
+}
+
+/** The ranges from a query's row (numberRangeQueries); a column with no value has none. */
+export function rangesOfRow(keys: readonly string[], row: Record<string, unknown> | undefined): NumberRanges {
+  const out: NumberRanges = {};
+  keys.forEach((key, i) => {
+    const min = row?.[`a${i}`];
+    const max = row?.[`b${i}`];
+    if (min === null || min === undefined || max === null || max === undefined) return;
+    out[key] = { min: Number(min), max: Number(max) };
+  });
+  return out;
+}
+
+/**
+ * A round step that cuts the values in about six ranges (1, 2 or 5 times a power of ten; whole for whole numbers).
+ * Null when every value is the same: nothing to cut.
+ */
+export function niceStep(min: number, max: number, whole: boolean): number | null {
+  const span = max - min;
+  if (!Number.isFinite(span) || span <= 0) return null;
+  const raw = span / 6;
+  const power = 10 ** Math.floor(Math.log10(raw));
+  const m = raw / power;
+  const step = Number(((m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * power).toPrecision(12));
+  return whole ? Math.max(1, Math.round(step)) : step;
+}
+
+/**
+ * The SQL of a number's range, in words: "20 – 40" (from 20, below 40). The start is padded with spaces to the width
+ * of the largest, so the ranges sort as their numbers do.
+ */
+export function rangeSql(col: string, step: number, max: number, noneSql: string): string {
+  const digits = step >= 1 ? 0 : Math.min(8, Math.ceil(-Math.log10(step)));
+  const text = (x: string) => (digits === 0 ? `CAST(CAST(${x} AS BIGINT) AS VARCHAR)` : `printf('%.${digits}f', CAST(${x} AS DOUBLE))`);
+  const width = (Math.floor(max / step) * step).toFixed(digits).length;
+  const low = `floor(${col} / ${step}) * ${step}`;
+  return `CASE WHEN ${col} IS NULL THEN ${noneSql} ELSE lpad(${text(low)}, ${width}, ' ') || ' – ' || ${text(`${low} + ${step}`)} END`;
+}
+
+/** A field made from another: a code's own code, a level of its list, a number's ranges, a date's year or month. */
+export function isVariant(column: Pick<CubeColumn, "id">): boolean {
+  return column.id.includes("#");
+}
+
 /**
  * The cube of a table: for the plot, its columns; for a multiple entity, its columns and then the plot's (each row is
  * an entity, with the answers of the plot it is in, as Saiku's cube of a nested entity).
  */
-export function cubeOf(data: Pick<AnalysisAnswer, "model" | "scope" | "areas">, tableName: string, language: string, t: Translate): Cube {
+export function cubeOf(data: Pick<AnalysisAnswer, "model" | "scope" | "areas">, tableName: string, language: string, t: Translate, ranges: NumberRanges = {}): Cube {
   const { model } = data;
   const plot = model.tables.find((x) => x.name === "plot");
   const table = model.tables.find((x) => x.name === tableName) ?? plot;
@@ -216,6 +274,14 @@ export function cubeOf(data: Pick<AnalysisAnswer, "model" | "scope" | "areas">, 
         const kind = c.multiple ? "text" : (KIND_OF_TYPE[c.type] ?? "text");
         const time = kind === "date" || (kind === "number" && (YEAR_WORDS.test(c.name) || YEAR_WORDS.test(label)));
         add(id, label, c.name, col, kind, group, undefined, time ? { source, time } : { source });
+        // A number in ranges, a date by its year and its month: to count the plots by them, as by any answer in words
+        const range = kind === "number" && !time ? ranges[`${tm.name}.${c.name}`] : undefined;
+        const step = range ? niceStep(range.min, range.max, c.type === "integer") : null;
+        if (range && step !== null) add(`${id}#range`, t("analysis.range", { label }), c.name, rangeSql(col, step, range.max, noneSql), "text", group, undefined, { source });
+        if (kind === "date") {
+          add(`${id}#year`, t("analysis.dateYear", { label }), c.name, `COALESCE(strftime(TRY_CAST(${col} AS DATE), '%Y'), ${noneSql})`, "text", group, undefined, { source, time: true });
+          add(`${id}#month`, t("analysis.dateMonth", { label }), c.name, `COALESCE(strftime(TRY_CAST(${col} AS DATE), '%Y-%m'), ${noneSql})`, "text", group, undefined, { source, time: true });
+        }
       }
     }
   };

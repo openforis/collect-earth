@@ -93,6 +93,22 @@ export function storeAnalysisViews(projectId: string, text: string | null): void
   write(ANALYSIS_VIEWS_KEY + projectId, text);
 }
 
+const ANALYSIS_RECENT_KEY = "collectEarthCloud.analysisRecent.";
+
+/** The fields this person put in the analysis's rows and columns lately, in this project: offered first. */
+export function getAnalysisRecent(projectId: string): string[] {
+  try {
+    const list: unknown = JSON.parse(read(ANALYSIS_RECENT_KEY + projectId) ?? "[]");
+    return Array.isArray(list) ? list.filter((x): x is string => typeof x === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+export function storeAnalysisRecent(projectId: string, fields: readonly string[]): void {
+  write(ANALYSIS_RECENT_KEY + projectId, fields.length ? JSON.stringify(fields) : null);
+}
+
 /** Whether this browser closed Early warning's "How to read this page" (it opens until then). */
 export function getWarningsGuideClosed(): boolean {
   return read(WARNINGS_GUIDE_KEY) === "1";

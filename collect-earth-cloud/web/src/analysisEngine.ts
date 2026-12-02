@@ -35,6 +35,8 @@ export interface Viewer extends HTMLElement {
     to_arrow(): Promise<ArrayBuffer>;
   }>;
   toggleConfig(force?: boolean): Promise<void>;
+  /** What the view shows, as its plugin gives it ("plugin": a chart's picture, PNG). */
+  export(options: { method: string }): Promise<unknown>;
 }
 
 let started: Promise<{ client: PerspectiveClient }> | null = null;

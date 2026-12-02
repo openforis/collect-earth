@@ -17,6 +17,10 @@ import {
   withRangeFilter,
   withValuesFilter,
   type Question,
+  hidesNoAnswer,
+  withNoAnswerHidden,
+  withOnly,
+  topValuesSql,
 } from "./analysisQuestion";
 import { cubeOf } from "./analysisView";
 import { translator } from "./i18n";
@@ -255,4 +259,41 @@ it("a view goes into a link and comes back", () => {
   expect(decodeView(text)).toEqual(view);
   expect(decodeView("not a view")).toBeNull();
   expect(decodeView("")).toBeNull();
+});
+
+describe("quick ways to tidy a view", () => {
+  const base: Question = { rows: ["Land use"], columns: ["Region"], measures: ["plots"], extra: [], filters: [["Year", "==", "2020"]], chart: "Datagrid", order: "name" };
+
+  it("hides “No answer” in the rows and the columns with a filter on each, and shows it again", () => {
+    expect(hidesNoAnswer(base, "No answer")).toBe(false);
+    const hidden = withNoAnswerHidden(base, "No answer", true);
+    expect(hidden.filters).toEqual([
+      ["Year", "==", "2020"],
+      ["Land use", "!=", "No answer"],
+      ["Region", "!=", "No answer"],
+    ]);
+    expect(hidesNoAnswer(hidden, "No answer")).toBe(true);
+    // again: nothing twice
+    expect(withNoAnswerHidden(hidden, "No answer", true).filters).toHaveLength(3);
+    expect(withNoAnswerHidden(hidden, "No answer", false).filters).toEqual([["Year", "==", "2020"]]);
+    // one field only is not all of them; no field at all hides nothing
+    expect(hidesNoAnswer({ ...hidden, columns: ["Region", "Year"] }, "No answer")).toBe(false);
+    expect(hidesNoAnswer({ rows: [], columns: [], filters: [] }, "No answer")).toBe(false);
+  });
+
+  it("keeps only some values of a field, replacing its earlier filter", () => {
+    expect(withOnly({ ...base, filters: [["Land use", "!=", "No answer"], ["Year", "==", "2020"]] }, "Land use", ["Forest", "Cropland"]).filters).toEqual([
+      ["Year", "==", "2020"],
+      ["Land use", "in", ["Forest", "Cropland"]],
+    ]);
+  });
+});
+
+describe("keep the largest", () => {
+  it("asks for the values of a field with the most rows, its own filter left out and “No answer” never one of them", () => {
+    const sql = topValuesSql(cube, "Land use 2025", [["Land use 2025", "in", ["Forest"]], ["Province", "==", "North"]], 5.7, "No answer");
+    expect(sql).toContain(`SELECT "Land use 2025" AS value, count(*) AS n FROM (`);
+    expect(sql).toContain(`"Province" = 'North' AND "Land use 2025" IS NOT NULL AND CAST("Land use 2025" AS VARCHAR) <> 'No answer' GROUP BY 1 ORDER BY n DESC, 1 LIMIT 5`);
+    expect(sql).not.toContain(`"Land use 2025" IN`);
+  });
 });

@@ -44,11 +44,11 @@ import OfflineShare from "@mui/icons-material/OfflineShare";
 import { useLocalMode } from "../appContext";
 import AutoAwesome from "@mui/icons-material/AutoAwesome";
 import ListItemText from "@mui/material/ListItemText";
-import { decodeView, drillColumns, drillCountSql, encodeView, questionOf, valuesSql, type Filter, type Measure, type Question } from "../analysisQuestion";
+import { decodeView, drillColumns, drillCountSql, encodeView, questionOf, topValuesSql, valuesSql, withOnly, type Filter, type Measure, type Question } from "../analysisQuestion";
 import { chartStyle, seriesOfPaths, takesOut, TREES } from "../analysisColors";
 import { answeredSql, templateFields, templatesOf, unansweredTemplates, viewOfProposal, viewTitle, type Template } from "../analysisSuggest";
 import { startErrorText } from "../aiView";
-import { cubeOf, defaultView, fitToCube, parseSavedViews, tableChoices, translateView, withSavedView, type Cube, type SavedView, type ViewConfig } from "../analysisView";
+import { cubeOf, defaultView, fitToCube, numberRangeQueries, parseSavedViews, rangesOfRow, tableChoices, translateView, withSavedView, type Cube, type NumberRanges, type SavedView, type ViewConfig } from "../analysisView";
 import type { AnalysisEngine, Step, Viewer } from "../analysisEngine";
 import Breadcrumbs from "@mui/material/Breadcrumbs";
 import Collapse from "@mui/material/Collapse";
@@ -73,11 +73,15 @@ import { TeamSummary } from "../components/analysis/TeamSummary";
 import { FilterBar } from "../components/analysis/FilterBar";
 import { CountedBar, CountedWarning } from "../components/analysis/CountedBar";
 import { applyCounted, countedColumns, countedOf, hasCounted, measureSets, measuresFor, summaryOf, summarySql, withCounted, type Counted, type CountedSummary, type MeasureSets } from "../analysisCounted";
-import { QuestionBar } from "../components/analysis/QuestionBar";
+import { QuestionBar, RECENT_FIELDS } from "../components/analysis/QuestionBar";
+import { MarginsDialog } from "../components/analysis/MarginsDialog";
+import { surveyRoles } from "../analysisSuggest";
+import Image from "@mui/icons-material/Image";
+import Percent from "@mui/icons-material/Percent";
 import { linkProps, pathFor } from "../router";
 import { csvBlob } from "../csv";
 import { saveBlob } from "../saveBlob";
-import { getAnalysisViews, storeAnalysisViews } from "../storage";
+import { getAnalysisRecent, getAnalysisViews, storeAnalysisRecent, storeAnalysisViews } from "../storage";
 import { useLoad } from "../useLoad";
 
 type EngineModule = typeof import("../analysisEngine");
@@ -204,6 +208,8 @@ export function Pivot({ projectId, projectName, role, data, language, standalone
   const queue = useRef<Promise<unknown>>(Promise.resolve());
   /** A repaint after a change in Perspective's panel is under way. */
   const painting = useRef(false);
+  /** The smallest and largest value of each number column, read once: the cube's ranges of numbers are made from them. */
+  const ranges = useRef<NumberRanges>({});
   /** The language of the code tables' labels in DuckDB. */
   const codesLanguage = useRef(language);
   const [step, setStep] = useState<Step | "ready">("database");
@@ -223,6 +229,9 @@ export function Pivot({ projectId, projectName, role, data, language, standalone
   // A share refused: said in the dialog, which stays open over the page (the name typed is kept)
   const [saveError, setSaveError] = useState<unknown>(null);
   const [drill, setDrill] = useState<Filter[] | null>(null);
+  const [marginsOpen, setMarginsOpen] = useState(false);
+  /** The fields put in the rows and columns lately, the latest first */
+  const [recent, setRecent] = useState<string[]>(() => getAnalysisRecent(projectId));
   const [fullScreen, setFullScreen] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   /** What the chart area shows: the pivot, the land use change flows, or the plots on a map. */
@@ -316,7 +325,7 @@ export function Pivot({ projectId, projectName, role, data, language, standalone
       const e = engine.current;
       const v = viewer.current;
       if (!e || !v) return;
-      const cube = cubeOf(data, nextTable, language, t);
+      const cube = cubeOf(data, nextTable, language, t, ranges.current);
       const sets = measureSets(cube, t);
       const measures = sets.once;
       const next: Shown = { cube, measures, sets, templates: templatesOf(data, cube, measures, t), language };
@@ -339,7 +348,7 @@ export function Pivot({ projectId, projectName, role, data, language, standalone
     });
 
   const savedConfig = (view: { table: string; language: string; config: ViewConfig }, next: Shown) =>
-    view.language === next.language ? view.config : translateView(view.config, cubeOf(data, view.table, view.language, translator(view.language)), next.cube);
+    view.language === next.language ? view.config : translateView(view.config, cubeOf(data, view.table, view.language, translator(view.language), ranges.current), next.cube);
   const templateConfig = (id: string, next: Shown, current: ViewConfig | null, from: Template[] = next.templates) => {
     const tpl = from.find((x) => x.id === id) ?? next.templates[0];
     const base = current ? { ...keepable(current), expressions: {}, aggregates: {}, columns_config: {} } : keepable(defaultView(data, next.cube, t));
@@ -376,6 +385,8 @@ export function Pivot({ projectId, projectName, role, data, language, standalone
         const e = await mod.AnalysisEngine.open(data, language, (s) => !closed && setStep(s));
         if (closed) return void e.close();
         engine.current = e;
+        // The ranges a number can be counted by are cut from its smallest and largest value
+        for (const q of numberRangeQueries(data.model)) Object.assign(ranges.current, rangesOfRow(q.keys, (await e.rows(q.sql).catch(() => []))[0]));
         setStep("pivot");
         const v = mod.createViewer();
         v.style.height = "100%";
@@ -462,6 +473,39 @@ export function Pivot({ projectId, projectName, role, data, language, standalone
   const counted: Counted = shown && question ? countedOf(shown.cube, question.filters) : "results";
   const scoped = !!shown && hasCounted(shown.cube);
   const shownMeasures = shown && question ? measuresOfView(shown, question.filters) : [];
+
+  /** The fields of a question are remembered as used lately (those just put in first). */
+  const remember = (q: Question) => {
+    const used = [...q.rows, ...q.columns];
+    if (used.length === 0 || used.every((f, i) => recent[i] === f)) return;
+    const next = [...new Set([...used, ...recent])].slice(0, RECENT_FIELDS);
+    setRecent(next);
+    storeAnalysisRecent(projectId, next);
+  };
+  /** Keeps the answers of the first row field with the most plots; null lets them all back. */
+  const keepTop = async (count: number | null) => {
+    const s = shownRef.current;
+    const e = engine.current;
+    const field = question?.rows[0];
+    if (!s || !e || !question || !field) return;
+    if (count === null) return void ask({ ...question, filters: question.filters.filter(([c]) => c !== field) });
+    const rows = await e.rows(topValuesSql(s.cube, field, question.filters, count, t("analysis.noAnswer")));
+    if (rows.length) void ask(withOnly(question, field, rows.map((r) => r.value)));
+  };
+  /** The chart as a picture, as Perspective's plugin draws it. */
+  const downloadPicture = () =>
+    run(async () => {
+      const v = viewer.current;
+      if (!v) return;
+      try {
+        const picture = await v.export({ method: "plugin" });
+        const blob = picture instanceof Blob ? picture : picture instanceof ArrayBuffer ? new Blob([picture], { type: "image/png" }) : null;
+        if (!blob) return setNotice(t("analysis.pictureFailed"));
+        saveBlob(blob, `${fileBase()}.png`);
+      } catch {
+        setNotice(t("analysis.pictureFailed"));
+      }
+    });
 
   /** The bars' changes: the view shown with the question asked, its other settings kept. */
   const ask = (q: Question) =>
@@ -634,6 +678,15 @@ export function Pivot({ projectId, projectName, role, data, language, standalone
   const canMap = !standalone && role !== "operator" && !!shown?.cube.columns.some((c) => c.id === "_plot");
   const areaColumn = shown?.cube.columns.find((c) => c.id === "expansion_factor")?.name ?? null;
   const flowMeasure = areaColumn && counted === "results" && question?.measures.some((m) => m.startsWith("area")) ? areaColumn : null;
+  // The margins of error are of the results (each plot once), of the project's sample: not of a collector's own plots
+  const marginFields = useMemo(() => {
+    if (!shown || !question) return [];
+    const main = surveyRoles(data.model).main?.name;
+    const mainName = shown.cube.columns.find((c) => c.id === main)?.name;
+    const words = new Set(shown.cube.columns.filter((c) => c.kind === "text" && c.id !== "_plot").map((c) => c.name));
+    return [...new Set([...question.rows, ...question.columns, ...(mainName ? [mainName] : [])])].filter((f) => words.has(f) && !scopeColumns.includes(f));
+  }, [shown, question, data.model, scopeColumns]);
+  const canMargins = data.scope === "project" && shown?.cube.table === "plot" && counted === "results" && marginFields.length > 0;
   const flowing = mode === "flows" && canFlow;
   const mapping = mode === "map" && canMap;
   // How many records the view counts: asked again whenever its filters change
@@ -766,6 +819,20 @@ export function Pivot({ projectId, projectName, role, data, language, standalone
             <ToolAction label={t("analysis.btn.download")} aria-label={t("analysis.download")} onClick={() => void download()} disabled={!ready} icon={<Download />} />
           </span>
         </Tooltip>
+        {!flowing && !mapping && question && question.chart !== "Datagrid" && (
+          <Tooltip title={t("analysis.picture")}>
+            <span>
+              <ToolAction label={t("analysis.btn.picture")} aria-label={t("analysis.picture")} onClick={() => void downloadPicture()} disabled={!ready} icon={<Image />} />
+            </span>
+          </Tooltip>
+        )}
+        {canMargins && (
+          <Tooltip title={t("analysis.margins")}>
+            <span>
+              <ToolAction label={t("analysis.btn.margins")} aria-label={t("analysis.margins")} onClick={() => setMarginsOpen(true)} disabled={!ready} icon={<Percent />} />
+            </span>
+          </Tooltip>
+        )}
         {/* The file to take away is the coordinators' (and a collector's, of their own plots): the server refuses a reviewer */}
         {!standalone && role !== "reviewer" && (
           <Tooltip title={t("analysis.standalone")}>
@@ -803,7 +870,22 @@ export function Pivot({ projectId, projectName, role, data, language, standalone
           <Stack spacing={1.5}>
             {scoped && <CountedBar cube={shown.cube} counted={counted} summary={summary} onChange={(c) => void ask({ ...question, filters: withCounted(shown.cube, question.filters, c) })} disabled={!ready} />}
             {/* The change flows have their own two fields (From, To), the map its own choices: the pivot's Show and By do not apply to them */}
-            {!flowing && !mapping && <QuestionBar cube={shown.cube} measures={shownMeasures} question={question} onChange={(q) => void ask(q)} disabled={!ready} />}
+            {!flowing && !mapping && (
+              <QuestionBar
+                cube={shown.cube}
+                measures={shownMeasures}
+                question={question}
+                onChange={(q) => {
+                  remember(q);
+                  void ask(q);
+                }}
+                disabled={!ready}
+                recent={recent}
+                onTop={(count) => void keepTop(count)}
+                totals={config?.group_rollup_mode === "rollup"}
+                onTotals={(on) => void restyle((_s, current) => ({ ...current, group_rollup_mode: on ? "rollup" : "flat" }))}
+              />
+            )}
             <FilterBar cube={shown.cube} filters={question.filters} onChange={(filters) => void ask({ ...question, filters })} loadValues={loadValues} disabled={!ready} suggested={suggested} hidden={scopeColumns} />
           </Stack>
         </Collapse>
@@ -959,6 +1041,9 @@ export function Pivot({ projectId, projectName, role, data, language, standalone
           fileName={`${fileBase()} - ${t("analysis.d.file")}`}
           onClose={() => setDrill(null)}
         />
+      )}
+      {marginsOpen && shown && question && canMargins && (
+        <MarginsDialog cube={shown.cube} fields={marginFields} filters={question.filters} query={query} fileName={`${fileBase()} - ${t("analysis.me.file")}`} onClose={() => setMarginsOpen(false)} />
       )}
       <Dialog open={packOpen} onClose={() => setPackOpen(false)} fullWidth maxWidth="sm">
         <DialogTitle>{t("analysis.standaloneTitle")}</DialogTitle>
