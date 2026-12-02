@@ -144,15 +144,13 @@ public class UpdateService {
 		if (!updater.exists()) {
 			throw new UpdaterMissingException(MessageFormat.format(Messages.getString("HelpPage.updaterMissing"), name));
 		}
-		if (SystemUtils.IS_OS_LINUX) {
-			ProcessBuilder builder = new ProcessBuilder(updater.getAbsolutePath());
-			builder.redirectErrorStream(true);
-			Process p = builder.start();
-			new ProcessLoggerThread(p.getInputStream(), Boolean.FALSE).start();
-			new ProcessLoggerThread(p.getErrorStream(), Boolean.TRUE).start();
-		} else {
-			CollectEarthUtils.openFile(updater);
-		}
+		// Started as a process, not with Desktop.open: Java 21.0.12 refuses to open an .exe ("Unsupported URI content")
+		// and openFile swallowed that, so Check for updates did nothing. A failure to start now reaches the pages.
+		ProcessBuilder builder = new ProcessBuilder(updater.getAbsolutePath());
+		builder.directory(updater.getAbsoluteFile().getParentFile()); // the updater reads the update.ini next to it
+		builder.redirectErrorStream(true);
+		Process p = builder.start();
+		new ProcessLoggerThread(p.getInputStream(), Boolean.FALSE).start();
 	}
 
 	static String updaterName() {
