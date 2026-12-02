@@ -103,9 +103,13 @@ export function MarginBar({ tally, target, width = 150 }: { tally: Tally & { low
 const LEVEL_TONE = { problem: "error", look: "warning", ok: "success", early: "default", none: "default" } as const;
 const LEVEL_ICON = { problem: ErrorOutlineOutlined, look: VisibilityOutlined, ok: CheckCircleOutlineOutlined, early: HourglassEmpty, none: RemoveCircleOutlineOutlined } as const;
 
-/** How a layer of the Early warning view stands. */
+/** How a layer of the Early warning view stands, with what it means in its tip. */
 export function LevelChip({ level }: { level: Level }) {
   const t = useT();
   const Icon = LEVEL_ICON[level];
-  return <Chip size="small" variant={level === "problem" ? "filled" : "outlined"} color={LEVEL_TONE[level]} icon={<Icon />} label={t(`level.${level}` as MessageKey)} sx={{ fontWeight: 500 }} />;
+  return (
+    <Tooltip title={t(`level.help.${level}` as MessageKey)} describeChild arrow slotProps={tip}>
+      <Chip size="small" variant={level === "problem" ? "filled" : "outlined"} color={LEVEL_TONE[level]} icon={<Icon />} label={t(`level.${level}` as MessageKey)} tabIndex={0} sx={{ fontWeight: 500 }} />
+    </Tooltip>
+  );
 }

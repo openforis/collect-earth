@@ -18,7 +18,7 @@ import { ApiError, getProgress, getReference, type AnswerOptions } from "../api"
 import { useApp } from "../appContext";
 import { LevelChip, MarginBar, TrendMark, VerdictChip } from "../components/Accuracy";
 import { ErrorAlert } from "../components/ErrorAlert";
-import { Explain } from "../components/Explain";
+import { Explain, MoreInfo } from "../components/Explain";
 import { Loading } from "../components/Loading";
 import { formatDate, formatNumber } from "../format";
 import { useT, type MessageKey } from "../i18n";
@@ -29,9 +29,23 @@ import { kappaText } from "../trainingView";
 import { useLoad } from "../useLoad";
 import { onceVisibleAfter } from "../visibility";
 import { earlyWarning, LAYERS, type EarlyWarning, type LayerId, type Level } from "../warningsView";
+import { WarningsGuide } from "./WarningsGuide";
 
 /** Tables fit a phone: they scroll inside their own frame. */
 const tableFrame = { border: 1, borderColor: "divider", borderRadius: 1, overflowX: "auto" } as const;
+
+/** A column heading with its explanation behind a small "i". */
+function Head({ label, tip }: { label: MessageKey; tip: MessageKey }) {
+  const t = useT();
+  return (
+    <TableCell>
+      <Box component="span" sx={{ display: "inline-flex", alignItems: "center", gap: 0.25 }}>
+        {t(label)}
+        <MoreInfo text={t(tip)} />
+      </Box>
+    </TableCell>
+  );
+}
 
 const ACCENT: Record<Level, string> = { problem: "error.main", look: "warning.main", ok: "success.main", early: "divider", none: "divider" };
 
@@ -131,7 +145,7 @@ function Reference({ projectId, w, options }: { projectId: string; w: EarlyWarni
                   <TableCell>{t("warn.col.question")}</TableCell>
                   <TableCell>{t("warn.ref.col.reference")}</TableCell>
                   <TableCell>{t("warn.ref.col.majority")}</TableCell>
-                  <TableCell>{t("warn.ref.col.count")}</TableCell>
+                  <Head label="warn.ref.col.count" tip="warn.tip.ref.count" />
                 </TableRow>
               </TableHead>
               <TableBody>
@@ -177,10 +191,10 @@ function Questions({ w }: { w: EarlyWarning }) {
         <TableHead>
           <TableRow>
             <TableCell>{t("warn.col.question")}</TableCell>
-            <TableCell>{t("warn.q.col.accuracy")}</TableCell>
+            <Head label="warn.q.col.accuracy" tip="warn.tip.q.accuracy" />
             <TableCell>{t("warn.col.verdict")}</TableCell>
-            <TableCell>{t("warn.q.col.among")}</TableCell>
-            <TableCell>{t("warn.q.col.reading")}</TableCell>
+            <Head label="warn.q.col.among" tip="warn.tip.q.among" />
+            <Head label="warn.q.col.reading" tip="warn.tip.q.reading" />
           </TableRow>
         </TableHead>
         <TableBody>
@@ -248,16 +262,16 @@ function People({ projectId, w }: { projectId: string; w: EarlyWarning }) {
               <TableHead>
                 <TableRow>
                   <TableCell>{t("reference.col.person")}</TableCell>
-                  <TableCell>{t("warn.p.col.answers")}</TableCell>
-                  <TableCell>{t("warn.col.verdict")}</TableCell>
-                  <TableCell>{t("warn.p.col.weak")}</TableCell>
-                  <TableCell>{t("warn.p.col.done")}</TableCell>
+                  <Head label="warn.p.col.answers" tip="warn.tip.p.answers" />
+                  <Head label="warn.col.verdict" tip="warn.tip.p.verdict" />
+                  <Head label="warn.p.col.weak" tip="warn.tip.p.weak" />
+                  <Head label="warn.p.col.done" tip="warn.tip.p.done" />
                 </TableRow>
               </TableHead>
               <TableBody>
                 {people.rows.map((p) => (
                   <TableRow key={p.username} sx={{ verticalAlign: "top" }}>
-                    <TableCell component="th" scope="row" sx={{ wordBreak: "break-word", minWidth: 120 }}>
+                    <TableCell component="th" scope="row" sx={{ whiteSpace: "nowrap" }}>
                       {p.userId ? <Link {...linkProps(pathFor({ name: "person", projectId, userId: p.userId }))}>{p.username}</Link> : p.username}
                     </TableCell>
                     <TableCell>
@@ -269,7 +283,7 @@ function People({ projectId, w }: { projectId: string; w: EarlyWarning }) {
                         <TrendMark trend={p.trend} />
                       </Stack>
                     </TableCell>
-                    <TableCell sx={{ minWidth: 190, wordBreak: "break-word" }}>
+                    <TableCell sx={{ minWidth: 190, maxWidth: 300, wordBreak: "break-word" }}>
                       {p.weak.length === 0
                         ? "–"
                         : p.weak.map((q) => (
@@ -318,7 +332,7 @@ function Plots({ projectId, w }: { projectId: string; w: EarlyWarning }) {
               <TableHead>
                 <TableRow>
                   <TableCell>{t("warn.col.plot")}</TableCell>
-                  <TableCell>{t("warn.plots.col.match")}</TableCell>
+                  <Head label="warn.plots.col.match" tip="warn.tip.plots.match" />
                   <TableCell>{t("warn.plots.col.note")}</TableCell>
                 </TableRow>
               </TableHead>
@@ -471,6 +485,7 @@ export function QualityWarnings({ projectId }: { projectId: string }) {
                   </Box>
                 ))}
               </Box>
+              {w.inUse && <WarningsGuide target={w.target} />}
             </>
           )}
         </Stack>

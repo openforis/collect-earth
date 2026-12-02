@@ -5,6 +5,7 @@
 const TOKEN_KEY = "collectEarthCloud.session";
 const LANGUAGE_KEY = "collectEarthCloud.language";
 const ANNOUNCEMENT_KEY = "collectEarthCloud.announcementDismissed";
+const WARNINGS_GUIDE_KEY = "collectEarthCloud.warningsGuideClosed";
 
 function read(key: string): string | null {
   try {
@@ -90,4 +91,13 @@ export function getAnalysisViews(projectId: string): string | null {
 
 export function storeAnalysisViews(projectId: string, text: string | null): void {
   write(ANALYSIS_VIEWS_KEY + projectId, text);
+}
+
+/** Whether this browser closed Early warning's "How to read this page" (it opens until then). */
+export function getWarningsGuideClosed(): boolean {
+  return read(WARNINGS_GUIDE_KEY) === "1";
+}
+
+export function storeWarningsGuideClosed(closed: boolean): void {
+  write(WARNINGS_GUIDE_KEY, closed ? "1" : null);
 }

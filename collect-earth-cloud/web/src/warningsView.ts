@@ -237,3 +237,42 @@ export function rangeText(tally: { low: number | null; high: number | null }, la
   const pct = formatRate(high / 100, language);
   return low === high ? pct : `${low}–${pct}`;
 }
+
+// --- "How to read this page" ------------------------------------------------------------------------------------
+
+/** The 95% Wilson interval of a share, as the server works it out (src/accuracy.ts), for the guide's examples. */
+function wilson(compared: number, agreeing: number): { low: number; high: number } {
+  const z2 = 1.959963984540054 ** 2;
+  const p = agreeing / compared;
+  const centre = p + z2 / (2 * compared);
+  const spread = Math.sqrt(z2) * Math.sqrt((p * (1 - p)) / compared + z2 / (4 * compared * compared));
+  const denominator = 1 + z2 / compared;
+  return { low: agreeing <= 0 ? 0 : Math.max(0, (centre - spread) / denominator), high: agreeing >= compared ? 1 : Math.min(1, (centre + spread) / denominator) };
+}
+
+/** The server's verdict of a share (src/accuracy.ts verdictOf), for the guide's examples. */
+function verdictOf(compared: number, agreeing: number, target: number): Verdict {
+  const goal = target / 100;
+  if (agreeing / compared >= goal - 1e-12) return compared >= 5 ? "ok" : "early";
+  return compared >= 5 && wilson(compared, agreeing).high < goal ? "below" : "watch";
+}
+
+export type GuideExample = Tally & { low: number; high: number; verdict: Verdict };
+
+/**
+ * The bars of the guide, drawn against the project's own target: one below it for certain (20 answers, well under),
+ * one to watch (10 answers, a little under: the band crosses the line) and one on target, its dot clear of the line.
+ * Each with the verdict the page would give it, so the examples and the explanation always agree (with a target
+ * near 100%, no bar to watch: see below).
+ */
+export function guideExamples(target: number): GuideExample[] {
+  const goal = target / 100;
+  const make = (compared: number, agreeing: number): GuideExample => {
+    const a = Math.min(compared, Math.max(0, agreeing));
+    return { compared, agreeing: a, ...wilson(compared, a), verdict: verdictOf(compared, a, target) };
+  };
+  const watch = make(10, Math.round((goal - 0.1) * 10));
+  // A target near 100%: one miss in 10 leaves the whole band under the line, so no bar to watch crosses it: none is shown
+  const crosses = watch.verdict === "watch" && watch.high >= goal;
+  return [make(20, Math.round((goal - 0.25) * 20)), ...(crosses ? [watch] : []), make(20, Math.min(20, Math.ceil(goal * 20) + 1))];
+}

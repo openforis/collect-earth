@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { AttentionItem, JudgedPerson, Reading, ReferenceAnswer, ReferenceFiguresAnswer, Verdict } from "./api";
 import { translator } from "./i18n";
-import { earlyWarning, marginText, rangeText, tallyText } from "./warningsView";
+import { earlyWarning, guideExamples, marginText, rangeText, tallyText } from "./warningsView";
 
 const t = translator("en");
 
@@ -187,6 +187,27 @@ describe("earlyWarning: the questions put down to the question", () => {
     const w = earlyWarning(coordinator(f, [{ username: "ben", copies: 10, checked: 10 }]), []);
     expect(w.people!.rows[0]).toMatchObject({ verdict: "watch", weak: [{ key: "canopy", verdict: "watch" }] });
     expect(w.levels.people).toBe("look");
+  });
+});
+
+describe("guideExamples: the bars of \"How to read this page\"", () => {
+  it("one below target, one to watch and one on target, against the project's own target", () => {
+    for (const target of [50, 60, 70, 80, 90, 95]) {
+      const [below, watch, ok] = guideExamples(target);
+      expect([below.verdict, watch.verdict, ok.verdict], `target ${target}`).toEqual(["below", "watch", "ok"]);
+      // Below: the whole band left of the line. Watch: the band crosses it. On target: the dot at or right of it.
+      expect(below.high).toBeLessThan(target / 100);
+      expect(watch.low).toBeLessThan(target / 100);
+      expect(watch.high).toBeGreaterThanOrEqual(target / 100);
+      expect(ok.agreeing / ok.compared).toBeGreaterThanOrEqual(target / 100);
+    }
+    expect(guideExamples(80).map((e) => `${e.agreeing} of ${e.compared}`)).toEqual(["11 of 20", "7 of 10", "17 of 20"]);
+    // Near 100%: any miss in 10 answers is under the line with all its band, so there is no bar to watch to draw
+    expect(guideExamples(99).map((e) => e.verdict)).toEqual(["below", "ok"]);
+    expect(guideExamples(100).map((e) => [e.verdict, `${e.agreeing} of ${e.compared}`])).toEqual([
+      ["below", "15 of 20"],
+      ["ok", "20 of 20"],
+    ]);
   });
 });
 
