@@ -7,6 +7,9 @@ import {
   defaultMapColour,
   geojsonOf,
   gridCells,
+  inRegion,
+  regionCells,
+  regionsOfGeojson,
   kmlColour,
   kmlOf,
   landUseAt,
@@ -238,5 +241,74 @@ describe("the plots as a file for a GIS", () => {
     expect(kml).toContain('<Data name="Trees (%)"><value></value></Data>');
     expect(kml).toContain("<coordinates>20.25,10.5,0</coordinates>");
     expect(kml).toContain("<styleUrl>#c1</styleUrl>");
+  });
+});
+
+describe("regions from a boundaries file", () => {
+  const square = (w: number, s: number, e: number, n: number) => [
+    [w, s],
+    [e, s],
+    [e, n],
+    [w, n],
+    [w, s],
+  ];
+  const file = {
+    type: "FeatureCollection",
+    features: [
+      { type: "Feature", properties: { NAME: "North", pop: 3 }, geometry: { type: "Polygon", coordinates: [square(0, 10, 10, 20), square(4, 14, 6, 16)] } },
+      { type: "Feature", properties: { code: 7, label: "Islands" }, geometry: { type: "MultiPolygon", coordinates: [[square(20, 0, 22, 2)], [square(30, 0, 32, 2)]] } },
+      { type: "Feature", properties: {}, geometry: { type: "Polygon", coordinates: [square(0, 0, 10, 10)] } },
+      { type: "Feature", properties: { name: "A road" }, geometry: { type: "LineString", coordinates: [[0, 0], [1, 1]] } },
+      null,
+    ],
+  };
+
+  it("reads the polygons and multi-polygons with their names, and leaves the rest out", () => {
+    const regions = regionsOfGeojson(file);
+    expect(regions.map((r) => r.name)).toEqual(["North", "Islands", "#3"]);
+    expect(regions[0].bbox).toEqual([0, 10, 10, 20]);
+    expect(regions[1].polygons).toHaveLength(2);
+    expect(regions[1].bbox).toEqual([20, 0, 32, 2]);
+    // a lone feature, a lone geometry, and files with nothing to draw
+    expect(regionsOfGeojson(file.features[0])).toHaveLength(1);
+    expect(regionsOfGeojson({ type: "Polygon", coordinates: [square(0, 0, 1, 1)] })[0].name).toBe("#1");
+    expect(regionsOfGeojson({ type: "FeatureCollection", features: [] })).toEqual([]);
+    expect(regionsOfGeojson("nothing")).toEqual([]);
+    expect(regionsOfGeojson({ type: "Polygon", coordinates: [[[0, 0]]] })).toEqual([]);
+  });
+
+  it("knows whether a place is in a region: in a shape, not in its hole", () => {
+    const [north, islands] = regionsOfGeojson(file);
+    expect(inRegion(12, 2, north)).toBe(true);
+    expect(inRegion(15, 5, north)).toBe(false); // the hole
+    expect(inRegion(5, 5, north)).toBe(false);
+    expect(inRegion(1, 31, islands)).toBe(true);
+    expect(inRegion(1, 25, islands)).toBe(false); // between the islands
+  });
+
+  it("counts the plots of each region by answer, and those in none", () => {
+    const { cells, outside } = regionCells(
+      [
+        { lat: 12, lon: 2, value: "Forest" },
+        { lat: 18, lon: 8, value: "Forest" },
+        { lat: 11, lon: 1, value: null },
+        { lat: 5, lon: 5, value: "Cropland" },
+        { lat: 15, lon: 5, value: "Forest" }, // in the hole of North: in no region
+        { lat: 50, lon: 50, value: "Forest" },
+      ],
+      regionsOfGeojson(file),
+    );
+    expect(outside).toBe(2);
+    expect(cells.map((c) => [c.region.name, c.n])).toEqual([
+      ["North", 3],
+      ["Islands", 0],
+      ["#3", 1],
+    ]);
+    expect(cellAnswers(cells[0])).toEqual([
+      ["Forest", 2],
+      ["", 1],
+    ]);
+    const numbers = regionCells([{ lat: 12, lon: 2, value: 10 }, { lat: 13, lon: 3, value: 20 }], regionsOfGeojson(file));
+    expect(numbers.cells[0]).toMatchObject({ n: 2, sum: 30, numbers: 2 });
   });
 });

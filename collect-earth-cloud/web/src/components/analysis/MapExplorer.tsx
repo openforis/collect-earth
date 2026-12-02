@@ -21,6 +21,7 @@ import HighlightAlt from "@mui/icons-material/HighlightAlt";
 import Pause from "@mui/icons-material/Pause";
 import PlayArrow from "@mui/icons-material/PlayArrow";
 import ScatterPlot from "@mui/icons-material/ScatterPlot";
+import Layers from "@mui/icons-material/Layers";
 import type * as Leaflet from "leaflet";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { getMapPlots, type AnalysisModel, type MapPlots, type MapTiles } from "../../api";
@@ -41,12 +42,16 @@ import {
   mapRowsSql,
   mapValue,
   numberClasses,
+  regionCells,
+  regionsOfGeojson,
   rampColours,
   SHARE_BOUNDS,
   withPlots,
   yearOf,
   type GridCell,
   type MapFeature,
+  type Region,
+  type RegionCell,
 } from "../../analysisMapView";
 import { changeChoiceSql, changeFields, pickChange } from "../../analysisInsights";
 import type { Filter, Question } from "../../analysisQuestion";
@@ -113,6 +118,9 @@ export function MapExplorer({
   fileBase,
   onKeep,
   onList,
+  regions,
+  onRegions,
+  pictureRef,
 }: {
   projectId: string;
   model: AnalysisModel;
@@ -127,6 +135,11 @@ export function MapExplorer({
   onKeep: (filters: Filter[]) => void;
   /** List the plots these filters keep */
   onList: (filters: Filter[]) => void;
+  /** The regions of the boundaries file chosen (kept by the page, so they stay when the tab is left), and the way to choose another */
+  regions: Region[] | null;
+  onRegions: (regions: Region[]) => void;
+  /** Where the page finds the way to take the map's picture (for its report) */
+  pictureRef?: { current: (() => Promise<Blob | null>) | null };
 }) {
   const t = useT();
   const { info, language } = useApp();
@@ -150,7 +163,8 @@ export function MapExplorer({
   const colourFields = useMemo(() => mapColourFields(cube).filter((c) => !c.id.endsWith("#code")).sort((a, b) => GROUP_ORDER.indexOf(a.group) - GROUP_ORDER.indexOf(b.group)), [cube]);
   const byName = useMemo(() => new Map(cube.columns.map((c) => [c.name, c])), [cube]);
   const [colour, setColour] = useState<string | null>(() => defaultMapColour(model, cube, question));
-  const [style, setStyle] = useState<"dots" | "grid">("dots");
+  const [style, setStyle] = useState<"dots" | "grid" | "regions">("dots");
+  const fileInput = useRef<HTMLInputElement>(null);
   const [base, setBase] = useState<"streets" | "satellite">("streets");
   const [focus, setFocus] = useState<string | null>(null);
   const [year, setYear] = useState<number | null>(null);
@@ -320,7 +334,8 @@ export function MapExplorer({
   const keyOf = (v: string | number | null) => (v === null || v === none ? "" : String(v));
   // an answer picked out that the plots no longer have is let go
   const focused = !numeric && focus !== null && drawn.some((d) => keyOf(d.value) === focus) ? focus : null;
-  const sharing = style === "grid" && focused !== null;
+  const areal = style === "grid" || (style === "regions" && regions !== null);
+  const sharing = areal && focused !== null;
   const shareRamp = useMemo(() => rampColours(SHARE_BOUNDS.length), []);
 
   const cellColour = (cell: GridCell): string => {
@@ -336,6 +351,34 @@ export function MapExplorer({
   // the plots chosen: those drawn inside the boxes
   const selected = useMemo(() => (places && areas.length ? drawn.filter((d) => inAreas(places.lat[d.i], places.lon[d.i], areas)) : []), [places, drawn, areas]);
 
+  // the plots of each region of the boundaries file
+  const byRegion = useMemo(
+    () => (style === "regions" && regions && places ? regionCells(drawn.map((d) => ({ lat: places.lat[d.i], lon: places.lon[d.i], value: numeric ? d.value : keyOf(d.value) })), regions) : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [style, regions, places, drawn, numeric],
+  );
+  /** A region's name on the map, with its figure: the share of the answer picked out, or the average of a number. */
+  const regionLabel = (cell: RegionCell) => {
+    if (!cell.n) return cell.region.name;
+    if (numeric) return cell.numbers ? `${cell.region.name}: ${n(Math.round((cell.sum / cell.numbers) * 10) / 10)}` : cell.region.name;
+    if (focused !== null) return `${cell.region.name}: ${Math.round(((cell.byValue.get(focused) ?? 0) / cell.n) * 100)}%`;
+    return cell.region.name;
+  };
+  const regionShape = (cell: RegionCell) => cell.region.polygons.map((polygon) => polygon.map((ring) => ring.map(([lon, lat]) => [lat, lon] as [number, number])));
+
+  /** A boundaries file chosen: its regions, or why it cannot be used. */
+  const readRegions = async (file: File | undefined) => {
+    if (!file) return;
+    try {
+      const found = regionsOfGeojson(JSON.parse(await file.text()));
+      if (found.length === 0) return setNotice(t("analysis.map.regions.bad"));
+      onRegions(found);
+      setStyle("regions");
+    } catch {
+      setNotice(t("analysis.map.regions.bad"));
+    }
+  };
+
   const fitted = useRef<string | null>(null);
   // the dots, or the cells
   useEffect(() => {
@@ -345,6 +388,15 @@ export function MapExplorer({
     if (fitted.current !== filtersKey && drawn.length) {
       fitted.current = filtersKey;
       lf.map.fitBounds(drawn.map((d) => [places.lat[d.i], places.lon[d.i]] as [number, number]), { padding: [36, 36], maxZoom: 14, animate: false });
+    }
+    if (byRegion) {
+      for (const cell of byRegion.cells) {
+        lf.L.polygon(regionShape(cell), { renderer: lf.renderer, weight: 1.5, color: "#37474f", opacity: 0.9, fillColor: cell.n ? cellColour(cell) : "#ffffff", fillOpacity: cell.n ? 0.72 : 0.05 })
+          .bindPopup(() => cellPopup(cell))
+          .bindTooltip(regionLabel(cell), { permanent: true, direction: "center", opacity: 0.92 })
+          .addTo(lf.layer);
+      }
+      return;
     }
     if (style === "grid") {
       const cells = gridCells(drawn.map((d) => ({ lat: places.lat[d.i], lon: places.lon[d.i], value: numeric ? d.value : keyOf(d.value) })), lf.map.getZoom(), CELL_PX);
@@ -390,7 +442,7 @@ export function MapExplorer({
       for (const dot of dots) lf.layer.addLayer(dot);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready, places, points, drawn, style, focused, style === "grid" ? zoom : 0]);
+  }, [ready, places, points, drawn, style, focused, byRegion, style === "grid" ? zoom : 0]);
 
   // "Select plots": a drag (mouse, pen or finger) draws a box; the map no longer moves with it
   const selectingNow = useRef(selecting);
@@ -510,7 +562,7 @@ export function MapExplorer({
     const root = document.createElement("div");
     root.style.font = "14px/1.45 Poppins, sans-serif";
     if (selectingNow.current) return root;
-    line(root, t("analysis.map.cell.plots", { count: n(cell.n) }), true);
+    line(root, "region" in cell ? t("analysis.map.region.plots", { name: (cell as RegionCell).region.name, count: n(cell.n) }) : t("analysis.map.cell.plots", { count: n(cell.n) }), true);
     if (numeric) {
       if (cell.numbers) line(root, t("analysis.map.cell.mean", { field: colour ?? "", value: n(Math.round((cell.sum / cell.numbers) * 100) / 100) }));
     } else if (colour) {
@@ -529,20 +581,20 @@ export function MapExplorer({
       const entries = bounds.map((b, i) => ({ key: null, label: i === 0 && low === b ? n(b) : `${i === 0 ? n(low) : `> ${n(bounds[i - 1])}`} – ${n(b)}`, colour: ramp[i], n: counts[i] }));
       const unanswered = drawn.length - counts.reduce((sum, c) => sum + c, 0);
       if (unanswered > 0) entries.push({ key: null, label: none, colour: NO_ANSWER_COLOUR, n: unanswered });
-      return { title: style === "grid" ? t("analysis.map.grid.mean", { field: title }) : title, note: null, entries, more: 0 };
+      return { title: areal ? t(style === "regions" ? "analysis.map.region.mean" : "analysis.map.grid.mean", { field: title }) : title, note: null, entries, more: 0 };
     }
     if (sharing) {
       const entries = [{ key: null, label: "0%", colour: NONE_SHARE }, ...SHARE_BOUNDS.map((b, i) => ({ key: null, label: `${i === 0 ? 1 : Math.round(SHARE_BOUNDS[i - 1] * 100) + 1}–${Math.round(b * 100)}%`, colour: shareRamp[i] }))];
-      return { title: t("analysis.map.grid.share", { value: focused || none }), note: null, entries, more: 0 };
+      return { title: t(style === "regions" ? "analysis.map.region.share" : "analysis.map.grid.share", { value: focused || none }), note: null, entries, more: 0 };
     }
     const counts = new Map<string, number>();
     for (const d of drawn) counts.set(keyOf(d.value), (counts.get(keyOf(d.value)) ?? 0) + 1);
     const all = [...counts].sort((a, b) => b[1] - a[1]);
     const entries = all.slice(0, LEGEND).map(([value, count]) => ({ key: value, label: value || none, colour: valueColour(field, value || null, model), n: count }));
-    const note = !colour ? null : style === "grid" ? t("analysis.map.legend.gridHelp") : t("analysis.map.legend.focusHelp");
-    return { title: style === "grid" && colour ? t("analysis.map.grid.top", { field: title }) : title, note, entries, more: Math.max(0, all.length - LEGEND) };
+    const note = !colour ? null : areal ? t(style === "regions" ? "analysis.map.legend.regionHelp" : "analysis.map.legend.gridHelp") : t("analysis.map.legend.focusHelp");
+    return { title: areal && colour ? t(style === "regions" ? "analysis.map.region.top" : "analysis.map.grid.top", { field: title }) : title, note, entries, more: Math.max(0, all.length - LEGEND) };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [drawn, changing, shownYear, colour, numeric, sharing, focused, style, bounds, ramp, field, model, none, language]);
+  }, [drawn, changing, shownYear, colour, numeric, sharing, focused, style, areal, bounds, ramp, field, model, none, language]);
   const changedCount = changing ? drawn.filter((d) => d.changed).length : 0;
 
   // --- what is taken away: the plots as a file, the map as a picture -------------------------------------------------
@@ -567,9 +619,13 @@ export function MapExplorer({
   /** The map as it is on the screen, as a picture: its background, its plots or cells, its legend and its credits. */
   const savePicture = async () => {
     setMenu(null);
+    const blob = await makePicture();
+    if (blob) saveBlob(blob, `${fileName}.png`);
+  };
+  const makePicture = async (): Promise<Blob | null> => {
     const lf = leaflet.current;
     const box = element.current;
-    if (!lf || !box || !places) return;
+    if (!lf || !box || !places) return null;
     setBusy(true);
     try {
       const size = lf.map.getSize();
@@ -578,7 +634,7 @@ export function MapExplorer({
       canvas.width = size.x * scale;
       canvas.height = size.y * scale;
       const ctx = canvas.getContext("2d");
-      if (!ctx) return;
+      if (!ctx) return null;
       ctx.scale(scale, scale);
       ctx.fillStyle = "#e9ecef";
       ctx.fillRect(0, 0, size.x, size.y);
@@ -604,7 +660,30 @@ export function MapExplorer({
       );
       for (const tile of loaded) if (tile) ctx.drawImage(tile.img, tile.at.left - frame.left, tile.at.top - frame.top, tile.at.width, tile.at.height);
       const xy = (lat: number, lon: number) => lf.map.latLngToContainerPoint([lat, lon]);
-      if (style === "grid") {
+      if (byRegion) {
+        for (const cell of byRegion.cells) {
+          ctx.beginPath();
+          for (const polygon of cell.region.polygons) {
+            for (const ring of polygon) {
+              ring.forEach(([lon, lat], k) => {
+                const at = xy(lat, lon);
+                if (k === 0) ctx.moveTo(at.x, at.y);
+                else ctx.lineTo(at.x, at.y);
+              });
+              ctx.closePath();
+            }
+          }
+          if (cell.n) {
+            ctx.globalAlpha = 0.72;
+            ctx.fillStyle = cellColour(cell);
+            ctx.fill("evenodd");
+          }
+          ctx.globalAlpha = 0.9;
+          ctx.strokeStyle = "#37474f";
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+        }
+      } else if (style === "grid") {
         for (const cell of gridCells(drawn.map((d) => ({ lat: places.lat[d.i], lon: places.lon[d.i], value: numeric ? d.value : keyOf(d.value) })), lf.map.getZoom(), CELL_PX)) {
           const a = xy(cell.north, cell.west);
           const b = xy(cell.south, cell.east);
@@ -670,14 +749,24 @@ export function MapExplorer({
       ctx.fillStyle = "#333333";
       ctx.fillText(credit, size.x - cw + 5, size.y - 5);
       const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
-      if (blob) saveBlob(blob, `${fileName}.png`);
       if (missing > 0) setNotice(t("analysis.map.noTiles"));
+      return blob;
     } catch (e) {
       setError(e);
+      return null;
     } finally {
       setBusy(false);
     }
   };
+
+  // the page's report asks for the picture of the map as it is now
+  useEffect(() => {
+    if (!pictureRef) return;
+    pictureRef.current = makePicture;
+    return () => {
+      pictureRef.current = null;
+    };
+  });
 
   const keep = () => {
     const kept = withPlots(cube, filters, [...new Set(selected.map((d) => d.plot))]);
@@ -709,7 +798,18 @@ export function MapExplorer({
           renderInput={(params) => <TextField {...params} label={t("analysis.map.colourBy")} placeholder={t("analysis.map.noField")} />}
           sx={{ width: { xs: "100%", sm: 320 } }}
         />
-        <ToggleButtonGroup size="small" exclusive value={style} onChange={(_, v: "dots" | "grid" | null) => v && setStyle(v)} aria-label={t("analysis.map.style.label")}>
+        <input ref={fileInput} type="file" accept=".geojson,.json,application/geo+json,application/json" hidden onChange={(e) => { void readRegions(e.target.files?.[0]); e.target.value = ""; }} />
+        <ToggleButtonGroup
+          size="small"
+          exclusive
+          value={style === "regions" && !regions ? "dots" : style}
+          onChange={(_, v: "dots" | "grid" | "regions" | null) => {
+            // Regions need their boundaries: the file is asked for first
+            if (v === "regions" && !regions) fileInput.current?.click();
+            else if (v) setStyle(v);
+          }}
+          aria-label={t("analysis.map.style.label")}
+        >
           <ToggleButton value="dots" sx={{ gap: 0.75, px: 1.25 }}>
             <ScatterPlot fontSize="small" />
             {t("analysis.map.style.dots")}
@@ -717,6 +817,10 @@ export function MapExplorer({
           <ToggleButton value="grid" sx={{ gap: 0.75, px: 1.25 }}>
             <GridView fontSize="small" />
             {t("analysis.map.style.grid")}
+          </ToggleButton>
+          <ToggleButton value="regions" sx={{ gap: 0.75, px: 1.25 }} title={t("analysis.map.regions.help")}>
+            <Layers fontSize="small" />
+            {t("analysis.map.style.regions")}
           </ToggleButton>
         </ToggleButtonGroup>
         {info.mapSatellite && (
@@ -882,12 +986,22 @@ export function MapExplorer({
                       "&:hover": pick ? { background: "rgba(0,0,0,0.06)" } : undefined,
                     }}
                   >
-                    <Box sx={{ width: 11, height: 11, borderRadius: style === "grid" ? 0.25 : "50%", bgcolor: e.colour, border: "1px solid rgba(0,0,0,0.25)", flexShrink: 0 }} />
+                    <Box sx={{ width: 11, height: 11, borderRadius: areal ? 0.25 : "50%", bgcolor: e.colour, border: "1px solid rgba(0,0,0,0.25)", flexShrink: 0 }} />
                     <Box sx={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", flex: 1, fontSize: 12 }}>{e.label}</Box>
                     {e.n !== undefined && <Box sx={{ color: "text.secondary", fontSize: 12 }}>{n(e.n)}</Box>}
                   </Box>
                 );
               })}
+            {byRegion && byRegion.outside > 0 && (
+              <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>
+                {t("analysis.map.regions.outside", { count: n(byRegion.outside) })}
+              </Typography>
+            )}
+            {style === "regions" && regions && (
+              <Button size="small" onClick={() => fileInput.current?.click()} sx={{ px: 0.5, minWidth: 0 }}>
+                {t("analysis.map.regions.change")}
+              </Button>
+            )}
             {legend.more > 0 && (
               <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>
                 {t("analysis.map.legend.more", { count: n(legend.more) })}

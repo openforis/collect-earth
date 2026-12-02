@@ -67,6 +67,12 @@ import TableChart from "@mui/icons-material/TableChart";
 import { changeFields, drillDown, quickFilterFields } from "../analysisInsights";
 import { AnalysisMap } from "../components/analysis/AnalysisMap";
 import { MapExplorer } from "../components/analysis/MapExplorer";
+import type { Region } from "../analysisMapView";
+import { pivotTable, type ReportItem } from "../analysisReport";
+import { ReportDialog } from "../components/analysis/ReportDialog";
+import { filterText } from "../components/analysis/FilterBar";
+import Article from "@mui/icons-material/Article";
+import PostAdd from "@mui/icons-material/PostAdd";
 import { ChangeFlows } from "../components/analysis/ChangeFlows";
 import { DrillDialog } from "../components/analysis/DrillDialog";
 import { TeamSummary } from "../components/analysis/TeamSummary";
@@ -230,6 +236,16 @@ export function Pivot({ projectId, projectName, role, data, language, standalone
   const [saveError, setSaveError] = useState<unknown>(null);
   const [drill, setDrill] = useState<Filter[] | null>(null);
   const [marginsOpen, setMarginsOpen] = useState(false);
+  /** The report: what was pinned (kept as it was then), its title, and whether it is open */
+  const [report, setReport] = useState<ReportItem[]>([]);
+  const [reportTitle, setReportTitle] = useState("");
+  const [reportOpen, setReportOpen] = useState(false);
+  /** The map's own way to give its picture, while the map is shown */
+  const mapPicture = useRef<(() => Promise<Blob | null>) | null>(null);
+  /** The chart area, to find the land use change's drawing in */
+  const stage = useRef<HTMLDivElement>(null);
+  /** The regions of the boundaries file chosen on the map: kept here, so they stay while the page is open */
+  const [regions, setRegions] = useState<Region[] | null>(null);
   /** The fields put in the rows and columns lately, the latest first */
   const [recent, setRecent] = useState<string[]>(() => getAnalysisRecent(projectId));
   const [fullScreen, setFullScreen] = useState(false);
@@ -492,6 +508,58 @@ export function Pivot({ projectId, projectName, role, data, language, standalone
     const rows = await e.rows(topValuesSql(s.cube, field, question.filters, count, t("analysis.noAnswer")));
     if (rows.length) void ask(withOnly(question, field, rows.map((r) => r.value)));
   };
+  const dataUrl = (blob: Blob) =>
+    new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result));
+      reader.onerror = () => reject(reader.error ?? new Error("read"));
+      reader.readAsDataURL(blob);
+    });
+  /** What is shown (the table, the chart, the change or the map) pinned to the report, as it is now. */
+  const addToReport = () =>
+    run(async () => {
+      const v = viewer.current;
+      const e = engine.current;
+      const s = shownRef.current;
+      if (!v || !e || !s || !question) return;
+      const base = selectedLabel() || tables.find((x) => x.name === s.cube.table)?.label || t("analysis.title");
+      const hiddenFilters = new Set(countedColumns(s.cube));
+      const filterFields = [...new Set(question.filters.map(([c]) => c).filter((c) => !hiddenFilters.has(c)))];
+      const note = [hasCounted(s.cube) ? t(`analysis.counted.${counted}`) : null, ...filterFields.map((c) => filterText(c, question.filters, t))].filter((x): x is string => !!x).join(" · ");
+      const id = `${Date.now()}-${report.length}`;
+      try {
+        let item: ReportItem | null = null;
+        if (mapping) {
+          const blob = await mapPicture.current?.();
+          if (blob) item = { id, kind: "image", title: `${base} · ${t("analysis.mode.map")}`, note, src: await dataUrl(blob) };
+        } else if (flowing) {
+          // the drawing of the change, not an icon of its controls
+          const svg = stage.current?.querySelector('svg[role="img"][viewBox]');
+          if (svg) {
+            const copy = svg.cloneNode(true) as SVGElement;
+            const box = svg.getBoundingClientRect();
+            copy.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+            copy.setAttribute("width", String(Math.round(box.width)));
+            copy.setAttribute("height", String(Math.round(box.height)));
+            copy.setAttribute("font-family", "Poppins, 'Segoe UI', sans-serif");
+            copy.setAttribute("font-size", "13");
+            item = { id, kind: "image", title: `${base} · ${t("analysis.mode.flows")}`, note, src: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(new XMLSerializer().serializeToString(copy))}` };
+          }
+        } else if (question.chart === "Datagrid") {
+          const { columns, schema, groupBy } = await e.viewColumns(v);
+          item = { id, kind: "table", title: base, note, ...pivotTable(columns, schema, groupBy, t("analysis.report.total")) };
+        } else {
+          const picture = await v.export({ method: "plugin" });
+          if (picture instanceof Blob) item = { id, kind: "image", title: base, note, src: await dataUrl(picture) };
+        }
+        if (!item) return setNotice(t("analysis.report.failed"));
+        const added = item;
+        setReport((items) => [...items, added]);
+        setNotice(t("analysis.report.added"));
+      } catch {
+        setNotice(t("analysis.report.failed"));
+      }
+    });
   /** The chart as a picture, as Perspective's plugin draws it. */
   const downloadPicture = () =>
     run(async () => {
@@ -826,6 +894,18 @@ export function Pivot({ projectId, projectName, role, data, language, standalone
             </span>
           </Tooltip>
         )}
+        <Tooltip title={t("analysis.addReport")}>
+          <span>
+            <ToolAction label={t("analysis.btn.addReport")} aria-label={t("analysis.addReport")} onClick={() => void addToReport()} disabled={!ready} icon={<PostAdd />} />
+          </span>
+        </Tooltip>
+        {report.length > 0 && (
+          <Tooltip title={t("analysis.report.open")}>
+            <span>
+              <ToolAction label={t("analysis.btn.report", { count: report.length })} aria-label={t("analysis.report.open")} onClick={() => setReportOpen(true)} active icon={<Article />} />
+            </span>
+          </Tooltip>
+        )}
         {canMargins && (
           <Tooltip title={t("analysis.margins")}>
             <span>
@@ -973,7 +1053,7 @@ export function Pivot({ projectId, projectName, role, data, language, standalone
           </Paper>
         )}
         <Box sx={{ display: "flex", flexDirection: { xs: "column", md: "row" }, gap: 1.5, flex: fullScreen ? "1 1 auto" : undefined, height: fullScreen ? undefined : { md: "calc(100vh - 220px)" }, minHeight: 440 }}>
-          <Paper variant="outlined" sx={{ position: "relative", flex: "1 1 0", minWidth: 0, height: { xs: "70vh", md: "auto" }, minHeight: 440, overflow: "hidden" }}>
+          <Paper ref={stage} variant="outlined" sx={{ position: "relative", flex: "1 1 0", minWidth: 0, height: { xs: "70vh", md: "auto" }, minHeight: 440, overflow: "hidden" }}>
             {step === "ready" && working > 0 && <LinearProgress sx={{ position: "absolute", top: 0, left: 0, right: 0, zIndex: 2 }} aria-label={t("analysis.working")} />}
             {/* Under the change flows or the map the pivot keeps its place, out of sight: taken out of the page, Perspective has no view to
                 give when the filters change there */}
@@ -998,6 +1078,9 @@ export function Pivot({ projectId, projectName, role, data, language, standalone
                 fileBase={fileBase()}
                 onKeep={(filters) => void ask({ ...question, filters })}
                 onList={setDrill}
+                regions={regions}
+                onRegions={setRegions}
+                pictureRef={mapPicture}
               />
             )}
           </Paper>
@@ -1045,6 +1128,7 @@ export function Pivot({ projectId, projectName, role, data, language, standalone
       {marginsOpen && shown && question && canMargins && (
         <MarginsDialog cube={shown.cube} fields={marginFields} filters={question.filters} query={query} fileName={`${fileBase()} - ${t("analysis.me.file")}`} onClose={() => setMarginsOpen(false)} />
       )}
+      {reportOpen && <ReportDialog projectName={projectName} title={reportTitle} onTitle={setReportTitle} items={report} onItems={setReport} onClose={() => setReportOpen(false)} />}
       <Dialog open={packOpen} onClose={() => setPackOpen(false)} fullWidth maxWidth="sm">
         <DialogTitle>{t("analysis.standaloneTitle")}</DialogTitle>
         <DialogContent>

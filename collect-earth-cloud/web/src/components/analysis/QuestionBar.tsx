@@ -50,6 +50,8 @@ export const GROUP_KEYS: Record<ColumnGroup, MessageKey> = {
 export const GROUP_ORDER: ColumnGroup[] = ["entity", "survey", "plotFile", "collection", "area"];
 /** What a dragged chip of the rows or columns carries: its bar and its place */
 const FIELD_DRAG = "application/x-analysis-field";
+/** The name of the field a dragged chip stands for: dropped on the filters, it is filtered by */
+export const FIELD_NAME_DRAG = "application/x-analysis-field-name";
 const MEASURE_KEYS: Record<Measure["group"], MessageKey> = { plots: "analysis.mgroup.plots", area: "analysis.mgroup.area", answers: "analysis.mgroup.answers" };
 
 /** The fields to put in the rows or the columns, in groups (the survey's questions, the plot file's, the collection's). */
@@ -150,7 +152,7 @@ export function QuestionBar({
           sx={movable ? { cursor: "grab" } : undefined}
           // The bar takes a press anywhere for its input, which stops a drag in some browsers; its ✕ keeps that
           onMouseDown={(e) => { if (movable && !(e.target as Element).closest(".MuiChip-deleteIcon")) e.stopPropagation(); }}
-          onDragStart={(e) => { e.dataTransfer.setData(FIELD_DRAG, `${which} ${index}`); e.dataTransfer.effectAllowed = "move"; }}
+          onDragStart={(e) => { e.dataTransfer.setData(FIELD_DRAG, `${which} ${index}`); e.dataTransfer.setData(FIELD_NAME_DRAG, v); e.dataTransfer.effectAllowed = "move"; }}
           onDrop={(e) => dropOn(e, { axis: which, index })}
           onKeyDown={(e) => {
             // The bar sends the focus back to its input on any key but ← →, Shift too, which would end the move before it starts

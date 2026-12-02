@@ -259,3 +259,106 @@ export function kmlOf(title: string, features: readonly MapFeature[]): string {
   });
   return `<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>${xml(title)}</name>${styles.join("")}${placemarks.join("")}</Document></kml>\n`;
 }
+
+// --- regions from a boundaries file ----------------------------------------------------------------------------------
+
+/** A region of a boundaries file: its name and its shapes (each a list of rings of [longitude, latitude]). */
+export interface Region {
+  name: string;
+  polygons: number[][][][];
+  /** west, south, east, north */
+  bbox: [number, number, number, number];
+}
+
+/** The properties a region's name is looked for in, in this order; else its first text property. */
+const NAME_KEYS = ["name", "nombre", "nom", "nome", "admin", "region", "province", "district", "label", "title", "adm2_name", "adm1_name", "adm0_name", "shapename"];
+
+function nameOf(properties: unknown, index: number): string {
+  const p = properties && typeof properties === "object" ? (properties as Record<string, unknown>) : {};
+  const byLower = new Map(Object.entries(p).map(([k, v]) => [k.toLowerCase(), v]));
+  const known = NAME_KEYS.map((k) => byLower.get(k)).find((v) => (typeof v === "string" && v.trim() !== "") || typeof v === "number");
+  const first = known ?? Object.values(p).find((v) => typeof v === "string" && v.trim() !== "");
+  return first !== undefined ? String(first).trim() : `#${index + 1}`;
+}
+
+const isPosition = (x: unknown): x is number[] => Array.isArray(x) && x.length >= 2 && typeof x[0] === "number" && typeof x[1] === "number";
+const isRing = (x: unknown): x is number[][] => Array.isArray(x) && x.length >= 3 && x.every(isPosition);
+const isPolygon = (x: unknown): x is number[][][] => Array.isArray(x) && x.length > 0 && x.every(isRing);
+
+/**
+ * The regions of a GeoJSON file (a FeatureCollection, a Feature or a geometry; polygons and multi-polygons, in
+ * longitude and latitude): anything else in it is left out. Empty when the file has no shape.
+ */
+export function regionsOfGeojson(json: unknown): Region[] {
+  const out: Region[] = [];
+  const take = (geometry: unknown, properties: unknown) => {
+    const g = geometry && typeof geometry === "object" ? (geometry as { type?: unknown; coordinates?: unknown; geometries?: unknown }) : null;
+    if (!g) return;
+    if (g.type === "GeometryCollection" && Array.isArray(g.geometries)) return void g.geometries.forEach((x) => take(x, properties));
+    const polygons: number[][][][] = g.type === "Polygon" && isPolygon(g.coordinates) ? [g.coordinates] : g.type === "MultiPolygon" && Array.isArray(g.coordinates) ? g.coordinates.filter(isPolygon) : [];
+    if (polygons.length === 0) return;
+    const bbox: Region["bbox"] = [Infinity, Infinity, -Infinity, -Infinity];
+    for (const polygon of polygons) {
+      for (const [lon, lat] of polygon[0]) {
+        bbox[0] = Math.min(bbox[0], lon);
+        bbox[1] = Math.min(bbox[1], lat);
+        bbox[2] = Math.max(bbox[2], lon);
+        bbox[3] = Math.max(bbox[3], lat);
+      }
+    }
+    out.push({ name: nameOf(properties, out.length), polygons, bbox });
+  };
+  const root = json && typeof json === "object" ? (json as { type?: unknown; features?: unknown; geometry?: unknown; properties?: unknown }) : null;
+  if (!root) return out;
+  if (root.type === "FeatureCollection" && Array.isArray(root.features)) {
+    for (const f of root.features) if (f && typeof f === "object") take((f as { geometry?: unknown }).geometry, (f as { properties?: unknown }).properties);
+  } else if (root.type === "Feature") take(root.geometry, root.properties);
+  else take(root, null);
+  return out;
+}
+
+function inRing(lat: number, lon: number, ring: number[][]): boolean {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [xi, yi] = ring[i];
+    const [xj, yj] = ring[j];
+    if (yi > lat !== yj > lat && lon < ((xj - xi) * (lat - yi)) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+
+/** Whether a place is in a region: inside one of its shapes, and in none of that shape's holes. */
+export function inRegion(lat: number, lon: number, region: Region): boolean {
+  const [west, south, east, north] = region.bbox;
+  if (lon < west || lon > east || lat < south || lat > north) return false;
+  return region.polygons.some((polygon) => inRing(lat, lon, polygon[0]) && !polygon.slice(1).some((hole) => inRing(lat, lon, hole)));
+}
+
+export interface RegionCell extends GridCell {
+  region: Region;
+}
+
+/**
+ * The plots in each region (a plot is counted in the first region it is in), as the grid's cells are: how many by
+ * answer, and the sum of their numbers. `outside`: the plots in no region.
+ */
+export function regionCells(points: readonly { lat: number; lon: number; value: string | number | null }[], regions: readonly Region[]): { cells: RegionCell[]; outside: number } {
+  const cells: RegionCell[] = regions.map((region) => ({ region, west: region.bbox[0], south: region.bbox[1], east: region.bbox[2], north: region.bbox[3], n: 0, byValue: new Map(), sum: 0, numbers: 0 }));
+  let outside = 0;
+  for (const p of points) {
+    const cell = cells.find((c) => inRegion(p.lat, p.lon, c.region));
+    if (!cell) {
+      outside++;
+      continue;
+    }
+    cell.n++;
+    if (typeof p.value === "number") {
+      cell.sum += p.value;
+      cell.numbers++;
+    } else {
+      const v = p.value ?? "";
+      cell.byValue.set(v, (cell.byValue.get(v) ?? 0) + 1);
+    }
+  }
+  return { cells, outside };
+}

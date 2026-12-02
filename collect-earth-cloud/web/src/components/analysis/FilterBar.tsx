@@ -27,7 +27,7 @@ import { formatNumber } from "../../format";
 import { useApp } from "../../appContext";
 import { useT } from "../../i18n";
 import { ErrorAlert } from "../ErrorAlert";
-import { fieldOptions } from "./QuestionBar";
+import { fieldOptions, FIELD_NAME_DRAG } from "./QuestionBar";
 
 /** A field's values with how many rows have each (the other filters applied), from DuckDB. */
 export type LoadValues = (column: string, filters: Filter[]) => Promise<{ value: unknown; n: number }[]>;
@@ -83,7 +83,21 @@ export function FilterBar({
   const fields = fieldOptions(cube).filter((f) => !hidden.includes(f.name));
   const offered = suggested.filter((s) => !columns.includes(s) && cube.columns.some((c) => c.name === s));
   return (
-    <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1, alignItems: "center" }} role="group" aria-label={t("analysis.f.label")}>
+    <Box
+      sx={{ display: "flex", flexWrap: "wrap", gap: 1, alignItems: "center" }}
+      role="group"
+      aria-label={t("analysis.f.label")}
+      // A field of the rows or the columns dropped here is filtered by: its values open
+      onDragOver={(e) => {
+        if (!disabled && e.dataTransfer.types.includes(FIELD_NAME_DRAG)) e.preventDefault();
+      }}
+      onDrop={(e) => {
+        const name = e.dataTransfer.getData(FIELD_NAME_DRAG);
+        if (disabled || !name || hidden.includes(name) || !cube.columns.some((c) => c.name === name)) return;
+        e.preventDefault();
+        setEditing(name);
+      }}
+    >
       <FilterAlt fontSize="small" color="action" />
       {columns.length === 0 && (
         <Typography variant="body2" color="text.secondary">

@@ -168,6 +168,13 @@ export class AnalysisEngine {
     return pivotCsv(columns as Record<string, unknown[]>, schema, config.group_by ?? [], language);
   }
 
+  /** What the viewer shows, as Perspective gives it (its columns, with the rows' paths), with its schema and group by: for the report's tables. */
+  async viewColumns(viewer: Viewer): Promise<{ columns: Record<string, unknown[]>; schema: Record<string, string>; groupBy: string[] }> {
+    const view = await viewer.getView();
+    const [columns, schema, config] = await Promise.all([view.to_columns(), view.schema(), view.get_config()]);
+    return { columns: columns as Record<string, unknown[]>, schema, groupBy: config.group_by ?? [] };
+  }
+
   async close(): Promise<void> {
     await this.table?.delete().catch(() => {});
     await this.conn.close().catch(() => {});
