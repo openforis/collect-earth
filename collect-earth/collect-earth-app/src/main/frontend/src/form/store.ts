@@ -262,6 +262,8 @@ export class FormStore {
   private survey: string | null = null;
   /** the save state with nothing waiting to be saved: what a change taken back returns to (see setDraftProblem) */
   private settled: SaveState = "idle";
+  /** what a box holding no answer to send shows: shown again when its step is, as the box was gone meanwhile */
+  readonly draftTexts: Record<string, string> = {};
 
   /**
    * training: the plot is a training set's (training=1 in the page's address): only its submit asks for the feedback.
@@ -773,10 +775,13 @@ export class FormStore {
   };
 
   /**
-   * A number box holds what is no number (`problem`), or no longer (null). What was typed in it before and is not sent
+   * A number box holds what is no number, or a coordinate one of its two numbers only (`problem`, `text` what it holds), or
+   * no longer (null). What was typed in it before and is not sent
    * yet, the start of it that was a number ("1" of "1.5x"), is not sent: the server keeps what it has.
    */
-  setDraftProblem = (name: string, problem: MessageKey | null): void => {
+  setDraftProblem = (name: string, problem: MessageKey | null, text?: string): void => {
+    if (problem && text !== undefined) this.draftTexts[name] = text;
+    else if (!problem) delete this.draftTexts[name];
     if ((this.state.drafts[name] ?? null) === problem) return;
     const drafts = { ...this.state.drafts };
     if (problem) drafts[name] = problem;

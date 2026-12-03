@@ -1033,7 +1033,7 @@ function BoundField({ store, state, field, dense, errorAt }: { store: FormStore;
   return (
     <FieldView field={field} value={store.value(field.name)} info={state.infos[field.name]} items={items}
       parentLabel={parent?.label} onChange={store.setValue} dense={dense} quiet={isQuiet(store, state, field.name)} errorAt={errorAt}
-      required={store.isRequired(field.name)} copied={copied} onDraftProblem={store.setDraftProblem} />
+      required={store.isRequired(field.name)} copied={copied} onDraftProblem={store.setDraftProblem} draftText={store.draftTexts[field.name]} />
   );
 }
 const NO_ITEMS: never[] = [];

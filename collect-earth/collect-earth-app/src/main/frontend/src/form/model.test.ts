@@ -3,7 +3,7 @@ import {
   type Field, type FormModel, availableItems, clickCode, dateFromInput, dateToInput, entityCount, errorList, fieldsByName,
   indexedField, isTabVisible, joinValues, mergeInfos, parseCodes, plainMessage, qualify, rangeDraft, rangeFromInput, rangeToInput,
   requiredMessage, saveBody, sharedColumnError, selectCodes, splitValues, summaryLines, tabsWithErrors, timeToInput, unansweredRequired, errorsByTab, neededByTab, updateRequired,
-  DROPDOWN_AS_BUTTONS, advanceTarget, answeredWithKeys, openingTarget, answersToCopy, answersToRemember, codeControl, firstToAnswer, numberProblem,
+  DROPDOWN_AS_BUTTONS, advanceTarget, coordinateProblem, answeredWithKeys, openingTarget, answersToCopy, answersToRemember, codeControl, firstToAnswer, numberProblem,
   draftErrors, stepsOf, columnFillTargets, type FieldInfo, type TableItem, stepAfterAnswer, stepComplete,
 } from "./model";
 
@@ -305,6 +305,15 @@ describe("numberProblem", () => {
     expect(numberProblem("integer", "1.5")).toBe("entry.invalidInteger");
     expect(numberProblem("real", "1.5x")).toBe("entry.invalidNumber");
     expect(numberProblem("real", "1.2.3")).toBe("entry.invalidNumber");
+  });
+});
+
+describe("coordinateProblem", () => {
+  it("refuses one of the two numbers alone, which the server would lose or read as latitude 0", () => {
+    expect(coordinateProblem("12.5", "")).toBe("entry.coordinateIncomplete");
+    expect(coordinateProblem(" ", "5")).toBe("entry.coordinateIncomplete");
+    expect(coordinateProblem("12.5", "5")).toBeNull();
+    expect(coordinateProblem("", "")).toBeNull();
   });
 });
 

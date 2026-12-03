@@ -376,6 +376,15 @@ describe("a number box holding no number", () => {
     store.setDraftProblem("collect_boolean_trees", null);
     expect(store.getState().drafts).toEqual({});
   });
+  it("keeps what it holds while another step takes the box away, until it holds a number again", async () => {
+    const store = await opened(false, { collect_code_lu: { value: "F" }, collect_boolean_trees: { value: "10" } });
+    store.setDraftProblem("collect_boolean_trees", "entry.invalidInteger", "10x");
+    store.setDraftProblem("collect_boolean_trees", "entry.invalidInteger", "10xy");
+    expect(store.draftTexts).toEqual({ collect_boolean_trees: "10xy" });
+    expect(await store.submit()).toBe(false);
+    store.setDraftProblem("collect_boolean_trees", null, "10");
+    expect(store.draftTexts).toEqual({});
+  });
   it("does not send the start of it typed before, which was a number", async () => {
     const store = await opened(false, { collect_code_lu: { value: "F" }, collect_boolean_trees: { value: "" } });
     store.setValue("collect_boolean_trees", "1", 1500);

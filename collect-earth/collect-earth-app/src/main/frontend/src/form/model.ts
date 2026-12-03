@@ -181,6 +181,11 @@ export function coordinateFromInput(lat: string, lon: string): string {
   return lat.trim() || lon.trim() ? `${lat.trim()},${lon.trim()}` : "";
 }
 
+/** One of the two numbers of a coordinate alone: not sent, as the server loses "12.5," and reads ",5" as latitude 0 */
+export function coordinateProblem(lat: string, lon: string): MessageKey | null {
+  return !lat.trim() !== !lon.trim() ? "entry.coordinateIncomplete" : null;
+}
+
 /** "FROM-TO", or one number for a range of one value (RangeAttributeHandler); negative numbers keep their sign. */
 export function rangeToInput(value: string | null | undefined): [string, string] {
   const m = /^(-?[\d.]+)(?:-(-?[\d.]+))?$/.exec((value ?? "").replace(/\s/g, ""));
