@@ -325,7 +325,7 @@ export function analysisTables(
           if (!table.columns.some((c) => c.name !== table.keyColumn && cell(c, values[c.key]) !== '')) continue;
           const cells = [
             ...fixed(r),
-            ...table.columns.map((c) => (c.name === table.keyColumn ? (c.name === '_n' ? entityKey : cell(c, entityKey)) : cell(c, values[c.key]))),
+            ...table.columns.map((c) => (c.name === table.keyColumn ? (c.name === '_n' ? entityKey : cell(c, values[c.key] ?? entityKey)) : cell(c, values[c.key]))),
           ];
           lines.push(cells.map(csvField).join(','));
           rows++;

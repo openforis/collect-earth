@@ -121,6 +121,21 @@ describe('the tables, from the records\' summaries', () => {
     expect(lists.find((r) => r.list === 'land_uses' && r.code === 'F')).toMatchObject({ parent: '', level: '0', label_en: 'Forest', label_es: 'Tierras forestales' });
   });
 
+  it("writes a key that is no code as answered, not as the entity's number in the summary", () => {
+    const survey = `<?xml version="1.0" encoding="UTF-8"?>
+<survey xmlns="http://www.openforis.org/idml/3.0" xmlns:collect="http://www.openforis.org/collect/3.0/collect">
+  <language>en</language>
+  <schema>
+    <entity name="plot">
+      <text name="id" key="true"/>
+      <entity name="tree" multiple="true"><number name="tree_id" type="integer" key="true"/><number name="height" type="integer"/></entity>
+    </entity>
+  </schema>
+</survey>`;
+    const tables = analysisTables(analysisModel(survey), [record({ summary: { 'collect_entity_tree[1].integer_tree_id': '42', 'collect_entity_tree[1].integer_height': '7' } })], null);
+    expect(rowsOf(tables.find((t) => t.name === 'tree')!.csv).map((r) => [r.tree_id, r.height])).toEqual([['42', '7']]);
+  });
+
   it('hides the round and the assessment from a collector', () => {
     const [plot] = analysisTables(model, [record({ round: '2', assessment: 'check', summary: {} })], null, { hideRounds: true });
     expect(rowsOf(plot.csv)[0]).toMatchObject({ _round: '', _assessment: '' });
