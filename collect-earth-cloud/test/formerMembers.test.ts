@@ -100,6 +100,41 @@ describe('former members', () => {
     expect(periods.map((p) => [p.plotKey, p.operator, p.answers.collect_text_operator]).sort()).toEqual([['1', 'former-member-2', 'former-member-2'], ['2', 'former-member-1', undefined]]);
   });
 
+  it('moves the survey revisions with the records; a name on deleted records only is not handed out again, nor overwritten', async () => {
+    await ctx.store.setRecordSurveyRevisions(pid, [{ recordKey: '1', operator: 'ana', revision: 'r1' }]);
+    const bo3 = (await ctx.store.listRecords(pid)).find((r) => r.operator === 'bo')!;
+    await ctx.store.putRecord({ ...bo3, operator: 'former-member-1', deleted: true });
+    expect((await call('DELETE', `/members/${people.ana.userId}`)).statusCode).toBe(204);
+    expect((await call('POST', '/former-members/anonymize', owner.token, { operator: 'ana' })).json()).toEqual({ operator: 'former-member-2', records: 2 });
+    expect([...(await ctx.store.listRecordSurveyRevisions(pid))]).toEqual([['1 former-member-2', 'r1']]);
+    // the store refuses a new name that would overwrite a record, and changes nothing
+    await expect(ctx.store.anonymizeOperator(pid, 'bo', 'former-member-1')).rejects.toThrow();
+    expect((await ctx.store.listRecords(pid, true)).filter((r) => r.recordKey === '3').map((r) => r.operator).sort()).toEqual(['bo', 'former-member-1']);
+  });
+
+  it("a legacy rename takes the record's submission history and survey revision along", async () => {
+    await ctx.store.setRecordSurveyRevisions(pid, [{ recordKey: '3', operator: 'bo', revision: 'r3' }]);
+    const eventsOf = async (operator: string) => (await ctx.store.listRecordEvents(pid, { from: 0, to: Date.now() + 1, operator, limit: 10 })).map((e) => e.recordKey);
+    expect(await eventsOf('bo')).toEqual(['3']);
+    expect(await ctx.store.renameRecordOperator(pid, '3', 'bo', 'Bo')).toBe(true);
+    expect(await eventsOf('bo')).toEqual([]);
+    expect(await eventsOf('Bo')).toEqual(['3']);
+    expect([...(await ctx.store.listRecordSurveyRevisions(pid))]).toEqual([['3 Bo', 'r3']]);
+  });
+
+  it('giving a typed name moves the survey revisions and corrections of the plots it moved only', async () => {
+    const bo3 = (await ctx.store.listRecords(pid)).find((r) => r.operator === 'bo')!;
+    for (const k of ['3', '4']) await ctx.store.putRecord({ ...bo3, recordKey: k, operator: 'Typed' });
+    await ctx.store.setRecordSurveyRevisions(pid, ['3', '4'].map((k) => ({ recordKey: k, operator: 'Typed', revision: `r${k}` })));
+    for (const k of ['3', '4']) {
+      await ctx.store.assignCorrections(pid, [{ plot: k, userId: owner.userId }], owner.userId, Date.now());
+      expect(await ctx.store.saveCorrection(pid, k, owner.userId, { recordKey: k, xml: '<plot/>', summary: {}, baseOperator: 'Typed', at: Date.now() })).toBe('saved');
+    }
+    expect(await ctx.store.giveOperatorRecords(pid, 'Typed', 'bo')).toEqual({ moved: 1, kept: 1 });
+    expect([...(await ctx.store.listRecordSurveyRevisions(pid))].sort()).toEqual([['3 Typed', 'r3'], ['4 bo', 'r4']]);
+    expect((await ctx.store.listCorrections(pid)).map((c) => [c.plot, c.baseOperator]).sort()).toEqual([['3', 'Typed'], ['4', 'bo']]);
+  });
+
   it('is for coordinators only', async () => {
     expect((await call('GET', '/former-members', people.bo.token)).statusCode).toBe(403);
     expect((await call('POST', '/former-members/anonymize', people.bo.token, { operator: 'ana' })).statusCode).toBe(403);

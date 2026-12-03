@@ -140,6 +140,11 @@ const SHARE_LINKS_LOCK = "SELECT pg_advisory_xact_lock(hashtext('collect-earth-c
 const SAMPLING_LOCK = "SELECT pg_advisory_xact_lock(hashtext('collect-earth-cloud:sampling:' || $1))";
 /** Changes to a project's admins, one at a time (lastAdmin). */
 const PROJECT_ADMINS_LOCK = "SELECT pg_advisory_xact_lock(hashtext('collect-earth-cloud:project-admins:' || $1))";
+
+/** A record's survey revision moved to an operator (`to`, its parameter) only where it has none: one there already stays. */
+const revisionFree = (to: string) =>
+  `NOT EXISTS (SELECT 1 FROM record_survey_revisions o WHERE o.project_id = record_survey_revisions.project_id AND o.record_key = record_survey_revisions.record_key AND o.operator = ${to})`;
+
 /** The longest statement of a draw's transaction (its lock's wait included): 24,000 copies took about 1.5 s. */
 export const SAMPLING_STATEMENT_TIMEOUT_MS = 30_000;
 /** The longest pause between the statements of a draw's transaction before Postgres ends it. */
@@ -606,6 +611,14 @@ export class PostgresStore implements Store {
       return false;
     }
     return this.withProject(projectId, async (client) => {
+      // The uploads' locks of both (as the batch takes them, in hash order): an upload that found no row under `to`
+      // cannot then write over the newer one moved there
+      await client.query(
+        `SELECT pg_advisory_xact_lock(h) FROM (
+           SELECT hashtextextended('collect-earth-cloud:record:' || $1 || ' ' || $2 || ' ' || o, 0) AS h
+             FROM unnest($3::text[]) AS t(o) ORDER BY 1) AS locks`,
+        [projectId, recordKey, [from, to]],
+      );
       // Both rows locked, in a fixed order (by operator), so two uploads of the record cannot cross.
       const res = await client.query(
         `SELECT operator, modified_on FROM records
@@ -626,6 +639,9 @@ export class PostgresStore implements Store {
         return false;
       }
       await client.query('UPDATE records SET operator = $4 WHERE project_id = $1 AND record_key = $2 AND operator = $3', [projectId, recordKey, from, to]);
+      // its submission history and survey revision go with it
+      await client.query('UPDATE record_events SET operator = $4 WHERE project_id = $1 AND record_key = $2 AND operator = $3', [projectId, recordKey, from, to]);
+      await client.query(`UPDATE record_survey_revisions SET operator = $4 WHERE project_id = $1 AND record_key = $2 AND operator = $3 AND ${revisionFree('$4')}`, [projectId, recordKey, from, to]);
       return true;
     });
   }
@@ -741,6 +757,16 @@ export class PostgresStore implements Store {
         [projectId, [...new Set(recordKeys)], operator ?? null],
       );
       return res.rows.map(mapRecord);
+    });
+  }
+
+  async listRecordOperators(projectId: string): Promise<string[]> {
+    return this.withProject(projectId, async (client) => {
+      const res = await client.query<{ operator: string }>(
+        'SELECT operator FROM records WHERE project_id = $1 UNION SELECT operator FROM training_records WHERE project_id = $1',
+        [projectId],
+      );
+      return res.rows.map((r) => r.operator);
     });
   }
 
@@ -2140,6 +2166,7 @@ export class PostgresStore implements Store {
         [projectId, from, to, pattern, xmlTo],
       );
       await client.query(`UPDATE record_events SET operator = $3, summary = CASE WHEN summary IS NULL THEN NULL ELSE ${summary('summary')} END WHERE project_id = $1 AND operator = $2`, [projectId, from, to]);
+      await client.query(`UPDATE record_survey_revisions SET operator = $3 WHERE project_id = $1 AND operator = $2 AND ${revisionFree('$3')}`, [projectId, from, to]);
       // The earlier periods' answers of a repeated survey (copied from the project repeated) go by it too
       await client.query(`UPDATE period_answers SET operator = $3, answers = ${summary('answers')} WHERE project_id = $1 AND operator = $2`, [projectId, from, to]);
       // The answer a correction started from goes by the person's name too
@@ -2184,8 +2211,9 @@ export class PostgresStore implements Store {
           WHERE project_id = $1 AND operator = $2 AND record_key = ANY($4::text[])`,
         [projectId, from, to, keys],
       );
-      // The answer a correction started from goes by the person's name too
-      await client.query('UPDATE quality_corrections SET base_operator = $3 WHERE project_id = $1 AND base_operator = $2', [projectId, from, to]);
+      await client.query(`UPDATE record_survey_revisions SET operator = $3 WHERE project_id = $1 AND operator = $2 AND record_key = ANY($4::text[]) AND ${revisionFree('$3')}`, [projectId, from, to, keys]);
+      // The answer a correction started from goes by the person's name too, where that answer moved
+      await client.query('UPDATE quality_corrections SET base_operator = $3 WHERE project_id = $1 AND base_operator = $2 AND record_key = ANY($4::text[])', [projectId, from, to, keys]);
       await client.query(
         `UPDATE quality_decisions SET seen = (
            SELECT jsonb_agg(CASE WHEN e ->> 'operator' = $2 THEN jsonb_set(e, '{operator}', to_jsonb($3::text)) ELSE e END ORDER BY n)

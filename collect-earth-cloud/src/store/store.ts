@@ -735,6 +735,9 @@ export interface Store {
    */
   listRecordStates(projectId: string): Promise<RecordState[]>;
 
+  /** Every name on a record of the project, deleted and training records included (each once). */
+  listRecordOperators(projectId: string): Promise<string[]>;
+
   // --- Quality review (decisions, notes, margins) ---
 
   /**

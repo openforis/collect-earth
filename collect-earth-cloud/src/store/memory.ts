@@ -483,17 +483,23 @@ export class InMemoryStore implements Store {
 
   async anonymizeOperator(projectId: string, from: string, to: string, userId: string | null = null): Promise<number> {
     const entry = this.requireProject(projectId);
+    const training = this.training.get(projectId);
+    // A record under the new name would be overwritten (Postgres refuses it by its unique key): nothing changes then
+    const clashes = (rows: Map<string, RecordRow>) => [...rows.values()].some((r) => r.operator === from && rows.has(InMemoryStore.recordId(r.recordKey, to)));
+    if (clashes(entry.records) || (training && clashes(training.records))) throw new Error(`Operator ${to} already has records in project ${projectId}`);
     let renamed = 0;
     const renameRows = (rows: Map<string, RecordRow>) => {
       for (const [id, r] of [...rows]) {
         if (r.operator !== from) continue;
         rows.delete(id);
         rows.set(InMemoryStore.recordId(r.recordKey, to), { ...r, operator: to, xml: renameOperatorInXml(r.xml, from, to), summary: renameOperatorInSummary(r.summary, from, to) });
-        if (rows === entry.records) renamed++;
+        if (rows === entry.records) {
+          renamed++;
+          InMemoryStore.moveRevision(entry, r.recordKey, from, to);
+        }
       }
     };
     renameRows(entry.records);
-    const training = this.training.get(projectId);
     if (training) renameRows(training.records);
     entry.recordEvents = entry.recordEvents.map((e) => (e.operator === from ? { ...e, operator: to, summary: renameOperatorInSummary(e.summary, from, to) } : e));
     for (const byPlot of entry.periodAnswers.values()) {
@@ -529,6 +535,7 @@ export class InMemoryStore implements Store {
         }
         rows.delete(id);
         rows.set(InMemoryStore.recordId(r.recordKey, to), { ...r, operator: to, xml: renameOperatorInXml(r.xml, from, to), summary: renameOperatorInSummary(r.summary, from, to) });
+        if (rows === entry.records) InMemoryStore.moveRevision(entry, r.recordKey, from, to);
         keys.add(r.recordKey);
       }
       return { keys, kept };
@@ -543,8 +550,8 @@ export class InMemoryStore implements Store {
     for (const d of entry.decisions.values()) {
       if (d.seen && !d.seen.some((s) => s.operator === to)) d.seen = d.seen.map((s) => (s.operator === from ? { ...s, operator: to } : s));
     }
-    // The answer a correction started from goes by the account's name too
-    for (const c of entry.corrections.values()) if (c.baseOperator === from) c.baseOperator = to;
+    // The answer a correction started from goes by the account's name too, where that answer moved
+    for (const c of entry.corrections.values()) if (c.baseOperator === from && c.recordKey !== null && keys.has(c.recordKey)) c.baseOperator = to;
     entry.recordsGeneration++;
     return { moved: keys.size, kept };
   }
@@ -555,6 +562,15 @@ export class InMemoryStore implements Store {
 
   private static recordId(recordKey: string, operator: string): string {
     return `${recordKey} ${operator}`;
+  }
+
+  /** A record's survey revision follows it to its new operator (one there already stays). */
+  private static moveRevision(entry: ProjectEntry, recordKey: string, from: string, to: string): void {
+    const revisions = entry.recordSurveyRevisions;
+    const rev = revisions.get(InMemoryStore.recordId(recordKey, from));
+    if (rev === undefined || revisions.has(InMemoryStore.recordId(recordKey, to))) return;
+    revisions.delete(InMemoryStore.recordId(recordKey, from));
+    revisions.set(InMemoryStore.recordId(recordKey, to), rev);
   }
 
   private static memberId(projectId: string, userId: string): string {
@@ -834,6 +850,9 @@ export class InMemoryStore implements Store {
     }
     entry.records.delete(InMemoryStore.recordId(recordKey, from));
     entry.records.set(InMemoryStore.recordId(recordKey, to), { ...old, operator: to });
+    // its submission history and survey revision go with it
+    entry.recordEvents = entry.recordEvents.map((e) => (e.recordKey === recordKey && e.operator === from ? { ...e, operator: to } : e));
+    InMemoryStore.moveRevision(entry, recordKey, from, to);
     entry.recordsGeneration += 1;
     return true;
   }
@@ -914,6 +933,11 @@ export class InMemoryStore implements Store {
       }
     }
     return first;
+  }
+
+  async listRecordOperators(projectId: string): Promise<string[]> {
+    const rows = [...(this.projects.get(projectId)?.records.values() ?? []), ...(this.training.get(projectId)?.records.values() ?? [])];
+    return [...new Set(rows.map((r) => r.operator))];
   }
 
   async listRecordStates(projectId: string): Promise<RecordState[]> {

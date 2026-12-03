@@ -55,8 +55,9 @@ export async function registerFormerMemberRoutes(app: FastifyInstance, store: St
       // A member (remove them first), or a name on no record
       return reply.code(409).send({ error: 'not_a_former_member', reason: 'only someone no longer in the project, with records, can be anonymised' });
     }
-    const named = await Promise.all([store.listRecordStates(projectId), store.listPeriodAnswers(projectId)]);
-    const pseudonym = nextPseudonym(named.flat().map((r) => r.operator));
+    // every name ever used: one on deleted or training records only is not handed out again
+    const [operators, periods] = await Promise.all([store.listRecordOperators(projectId), store.listPeriodAnswers(projectId)]);
+    const pseudonym = nextPseudonym([...operators, ...periods.map((r) => r.operator)]);
     // Their account (if the name is still one's): the project's log entries about it stop pointing at it
     const account = await store.getUserByUsername(operator);
     const records = await store.anonymizeOperator(projectId, operator, pseudonym, account?.id ?? null);
