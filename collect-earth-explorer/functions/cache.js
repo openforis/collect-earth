@@ -24,7 +24,8 @@ function createCache(db, { now = Date.now, warn = (...args) => console.warn(...a
       if (!snap.exists) return null;
       const data = snap.data();
       if (!data || expiresAtMillis(data.expiresAt) <= now()) return null;
-      return data.value;
+      // JSON text since Firestore refused arrays in arrays (CCDC segments); older entries are plain objects.
+      return typeof data.value === "string" ? JSON.parse(data.value) : data.value;
     } catch (err) {
       warn("cache read failed:", err && err.message ? err.message : String(err));
       return null;
@@ -34,7 +35,7 @@ function createCache(db, { now = Date.now, warn = (...args) => console.warn(...a
   async function write(ref, endpoint, value, ttlSeconds) {
     // Awaited before the reply: Cloud Functions throttles the CPU once the response is sent, which can lose the write.
     try {
-      await ref.set({ endpoint, value, expiresAt: new Date(now() + ttlSeconds * 1000) });
+      await ref.set({ endpoint, value: JSON.stringify(value), expiresAt: new Date(now() + ttlSeconds * 1000) });
     } catch (err) {
       warn("cache write failed:", err && err.message ? err.message : String(err));
     }

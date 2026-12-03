@@ -41,7 +41,7 @@ function fakeDb({ docs = {}, getError, setError, setGate } = {}) {
 /** Lets pending promise chains settle. */
 const settle = () => new Promise((r) => setImmediate(r));
 
-test("cache hit returns the stored value with cached: true and does not run compute", async () => {
+test("cache hit returns the stored value with cached: true and does not run compute (an entry written as a plain object, before JSON text)", async () => {
   const key = cacheKey("series/modis", parsed, {});
   const stored = { endpoint: "series/modis", value: { series: [1, 2, 3] }, expiresAt: { toMillis: () => Date.now() + 60_000 } };
   const { db, calls } = fakeDb({ docs: { [key]: stored } });
@@ -67,7 +67,7 @@ test("cache miss runs compute, returns its value without cached flag and writes 
   assert.equal(calls.set[0].id, key);
   const written = docs[key];
   assert.equal(written.endpoint, "tiles/landsat");
-  assert.deepEqual(written.value, { tileUrl: "u" });
+  assert.deepEqual(JSON.parse(written.value), { tileUrl: "u" });
   assert.equal(new Date(written.expiresAt).getTime(), now + 20 * 3600 * 1000);
 });
 
@@ -80,7 +80,16 @@ test("an expired entry is recomputed and overwritten", async () => {
   assert.deepEqual(result, { series: ["new"] });
   await settle();
   assert.equal(calls.set.length, 1);
-  assert.deepEqual(docs[key].value, { series: ["new"] });
+  assert.deepEqual(JSON.parse(docs[key].value), { series: ["new"] });
+});
+
+test("a value with arrays in arrays (CCDC segments) is stored as JSON text, which Firestore accepts, and read back", async () => {
+  const { db, docs } = fakeDb();
+  const { withCache } = createCache(db);
+  const ccdc = { observed: [], segments: [[{ date: 1, value: 0.5 }], []], breaks: [2] };
+  await withCache("ccdc", parsed, {}, 60, async () => ccdc);
+  assert.equal(typeof docs[cacheKey("ccdc", parsed, {})].value, "string");
+  assert.deepEqual(await withCache("ccdc", parsed, {}, 60, async () => ({})), { ...ccdc, cached: true });
 });
 
 test("an entry whose expiresAt was stored as a Date is honoured too", async () => {
@@ -149,7 +158,7 @@ test("a NotFound is cached for an hour and thrown again on a hit without computi
   await assert.rejects(withCache("tiles/scene", parsed, {}, 20 * 3600, compute), { status: 404, message: "no landsat scene" });
   await settle();
   const stored = docs[cacheKey("tiles/scene", parsed, {})];
-  assert.deepEqual(stored.value, { notFound: "no landsat scene" });
+  assert.deepEqual(JSON.parse(stored.value), { notFound: "no landsat scene" });
   assert.equal(new Date(stored.expiresAt).getTime(), now + 3600 * 1000);
   await assert.rejects(withCache("tiles/scene", parsed, {}, 20 * 3600, compute), { status: 404, code: "not_found", message: "no landsat scene" });
   assert.equal(computed, 1);
