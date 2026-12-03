@@ -2,6 +2,7 @@ import { Readable } from 'node:stream';
 import type { FastifyBaseLogger, FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { audit } from '../activity.js';
 import { ATTRIBUTE_AREAS_CSV } from '../analysis.js';
+import { areasFileText } from '../areas.js';
 import { backupSurvey } from '../backupImport.js';
 import { readBackupLink, UsedLinks, writeBackupLink, linkSecret } from '../backupLink.js';
 import { cepProperties, noteColumn, readCep, type CepFiles, type RoundInfo } from '../cep.js';
@@ -263,7 +264,10 @@ async function collectHeadOf(store: Store, projectId: string, files: CepFiles, i
     if (file) grids.push({ filename: file.filename, data: wholeFile(file, info).data });
   }
   const name = cepProperties(files).get('survey_name') || read.surveyName;
-  return collectHead({ survey, uri: read.uri, name, grids, areas: files.entries.get(ATTRIBUTE_AREAS_CSV) ?? null }, date);
+  // The strata areas saved on the dashboard come before the project file's (as the analysis takes them)
+  const settings = await store.getAreaSettings(projectId);
+  const areas = settings?.mode === 'strata' ? new TextEncoder().encode(areasFileText(settings)) : (files.entries.get(ATTRIBUTE_AREAS_CSV) ?? null);
+  return collectHead({ survey, uri: read.uri, name, grids, areas }, date);
 }
 
 /** Why a backup cannot be made now (before a link is given), or null. */

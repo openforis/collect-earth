@@ -518,6 +518,12 @@ describe('the Collect Earth backup (a link, then its download)', () => {
     // The areas per stratum in the new project file
     const copied = readCep((await ctx.app.inject({ method: 'GET', url: `/v1/projects/${copy}/cep`, headers: bearer(owner.token) })).rawPayload);
     expect(strFromU8(copied.entries.get('areas_per_attribute.csv')!)).toBe(areas);
+
+    // Areas saved on the dashboard are the ones the backup carries, not the project file's
+    const saved = 'country,area\nCosta Rica,60000\n';
+    expect((await call('PUT', '/areas', owner.token, { file: saved })).statusCode).toBe(200);
+    const again = unzipSync((await backup('?rounds=all&format=collect')).rawPayload);
+    expect(strFromU8(again['files/ce_area/areas_per_attribute.csv'])).toBe(saved);
   });
 
   it('two records with one key: one is in the backup (the submitted, then the latest), the others counted', async () => {
