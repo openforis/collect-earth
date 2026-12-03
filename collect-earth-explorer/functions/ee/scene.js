@@ -25,7 +25,8 @@ function validateSceneRequest(body) {
   const { sensor, timeStart } = body || {};
   if (!SCENE_SENSORS.includes(sensor)) throw new BadRequest(`sensor must be ${SCENE_SENSORS.join(" or ")}`);
   const ms = typeof timeStart === "string" && timeStart.trim() === "" ? NaN : Number(timeStart);
-  if (!Number.isFinite(ms)) throw new BadRequest("timeStart (ms since epoch) is required");
+  // A Date's getTime, not the number itself: 1e20 is finite but no date, and toISOString would throw a 500.
+  if (!Number.isFinite(new Date(ms).getTime())) throw new BadRequest("timeStart (ms since epoch) is required");
   return { sensor, timeStart: ms };
 }
 

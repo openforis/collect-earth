@@ -22,6 +22,7 @@ test("validateSceneRequest rejects a non-finite timeStart as a 400", () => {
   assertBadRequest(() => validateSceneRequest({ sensor: "landsat" }), /timeStart/);
   assertBadRequest(() => validateSceneRequest({ sensor: "landsat", timeStart: "" }), /timeStart/);
   assertBadRequest(() => validateSceneRequest({ sensor: "landsat", timeStart: Infinity }), /timeStart/);
+  assertBadRequest(() => validateSceneRequest({ sensor: "landsat", timeStart: 1e20 }), /timeStart/);
 });
 
 test("validateSceneRequest accepts a known sensor with a numeric timeStart", () => {
