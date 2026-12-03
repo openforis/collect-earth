@@ -65,27 +65,28 @@ public class CsvReaderUtils {
 
 	private static CSVReader detectCsvReader(String csvFile, int minimumColumns, boolean skipHeader) throws IOException {
 
-		char[] possibleSeparators = new char[] { ',', ';', '\t', '|' };
+		// The separator giving the most columns, the comma last: on a tie it is the decimal comma of a semicolon file
+		// ("p1;12,5;-4,7"), which the first separator giving three columns, the comma, read wrong
+		char[] possibleSeparators = new char[] { ';', '\t', '|', ',' };
 
-		CSVReader csvReader = null;
+		char best = 0;
+		int bestColumns = minimumColumns - 1;
 		for (char c : possibleSeparators) {
-			boolean separatorWorks;
 			// Close the reader that was used for the test : the one that worked used to be left open
 			try ( CSVReader testReader = getCsvReader(csvFile, c, skipHeader) ) {
-				separatorWorks = checkCsvReaderWorks(testReader, minimumColumns);
-			}
-			if (separatorWorks) {
-				csvReader = getCsvReader(csvFile, c, skipHeader); // Get the reader again so that it starts from the first column
-				break;
+				int columns = countFirstRowColumns(testReader);
+				if (columns > bestColumns) {
+					bestColumns = columns;
+					best = c;
+				}
 			}
 		}
 
-		if (csvReader == null) {
+		if (best == 0) {
 			throw new IllegalArgumentException(
 					"The CSV plot file does not seem to contain actual comma separated values! " + csvFile);
-		} else {
-			return csvReader;
 		}
+		return getCsvReader(csvFile, best, skipHeader); // Get the reader again so that it starts from the first column
 	}
 
 	public static boolean onlyEmptyCells(String[] csvRow) {
@@ -97,7 +98,8 @@ public class CsvReaderUtils {
 		return true;
 	}
 
-	private static boolean checkCsvReaderWorks(CSVReader csvReader, int minimumColumns) throws IOException {
+	/** The columns of the first line with data: with the wrong separator the whole line comes back as a single value */
+	private static int countFirstRowColumns(CSVReader csvReader) throws IOException {
 
 		String[] csvRow = null;
 
@@ -107,12 +109,13 @@ public class CsvReaderUtils {
 					// This would be an empty line
 					continue;
 				} else {
-					// With the wrong separator the whole line comes back as a single value
-					return csvRow.length >= minimumColumns;
+					return csvRow.length;
 				}
 			}
 		} catch (CsvValidationException | IOException e) {
-			logger.error("error getting the line in the CSV", e);
+			// an unterminated quote, say: this separator does not read the file, another one may
+			logger.warn("The CSV cannot be read with this separator", e);
+			return 0;
 		}
 
 		// If the script reaches this point it means that all the lines in the CSV file
@@ -126,6 +129,10 @@ public class CsvReaderUtils {
 		CSVParser parser = new CSVParserBuilder().withSeparator(columnSeparator).build();
 		BufferedReader br = new BufferedReader(
 				new InputStreamReader(new FileInputStream(csvFile), StandardCharsets.UTF_8));
+		br.mark(1);
+		if (br.read() != 0xFEFF) {
+			br.reset(); // no byte order mark (Excel's "CSV UTF-8" writes one): the character is the first cell's
+		}
 		CSVReader reader = new CSVReaderBuilder(br).withCSVParser(parser).build();
 		if (skipLines > 0) {
 			reader.skip(skipLines);

@@ -1,5 +1,7 @@
 package org.openforis.collect.earth.core.utils;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -10,6 +12,8 @@ import java.nio.file.Path;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+
+import com.opencsv.CSVReader;
 
 class CsvReaderUtilsTest {
 
@@ -64,6 +68,27 @@ class CsvReaderUtilsTest {
 		String plotFile = writeFile("plots.csv", "id,YCoordinate,XCoordinate\n1,12.5,-3.2\n");
 
 		assertTrue(CsvReaderUtils.isCsvFile(plotFile));
+	}
+
+	private static String[] firstRow(String file) throws Exception {
+		try (CSVReader reader = CsvReaderUtils.getCsvReader(file)) {
+			return reader.readNext();
+		}
+	}
+
+	// The comma was tried first and won as soon as it gave three columns
+	@Test
+	void aSemicolonFileWithDecimalCommasOrCommasInItsTextIsReadBySemicolons() throws Exception {
+		assertArrayEquals(new String[] { "p1", "12,5", "-4,7" }, firstRow(writeFile("a.csv", "p1;12,5;-4,7\n")));
+		assertArrayEquals(new String[] { "p1", "10.5", "20.3", "Forest, dense, wet" },
+				firstRow(writeFile("b.csv", "p1;10.5;20.3;Forest, dense, wet\n")));
+		assertArrayEquals(new String[] { "1", "12.5", "-3.2", "notes; more" },
+				firstRow(writeFile("c.csv", "1,12.5,-3.2,\"notes; more\"\n")));
+	}
+
+	@Test
+	void theByteOrderMarkOfExcelIsNotPartOfTheFirstCell() throws Exception {
+		assertEquals("p1", firstRow(writeFile("bom.csv", "﻿p1,12.5,-3.2\n"))[0]);
 	}
 
 	@Test
