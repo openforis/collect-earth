@@ -73,7 +73,7 @@ public class ToolsService {
 
 	/** Divides the CSV into files, answering the folder written (ProduceCsvFiles). */
 	public interface CsvDivider {
-		File divide(CollectSurvey survey, DivideCsvRequest request);
+		File divide(CollectSurvey survey, DivideCsvRequest request) throws IOException;
 	}
 
 	private final Logger logger = LoggerFactory.getLogger(ToolsService.class);
