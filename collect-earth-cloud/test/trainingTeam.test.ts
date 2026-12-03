@@ -159,6 +159,10 @@ describe('training the team', () => {
     const anaRows = scores.body.split('\r\n').filter((l) => l.startsWith('ana,'));
     expect(anaRows).toHaveLength(1);
     expect(anaRows[0]).toContain(',50,');
+    // someone who left the project since is still in the finished set's export
+    expect(await ctx.store.removeMember(pid, people.ana.userId)).toBe('ok');
+    expect((await call('GET', `/training/${setId}/export?what=scores`, owner.token)).body).toMatch(/^ana,/m);
+    await ctx.store.addMembership(pid, people.ana.userId, 'operator');
 
     // Collect Earth: no training file any more, and what to clean up
     expect(await myAssignment('ana')).toEqual({ assignments: [], finishedTraining: { files: ['Learning – learn.csv'], plots: ['10', '11'] } });

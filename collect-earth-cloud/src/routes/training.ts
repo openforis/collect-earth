@@ -666,8 +666,13 @@ export async function registerTrainingRoutes(
   app.get('/v1/projects/:pid/training/:setId/export', admin, async (request, reply) => {
     const projectId = request.membership!.projectId;
     const what = (request.query as { what?: string } | undefined)?.what === 'answers' ? 'answers' : 'scores';
-    const loaded = await loadSet(store, projectId, setIdOf(request), deps.outline, request.log);
+    let loaded = await loadSet(store, projectId, setIdOf(request), deps.outline, request.log);
     if (!loaded) return reply.code(404).send({ error: 'not_found' });
+    if (loaded.set.finishedAt !== null) {
+      // the people as they were when it was finished (some may have left since), as the finished set's view shows them
+      const kept = (await store.getTrainingResults(projectId, loaded.set.id)) as FinishedResults | null;
+      if (kept) loaded = { ...loaded, people: kept.view.set.participants };
+    }
     const csv = `\uFEFF${exportRows(loaded, what, loaded.set.finishedAt === null).map((r) => r.map((v) => csvField(v)).join(',')).join('\r\n')}\r\n`;
     const name = `${loaded.set.name.replace(/[^\p{L}\p{N}_-]+/gu, '_').slice(0, 60) || 'training'}-${what}-${new Date(now()).toISOString().slice(0, 10)}.csv`;
     await audit(store, request, 'export.downloaded', { kind: `training_${what}`, completed: true });
