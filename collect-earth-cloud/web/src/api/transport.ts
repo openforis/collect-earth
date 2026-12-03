@@ -73,6 +73,8 @@ const CODE_MESSAGES: Record<string, MessageKey> = {
   project_draft: "error.projectDraft",
   no_plots_left: "training.error.noPlotsLeft",
   negative_ids: "training.error.negativeIds",
+  training_name_taken: "training.error.nameTaken",
+  project_file_busy: "guide.fileBusy",
   training_finished: "training.error.finished",
   bad_transition: "error.badTransition",
   sole_coordinator: "error.soleCoordinator",

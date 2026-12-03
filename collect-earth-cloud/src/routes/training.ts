@@ -66,6 +66,13 @@ export function servedName(set: Pick<TrainingSet, 'kind' | 'filename'>): string 
   return `${set.kind === 'learning' ? 'Learning' : 'Calibration'} – ${set.filename}`;
 }
 
+/** Another running set served under the same file name (letter case aside, as Windows): one file would replace the other. */
+function nameTaken(sets: readonly TrainingSet[], set: Pick<TrainingSet, 'kind' | 'filename'>, except?: string): boolean {
+  const served = servedName(set).toLowerCase();
+  return sets.some((s) => s.finishedAt === null && s.id !== except && servedName(s).toLowerCase() === served);
+}
+const NAME_TAKEN = { error: 'training_name_taken', reason: 'A running training has a file of that name already: give this one another name.' };
+
 /**
  * Every plot id (unit) that is a training plot, never a plot of the project: of the sets running, finished or deleted
  * (retired). Their records go to training_records, or are discarded once the training is over (trainingPlots).
@@ -395,7 +402,9 @@ export async function registerTrainingRoutes(
     // A new set replaces nothing: its bytes add to the project's (training included, getProjectStorage).
     const over = await checkUploadFits(store, projectId, { kind: 'csv', filename: '\u0000training' }, data.length);
     if (over) return reply.code(413).send(over);
-    if ((await store.listTrainingSets(projectId)).length >= MAX_TRAINING_SETS) return bad(reply, `A project can have at most ${MAX_TRAINING_SETS} training sets.`, 'too_many_sets');
+    const sets = await store.listTrainingSets(projectId);
+    if (sets.length >= MAX_TRAINING_SETS) return bad(reply, `A project can have at most ${MAX_TRAINING_SETS} training sets.`, 'too_many_sets');
+    if (nameTaken(sets, { kind, filename })) return reply.code(409).send(NAME_TAKEN);
     const info = await store.getRoundInfo(projectId);
     const plots = parsePlotFile(data, fileKeyCount(info)).plotIds;
     if (plots.length === 0) return bad(reply, 'This file has no plots: only a header row, or no row with a number in it.', 'no_plots');
@@ -469,10 +478,12 @@ export async function registerTrainingRoutes(
     if (clash) return reply.code(409).send({ error: 'training_plot_clash', code: clash.code, reason: REASONS[clash.code], plots: clash.plots, file: clash.file });
     const over = await checkUploadFits(store, projectId, { kind: 'csv', filename: '\u0000training' }, copy.data.length);
     if (over) return reply.code(413).send(over);
+    const filename = `${name.replace(/[^\p{L}\p{N} _-]+/gu, '_').slice(0, 80) || 'training'}.csv`;
+    if (nameTaken(sets, { kind, filename })) return reply.code(409).send(NAME_TAKEN);
     const set = await store.createTrainingSet(projectId, {
       kind,
       name,
-      filename: `${name.replace(/[^\p{L}\p{N} _-]+/gu, '_').slice(0, 80) || 'training'}.csv`,
+      filename,
       data: copy.data,
       plotKeys: copy.plotIds,
       passMark: passMark ?? null,
@@ -507,6 +518,7 @@ export async function registerTrainingRoutes(
     if (change.kind !== undefined || change.passMark !== undefined) {
       const current = await store.getTrainingSet(projectId, setIdOf(request));
       if (current && current.finishedAt !== null) return finished(reply);
+      if (current && change.kind !== undefined && nameTaken(await store.listTrainingSets(projectId), { kind: change.kind, filename: current.filename }, current.id)) return reply.code(409).send(NAME_TAKEN);
     }
     const set = await store.updateTrainingSet(projectId, setIdOf(request), change);
     if (!set) return reply.code(404).send({ error: 'not_found' });

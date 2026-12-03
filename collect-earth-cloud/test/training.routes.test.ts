@@ -192,6 +192,17 @@ describe('training: calibration and learning plots', () => {
     expect(wrong.json()).toMatchObject({ code: 'bad_answer', key: 'no_such_question' });
   });
 
+  it('two running sets are never served under the same file name, as one file would replace the other', async () => {
+    const first = (await createSet('day.csv', [10])).json().id as string;
+    expect((await createSet('Day.csv', [11])).json()).toMatchObject({ error: 'training_name_taken' });
+    // of the other kind it is another file, until the kind is changed to the same
+    const learning = (await createSet('day.csv', [12], '?kind=learning')).json().id as string;
+    expect((await call('PATCH', `/training/${learning}`, owner.token, { kind: 'calibration' })).json()).toMatchObject({ error: 'training_name_taken' });
+    // finished, the name is free again
+    expect((await call('POST', `/training/${first}/finish`, owner.token)).statusCode).toBe(200);
+    expect((await call('PATCH', `/training/${learning}`, owner.token, { kind: 'calibration' })).statusCode).toBe(200);
+  });
+
   it('exports results, tells the bell who finished, logs training syncs; reviewers see calibration sets only', async () => {
     await join('rita', 'reviewer');
     const setId = (await createSet('learn.csv', [10, 11], '?kind=learning&passMark=50')).json().id as string;
