@@ -140,7 +140,7 @@ export function analysisModel(idmXml: string): AnalysisModel {
 
   const plot: AnalysisTable = { name: 'plot', labels: labelsOf(root), keyColumn: null, columns: [] };
   const tables: AnalysisTable[] = [plot];
-  const used = new Set<string>(ROW_COLUMNS.map(([n]) => n));
+  const used = new Set<string>([...ROW_COLUMNS, ...AREA_COLUMNS].map(([n]) => n));
   const unique = (name: string) => {
     let out = name;
     for (let i = 2; used.has(out); i++) out = `${name}_${i}`;
@@ -358,23 +358,28 @@ export function csvSeparatorOf(text: string): string {
 
 /** A small CSV parser (comma, semicolon or tab, quotes): the areas files are a few hundred lines at most. */
 export function parseCsv(text: string): string[][] {
-  const lines = text.replace(/^﻿/, '').replace(/\r\n?/g, '\n').split('\n').filter((l) => l.trim() !== '');
-  if (lines.length === 0) return [];
-  const sep = csvSeparatorOf(text);
-  return lines.map((line) => {
-    const out: string[] = [];
-    let cur = '';
-    let quoted = false;
-    for (let i = 0; i < line.length; i++) {
-      const ch = line[i];
-      if (quoted) {
-        if (ch === '"' && line[i + 1] === '"') { cur += '"'; i++; } else if (ch === '"') quoted = false; else cur += ch;
-      } else if (ch === '"') quoted = true;
-      else if (ch === sep) { out.push(cur); cur = ''; } else cur += ch;
-    }
-    out.push(cur);
-    return out.map((c) => c.trim());
-  });
+  // The whole text at once: a quoted value can hold a line break (areasFileText writes them so)
+  const src = text.replace(/^﻿/, '').replace(/\r\n?/g, '\n');
+  const sep = csvSeparatorOf(src);
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let cur = '';
+  let quoted = false;
+  const endRow = () => {
+    if (row.length > 0 || cur.trim() !== '') rows.push([...row, cur].map((c) => c.trim())); // a blank line is no row
+    row = [];
+    cur = '';
+  };
+  for (let i = 0; i < src.length; i++) {
+    const ch = src[i];
+    if (quoted) {
+      if (ch === '"' && src[i + 1] === '"') { cur += '"'; i++; } else if (ch === '"') quoted = false; else cur += ch;
+    } else if (ch === '"') quoted = true;
+    else if (ch === sep) { row.push(cur); cur = ''; } else if (ch === '\n') endRow();
+    else cur += ch;
+  }
+  endRow();
+  return rows;
 }
 
 /** A CSV file's text: UTF-8, else Windows-1252 (a file saved by Excel), so accented strata keep their letters. */
@@ -443,7 +448,10 @@ export function expansionFactors(regionAreas: string, plots: ReadonlyMap<string,
       if (i > 0) unmatched++; // a first line that is not a number is the header
       return;
     }
-    const matching = [...plots].filter(([, s]) => s[region] === line[0] || s[plotFile] === line[1]).map(([p]) => p);
+    // A blank cell matches nothing (blank answers are ''), and a plot stays in the first line it is in, so no line's area is lost
+    const matching = [...plots]
+      .filter(([p, s]) => !byPlot.has(p) && ((line[0] !== '' && s[region] === line[0]) || (line[1] !== '' && s[plotFile] === line[1])))
+      .map(([p]) => p);
     if (matching.length === 0) { unmatched++; return; }
     const stratum = [line[0], line[1]].filter((x) => x !== '').join(' / ');
     for (const p of matching) byPlot.set(p, { factor: area / matching.length, weight: 1, stratum });

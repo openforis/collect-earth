@@ -136,6 +136,14 @@ describe('the tables, from the records\' summaries', () => {
     expect(rowsOf(tables.find((t) => t.name === 'tree')!.csv).map((r) => [r.tree_id, r.height])).toEqual([['42', '7']]);
   });
 
+  it('renames a question named like an area column, so the plot table has each column once', () => {
+    const survey = `<?xml version="1.0" encoding="UTF-8"?>
+<survey xmlns="http://www.openforis.org/idml/3.0"><language>en</language><schema>
+  <entity name="plot"><text name="id" key="true"/><number name="expansion_factor"/><number name="plot_weight"/></entity>
+</schema></survey>`;
+    expect(analysisModel(survey).tables[0].columns.map((c) => c.name)).toEqual(['id', 'expansion_factor_2', 'plot_weight_2']);
+  });
+
   it('hides the round and the assessment from a collector', () => {
     const [plot] = analysisTables(model, [record({ round: '2', assessment: 'check', summary: {} })], null, { hideRounds: true });
     expect(rowsOf(plot.csv)[0]).toMatchObject({ _round: '', _assessment: '' });
@@ -158,6 +166,13 @@ describe('expansion factors, as RegionCalculationUtils works them out', () => {
     expect(f.byPlot.get('3')!.weight).toBe(1);
     expect(f.byPlot.get('1')!.weight).toBeCloseTo(500 / 150);
     expect(f.unmatched).toBe(1); // the region with no plot (a header is not a line)
+  });
+
+  it('matches no plot on a blank cell, and keeps a plot in the first line it is in', () => {
+    const blanks = new Map([...plots, ['5', { collect_text_region: '', collect_text_plot_file: '' }]]);
+    const f = expansionFactors('region,plot_file,area\nnorth,,1000\nnorth,b.csv,300\n', blanks, model);
+    // north's 1000 ha on plots 1 and 2 only (not the blank 5); the second line keeps the south plots 3 and 4
+    expect(Object.fromEntries([...f.byPlot].map(([p, v]) => [p, v.factor]))).toEqual({ 1: 500, 2: 500, 3: 150, 4: 150 });
   });
 
   // areas_per_attribute.csv, as the analysis reads it (src/routes/analysis.ts projectFactors): no dashboard setting, no plot file

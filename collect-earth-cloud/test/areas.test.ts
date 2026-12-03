@@ -17,6 +17,11 @@ describe('strata and areas', () => {
     expect(areasFileText(read.areas)).toBe('class_forest,area\nAgoua,68872.5\nBirni,3345\n');
   });
 
+  it('read back the file they write, a stratum with a line break or a quote included', () => {
+    const areas = { columns: ['region'], strata: [{ values: ['North\nSouth'], area: 100 }, { values: ['a "b", c'], area: 2 }] };
+    expect(strataOfFile(areasFileText(areas))).toEqual({ areas, unreadable: 0 });
+  });
+
   it('check a setting: columns, one value per column, areas, no stratum twice', () => {
     expect(parseAreaSettings({ mode: 'total', area: 1000 })).toEqual({ mode: 'total', area: 1000 });
     expect(parseAreaSettings({ mode: 'strata', columns: [' province '], strata: [{ values: ['North '], area: 10 }] })).toEqual({ mode: 'strata', columns: ['province'], strata: [{ values: ['North'], area: 10 }] });
