@@ -109,7 +109,7 @@ public class PlotImageryService {
 	}
 
 	/** A plot shown, with the number of its selection. */
-	private static final class Shown {
+	static final class Shown {
 		final SimplePlacemarkObject placemark;
 		final long selection;
 
@@ -356,7 +356,7 @@ public class PlotImageryService {
 				}
 			}
 			if (keptNow) {
-				markStale(source, placemark);
+				markStale(source, plot);
 			}
 			// Shown between the look and the plot being kept: the listener found nothing to load
 			if (loadsNow(source)) {
@@ -374,10 +374,15 @@ public class PlotImageryService {
 	 * Covers the hidden tab of the source, which still shows the plot before, until it loads this one when shown (see
 	 * {@link #STALE_MARK_SCRIPT}). On a thread of its own; a page that takes no scripts keeps what it shows.
 	 */
-	void markStale(ImagerySource source, SimplePlacemarkObject placemark) {
-		String text = "\u231B " + Messages.getString("GoogleEarthWeb.plot") + " " + GoogleEarthWebService.plotLabel(placemark)
+	void markStale(ImagerySource source, Shown plot) {
+		String text = "\u231B " + Messages.getString("GoogleEarthWeb.plot") + " " + GoogleEarthWebService.plotLabel(plot.placemark)
 				+ " \u2026";
 		async.execute(() -> {
+			synchronized (hiddenLoads) {
+				if (hiddenLoads.get(source) != plot) {
+					return; // already sent to load: marking now could cover its page
+				}
+			}
 			try {
 				imageryBrowser.tab(source).evaluateIfOpen(STALE_MARK_SCRIPT, text);
 			} catch (TabClosedException e) {

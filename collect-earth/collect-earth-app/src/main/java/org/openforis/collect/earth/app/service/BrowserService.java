@@ -741,6 +741,13 @@ public class BrowserService implements InitializingBean, DisposableBean, Applica
 			}
 			// A slow site is not a fault; the script after the load waits for its map by itself
 			logger.warn("{} did not load in time", source);
+		} else {
+			try {
+				// a mark of PlotImageryService.markStale that reached the page as it loaded would cover the plot
+				tab.evaluateIfOpen("var d = document.getElementById('__collectEarthStale'); if (d) d.remove(); return true;");
+			} catch (RuntimeException e) {
+				logger.debug("{}: the mark of the plot before could not be taken away: {}", source, e.getMessage());
+			}
 		}
 		if (superseded.getAsBoolean()) {
 			return;
