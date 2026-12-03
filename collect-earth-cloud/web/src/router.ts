@@ -146,7 +146,7 @@ export function matchRoute(pathname: string): Route {
     if (projectId) return { name: "uncertainty", projectId };
   }
   // A view of a tab split into views (before /people/<id>, a person's page: their ids are never a view's name)
-  if (first === "projects" && parts.length === 4 && third in PROJECT_VIEWS && (PROJECT_VIEWS[third as ViewTab] as readonly string[]).includes(fourth)) {
+  if (first === "projects" && parts.length === 4 && Object.hasOwn(PROJECT_VIEWS, third) && (PROJECT_VIEWS[third as ViewTab] as readonly string[]).includes(fourth)) {
     const projectId = decode(second);
     if (projectId) return { name: "project", projectId, tab: third as ProjectTab, view: fourth };
   }
@@ -178,7 +178,7 @@ export function matchRoute(pathname: string): Route {
   if (first === "projects" && (parts.length === 2 || parts.length === 3)) {
     const projectId = decode(second);
     // The tabs that became Setup's sections, and "overview" (Setup's old name): old links still open them.
-    const moved = third ? MOVED_TABS[third] : undefined;
+    const moved = third && Object.hasOwn(MOVED_TABS, third) ? MOVED_TABS[third] : undefined;
     if (projectId && moved) return { name: "project", projectId, tab: "setup", ...(moved === "overview" ? {} : { view: moved }) };
     const tab = (third ?? "progress") as ProjectTab;
     if (projectId && PROJECT_TABS.includes(tab)) return { name: "project", projectId, tab };

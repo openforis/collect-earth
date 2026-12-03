@@ -25,6 +25,7 @@ export function accountsToMake(text: string): { accounts: { username: string; em
     const line = raw.trim();
     if (line === "") return;
     const [username, email = "", ...rest] = line.split(/\s*[,;\t]\s*|\s+/).filter((p) => p !== "");
+    if (username === undefined) return; // separators only
     if (!USERNAME_RE.test(username)) {
       problems.push({ kind: "username", line: i + 1, value: username });
       return;

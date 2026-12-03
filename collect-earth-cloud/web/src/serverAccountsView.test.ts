@@ -21,6 +21,7 @@ describe("the accounts to make, as typed", () => {
       { kind: "email", line: 3, value: "not-an-address" },
       { kind: "email", line: 5, value: "a@b.org more" },
     ]);
+    expect(accountsToMake(",\n;\n, ;")).toEqual({ accounts: [], problems: [] });
     expect(accountsToMake("maria\nMaria").problems).toEqual([{ kind: "twice", line: 2, value: "Maria" }]);
     expect(accountsToMake(Array.from({ length: 101 }, (_, i) => `user${i}`).join("\n")).problems).toEqual([{ kind: "tooMany", line: 0, value: "100" }]);
   });

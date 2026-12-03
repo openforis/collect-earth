@@ -55,7 +55,7 @@ describe("matchRoute", () => {
   });
 
   it("anything else is not found", () => {
-    for (const path of ["/projects/p/nope", "/projects/p/people/x/y", "/projects/p/my-work/x", "/projects/p/plots/f/x", "/projects/p/my-quality/x", "/projects/p/quality/other", "/projects/p/quality/team-report/x", "/projects/p/quality/plot", "/projects/p/quality/plot/1/x", "/projects/p/activity/week/45", "/projects/p/activity/week/2026-W00", "/projects/p/activity/week/2025-W53", "/projects/p/activity/week/2026-W54", "/projects/p/activity/week/2026-W45/x", "/projects/p/activity/other", "/join", "/join/a/b", "/whatever", "/reset/%E0%A4%A", "/p", "/p/a/b", "/server/overview", "/server/nope", "/server/accounts/x"]) {
+    for (const path of ["/projects/p/nope", "/projects/p/people/x/y", "/projects/p/my-work/x", "/projects/p/plots/f/x", "/projects/p/my-quality/x", "/projects/p/quality/other", "/projects/p/quality/team-report/x", "/projects/p/quality/plot", "/projects/p/quality/plot/1/x", "/projects/p/activity/week/45", "/projects/p/activity/week/2026-W00", "/projects/p/activity/week/2025-W53", "/projects/p/activity/week/2026-W54", "/projects/p/activity/week/2026-W45/x", "/projects/p/activity/other", "/join", "/join/a/b", "/whatever", "/reset/%E0%A4%A", "/p", "/p/a/b", "/server/overview", "/server/nope", "/server/accounts/x", "/projects/x/constructor", "/projects/x/constructor/y", "/projects/x/__proto__/y", "/projects/x/toString"]) {
       expect(matchRoute(path).name, path).toBe("notFound");
     }
   });
