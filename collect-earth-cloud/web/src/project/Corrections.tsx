@@ -235,6 +235,7 @@ function AssignDialog({
   useEffect(() => {
     const call = ++latest.current;
     setDry(null);
+    setError(null);
     assignCorrections(projectId, plots, chosen, true).then(
       (answer) => call === latest.current && setDry(answer),
       (err: unknown) => call === latest.current && setError(err),
