@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { bearer, createProject, legacyPlotFile, makeContext, type TestContext } from './helpers.js';
 import { strFromU8, strToU8, unzipSync } from 'fflate';
 import { cepWith, idOnlyCep } from './fixtures/cep.js';
-import { isWgs84, MAX_PLACES, otherSrsOf } from '../src/routes/plotPlaces.js';
+import { isWgs84, MAX_PLACES, otherSrsOf, PlotPlaceReader } from '../src/routes/plotPlaces.js';
 
 /** The demo survey's plot outline. */
 const SQUARE = { kind: 'square', sideMeters: 70 };
@@ -118,6 +118,27 @@ describe('POST /quality/places', () => {
     await upload('a.csv', 'id,lat,lon\n1,5,6\n');
     expect((await places(['1'])).json()).toEqual({ places: [{ plot: '1', lat: 5, lon: 6, name: '1' }], outline: SQUARE });
     expect(reads).toBe(2);
+  });
+
+  it('a project file that could not be read once (the database) is read again, not taken as none', async () => {
+    const reader = new PlotPlaceReader(ctx.store);
+    const getCep = ctx.store.getCep.bind(ctx.store);
+    let fail = true;
+    ctx.store.getCep = async (...args) => {
+      if (fail) throw new Error('connection lost');
+      return getCep(...args);
+    };
+    expect((await reader.surveyFacts(project.projectId, ctx.app.log)).properties).toBeNull();
+    fail = false;
+    expect((await reader.surveyFacts(project.projectId, ctx.app.log)).properties).not.toBeNull();
+  });
+
+  it('counts the places of a file read by two requests at once only once', async () => {
+    await upload('a.csv', 'id,lat,lon\n1,1,2\n2,3,4\n');
+    const reader = new PlotPlaceReader(ctx.store);
+    const [meta] = await ctx.store.listCsvFiles(project.projectId);
+    await Promise.all([1, 2].map(() => reader.placesOfFile(project.projectId, meta.id, meta.checksum, 1, ctx.app.log)));
+    expect((reader as unknown as { cachedPlaces: number }).cachedPlaces).toBe(2);
   });
 
   it('is for coordinators and reviewers of the project only', async () => {

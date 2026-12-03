@@ -202,8 +202,14 @@ export class PlotPlaceReader {
 
   private async readFacts(projectId: string, key: string, none: SurveyFacts, log: FastifyRequest['log']): Promise<SurveyFacts> {
     let facts = none;
+    let cep: Awaited<ReturnType<Store['getCep']>>;
     try {
-      const cep = await this.store.getCep(projectId);
+      cep = await this.store.getCep(projectId);
+    } catch (err) {
+      log.warn({ err }, 'could not read the project file');
+      return none; // not kept: a passing failure (the database) is read again next time
+    }
+    try {
       if (cep) {
         const files = readCep(cep);
         const idm = new TextDecoder().decode(files.entries.get(files.surveyPath)!);
@@ -257,6 +263,9 @@ export class PlotPlaceReader {
     if (file.places.size > MAX_CACHED_PLACES) {
       return;
     }
+    // Two requests that both missed: the entry replaced no longer counts
+    const replaced = this.files.get(key);
+    if (replaced) this.cachedPlaces -= replaced.places.size;
     this.files.set(key, file);
     this.cachedPlaces += file.places.size;
     while (this.files.size > MAX_CACHED_FILES || this.cachedPlaces > MAX_CACHED_PLACES) {
