@@ -300,6 +300,20 @@ describe("series cards", () => {
     expect(screen.getByTestId("series-chart").getAttribute("data-points")).toBe("1");
   });
 
+  it("a choice made under one survey limit does not change the select of another limit", async () => {
+    fetchMock.mockImplementation(async () => json({ points: [{ ...POINT, cloud: 5 }] }));
+    setup(
+      <>
+        <LandsatNdviCard params={paramsOf("landsat-series", { maxCloud: "20" })} />
+        <Sentinel2NdviCard params={paramsOf("sentinel2-series", { maxCloud: "80" })} />
+      </>,
+    );
+    await vi.waitFor(() => expect(screen.getAllByTestId("series-chart")).toHaveLength(2));
+    const selects = screen.getAllByLabelText("Maximum scene cloud cover") as HTMLSelectElement[];
+    fireEvent.change(selects[0], { target: { value: "any" } });
+    expect(selects.map((s) => s.value)).toEqual(["any", "80"]);
+  });
+
   it("the cloud select is disabled when no loaded point has cloud", async () => {
     fetchMock.mockResolvedValue(json({ points: [POINT] }));
     setup(<Sentinel2NdviCard params={paramsOf("sentinel2-series")} />);
