@@ -49,9 +49,19 @@ export function codeUsers(doc: XmlDocument, schema: XmlElement): Map<string, Map
       }
       const quoted = [...text.matchAll(QUOTED)].map((m) => m[1] ?? m[2]);
       if (quoted.length === 0) continue;
+      // shortcut: only `q = 'X'` / `'X' = q` pins a code to q; other uses (functions, paths) still count for every named list
+      const comparedWith = (code: string) =>
+        [...listOf.keys()].filter((q) =>
+          new RegExp(`(^|[^\\w])${escape(q)}\\s*!?=\\s*['"]${escape(code)}['"]|['"]${escape(code)}['"]\\s*!?=\\s*${escape(q)}($|[^\\w(])`).test(text),
+        );
+      const pinned = new Map(quoted.map((code) => [code, comparedWith(code)]));
       for (const [question, list] of listOf) {
-        if (!named.get(question)!.test(text) && !(owner.name === 'code' && ownerName === question && a.name !== 'relevant')) continue;
-        for (const code of quoted) add(list, code, ownerName);
+        const own = owner.name === 'code' && ownerName === question && a.name !== 'relevant';
+        if (!named.get(question)!.test(text) && !own) continue;
+        for (const code of quoted) {
+          const to = pinned.get(code)!;
+          if (own || to.length === 0 || to.includes(question)) add(list, code, ownerName);
+        }
       }
     }
   }

@@ -127,6 +127,16 @@ describe("the designer's operations on pages, questions and lists", () => {
     expect(() => apply(eq("if(code_demo = 'A', 7, 8)"), { op: 'deleteItem', list: 'demo_codelist', code: 'A' })).toThrow(/integer_demo/);
     const integer = surveyDesign(eq('5')).pages[0].items.find((q) => q.name === 'integer_demo') as DesignQuestion;
     expect(integer.rules[0]).toMatchObject({ kind: 'advanced', text: 'compare eq=5, compare gte=0' });
+    // A code compared with one question is no use of another question's list named in the same condition
+    const status = apply(
+      basic,
+      { op: 'addList', name: 'status', label: { en: 'Status' }, items: [{ code: 'A', label: { en: 'Again' } }, { code: 'Y', label: { en: 'Yes' } }] },
+      { op: 'addQuestion', type: 'choice', label: { en: 'Status' }, page: 'plot_tab', list: 'status' },
+      { op: 'setExpression', id: id('memo_text_demo'), part: 'shownWhen', text: "code_demo = 'A' and status = 'Y'" },
+    );
+    expect(() => apply(status, { op: 'deleteItem', list: 'status', code: 'A' })).not.toThrow();
+    expect(() => apply(status, { op: 'deleteItem', list: 'status', code: 'Y' })).toThrow(/memo_text_demo/);
+    expect(() => apply(status, { op: 'deleteItem', list: 'demo_codelist', code: 'A' })).toThrow(/memo_text_demo/);
     expect(() => apply(basic, { op: 'addItem', list: 'demo_codelist', item: { code: 'A', label: { en: 'Again' } } })).toThrow(/already/);
     expect(() => apply(basic, { op: 'deleteList', name: 'demo_codelist' })).toThrow(/code_demo/);
     const spare: SurveyOperation = { op: 'addList', label: { en: 'Spare' }, items: [{ code: 'x', label: { en: 'X' } }] };
