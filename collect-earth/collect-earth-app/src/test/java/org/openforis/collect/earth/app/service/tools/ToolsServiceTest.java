@@ -97,7 +97,7 @@ public class ToolsServiceTest {
 		when(missing.getMissingPlotsByFile(eq(all), any())).thenReturn(missingRows);
 		when(missing.getMissingPlotInformation(all, missingRows)).thenReturn("Number of missing plots : 1");
 		File temp = csv("missing.csv", "2,41.6,2.2");
-		when(missing.getMissingPlotFile(missingRows)).thenReturn(temp);
+		when(missing.getMissingPlotFile(missingRows, all)).thenReturn(temp);
 		RecordingContext context = new RecordingContext();
 		Map<String, Object> result = (Map<String, Object>) service.missingPlots(Collections.singletonList(plots.getPath())).run(context);
 		assertEquals("Number of missing plots : 1", result.get("text"));
@@ -237,5 +237,15 @@ public class ToolsServiceTest {
 		verify(properties, never()).setValue(any(), any());
 		assertEquals("kml.file", assertThrows(InvalidToolRequestException.class, () -> service.loadKml(new File(folder, "x.kml").getPath(), "o.csv")).getCode());
 		assertEquals("kml.csv", assertThrows(InvalidToolRequestException.class, () -> service.loadKml(kmlFile.getPath(), " ")).getCode());
+	}
+
+	/** A KML with no point (polygons only, say) is refused, not made the sample file with no plots */
+	@Test
+	public void aKmlWithNoPointIsRefusedAndTheSampleFileStays() throws Exception {
+		File kmlFile = csv("polygons.kml", "<kml/>");
+		when(kml.extractPointsToCsv(kmlFile)).thenReturn(csv("header.csv", "id,YCoordinate,XCoordinate"));
+		assertEquals("kml.invalid", assertThrows(InvalidToolRequestException.class,
+				() -> service.loadKml(kmlFile.getPath(), new File(folder, "out.csv").getPath())).getCode());
+		verify(properties, never()).setValue(any(), any());
 	}
 }

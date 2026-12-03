@@ -1,15 +1,13 @@
 package org.openforis.collect.earth.app.service;
 
-import java.io.BufferedReader;
 import java.io.BufferedWriter;
 import java.io.File;
-import java.io.FileInputStream;
-import java.io.FileNotFoundException;
 import java.io.FileOutputStream;
 import java.io.IOException;
-import java.io.InputStreamReader;
 import java.io.OutputStreamWriter;
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
+import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -22,6 +20,7 @@ import java.util.StringJoiner;
 import org.apache.commons.lang3.ArrayUtils;
 import org.openforis.collect.earth.app.EarthConstants;
 import org.openforis.collect.earth.app.view.Messages;
+import org.openforis.collect.earth.core.utils.CsvReaderUtils;
 import org.openforis.collect.manager.RecordManager;
 import org.openforis.collect.model.CollectRecord;
 import org.openforis.collect.model.CollectRecord.Step;
@@ -49,7 +48,11 @@ public class MissingPlotService {
 
 	private final Logger logger = LoggerFactory.getLogger(MissingPlotService.class);
 
-	public File getMissingPlotFile(Map<String, List<String[]>> missingPlotData) {
+	/**
+	 * The missing plots as a CSV, under the header of the first plot file that has one: used as the plot file, it names
+	 * the columns (round, the $[EXTRA_*] of the form) as the file it came from did.
+	 */
+	public File getMissingPlotFile(Map<String, List<String[]>> missingPlotData, Map<String, List<String[]>> allPlotData) {
 
 		File tempFile = null;
 		try {
@@ -58,26 +61,42 @@ public class MissingPlotService {
 
 			try( BufferedWriter fw = new BufferedWriter(new OutputStreamWriter(  new FileOutputStream( tempFile ), StandardCharsets.UTF_8 ) ) ){
 				Set<String> files = missingPlotData.keySet();
+				String[] header = null;
 				for (String plotFile : files) {
-					List<String[]> missingPlots = missingPlotData.get(plotFile);
-					for (String[] plotData : missingPlots) {
-						StringJoiner csvRow = new StringJoiner(",");
-						for (String data : plotData) {
-							// Use replace() instead of replaceAll() for literal string replacement
-							data = data.replace("\"", "\\\"");
-							csvRow.add("\"" + data + "\"");
+					List<String[]> rows = allPlotData.get(plotFile);
+					// The header: a first row whose latitude is not a number
+					if (header == null && rows != null && !rows.isEmpty()) {
+						String[] first = rows.get(0);
+						int keys = getKeys(first).length;
+						if (first.length > keys && !isLatitudeANumber(first[keys])) {
+							header = first;
+							writeRow(fw, header);
 						}
-						fw.write(csvRow.toString());
-						fw.write("\n");
+					}
+					for (String[] plotData : missingPlotData.get(plotFile)) {
+						writeRow(fw, plotData);
 					}
 				}
 			}
 
 		} catch (IOException e) {
-			logger.error("Error while producing the CSV with the missing plots" );
+			logger.error("Error while producing the CSV with the missing plots", e);
+			// A truncated file would be saved as if it held every missing plot
+			throw new UncheckedIOException(e);
 		}
 
 		return tempFile;
+	}
+
+	private static void writeRow(BufferedWriter fw, String[] row) throws IOException {
+		StringJoiner csvRow = new StringJoiner(",");
+		for (String data : row) {
+			// Use replace() instead of replaceAll() for literal string replacement
+			data = data.replace("\"", "\\\"");
+			csvRow.add("\"" + data + "\"");
+		}
+		fw.write(csvRow.toString());
+		fw.write("\n");
 	}
 	public String getMissingPlotInformation(Map<String, List<String[]>> allPlotDataInFiles, Map<String, List<String[]>> missingPlotDataPerFile ) {
 
@@ -123,28 +142,19 @@ public class MissingPlotService {
 		return missingPlots.toString();
 	}
 
-	private CSVReader getCsvReader(String csvFile) throws FileNotFoundException {
-		CSVReader reader;
-		final BufferedReader bufferedReader = new BufferedReader(new InputStreamReader(new FileInputStream(csvFile), StandardCharsets.UTF_8)); //$NON-NLS-1$
-		reader = new CSVReader(bufferedReader);
-		return reader;
-	}
-
-
 	private List<String[]> getPlotDataFromFile(String plotCoordinateFile) {
 		final List<String[]> plotData = new ArrayList<>();
-		// Closed after use : one file handle was leaked for every file the user selected
-		try ( CSVReader plotCsvReader = getCsvReader(plotCoordinateFile) ) {
+		// Closed after use : one file handle was leaked for every file the user selected. The plot loader's reader (the
+		// separator and the byte order mark): with commas only, a ; file read as one cell a row and was reported COMPLETE
+		try ( CSVReader plotCsvReader = CsvReaderUtils.getCsvReader(plotCoordinateFile) ) {
 			String[] csvRow;
 			while ((csvRow = plotCsvReader.readNext()) != null) {
 				plotData.add(csvRow);
 			}
-		} catch (final FileNotFoundException e) {
-			logger.error("Error reading coordinate file " + plotCoordinateFile, e); //$NON-NLS-1$
-		} catch (final IOException e) {
-			logger.error("Error reading CSV line", e); //$NON-NLS-1$
-		} catch (CsvValidationException e) {
-			logger.error("Error reading coordinate file " + plotCoordinateFile, e); //$NON-NLS-1$
+		} catch (final IOException | CsvValidationException | IllegalArgumentException e) {
+			// Not as a file with no plots: that was reported COMPLETE too
+			throw new IllegalArgumentException(MessageFormat.format(Messages.getString("MissingPlotsListener.unreadable"), //$NON-NLS-1$
+					plotCoordinateFile, e.getMessage()), e);
 		}
 		return plotData;
 	}
