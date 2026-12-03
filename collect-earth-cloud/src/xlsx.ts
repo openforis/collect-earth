@@ -25,10 +25,10 @@ const PKG_REL = 'http://schemas.openxmlformats.org/package/2006/relationships';
 export function xlsxOf(sheets: readonly XlsxSheet[]): Uint8Array {
   const names: string[] = [];
   for (const s of sheets) {
-    // at most 31 characters, none of []:*?/\, each name once
+    // at most 31 characters, none of []:*?/\, each name once, whatever its case (Excel sees "Data" and "data" as one)
     const base = s.title.replace(/[[\]:*?/\\]/g, ' ').trim().slice(0, 28) || 'Sheet';
     let name = base;
-    for (let i = 2; names.includes(name); i++) name = `${base} ${i}`;
+    for (let i = 2; names.some((n) => n.toLowerCase() === name.toLowerCase()); i++) name = `${base} ${i}`;
     names.push(name);
   }
   const sheetXml = (s: XlsxSheet) => {
