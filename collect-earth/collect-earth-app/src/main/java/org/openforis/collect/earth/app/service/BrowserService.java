@@ -25,6 +25,7 @@ import org.apache.commons.lang3.StringUtils;
 import org.openforis.collect.earth.app.EarthConstants;
 import org.openforis.collect.earth.app.EarthConstants.UI_LANGUAGE;
 import org.openforis.collect.earth.app.desktop.ServerController;
+import org.openforis.collect.earth.app.server.PlacemarkPlanetImagery;
 import org.openforis.collect.earth.app.service.AbstractEarthSurveyService.PlotStatus;
 import org.openforis.collect.earth.app.service.LocalPropertiesService.EarthProperty;
 import org.openforis.collect.earth.app.service.imagery.BidiCommandException;
@@ -867,7 +868,8 @@ public class BrowserService implements InitializingBean, DisposableBean, Applica
 					"planetMapsKey",
 					key,
 					"urlPlanetEndpointPrefix",
-					ServerController.getHostAddress(localPropertiesService.getHost(), localPropertiesService.getLocalPort())
+					ServerController.getHostAddress(localPropertiesService.getHost(), localPropertiesService.getLocalPort()),
+					"planetRequestToken", PlacemarkPlanetImagery.REQUEST_TOKEN
 			).toString();
 
 			loadInTab(ImagerySource.PLANET, selection, processTemplate);

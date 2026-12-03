@@ -1,10 +1,13 @@
 package org.openforis.collect.earth.app.server;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.text.ParseException;
 import java.text.SimpleDateFormat;
 import java.time.LocalDateTime;
 import java.util.Date;
+import java.util.UUID;
 
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
@@ -36,6 +39,19 @@ public class PlacemarkPlanetImagery extends JsonPocessorServlet {
 	@Autowired
 	LocalPropertiesService localPropertiesService;
 
+	/** Written into the generated Planet Daily page, a file:// page that OwnPagesOnlyFilter would refuse: other web pages cannot read it */
+	public static final String REQUEST_TOKEN = UUID.randomUUID().toString();
+
+	/** Any web page could otherwise run searches with the user's Planet key and read the answers */
+	static boolean refused(HttpServletRequest request, HttpServletResponse response) throws IOException {
+		String token = request.getParameter("token");
+		if (token != null && MessageDigest.isEqual(token.getBytes(StandardCharsets.UTF_8), REQUEST_TOKEN.getBytes(StandardCharsets.UTF_8))) {
+			return false;
+		}
+		response.sendError(HttpServletResponse.SC_FORBIDDEN);
+		return true;
+	}
+
 	// A format per request: SimpleDateFormat is not thread-safe, and requests come in parallel
 	private static Date parseDate(String date) throws ParseException {
 		return new SimpleDateFormat("yyyy-MM-dd").parse(date);
@@ -45,6 +61,9 @@ public class PlacemarkPlanetImagery extends JsonPocessorServlet {
 	@PostMapping(value = "/planetTileUrl")
 	public void planetTileUrl(HttpServletRequest request, HttpServletResponse response)
 			throws IOException, ParseException {
+		if (refused(request, response)) {
+			return;
+		}
 
 		PlanetRequestParameters params = getRequestParameters(request);
 
@@ -94,6 +113,9 @@ public class PlacemarkPlanetImagery extends JsonPocessorServlet {
 	@PostMapping(value = "/planetAvailableImagery")
 	public void planetAvailableImagery(HttpServletRequest request, HttpServletResponse response)
 			throws IOException, ParseException {
+		if (refused(request, response)) {
+			return;
+		}
 
 		PlanetRequestParameters params = getRequestParameters(request);
 

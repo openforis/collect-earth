@@ -29,7 +29,7 @@ public class PlanetDailyPageTest {
 
 	private static URL page(GeolocalizeMapService service, String id) {
 		return service.getUrlToFreemarkerOutput(plot(id), GeolocalizeMapService.FREEMARKER_PLANET_DAILY_HTML_TEMPLATE,
-				"planetMapsKey", "k", "urlPlanetEndpointPrefix", "http://localhost:9000/earth/");
+				"planetMapsKey", "k", "urlPlanetEndpointPrefix", "http://localhost:9000/earth/", "planetRequestToken", "t");
 	}
 
 	@Test
@@ -41,6 +41,8 @@ public class PlanetDailyPageTest {
 			assertFalse(first.exists(), "the page of the plot before, with the key and its place, is gone");
 			String html = new String(Files.readAllBytes(second.toPath()), StandardCharsets.UTF_8);
 			assertTrue(html.contains("http://localhost:9000/earth/planetTileUrl"), html);
+			// the token of this run, which the Planet endpoints ask for
+			assertTrue(html.contains("token : \"t\""), html);
 			assertFalse(html.contains("8028"), html);
 		} finally {
 			second.delete();
