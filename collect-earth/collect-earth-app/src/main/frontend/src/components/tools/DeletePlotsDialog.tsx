@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Alert from "@mui/material/Alert";
 import Button from "@mui/material/Button";
 import Dialog from "@mui/material/Dialog";
@@ -11,7 +11,7 @@ import { errorText } from "../../appBar";
 import { useT } from "../../i18n";
 import { serverText, type Texts } from "../../serverTexts";
 import { formatText } from "../../settings";
-import { chooseFile } from "../../settingsApi";
+import { chooseFile, latestOnly } from "../../settingsApi";
 import type { DeleteCheck } from "../../tools";
 import { deletePlotsCheck, startDeletePlots } from "../../toolsApi";
 import { JobPanel } from "../data/JobPanel";
@@ -36,13 +36,15 @@ export function DeletePlotsDialog({ open, texts, onClose }: Props) {
   }, [open]);
 
   const fail = (e: unknown) => { setError(errorText(e, t("appBar.unreachable"))); setBusy(false); };
+  // The check of the file chosen last only: an earlier file's must not enable Delete for this one
+  const checkLatest = useMemo(() => latestOnly((signal: AbortSignal, p: string) => deletePlotsCheck(p, signal)), []);
   const choose = () => chooseFile("OPEN", ["csv"]).then((chosen) => {
     if (!chosen) return;
     setPath(chosen);
     setCheck(null);
     setError(null);
-    return deletePlotsCheck(chosen).then(setCheck);
-  }, fail);
+    return checkLatest(chosen).then((c) => { if (c) setCheck(c); });
+  }).catch(fail);
   const start = () => {
     setBusy(true);
     setError(null);
