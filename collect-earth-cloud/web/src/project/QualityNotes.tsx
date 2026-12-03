@@ -89,7 +89,7 @@ export function NoteDialog({
   };
 
   return (
-    <Dialog open onClose={onClose} fullWidth maxWidth="sm" aria-labelledby="note-dialog-title">
+    <Dialog open onClose={busy ? undefined : onClose} fullWidth maxWidth="sm" aria-labelledby="note-dialog-title">
       <Box component="form" onSubmit={(e) => (e.preventDefault(), ready && void save())}>
         <DialogTitle id="note-dialog-title">{draft.id ? t("quality.noteEdit") : t("quality.noteNew")}</DialogTitle>
         <DialogContent>
@@ -131,7 +131,7 @@ export function NoteDialog({
           </Stack>
         </DialogContent>
         <DialogActions>
-          <Button onClick={onClose}>{t("common.cancel")}</Button>
+          <Button onClick={onClose} disabled={busy}>{t("common.cancel")}</Button>
           <Button type="submit" variant="contained" disabled={!ready || busy}>
             {t("common.save")}
           </Button>

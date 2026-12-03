@@ -597,16 +597,22 @@ export function QualityAssistant({
   const wanted = shown ? [shown, ...list.filter((r) => r.parentRunId === shown.id)] : [];
   const missing = wanted.filter((r) => r.status !== "running" && !details.has(r.id) && !asked.current.has(r.id)).map((r) => r.id);
   const missingKey = missing.join(",");
+  // A failed load is shown, and asked again only from its alert (the ref alone would not ask again)
+  const [detailError, setDetailError] = useState<unknown>(null);
+  const [detailRetry, setDetailRetry] = useState(0);
   useEffect(() => {
     if (!missingKey) return;
     for (const id of missingKey.split(",")) {
       asked.current.add(id);
       getAiRun(projectId, id).then(
         (run) => setDetails((old) => new Map(old).set(run.id, run)),
-        () => asked.current.delete(id),
+        (err: unknown) => {
+          asked.current.delete(id);
+          setDetailError(err);
+        },
       );
     }
-  }, [projectId, missingKey]);
+  }, [projectId, missingKey, detailRetry]);
 
   const start = async (body: AiStart, finding?: AiFinding): Promise<boolean> => {
     setStartError(null);
@@ -676,6 +682,7 @@ export function QualityAssistant({
           <ErrorAlert error={pollError} />
           {startText ? <Alert severity="warning">{startText}</Alert> : <ErrorAlert error={startError} />}
           {runs.error ? <ErrorAlert error={runs.error} onRetry={runs.reload} /> : null}
+          {detailError !== null && <ErrorAlert error={detailError} onRetry={() => (setDetailError(null), setDetailRetry((n) => n + 1))} />}
           {shown && (
             <Report
               summary={shown}
