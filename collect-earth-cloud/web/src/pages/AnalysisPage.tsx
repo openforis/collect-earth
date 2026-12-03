@@ -121,7 +121,10 @@ export function AnalysisPage({ projectId }: { projectId: string }) {
   const project = useLoad(["project", projectId, "getProject"], () => getProject(projectId));
   // A reviewer gets the project's figures counted on the server (TeamSummary), never its rows: nothing to load here
   const reviewer = project.data?.role === "reviewer";
-  const data = useLoad(["project", projectId, "getAnalysis", project.data?.role ?? null], () => (project.data && !reviewer ? getAnalysis(projectId) : Promise.resolve(null)));
+  const data = useLoad(["project", projectId, "getAnalysis", project.data?.role ?? null], () => (project.data && !reviewer ? getAnalysis(projectId) : Promise.resolve(null)), {
+    // The page builds its tables from this once: loaded again behind its back, it would drop the view being made
+    refetchOnReconnect: false,
+  });
 
   const back =
     project.data?.role === "admin" ? pathFor({ name: "project", projectId, tab: "data" }) : pathFor({ name: "myWork", projectId });
@@ -140,7 +143,9 @@ export function AnalysisPage({ projectId }: { projectId: string }) {
       <Typography variant="h1" sx={{ mb: 1 }}>
         {t("analysis.title")}
       </Typography>
-      {reviewer ? (
+      {!project.data && project.error ? (
+        <ErrorAlert error={project.error} onRetry={project.reload} />
+      ) : reviewer ? (
         <TeamSummary projectId={projectId} language={language} />
       ) : (data.loading && !data.data) || (!project.data && !project.error) ? (
         <Loading />
@@ -461,6 +466,7 @@ export function Pivot({ projectId, projectName, role, data, language, standalone
     })();
     return () => {
       closed = true;
+      counterWatch?.disconnect();
       const v = viewer.current;
       viewer.current = null;
       void v?.delete().catch(() => {});
