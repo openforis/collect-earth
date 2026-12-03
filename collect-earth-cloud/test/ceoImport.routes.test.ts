@@ -240,7 +240,9 @@ describe('a new project from a Collect Earth Online project', () => {
       });
       expect(row('138814414', 'ben')).toMatchObject({ collect_code_visible_strata: 'stable_forest', collect_code_confidence: 'medium', collect_code_secondary_visible_strata: '' });
       expect(row('138814419', 'ben').collect_text_notes_or_type_of_other).toBe('river bed gravel');
-      expect(row('138814420', 'ceo-collector-1')).toMatchObject({ actively_saved: 'false', collect_boolean_ceo_flagged: 'true', collect_code_visible_strata: '' });
+      // each record names the plot file its plot is in: the answered plots' own, or the one given out
+      expect(row('138814420', 'ceo-collector-1')).toMatchObject({ actively_saved: 'false', collect_boolean_ceo_flagged: 'true', collect_code_visible_strata: '', collect_text_plot_file: 'ceo_20170_plots.csv' });
+      expect(row('138814419', 'ben').collect_text_plot_file).toBe('ceo_20170_plots_done.csv');
       expect(row('138814421', 'ceo-collector-1')).toMatchObject({ actively_saved: 'false', collect_code_visible_strata: '', collect_code_confidence: 'high' });
 
       // the time spent in CEO, and a record event for each submission (progress counts them)

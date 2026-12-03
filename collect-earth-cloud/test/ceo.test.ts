@@ -6,7 +6,7 @@ import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { ceoSurvey, CeoImportError, readCeoProject } from '../src/ceo/index.js';
-import { placeSamples, pointOffset } from '../src/ceo/answers.js';
+import { ceoTimes, placeSamples, pointOffset } from '../src/ceo/answers.js';
 import { DEFAULT_SIDE_M, layoutProperties } from '../src/ceo/plots.js';
 import { readableName, slug } from '../src/ceo/survey.js';
 import { plotFileCsv } from '../src/plotDesign.js';
@@ -182,11 +182,16 @@ describe('the rules', () => {
       { id: 0, ruleType: 'text-match', questionId: 1, regex: '^\\d{4}$' },
       { id: 1, ruleType: 'text-match', questionId: 2, regex: '[A-Z]{2}' },
       { id: 2, ruleType: 'text-match', questionId: 2, regex: '(' },
+      { id: 3, ruleType: 'text-match', questionId: 2, regex: '^AB|CD$' },
     ]));
     expect(s.checks).toEqual([
-      expect.objectContaining({ attribute: 'year', kind: 'pattern', regex: '\\d{4}' }),
+      expect.objectContaining({ attribute: 'year', kind: 'pattern', regex: '.*(?:^\\d{4}$).*' }),
       expect.objectContaining({ attribute: 'code', kind: 'pattern', regex: '.*(?:[A-Z]{2}).*' }),
+      expect.objectContaining({ attribute: 'code', kind: 'pattern', regex: '.*(?:^AB|CD$).*' }),
     ]);
+    // a whole match of each, as Collect tests it: "ABxy" starts with AB, so it passes as in CEO
+    const whole = (i: number, text: string) => new RegExp(`^(?:${(s.checks[i] as { regex: string }).regex})$`).test(text);
+    expect([whole(2, 'ABxy'), whole(0, '2015'), whole(0, '20155')]).toEqual([true, true, false]);
     expect(s.report.entries.find((e) => e.subject === 'text-match 2')).toMatchObject({ outcome: 'skipped' });
   });
 
@@ -310,6 +315,26 @@ describe('the plots (B3)', () => {
   });
 });
 
+describe("CEO's times", () => {
+  it("reads Java's week year: a late-December date put back a year, both readings when either year writes it so", () => {
+    expect(ceoTimes('2025-12-31 10:05')).toEqual([Date.UTC(2024, 11, 31, 10, 5)]);
+    expect(ceoTimes('2024-12-20 08:30')).toEqual([Date.UTC(2024, 11, 20, 8, 30)]);
+    expect(ceoTimes('2025-03-03 14:00')).toEqual([Date.UTC(2025, 2, 3, 14, 0)]);
+    // 1 January 2023 is a Sunday: 28 December 2022 is written with its own year, as is 28 December 2021
+    expect(ceoTimes('2022-12-28 09:00')).toEqual([Date.UTC(2021, 11, 28, 9), Date.UTC(2022, 11, 28, 9)]);
+    // a leap year begun on a Saturday: 27 December 2027 and 27 December 2028 are both written "2028-12-27"
+    expect(ceoTimes('2028-12-27 09:00')).toEqual([Date.UTC(2027, 11, 27, 9), Date.UTC(2028, 11, 27, 9)]);
+    expect(ceoTimes('')).toEqual([]);
+  });
+
+  it('a date of two years is read as the one nearest the file\'s other dates, and said', () => {
+    const answers = readFileSync(`${FIXTURES}project-20170-samples.csv`, 'utf8').replace('2025-03-03 14:00', '2028-12-27 09:00');
+    const s = ceoSurvey(fixture(20170), { plots: readFileSync(`${FIXTURES}project-20170-plots.json`, 'utf8'), answers });
+    expect(s.answers!.plots.find((p) => p.plot === '138814419')!.collectedAt).toBe(Date.UTC(2027, 11, 27, 9));
+    expect(s.report.entries.find((e) => e.subject === 'Dates of two years')).toMatchObject({ outcome: 'changed', message: expect.stringMatching(/^1 plot answer/) });
+  });
+});
+
 describe('answers per sample point (Part E)', () => {
   it("numbers the points as Collect Earth draws them: from the north-west corner, down each column, then east", () => {
     // SquareKmlGenerator: for col (west to east) { for row (north to south) }
@@ -326,7 +351,9 @@ describe('answers per sample point (Part E)', () => {
     // CEO's order: from the south-west corner, up each column, then east
     const per = degreesPerMetre(centre.lat);
     const ceo = Array.from({ length: 9 }, (_, s) => ({ lon: centre.lon + (Math.floor(s / 3) - 1) * 10 * per.east, lat: centre.lat + ((s % 3) - 1) * 10 * per.north }));
-    expect(placeSamples(ceo, centre, { points: 9, distance: 10 })).toEqual({ points: [2, 1, 0, 5, 4, 3, 8, 7, 6], offGrid: 0 });
+    expect(placeSamples(ceo, centre, { points: 9, distance: 10 })).toEqual({ points: [2, 1, 0, 5, 4, 3, 8, 7, 6], offGrid: 0, unplaced: 0 });
+    // more samples than points: those left over are counted
+    expect(placeSamples(ceo, centre, { points: 4, distance: 10 }).unplaced).toBe(5);
     // two samples nearest the same point: the closer keeps it, the other takes the next nearest free one, and is said
     const crowded = [ceo[4], { lon: centre.lon + 2 * per.east, lat: centre.lat }];
     const placed = placeSamples(crowded, centre, { points: 9, distance: 10 });
@@ -369,5 +396,15 @@ describe('answers per sample point (Part E)', () => {
     expect(plot4.complete).toBe(true);
     expect(s.report.entries.find((e) => e.subject === 'Samples off the grid')).toBeUndefined();
     expect(s.report.entries.find((e) => e.subject === 'Samples that disagree')).toMatchObject({ outcome: 'info' });
+    expect(s.report.entries.find((e) => e.subject === 'Samples without a point')).toBeUndefined();
+  });
+
+  it('a sample that finds no free point leaves its plot not submitted, and is said', () => {
+    const csv = readFileSync(`${FIXTURES}project-37-samples.csv`, 'utf8');
+    // plot 4's 25 samples given twice: 50 samples for 25 points
+    const twice = csv.trimEnd() + '\n' + csv.split('\n').filter((line) => line.startsWith('4,')).join('\n');
+    const s = ceoSurvey(fixture(37), { plots: readFileSync(`${FIXTURES}project-37-plots.json`, 'utf8'), answers: twice, perPoint: true });
+    expect(s.answers!.plots.find((p) => p.plot === '4')!.complete).toBe(false);
+    expect(s.report.entries.find((e) => e.subject === 'Samples without a point')).toMatchObject({ outcome: 'skipped', message: expect.stringMatching(/^25 sample/) });
   });
 });

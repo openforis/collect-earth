@@ -127,20 +127,21 @@ const csvText = (s: string) => s.replace(/"/g, '');
 /**
  * "YYYY-MM-dd HH:mm" as UTC milliseconds. CEO formats with Java's week year (YYYY): a date of the last days of December
  * that fall in the week of the next 1 January carries the next year (31 December 2024 read "2025-12-31"). That week is
- * the one of 1 January in Java's default (Sunday-first) weeks, so a December date of that week is put back a year.
+ * the one of 1 January in Java's default (Sunday-first) weeks. Some late-December dates read the same in both years
+ * ("2022-12-28": 28 December 2021 or 2022): both readings are given, the earlier first; none when it is no time.
  */
-export function ceoTime(text: string): number | null {
+export function ceoTimes(text: string): number[] {
   const m = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/.exec(text.trim());
-  if (!m) return null;
-  let [year, month, day] = [Number(m[1]), Number(m[2]), Number(m[3])];
-  if (month === 12) {
-    // the Sunday on or before 1 January of the year written: December days from it on belong to that week
-    const firstJanuary = new Date(Date.UTC(year, 0, 1));
-    const weekStart = Date.UTC(year - 1, 11, 32 - firstJanuary.getUTCDay()) ;
-    if (firstJanuary.getUTCDay() !== 0 && Date.UTC(year - 1, 11, day) >= weekStart) year -= 1;
-  }
-  const t = Date.UTC(year, month - 1, day, Number(m[4]), Number(m[5]));
-  return Number.isFinite(t) ? t : null;
+  if (!m) return [];
+  const [year, month, day] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  const at = (y: number) => Date.UTC(y, month - 1, day, Number(m[4]), Number(m[5]));
+  // the year CEO writes for a December day: the next one from the Sunday on or before the next 1 January
+  const written = (y: number) => {
+    const weekDay = new Date(Date.UTC(y + 1, 0, 1)).getUTCDay();
+    return weekDay !== 0 && day >= 32 - weekDay ? y + 1 : y;
+  };
+  const years = month === 12 ? [year - 1, year].filter((y) => written(y) === year) : [];
+  return (years.length > 0 ? years : [year]).map(at).filter(Number.isFinite);
 }
 
 /** "12.3 secs" as whole seconds. */
@@ -239,6 +240,7 @@ export function readCeoAnswers(
   // The rows, by plot and collector
   type Group = { plot: string; email: string; flagged: boolean; collectedAt: number | null; seconds: number | null; confidence: number | null; samples: string[][] };
   const groups = new Map<string, Group>();
+  const twoYears = new Map<Group, number[]>();
   let broken = 0;
   let unknownPlots = 0;
   const plotColumns = new Map<string, Record<string, string>>();
@@ -266,16 +268,35 @@ export function readCeoAnswers(
     let group = groups.get(key);
     if (!group) {
       const confidence = confidenceCol >= 0 && /^\d+$/.test(row[confidenceCol].trim()) ? Number(row[confidenceCol].trim()) : null;
+      const times = timeCol >= 0 ? ceoTimes(row[timeCol]) : [];
       group = {
         plot, email,
         flagged: flaggedCol >= 0 && row[flaggedCol].trim() === 'true',
-        collectedAt: timeCol >= 0 ? ceoTime(row[timeCol]) : null,
+        collectedAt: times[0] ?? null,
         seconds: secondsCol >= 0 ? ceoSeconds(row[secondsCol]) : null,
         confidence, samples: [],
       };
       groups.set(key, group);
+      if (times.length > 1) twoYears.set(group, times);
     }
     group.samples.push(row);
+  }
+  if (twoYears.size > 0) {
+    // the reading nearest the file's other times (of those not yet to come), else the later one
+    let [from, to] = [Infinity, -Infinity];
+    for (const g of groups.values()) {
+      if (twoYears.has(g) || g.collectedAt === null) continue;
+      from = Math.min(from, g.collectedAt);
+      to = Math.max(to, g.collectedAt);
+    }
+    const off = (t: number) => (from <= to ? Math.max(from - t, t - to, 0) : 0);
+    const now = Date.now();
+    for (const [g, times] of twoYears) {
+      const past = times.filter((t) => t <= now);
+      g.collectedAt = (past.length > 0 ? past : times).reduce((best, t) => (off(t) <= off(best) ? t : best));
+    }
+    report.add('plots', 'Dates of two years', 'changed',
+      `${twoYears.size} plot answer(s) were saved in CEO on a date at the end of December that it writes the same for two years: each was taken as the year nearest the file's other dates.`);
   }
   if (broken > 0) report.add('project', 'Answers file', 'skipped', `${broken} row(s) do not have the file's columns (a line break typed in an answer breaks CEO's rows): left out.`);
   if (unknownPlots > 0) report.add('plots', 'Answers of other plots', 'skipped', `${unknownPlots} row(s) are for plots that are not in the plots file: left out.`);
@@ -287,7 +308,8 @@ export function readCeoAnswers(
   let notShown = 0;
   let incomplete = 0;
   const questionById = new Map(project.questions.map((q) => [q.id, q]));
-  const answersOf = (sampleRows: string[][]): { values: Map<string, string>; disagreed: string[] } => {
+  // `count`: false when the rows are read again point by point (per point), so a wrong number is counted once
+  const answersOf = (sampleRows: string[][], count = true): { values: Map<string, string>; disagreed: string[] } => {
     const values = new Map<string, string>();
     const disagreed: string[] = [];
     for (const q of shared) {
@@ -309,7 +331,7 @@ export function readCeoAnswers(
       } else if (attribute.kind === 'number') {
         const n = Number(value.replace(',', '.'));
         if (!Number.isFinite(n)) {
-          badNumbers.set(q.question, (badNumbers.get(q.question) ?? 0) + 1);
+          if (count) badNumbers.set(q.question, (badNumbers.get(q.question) ?? 0) + 1);
           continue;
         }
         values.set(attribute.name, String(n));
@@ -320,7 +342,8 @@ export function readCeoAnswers(
   /** Whether a question is shown under these answers, as CEO shows it: its parent shown, and given one of its answers */
   const showing = (values: Map<string, string>, shownSoFar: Map<string, boolean>, attribute: PlannedAttribute): boolean => {
     const q = questionById.get(attribute.ceoId);
-    const parent = q?.parentQuestionId != null ? plan.byCeoId.get(q.parentQuestionId) : undefined;
+    // a question its own parent is asked for every plot (survey.ts)
+    const parent = q?.parentQuestionId != null && q.parentQuestionId !== q.id ? plan.byCeoId.get(q.parentQuestionId) : undefined;
     if (!q || !parent) return true;
     const parentCode = values.get(parent.name);
     return shownSoFar.get(parent.name) === true && parentCode !== undefined
@@ -349,9 +372,10 @@ export function readCeoAnswers(
   const [lonCol, latCol] = [column('lon'), column('lat')];
   let offGrid = 0;
   let pointsWithout = 0;
+  let samplesLeftOut = 0;
   const plots: CeoPlotAnswers[] = [];
   for (const g of groups.values()) {
-    const whole = answersOf(g.samples);
+    const whole = answersOf(g.samples, !perPoint);
     if (whole.disagreed.length > 0) plotsDisagreeing++;
     let values = whole.values;
     let points: Map<number, Map<string, string>> | null = null;
@@ -364,6 +388,10 @@ export function readCeoAnswers(
       complete = placed !== null;
       if (placed) {
         offGrid += placed.offGrid;
+        if (placed.unplaced > 0) {
+          samplesLeftOut += placed.unplaced;
+          complete = false;
+        }
         placed.points.forEach((sample, i) => {
           if (sample === null) {
             pointsWithout++;
@@ -388,6 +416,9 @@ export function readCeoAnswers(
   }
   if (pointsWithout > 0) {
     report.add('plots', 'Points without a sample', 'changed', `${pointsWithout} point(s) had no sample of CEO's: their row is left to answer, and the plot is not submitted.`);
+  }
+  if (samplesLeftOut > 0) {
+    report.add('plots', 'Samples without a point', 'skipped', `${samplesLeftOut} sample(s) found no free point of Collect Earth's grid: their answers are left out, and the plot is not submitted.`);
   }
   for (const [question, answers] of unknownAnswers) {
     report.add('question', question, 'skipped', `Answers that are not among the question's (changed or hidden in CEO since) were left out: ${[...answers].slice(0, 5).map((a) => `"${a}"`).join(', ')}${answers.size > 5 ? '…' : ''}.`);
@@ -453,7 +484,7 @@ export function placeSamples(
   samples: readonly { lon: number; lat: number }[],
   centre: { lat: number; lon: number },
   grid: Pick<PointGrid, 'points' | 'distance'>,
-): { points: (number | null)[]; offGrid: number } {
+): { points: (number | null)[]; offGrid: number; unplaced: number } {
   const per = degreesPerMetre(centre.lat);
   const at = samples.map((s) => ({ east: (s.lon - centre.lon) / per.east, north: (s.lat - centre.lat) / per.north }));
   const offsets = Array.from({ length: grid.points }, (_, i) => pointOffset(i + 1, grid.points, grid.distance));
@@ -472,7 +503,7 @@ export function placeSamples(
     placed.add(sample);
     if (d > grid.distance / 2) offGrid++;
   }
-  return { points, offGrid };
+  return { points, offGrid, unplaced: samples.length - placed.size };
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -547,7 +578,8 @@ export function ceoRecords(
     /** the first round's code when the survey has the round key (as the plot file's) */
     roundCode: string | null;
     operatorOf: (email: string) => string;
-    plotFile: string;
+    /** the plot file the plot is in */
+    plotFileOf: (plot: string) => string;
     centres: ReadonlyMap<string, { lat: number; lon: number }>;
     /** the plot file's columns uploaded to CEO, per plot (CeoAnswers.plotColumns) */
     plotColumns?: ReadonlyMap<string, Record<string, string>>;
@@ -570,7 +602,7 @@ export function ceoRecords(
       ['id', p.plot],
       ['operator', operator],
       ['actively_saved', submitted(p) ? 'true' : 'false'],
-      ['plot_file', options.plotFile],
+      ['plot_file', options.plotFileOf(p.plot)],
       ['elevation', '0'],
       ['slope', '0'],
       ['aspect', '0'],

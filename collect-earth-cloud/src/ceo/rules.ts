@@ -63,7 +63,8 @@ export function planChecks(project: CeoProject, plan: SurveyPlan, report: Report
         }
         // CEO tests the pattern anywhere in the text (JavaScript); Collect matches the whole text (Java)
         const anchored = rule.regex.startsWith('^') && rule.regex.endsWith('$') && !rule.regex.endsWith('\\$');
-        const regex = anchored ? rule.regex.slice(1, -1) : `.*(?:${rule.regex}).*`;
+        // wrapped even when anchored: ^a|b$ is not a whole match of a|b
+        const regex = `.*(?:${rule.regex}).*`;
         done({ attribute: a.name, kind: 'pattern', regex, message: `The answer to ${quote(a)} must match the pattern ${rule.regex}.` },
           anchored ? undefined : 'the pattern may be found anywhere in the answer, as in CEO');
         break;

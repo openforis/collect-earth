@@ -291,7 +291,7 @@ export async function registerCeoImportRoutes(app: FastifyInstance, store: Store
           surveyXml,
           roundCode,
           operatorOf: (email) => operators.get(email)!.username,
-          plotFile: (done.size > 0 ? doneFile : plotFile)?.filename ?? '',
+          plotFileOf: (plot) => (done.has(plot) ? doneFile : plotFile)?.filename ?? '',
           centres: new Map(survey.plots.plots.map((p) => [p.id, { lat: p.lat, lon: p.lon }])),
           plotColumns: survey.answers.plotColumns,
           now: receivedAt,

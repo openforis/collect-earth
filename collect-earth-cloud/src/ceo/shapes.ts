@@ -149,7 +149,8 @@ export function withShapes(data: Buffer, keyCount: number, shapes: Readonly<Reco
   const lines: string[] = [];
   if (file.header) lines.push(data.toString('utf8', file.header.start, file.header.end) + sep + SHAPE_COLUMN);
   for (const row of file.rows) {
-    let shape: string | undefined = shapes[row.fields[0]?.trim() ?? ''];
+    const id = row.fields[0]?.trim() ?? '';
+    let shape: string | undefined = Object.hasOwn(shapes, id) ? shapes[id] : undefined;
     if (!shape) {
       const lat = Number(row.fields[keyCount]);
       const lon = Number(row.fields[keyCount + 1]);
