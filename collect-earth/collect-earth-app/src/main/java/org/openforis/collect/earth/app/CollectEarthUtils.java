@@ -67,6 +67,9 @@ public class CollectEarthUtils {
 				}
 			}
 			return DigestUtils.md5Hex(md5Hex.toString().getBytes(StandardCharsets.UTF_8));
+		} catch (java.io.UncheckedIOException e) {
+			// A folder gone during the walk: the IOException the callers catch
+			throw e.getCause();
 		}
 	}
 

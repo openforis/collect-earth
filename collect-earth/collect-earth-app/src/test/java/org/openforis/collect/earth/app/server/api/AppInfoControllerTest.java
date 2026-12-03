@@ -98,6 +98,8 @@ public class AppInfoControllerTest {
 		verify(properties).setUiLanguage(UI_LANGUAGE.ES);
 		mvc.perform(put("/api/app/language").contentType(MediaType.APPLICATION_JSON).content("{\"language\":\"xx\"}"))
 				.andExpect(status().isBadRequest()).andExpect(jsonPath("$.error").value("language.unknown"));
+		mvc.perform(put("/api/app/language").contentType(MediaType.APPLICATION_JSON).content("{\"language\":null}"))
+				.andExpect(status().isBadRequest()).andExpect(jsonPath("$.error").value("language.unknown"));
 		// Back to English for the other tests: the texts of the server are set by it
 		Messages.setLocale(UI_LANGUAGE.EN.getLocale());
 	}

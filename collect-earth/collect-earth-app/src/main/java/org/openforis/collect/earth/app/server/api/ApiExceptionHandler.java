@@ -87,7 +87,9 @@ public class ApiExceptionHandler {
 			"AsyncRequestNotUsableException", "EofException", "ClientAbortException"));
 
 	static boolean isClientGone(Throwable e) {
-		for (Throwable t = e; t != null; t = t.getCause() == t ? null : t.getCause()) {
+		// Bounded: a cycle of causes (A to B to A) looped for ever
+		int depth = 0;
+		for (Throwable t = e; t != null && depth++ < 50; t = t.getCause() == t ? null : t.getCause()) {
 			if (CLIENT_GONE_CLASSES.contains(t.getClass().getSimpleName())) {
 				return true;
 			}

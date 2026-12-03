@@ -357,7 +357,8 @@ public class LeafletMapController {
 			return true;
 		}
 		try {
-			return !new String(java.nio.file.Files.readAllBytes(csv.toPath()), StandardCharsets.UTF_8).trim().isEmpty();
+			// trim() keeps the byte order mark, which alone is no data
+			return !new String(java.nio.file.Files.readAllBytes(csv.toPath()), StandardCharsets.UTF_8).replace("\uFEFF", "").trim().isEmpty();
 		} catch (IOException e) {
 			return true; // the reader then says what is wrong with it
 		}

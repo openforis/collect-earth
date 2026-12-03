@@ -38,6 +38,7 @@ public class LeafletMapControllerTest {
 		assertEquals("", LeafletMapController.plotsVersion(Files.writeString(folder.resolve("empty.csv"), "").toString()));
 		assertEquals("", LeafletMapController.plotsVersion(Files.writeString(folder.resolve("blank.csv"), "\n \n").toString()));
 		assertEquals("", LeafletMapController.plotsVersion(folder.toString()));
+		assertEquals("", LeafletMapController.plotsVersion(Files.writeString(folder.resolve("bom.csv"), "\uFEFF\n").toString()));
 		File all = Files.writeString(folder.resolve("all.csv"), "id,x,y\n").toFile();
 		File assigned = Files.writeString(folder.resolve("assigned.csv"), "id,x,y\n").toFile();
 		String version = LeafletMapController.plotsVersion(all.getPath());
