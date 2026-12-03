@@ -777,8 +777,15 @@ public class LocalPropertiesService extends Observable {
 		return isPropertyActivated(EarthProperty.OPEN_STREET_VIEW);
 	}
 
+	/** PostgreSQL was unreachable at start: this run uses SQLite, the saved choice is kept (static: ServerController has its own instance) */
+	private static volatile boolean postgreSqlFallback;
+
+	public static void setPostgreSqlFallback(boolean fallback) {
+		postgreSqlFallback = fallback;
+	}
+
 	public boolean isUsingPostgreSqlDB() {
-		return getCollectDBDriver().equals(CollectDBDriver.POSTGRESQL);
+		return !postgreSqlFallback && getCollectDBDriver().equals(CollectDBDriver.POSTGRESQL);
 	}
 
 	/**
@@ -1088,6 +1095,9 @@ public class LocalPropertiesService extends Observable {
 	public boolean isUsingSqliteDB() {
 		// CLOUD mode also stores data in the local SQLite database (it only adds
 		// background sync), so it shares all SQLite-specific behaviour.
+		if (postgreSqlFallback) {
+			return true;
+		}
 		CollectDBDriver driver = getCollectDBDriver();
 		return driver.equals(CollectDBDriver.SQLITE) || driver.equals(CollectDBDriver.CLOUD);
 	}
