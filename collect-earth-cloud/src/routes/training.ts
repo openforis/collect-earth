@@ -446,16 +446,20 @@ export async function registerTrainingRoutes(
     const keys = await surveyKeysOf(store, projectId, request.log);
     if (!keys || keys.length === 0) return reply.code(409).send({ error: 'no_project_file', reason: 'Upload the project file first: the new plot ids are made to fit its survey.' });
     const info = await store.getRoundInfo(projectId);
-    // A new id the survey's first key takes: "T-17" for a text id, "-17" for a number id (none of the project's: plot
-    // ids are not negative). A number id that is negative already cannot be told apart this way.
-    const numeric = keys[0].type === 'integer' || keys[0].type === 'real';
+    // A new id the survey's plot id key takes (the first key, the second when the survey's own round comes first): "T-17"
+    // for a text id, "-17" for a number id (none of the project's: plot ids are not negative). A number id that is
+    // negative already cannot be told apart this way.
+    const idColumn = info?.state === 'own' && info.roundIndex === 0 ? 1 : 0;
+    const idKey = keys[idColumn];
+    if (!idKey) return reply.code(409).send({ error: 'no_plot_key', reason: 'The survey has no plot id key besides the round.' });
+    const numeric = idKey.type === 'integer' || idKey.type === 'real';
     const plotFile = parsePlotFile(source.data, fileKeyCount(info));
-    if (numeric && plotFile.plotIds.some((id) => id.startsWith('-'))) {
+    if (numeric && plotFile.rows.some((r) => (r.fields[idColumn] ?? '').startsWith('-'))) {
       return reply.code(409).send({ error: 'negative_ids', reason: 'This plot file has negative plot ids: training plots cannot be copied from it. Upload a training file instead.' });
     }
     // The plots of the other sets, running or finished (whose scores are kept), are not copied again: other plots
     const taken = new Set(sets.flatMap((set) => set.plotKeys));
-    const copy = copyPlotsWithNewIds(plotFile, count, fileKeyCount(info), (id) => (numeric ? `-${id}` : `T-${id}`), taken);
+    const copy = copyPlotsWithNewIds(plotFile, count, fileKeyCount(info), (id) => (numeric ? `-${id}` : `T-${id}`), taken, idColumn);
     if (!copy) {
       return plotFile.plotIds.length === 0
         ? bad(reply, 'This plot file has no plots.', 'no_plots')

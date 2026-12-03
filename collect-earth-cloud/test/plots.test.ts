@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildPlotFile, MAX_NOTE_LENGTH, noteText, parsePlotFile, type NoteColumn, type RoundColumn } from '../src/plots.js';
+import { buildPlotFile, copyPlotsWithNewIds, MAX_NOTE_LENGTH, noteText, parsePlotFile, type NoteColumn, type RoundColumn } from '../src/plots.js';
 import { IdsCache, PARSED_OVERHEAD, ParsedCache, parsedFileCount, plotFileOf, plotIdsOf } from '../src/plotFileCache.js';
 import { unitOfRecord } from '../src/rounds.js';
 
@@ -359,5 +359,14 @@ describe('unitOfRecord (id-only survey)', () => {
     expect(unitOfRecord('17a,x,y', ids, null)).toBe('17a');
     expect(unitOfRecord('171', ids, null)).toBeNull();
     expect(unitOfRecord('3,17', ids, null)).toBeNull();
+  });
+});
+
+describe('copyPlotsWithNewIds', () => {
+  it("renames the plot id, not the round, when the survey's own round is the first key", () => {
+    const file = parsePlotFile(Buffer.from('round,id,lat\n2024,17,1.5\n2024,18,2.5\n'), 2);
+    const copy = copyPlotsWithNewIds(file, 1, 2, (id) => `T-${id}`, new Set(), 1)!;
+    expect(copy.plotIds).toEqual(['2024,T-17']);
+    expect(copy.data.toString()).toBe('round,id,lat\n2024,T-17,1.5\n');
   });
 });

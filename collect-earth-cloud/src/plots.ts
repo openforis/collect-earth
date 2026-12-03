@@ -481,7 +481,8 @@ export function withRowsOnly(file: PlotFile, keep: (plotId: string) => boolean):
  * (`newFirst` of its value): training plots on the same places as the project's, never taken for them. Every row of
  * a chosen plot is copied, with the header; the other key columns and every other column stay as they are. A plot whose
  * new id is `taken` (another training's) is left out, and the plots are spread through those left: a second training
- * copied from the same file has other plots. Null when no plot is left.
+ * copied from the same file has other plots. Null when no plot is left. `column`: the key column of the plot id (1 when
+ * the survey's own round is the first key).
  */
 export function copyPlotsWithNewIds(
   file: PlotFile,
@@ -489,11 +490,14 @@ export function copyPlotsWithNewIds(
   keyFields: number,
   newFirst: (value: string) => string,
   taken: ReadonlySet<string> = new Set(),
+  column = 0,
 ): { data: Buffer; plotIds: string[] } | null {
   const fields = Math.max(1, Math.floor(keyFields));
   const newIdOf = (row: PlotRow) => {
-    const first = newFirst(row.fields[0] ?? '');
-    return { first, id: fields === 1 ? first : [first, ...row.fields.slice(1, fields)].join(',') };
+    const first = newFirst(row.fields[column] ?? '');
+    const keys = row.fields.slice(0, fields);
+    keys[column] = first;
+    return { first, id: fields === 1 ? first : keys.join(',') };
   };
   // The plots (their source ids, in the file's order) whose new id is free
   const free: string[] = [];
@@ -518,7 +522,7 @@ export function copyPlotsWithNewIds(
   for (const row of file.rows) {
     if (!chosen.has(row.id)) continue;
     const { first, id } = newIdOf(row);
-    parts.push(file.data.subarray(row.start, row.fieldStarts[0]), Buffer.from(encode(first), 'utf8'), file.data.subarray(row.fieldEnds[0], row.end), ending(row));
+    parts.push(file.data.subarray(row.start, row.fieldStarts[column]), Buffer.from(encode(first), 'utf8'), file.data.subarray(row.fieldEnds[column], row.end), ending(row));
     if (!seen.has(id)) {
       seen.add(id);
       plotIds.push(id);
