@@ -66,6 +66,8 @@ export function PlotDesign({ projectId, busy, onFile, defaultOpen = true }: { pr
   useEffect(() => {
     if (!area || !design) {
       setPlan(null);
+      // a count cut short by this change never clears its own "checking"
+      setWorking((w) => (w === "checking" ? null : w));
       return;
     }
     let live = true;
