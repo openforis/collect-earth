@@ -132,5 +132,9 @@ class CloudApiClientDownloadTest {
 		String name = CloudApiClient.fileNameHere(folder, "Calibration \u2013 set.csv");
 		folder.toPath().resolve(name);
 		org.junit.jupiter.api.Assertions.assertTrue(name.equals("Calibration \u2013 set.csv") || name.equals("Calibration _ set.csv"), name);
+		// Review: a character Windows refuses in a name (the server allows it) is replaced too, so the file can be written
+		String round = CloudApiClient.fileNameHere(folder, "Round 2: forests?.csv");
+		folder.toPath().resolve(round + ".part");
+		org.junit.jupiter.api.Assertions.assertTrue(round.equals("Round 2: forests?.csv") || round.equals("Round 2_ forests_.csv"), round);
 	}
 }

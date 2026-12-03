@@ -717,6 +717,7 @@ public class CloudApiClient {
 		private final Date freshSince;
 		/** A training set's file: its kind (calibration, learning); null for the person's plots */
 		private String trainingKind;
+		private int attempt;
 
 		public AssignmentInfo(String csvFileId, String filename, String checksum, String downloadPath, int plotCount) {
 			this(csvFileId, filename, checksum, downloadPath, plotCount, null);
@@ -738,6 +739,16 @@ public class CloudApiClient {
 
 		AssignmentInfo training(String kind) {
 			this.trainingKind = kind;
+			return this;
+		}
+
+		/** A training set's attempt (1 the first), 0 for the person's plots or a server that does not say */
+		public int getAttempt() {
+			return attempt;
+		}
+
+		AssignmentInfo attempt(int attempt) {
+			this.attempt = attempt;
 			return this;
 		}
 
@@ -900,7 +911,7 @@ public class CloudApiClient {
 						textOrNull(a, "checksum"), textOrNull(a, "downloadPath"),
 						a.has("plotCount") ? a.get("plotCount").asInt() : 0,
 						fresh != null && fresh.isNumber() ? freshSinceHere(fresh.asLong(), serverTime, localNow) : null)
-								.training(isTraining ? kindOf(training) : null));
+								.training(isTraining ? kindOf(training) : null).attempt(isTraining ? training.path("attempt").asInt() : 0));
 			}
 		}
 		// Absent from a server older than the training the team has (docs/plans/2026-11-17-training-the-team.md)
@@ -1170,14 +1181,15 @@ public class CloudApiClient {
 
 	/**
 	 * The name as the file system here takes it: one whose characters it cannot write (a training set's "Calibration –
-	 * set.csv" where the file names are not UTF-8, a Linux in the POSIX locale) has those replaced by "_".
+	 * set.csv" where the file names are not UTF-8, a Linux in the POSIX locale; "Round 2: forests.csv" on Windows) has
+	 * those replaced by "_".
 	 */
 	static String fileNameHere(File folder, String name) {
 		try {
 			folder.toPath().resolve(name + ".part");
 			return name;
 		} catch (java.nio.file.InvalidPathException e) {
-			return name.replaceAll("[^\\x20-\\x7E]", "_");
+			return name.replaceAll("[^\\x20-\\x7E]|[<>:\"|?*\\\\/]", "_"); // Windows refuses these too
 		}
 	}
 

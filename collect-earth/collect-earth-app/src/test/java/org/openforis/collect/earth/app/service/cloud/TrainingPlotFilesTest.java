@@ -161,6 +161,19 @@ public class TrainingPlotFilesTest {
 		assertEquals(MessageFormat.format(Messages.getString("MyPlots.trainingOffer"), DAY_1), notices.pending().get(0).get("message"));
 	}
 
+	/** Review: the file of a new attempt is the same (its checksum too): the attempt's number makes it a new offer */
+	@Test
+	public void eachNewAttemptOfAnUnchangedLearningSetIsOfferedOnce() throws Exception {
+		myPlots("");
+		values.put(EarthProperty.CLOUD_TRAINING_OFFERED, "s1:c3"); // an earlier attempt, offered
+		AssignmentInfo third = new AssignmentInfo("s1", DAY_1, "c3", "/d/s1", 2, new Date(1000L)).training("learning").attempt(3);
+		server(Collections.singletonList(third), Collections.emptyList(), Collections.emptyList());
+		training.check();
+		assertEquals(1, notices.pending().size(), "attempt 3 offered");
+		training.check();
+		assertEquals(1, notices.pending().size(), "offered once");
+	}
+
 	@Test
 	public void theTrainingOverTakesItsRecordsAndFileAwayAndThePersonsPlotsComeBack() throws Exception {
 		File mine = myPlots("1,1,1\n");
@@ -295,6 +308,7 @@ public class TrainingPlotFilesTest {
 		assertNull(mine.getAssignments().get(0).getTrainingKind());
 		assertEquals("calibration", mine.getAssignments().get(1).getTrainingKind());
 		assertNull(mine.getAssignments().get(1).getFreshSince());
+		assertEquals(1, mine.getAssignments().get(1).getAttempt());
 		assertEquals(Collections.singletonList("Learning – Week 0.csv"), mine.getFinishedFiles());
 		assertEquals(Arrays.asList("T-1", "T-3"), mine.getFinishedPlots());
 

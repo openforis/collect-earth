@@ -643,8 +643,15 @@ public class CloudServiceTest {
 		assertEquals(3, keys.size());
 		assertArrayEquals(new String[] { "id" }, keys.get(0));
 		assertArrayEquals(new String[] { "13" }, keys.get(2));
-		java.nio.file.Files.write(csv.toPath(), "id\tlat\n7\t1\n".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+		java.nio.file.Files.write(csv.toPath(), "id\tlat\tlon\n7\t1\t2\n".getBytes(java.nio.charset.StandardCharsets.UTF_8));
 		assertArrayEquals(new String[] { "7" }, CloudService.plotKeys(csv, 1).get(1));
+		// Review: the pipe, a quoted key holding the separator, and a file that is not UTF-8, as the plot loader reads them
+		java.nio.file.Files.write(csv.toPath(), "id|lat|lon\n17|1|2\n".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+		assertArrayEquals(new String[] { "17" }, CloudService.plotKeys(csv, 1).get(1));
+		java.nio.file.Files.write(csv.toPath(), "id;lat;lon\n\"zone;7\";1;2\n".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+		assertArrayEquals(new String[] { "zone;7" }, CloudService.plotKeys(csv, 1).get(1));
+		java.nio.file.Files.write(csv.toPath(), "id,lat,lon\nvég,1,2\n".getBytes(java.nio.charset.StandardCharsets.ISO_8859_1));
+		assertEquals(2, CloudService.plotKeys(csv, 1).size());
 	}
 
 	@Test

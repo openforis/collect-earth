@@ -18,6 +18,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.locks.ReentrantLock;
 
+import com.opencsv.CSVReader;
+import com.opencsv.exceptions.CsvValidationException;
 import org.apache.commons.lang3.StringUtils;
 import org.openforis.collect.earth.app.EarthConstants.CollectDBDriver;
 import org.openforis.collect.earth.app.logging.GAlogger;
@@ -33,6 +35,7 @@ import org.openforis.collect.earth.app.service.cloud.CloudApiClient.JoinPreview;
 import org.openforis.collect.earth.app.service.cloud.CloudApiClient.MyAssignment;
 import org.openforis.collect.earth.app.service.cloud.CloudSyncQueueDao.QueueStatus;
 import org.openforis.collect.earth.app.view.Messages;
+import org.openforis.collect.earth.core.utils.CsvReaderUtils;
 import org.openforis.collect.model.CollectSurvey;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -887,7 +890,9 @@ public class CloudService {
 			entry.put("id", info.getCsvFileId());
 			entry.put("filename", info.getFilename());
 			entry.put("plots", info.getPlotCount());
-			entry.put("active", info.getFilename() != null && new File(current).getName().equals(new File(info.getFilename()).getName()));
+			// The name as it was written here (fileNameHere replaces what the file system refuses)
+			entry.put("active", info.getFilename() != null
+					&& new File(current).getName().equals(CloudApiClient.fileNameHere(new File("."), new File(info.getFilename()).getName())));
 			// A training set (calibration, learning): apart from the person's plots
 			entry.put("training", info.getTrainingKind());
 			list.add(entry);
@@ -971,6 +976,11 @@ public class CloudService {
 		}
 	}
 
+	/** How an offer is remembered: a new attempt keeps the file's checksum, so its number counts too (not added to the others, as stored before) */
+	private static String offerKey(AssignmentInfo info) {
+		return info.getCsvFileId() + ":" + info.getChecksum() + (info.getFreshSince() == null ? "" : ":" + info.getAttempt());
+	}
+
 	/**
 	 * {@link #offerTraining()} of the sets listed. One set new to this computer, while the person holds no plot of their
 	 * own (the first days of a project, when the team trains together: docs/plans/2026-11-17-training-the-team.md), is
@@ -984,7 +994,7 @@ public class CloudService {
 		List<AssignmentInfo> sets = new ArrayList<>();
 		Set<String> offered = new LinkedHashSet<>(Arrays.asList(StringUtils.defaultString(properties.getValue(EarthProperty.CLOUD_TRAINING_OFFERED)).split(",")));
 		for (AssignmentInfo info : listed) {
-			if (info.getTrainingKind() != null && info.getCsvFileId() != null && !offered.contains(info.getCsvFileId() + ":" + info.getChecksum())) {
+			if (info.getTrainingKind() != null && info.getCsvFileId() != null && !offered.contains(offerKey(info))) {
 				sets.add(info);
 			}
 		}
@@ -994,7 +1004,7 @@ public class CloudService {
 		AssignmentInfo first = sets.get(0);
 		boolean newHere = offered.stream().noneMatch(entry -> entry.startsWith(first.getCsvFileId() + ":"));
 		for (AssignmentInfo info : sets) {
-			offered.add(info.getCsvFileId() + ":" + info.getChecksum());
+			offered.add(offerKey(info));
 		}
 		offered.remove("");
 		properties.setValue(EarthProperty.CLOUD_TRAINING_OFFERED, String.join(",", offered));
@@ -1119,39 +1129,29 @@ public class CloudService {
 	}
 
 	/**
-	 * The key values of each row of a plot file (its first {@code keyCount} columns, quotes taken off; the separator is
-	 * the comma, semicolon or tab the header row uses most). A header row is read as a key too: no plot has it.
+	 * The key values of each row of a plot file (its first {@code keyCount} columns), read as the plot loader reads it.
+	 * A header row is read as a key too: no plot has it.
 	 */
 	static List<String[]> plotKeys(File csv, int keyCount) throws IOException {
-		List<String> lines = java.nio.file.Files.readAllLines(csv.toPath(), java.nio.charset.StandardCharsets.UTF_8);
 		List<String[]> keys = new ArrayList<>();
-		if (lines.isEmpty() || keyCount < 1) {
+		if (keyCount < 1) {
 			return keys;
 		}
-		String first = lines.get(0).replace("\uFEFF", "");
-		char separator = ',';
-		int most = StringUtils.countMatches(first, ',');
-		for (char candidate : new char[] { ';', '\t' }) {
-			int count = StringUtils.countMatches(first, candidate);
-			if (count > most) {
-				most = count;
-				separator = candidate;
+		// The plot loader's reader: its separators (the pipe too), quoted values, bytes that are not UTF-8 replaced
+		try (CSVReader reader = CsvReaderUtils.getCsvReader(csv.getPath())) {
+			String[] row;
+			while ((row = reader.readNext()) != null) {
+				if (row.length < keyCount || CsvReaderUtils.onlyEmptyCells(row)) {
+					continue;
+				}
+				String[] key = new String[keyCount];
+				for (int i = 0; i < keyCount; i++) {
+					key[i] = row[i].trim();
+				}
+				keys.add(key);
 			}
-		}
-		for (String line : lines) {
-			String row = line.replace("\uFEFF", "");
-			if (StringUtils.isBlank(row)) {
-				continue;
-			}
-			String[] fields = row.split(java.util.regex.Pattern.quote(String.valueOf(separator)), -1);
-			if (fields.length < keyCount) {
-				continue;
-			}
-			String[] key = new String[keyCount];
-			for (int i = 0; i < keyCount; i++) {
-				key[i] = StringUtils.strip(fields[i].trim(), "\"");
-			}
-			keys.add(key);
+		} catch (CsvValidationException e) {
+			throw new IOException(e);
 		}
 		return keys;
 	}
