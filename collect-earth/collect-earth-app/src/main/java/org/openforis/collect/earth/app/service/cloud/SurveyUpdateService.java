@@ -72,6 +72,8 @@ public class SurveyUpdateService implements ApplicationListener<ContextRefreshed
 	private final AtomicBoolean updating = new AtomicBoolean(false);
 	/** The survey was taken and Collect Earth restarts: nothing is asked any more */
 	private volatile boolean updated;
+	/** Taken, but plots saved while it downloaded could not be sent yet: each check sends them, then restarts */
+	private volatile boolean restartWhenSent;
 	/** The revision a notice was posted for, this start: not asked again until another one */
 	private volatile String noticed;
 	private ScheduledExecutorService executor;
@@ -115,6 +117,10 @@ public class SurveyUpdateService implements ApplicationListener<ContextRefreshed
 
 	/** One check: the served revision compared with this computer's */
 	void check() {
+		if (restartWhenSent) {
+			restartOnceSent(false);
+			return;
+		}
 		if (updated) {
 			return;
 		}
@@ -220,14 +226,27 @@ public class SurveyUpdateService implements ApplicationListener<ContextRefreshed
 		}
 		// The plots saved while the project downloaded (the form kept saving): sent too, before the restart reads them
 		// with the changed survey
+		restartOnceSent(true);
+	}
+
+	/** The records not sent yet sent, then the restart; while some are left, no restart, and the next check tries again */
+	private void restartOnceSent(boolean say) {
 		try {
 			CloudSyncService.Unsent left = sendRecords();
 			if (left.getToSend() > 0) {
-				logger.warn("{} records saved while the changed survey was taken could not be sent before the restart", left.getToSend());
+				logger.warn("{} records saved while the changed survey was taken are not sent yet: the restart waits for them", left.getToSend());
+				restartWhenSent = true;
+				if (say) {
+					post(Notice.WARNING, MessageFormat.format(Messages.getString("CloudSurvey.unsent"), left.getToSend()));
+				}
+				return;
 			}
 		} catch (RuntimeException e) {
 			logger.warn("The records saved meanwhile could not be sent before the restart", e);
+			restartWhenSent = true;
+			return;
 		}
+		restartWhenSent = false;
 		if (restart != null) {
 			restart.run();
 		}

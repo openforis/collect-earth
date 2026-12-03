@@ -238,6 +238,24 @@ class SurveyUpdateServiceTest {
 		verify(restart).run();
 	}
 
+	/** Review: plots saved while the project downloaded and not sent yet hold the restart back until a check sends them */
+	@Test
+	void plotsSavedDuringTheDownloadAndNotSentHoldTheRestartBack() throws Exception {
+		when(sync.sendNow(anyLong())).thenReturn(new CloudSyncService.Unsent(0, 0), new CloudSyncService.Unsent(2, 0));
+		service.update(binding);
+		verify(cloud).open("p1", binding.server);
+		verify(restart, never()).run();
+		assertEquals(SurveyUpdateService.RESULT_NOTICE, notices.pending().get(0).get("kind"));
+
+		service.check(); // still offline
+		verify(restart, never()).run();
+
+		when(sync.sendNow(anyLong())).thenReturn(new CloudSyncService.Unsent(0, 0));
+		service.check();
+		verify(restart).run();
+		verify(cloud, times(1)).open(any(), any());
+	}
+
 	/**
 	 * Review: records the server refused with an error (or that cannot be prepared) never get sent by trying again: they
 	 * do not hold the update back for good, and when others do, the message says how many are which.
