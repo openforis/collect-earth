@@ -774,14 +774,16 @@ export async function registerMailRoutes(app: FastifyInstance, store: Store, con
     }
     // The log entry is written once the loop ends: until then this instance refuses a second message itself.
     if (sendingUntil > deps.now()) return reply.code(429).send({ error: 'message_too_soon', reason: 'one message an hour', nextAllowedAt: sendingUntil });
-    const recipients = await recipientsOf(m.audience);
-    const shown = ((request.body ?? {}) as { recipients?: unknown }).recipients;
-    if (shown !== recipients.length) return reply.code(409).send({ error: 'recipients_changed', recipients: recipients.length });
-    if (recipients.length === 0) return reply.code(409).send({ error: 'no_recipients' });
+    // Taken before any await: a double submit finds it taken
     sendingUntil = deps.now() + MESSAGE_INTERVAL_MS;
     let sent = 0;
     let failed = 0;
+    let recipients: Awaited<ReturnType<typeof recipientsOf>>;
     try {
+      recipients = await recipientsOf(m.audience);
+      const shown = ((request.body ?? {}) as { recipients?: unknown }).recipients;
+      if (shown !== recipients.length) return reply.code(409).send({ error: 'recipients_changed', recipients: recipients.length });
+      if (recipients.length === 0) return reply.code(409).send({ error: 'no_recipients' });
       for (const r of recipients) {
         try {
           const mail = await store.getAccountMail(r.userId);

@@ -183,7 +183,15 @@ describe('the server page: safety and communication', () => {
     expect((await call('POST', '/v1/admin/messages/preview', { ...message, subject: '' })).statusCode).toBe(400);
 
     expect((await call('POST', '/v1/admin/messages', { ...message, recipients: 5 })).json()).toEqual({ error: 'recipients_changed', recipients: 1 });
-    expect((await call('POST', '/v1/admin/messages', { ...message, recipients: 1 })).json()).toEqual({ recipients: 1, sent: 1, failed: 0 });
+    // sent twice at once (a double click), the recipients slow to read: it goes once
+    const listUsers = ctx.store.listUsers.bind(ctx.store);
+    ctx.store.listUsers = async (...args) => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      return listUsers(...args);
+    };
+    const both = await Promise.all([1, 2].map(() => call('POST', '/v1/admin/messages', { ...message, recipients: 1 })));
+    expect(both.map((r) => r.statusCode).sort()).toEqual([200, 429]);
+    expect(both.find((r) => r.statusCode === 200)!.json()).toEqual({ recipients: 1, sent: 1, failed: 0 });
     const sent = mailer.sent.filter((m) => m.tag === 'server.message.coordinators');
     expect(sent.map((m) => m.to)).toEqual(['ana@example.org']);
     // her language for the closing lines
