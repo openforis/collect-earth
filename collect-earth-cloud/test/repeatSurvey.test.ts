@@ -290,6 +290,16 @@ describe('repeating a survey in the dashboard', () => {
     expect((await call('POST', '/repeat/preview', maria.token, {})).statusCode).toBe(403);
   });
 
+  it('repeats a closed project, as one is closed once its survey is done', async () => {
+    expect((await call('PUT', '/status', owner.token, { status: 'closed' })).statusCode).toBe(200);
+    const preview = await call('POST', '/repeat/preview', owner.token, {});
+    expect(preview.statusCode, preview.body).toBe(200);
+    const res = await call('POST', '/repeat', owner.token, { name: 'Land 2025', label: '2025', earlierLabel: '2020' });
+    expect(res.statusCode, res.body).toBe(201);
+    // the closed project itself still takes no change
+    expect((await call('PUT', '/periods/header', owner.token, { headerQuestions: [LAND_USE] })).json()).toMatchObject({ error: 'project_closed' });
+  });
+
   it("makes the new project with the earlier answers apart: the first assessments, never its own records", async () => {
     const res = await call('POST', '/repeat', owner.token, { name: 'Land 2025', label: '2025', earlierLabel: '2020', members: true, headerQuestions: [LAND_USE, 'collect_text_id', 'nothing'] });
     expect(res.statusCode, res.body).toBe(201);
