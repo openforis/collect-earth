@@ -528,13 +528,15 @@ public class CloudSyncService implements ApplicationListener<ContextRefreshedEve
 				// Not the records from before: sending those is CloudRecordsSender's offer, which the person may have declined
 				watermark = startedOn;
 			}
+			// Taken before the scan: a record saved during it is found by the next one (enqueue skips a version already sent)
+			Date scanStarted = new Date();
 			List<CollectRecordSummary> summaries = earthSurveyService.getRecordSummariesSavedSince(watermark);
 			for (CollectRecordSummary summary : summaries) {
 				String recordKey = String.join(",", summary.getRootEntityKeyValues());
 				queueDao.enqueue(recordKey, surveyUri, cloudProjectId, localPropertiesService.getOperator(),
 						summary.getModifiedDate(), false);
 			}
-			queueDao.setReconciliationWatermark(surveyUri, cloudProjectId, new Date());
+			queueDao.setReconciliationWatermark(surveyUri, cloudProjectId, scanStarted);
 		} catch (Exception e) {
 			logger.debug("Cloud sync reconciliation skipped: {}", e.getMessage());
 		}

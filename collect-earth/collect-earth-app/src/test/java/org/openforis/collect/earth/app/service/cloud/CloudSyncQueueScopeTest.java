@@ -253,6 +253,20 @@ public class CloudSyncQueueScopeTest {
 		assertTrue(!since.getAllValues().get(1).before(since.getAllValues().get(0)), "then from the last reconcile");
 	}
 
+	/** Review: a record saved while reconcile scans is found by the next one: the watermark is when the scan started */
+	@Test
+	public void theWatermarkIsWhenTheScanStarted() throws Exception {
+		open("uri:kenya", "p-kenya");
+		java.util.concurrent.atomic.AtomicLong asked = new java.util.concurrent.atomic.AtomicLong();
+		when(surveys.getRecordSummariesSavedSince(any())).thenAnswer(i -> {
+			asked.set(System.currentTimeMillis());
+			Thread.sleep(50); // a record saved meanwhile
+			return Collections.emptyList();
+		});
+		sync.reconcile();
+		assertTrue(queue.getReconciliationWatermark("uri:kenya", "p-kenya").getTime() <= asked.get());
+	}
+
 	/** Reconcile finds again a record the save already queued and sent: it is not sent twice */
 	@Test
 	public void aVersionAlreadySentIsNotQueuedAgain() throws Exception {
@@ -263,6 +277,10 @@ public class CloudSyncQueueScopeTest {
 		assertEquals("SYNCED", queue.getRecordStatus("1", "uri:kenya", "p-kenya"));
 		queue.enqueue("1", "uri:kenya", "p-kenya", "ana", new Date(2_000_000L), false);
 		assertEquals("PENDING", queue.getRecordStatus("1", "uri:kenya", "p-kenya"));
+		// Review: nor a version in conflict, found again by reconcile
+		queue.markConflict(queue.takeDue(10, new Date(), "uri:kenya", "p-kenya").get(0), "newer there");
+		queue.enqueue("1", "uri:kenya", "p-kenya", "ana", new Date(2_000_000L), false);
+		assertEquals("CONFLICT", queue.getRecordStatus("1", "uri:kenya", "p-kenya"));
 	}
 
 	/** Saved again while being sent: the answer for the version sent leaves the newer one queued */
