@@ -175,6 +175,22 @@ class UntouchedPlotTest {
 	}
 
 	@Test
+	void addingOrDeletingARowTakesBackTheSubmit() {
+		open();
+		save("collect_code_land_use", "F");
+		save("collect_boolean_actively_saved", "true");
+
+		PlacemarkLoadResult added = service.updatePlacemarkAddNewEntity(PLOT, "trees", plotValues(), SESSION);
+		assertTrue(added.isSuccess());
+		assertEquals(PlotStatus.IN_PROGRESS, AbstractEarthSurveyService.getPlotStatus(added.getCollectRecord()));
+
+		save("collect_boolean_actively_saved", "true");
+		PlacemarkLoadResult deleted = service.updatePlacemarkDeleteEntity(PLOT, "trees", plotValues(), SESSION);
+		assertTrue(deleted.isSuccess());
+		assertEquals(PlotStatus.IN_PROGRESS, AbstractEarthSurveyService.getPlotStatus(deleted.getCollectRecord()));
+	}
+
+	@Test
 	void deletingARowOfAPlotWithNoRecordFailsQuietly() {
 		open();
 		Map<String, String> parameters = plotValues();

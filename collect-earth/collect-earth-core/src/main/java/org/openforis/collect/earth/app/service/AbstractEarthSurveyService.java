@@ -1035,6 +1035,8 @@ public abstract class AbstractEarthSurveyService implements DisposableBean {
 			}
 			Entity rootEntity = record.getRootEntity();
 			NodeChangeSet changeSet = recordUpdater.addEntity(rootEntity, entityName);
+			// a row added changes the answers: a plot submitted is not anymore, as after any other change
+			setPlacemarkSavedActively(record, false);
 			persistOrDefer(key, record, sessionId, true);
 			return createPlacemarkLoadSuccessResult(record, changeSet);
 		} catch (Exception e) {
@@ -1078,6 +1080,7 @@ public abstract class AbstractEarthSurveyService implements DisposableBean {
 			}
 			Entity entityToDelete = (Entity) entities.get(entities.size() - 1);
 			NodeChangeSet changeSet = recordUpdater.deleteNode(entityToDelete);
+			setPlacemarkSavedActively(record, false);
 			persistOrDefer(key, record, sessionId, true);
 			return createPlacemarkLoadSuccessResult(record, changeSet);
 		} catch (Exception e) {

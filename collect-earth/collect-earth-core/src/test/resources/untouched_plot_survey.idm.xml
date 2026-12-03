@@ -76,6 +76,12 @@
       <text id="8" name="notes" type="short">
         <label type="instance">Notes</label>
       </text>
+      <entity id="36" name="trees" multiple="true">
+        <label type="instance">Trees</label>
+        <text id="37" name="species" type="short">
+          <label type="instance">Species</label>
+        </text>
+      </entity>
       <boolean id="9" name="actively_saved">
         <label type="instance">Actively saved by user</label>
       </boolean>
