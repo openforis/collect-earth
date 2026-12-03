@@ -291,6 +291,8 @@ describe('the second review', () => {
     expect(answersGone(names, { 'collect_entity_cover[A].integer_percent': '3' })).toBe(false);
     expect(answersGone(names, { 'collect_entity_cover[A].integer_gone': '3' })).toBe(true);
     expect(answersGone(names, { collect_text_gone: 'a' })).toBe(true);
+    // a number question named range_...: integer_range_size is range_size's, not a range named size
+    expect(answersGone(new Set(['range_size']), { collect_integer_range_size: '3' })).toBe(false);
   });
 
   it('makes the multipurpose template\'s texts read as written for the years chosen', () => {

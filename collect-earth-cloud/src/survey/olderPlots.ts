@@ -14,10 +14,10 @@ const NODE_TAGS = new Set(['entity', 'text', 'number', 'range', 'code', 'boolean
 const PREFIXES = ['integer_range_', 'real_range_', 'integer_', 'real_', 'coord_', 'text_', 'code_', 'boolean_', 'date_', 'time_', 'taxon_', 'file_', 'range_'];
 const TABLE_KEY = /^collect_entity_([^[.]+)(?:\[[^\]]*\])?\.(.+)$/;
 
-/** A question's name in a summary key, its prefix taken away; undefined for a key of no known kind */
-function nameIn(key: string): string | undefined {
-  const prefix = PREFIXES.find((p) => key.startsWith(p));
-  return prefix ? key.slice(prefix.length) : undefined;
+/** Whether a summary key has a known prefix and no reading of it names a question the survey has (integer_range_size: range_size) */
+function goneIn(key: string, names: ReadonlySet<string>): boolean {
+  const candidates = PREFIXES.filter((p) => key.startsWith(p)).map((p) => key.slice(p.length));
+  return candidates.length > 0 && candidates.every((n) => !names.has(n));
 }
 
 /** The names of the survey's questions and tables, at every level */
@@ -39,13 +39,11 @@ export function answersGone(names: ReadonlySet<string>, summary: Readonly<Record
     if (value === null || isBlankAnswer(value)) continue;
     const table = TABLE_KEY.exec(key);
     if (table) {
-      const column = nameIn(table[2]);
-      if (!names.has(table[1]) || (column !== undefined && !names.has(column))) return true;
+      if (!names.has(table[1]) || goneIn(table[2], names)) return true;
       continue;
     }
     if (key.startsWith('collect_entity_') || !key.startsWith('collect_')) continue;
-    const name = nameIn(key.slice('collect_'.length));
-    if (name !== undefined && !names.has(name)) return true;
+    if (goneIn(key.slice('collect_'.length), names)) return true;
   }
   return false;
 }
