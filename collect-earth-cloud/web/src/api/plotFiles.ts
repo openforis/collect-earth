@@ -23,6 +23,7 @@ import type {
   SigridFacts,
   TakePlotsAnswer,
 } from "../../../src/wire/plotFiles";
+import { csvText } from "../backupImportView";
 import { attachmentName } from "./data";
 import { ApiError, Progress, p, request, send, upload } from "./transport";
 
@@ -52,19 +53,20 @@ export async function zipCsvFiles(zip: Blob, folder: string): Promise<File[]> {
 }
 
 /**
- * Plot files joined into one named `name`: those with the header most of them share (compared without
- * quotes, spaces or a BOM) become one file, its header once and every file's rows after it, byte for
- * byte (the text encoding is kept). The others are returned to add as they are.
+ * Plot files joined into one named `name`: those with the header most of them share become one UTF-8 file, its header
+ * once and every file's rows after it (each file read as UTF-8, or Windows-1252 when it is not: the server reads UTF-8
+ * only). The others are returned to add as they are.
  */
 export async function mergeGridFiles(files: File[], name: string): Promise<{ merged: File | null; separate: File[] }> {
   const parts = await Promise.all(
     files.map(async (file) => {
-      const bytes = new Uint8Array(await file.arrayBuffer());
-      const end = bytes.indexOf(10);
-      const headerEnd = end === -1 ? bytes.length : end + 1;
-      // shortcut: a header whose names hold quoted commas compares as other columns, and its file is then added on its own.
-      const header = new TextDecoder("latin1").decode(bytes.subarray(0, headerEnd)).replace(/^(﻿|ï»¿)/, "").replace(/["\s]/g, "");
-      return { file, bytes, headerEnd, header };
+      const text = csvText(new Uint8Array(await file.arrayBuffer())).replace(/^﻿/, "");
+      const end = text.indexOf("\n");
+      const head = end === -1 ? text : text.slice(0, end);
+      const rows = end === -1 ? "" : text.slice(end + 1);
+      // Quotes come off only names without a comma, so "a,b" stays one column; spaces inside a name count.
+      const header = head.replace(/"([^",]*)"/g, "$1").replace(/\s*,\s*/g, ",").trim();
+      return { file, head, rows, header };
     }),
   );
   const counts = new Map<string, number>();
@@ -73,15 +75,9 @@ export async function mergeGridFiles(files: File[], name: string): Promise<{ mer
   const same = parts.filter((p) => p.header === common);
   const separate = parts.filter((p) => p.header !== common).map((p) => p.file);
   if (same.length < 2) return { merged: null, separate: files };
-  const chunks: Uint8Array<ArrayBuffer>[] = [same[0].bytes.subarray(0, same[0].headerEnd)];
-  if (same[0].bytes[same[0].headerEnd - 1] !== 10) chunks.push(new Uint8Array([10]));
-  for (const p of same) {
-    const rows = p.bytes.subarray(p.headerEnd);
-    if (rows.length === 0) continue;
-    chunks.push(rows);
-    if (rows[rows.length - 1] !== 10) chunks.push(new Uint8Array([10]));
-  }
-  return { merged: new File(chunks, name, { type: "text/csv" }), separate };
+  let out = same[0].head + "\n";
+  for (const p of same) if (p.rows) out += p.rows.endsWith("\n") ? p.rows : p.rows + "\n";
+  return { merged: new File([out], name, { type: "text/csv" }), separate };
 }
 
 export type { CsvUploadAnswer, DesignArea, DesignFacts, DesignPlan, DesignStratum, PlotDesign } from "../../../src/wire/plotFiles";
