@@ -138,6 +138,10 @@ public class CorrectionService implements ApplicationListener<ContextRefreshedEv
 	private volatile boolean told;
 	/** The records being corrected, by placemark id */
 	private final Map<String, CollectRecord> working = new HashMap<>();
+	/** How many times each record being corrected changed (guarded by this): a send does not mark a later change SENT */
+	private final Map<String, Integer> edits = new HashMap<>();
+	/** The last send did not reach the server (set by send, under checking): the others wait for the next check */
+	private boolean unreachable;
 	/** The server has no corrections (an older one): not asked again until the next start */
 	private volatile boolean olderServer;
 	private volatile boolean started;
@@ -279,17 +283,21 @@ public class CorrectionService implements ApplicationListener<ContextRefreshedEv
 			File temp = new File(folder, LIST + ".tmp"); //$NON-NLS-1$
 			json.writeValue(temp, listed);
 			Files.move(temp.toPath(), list.toPath(), StandardCopyOption.REPLACE_EXISTING);
-			state.setProperty("version", version); //$NON-NLS-1$
-			state.setProperty("keyColumns", answer.path("keyColumns").asText("1")); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
-			// a plot refused before and listed again (given back by a coordinator): no longer refused, its draft kept
-			for (JsonNode plot : listed) {
-				String id = plot.path("placemarkId").asText(plot.path("plot").asText()); //$NON-NLS-1$ //$NON-NLS-2$
-				if (State.REFUSED.name().equals(state.getProperty("state." + id))) { //$NON-NLS-1$
-					state.setProperty("state." + id, State.DRAFT.name()); //$NON-NLS-1$
-					state.remove("reason." + id); //$NON-NLS-1$
+			synchronized (this) {
+				// Read again: the form saves (state, base) while the server was asked are kept
+				Properties fresh = readState();
+				fresh.setProperty("version", version); //$NON-NLS-1$
+				fresh.setProperty("keyColumns", answer.path("keyColumns").asText("1")); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+				// a plot refused before and listed again (given back by a coordinator): no longer refused, its draft kept
+				for (JsonNode plot : listed) {
+					String id = plot.path("placemarkId").asText(plot.path("plot").asText()); //$NON-NLS-1$ //$NON-NLS-2$
+					if (State.REFUSED.name().equals(fresh.getProperty("state." + id))) { //$NON-NLS-1$
+						fresh.setProperty("state." + id, State.DRAFT.name()); //$NON-NLS-1$
+						fresh.remove("reason." + id); //$NON-NLS-1$
+					}
 				}
+				writeState(fresh);
 			}
-			writeState(state);
 			remember(listed);
 			logger.info("The plots to correct were downloaded: {} plots", listed.size()); //$NON-NLS-1$
 			return true;
@@ -486,10 +494,9 @@ public class CorrectionService implements ApplicationListener<ContextRefreshedEv
 			if (!result.isSuccess()) {
 				return CorrectionLoadResult.of(result, State.DRAFT, null);
 			}
-			try {
-				writeDraft(placemarkId, record);
-			} catch (IOException e) {
-				logger.warn("The correction of {} could not be kept as a draft: {}", placemarkId, e.getMessage()); //$NON-NLS-1$
+			edits.merge(placemarkId, 1, Integer::sum);
+			if (!keptAsDraft(placemarkId, record, result)) {
+				return CorrectionLoadResult.of(result, State.DRAFT, null);
 			}
 		}
 		// actively saved only when submitted and complete, as the form reads it (AbstractEarthSurveyService)
@@ -525,14 +532,25 @@ public class CorrectionService implements ApplicationListener<ContextRefreshedEv
 
 	private PlacemarkLoadResult keptAfter(String placemarkId, CollectRecord record, PlacemarkLoadResult result) {
 		if (result.isSuccess()) {
-			try {
-				writeDraft(placemarkId, record);
-			} catch (IOException e) {
-				logger.warn("The correction of {} could not be kept as a draft: {}", placemarkId, e.getMessage()); //$NON-NLS-1$
+			edits.merge(placemarkId, 1, Integer::sum);
+			if (keptAsDraft(placemarkId, record, result)) {
+				setState(placemarkId, State.DRAFT, null);
 			}
-			setState(placemarkId, State.DRAFT, null);
 		}
 		return result;
+	}
+
+	/** The draft written; else the form is told it was not saved (a correction is never sent from an older draft) */
+	private boolean keptAsDraft(String placemarkId, CollectRecord record, PlacemarkLoadResult result) {
+		try {
+			writeDraft(placemarkId, record);
+			return true;
+		} catch (IOException e) {
+			logger.warn("The correction of {} could not be kept as a draft: {}", placemarkId, e.getMessage()); //$NON-NLS-1$
+			result.setSuccess(false);
+			result.setMessage(Messages.getString("Corrections.notKept")); //$NON-NLS-1$
+			return false;
+		}
 	}
 
 	private CorrectionLoadResult refused(String placemarkId) {
@@ -624,7 +642,7 @@ public class CorrectionService implements ApplicationListener<ContextRefreshedEv
 			}
 		}
 		for (Iterator<String> it = pending.iterator(); it.hasNext();) {
-			if (send(destination, it.next()) == State.PENDING) {
+			if (send(destination, it.next()) == State.PENDING && unreachable) {
 				return; // offline: the next check
 			}
 		}
@@ -632,11 +650,14 @@ public class CorrectionService implements ApplicationListener<ContextRefreshedEv
 
 	/** Sends one correction: SENT, REFUSED (said why), or PENDING (to send again) */
 	private State send(Destination destination, String placemarkId) {
+		unreachable = false;
 		JsonNode plot = listed().get(placemarkId);
 		CollectRecord record;
 		String xml;
 		Map<String, String> summary;
+		Integer edit;
 		synchronized (this) {
+			edit = edits.get(placemarkId);
 			record = recordOf(placemarkId);
 			if (plot == null || record == null) {
 				setState(placemarkId, State.REFUSED, Messages.getString("Corrections.notListed")); //$NON-NLS-1$
@@ -655,7 +676,12 @@ public class CorrectionService implements ApplicationListener<ContextRefreshedEv
 		String base = StringUtils.trimToNull(readState().getProperty("base." + placemarkId)); //$NON-NLS-1$
 		try {
 			api.putCorrection(destination, plot.path("plot").asText(), recordKey, xml, summary, base); //$NON-NLS-1$
-			setState(placemarkId, State.SENT, null);
+			synchronized (this) {
+				if (!java.util.Objects.equals(edit, edits.get(placemarkId))) {
+					return State.PENDING; // changed during the upload: the state that change set stands
+				}
+				setState(placemarkId, State.SENT, null);
+			}
 			logger.info("The correction of {} was sent", placemarkId); //$NON-NLS-1$
 			return State.SENT;
 		} catch (CloudApiException e) {
@@ -668,6 +694,7 @@ public class CorrectionService implements ApplicationListener<ContextRefreshedEv
 			}
 			return State.PENDING;
 		} catch (IOException | RuntimeException e) {
+			unreachable = e instanceof IOException; // a CloudApiException, caught above, means the server answered
 			logger.info("The correction of {} is sent later: {}", placemarkId, e.getMessage()); //$NON-NLS-1$
 			return State.PENDING;
 		}
