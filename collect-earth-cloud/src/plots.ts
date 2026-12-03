@@ -157,7 +157,7 @@ export function idsNotFittingKeys(plotIds: readonly string[], keys: readonly { n
   return bad;
 }
 
-export function parsePlotFile(data: Buffer, keyCount = 1): PlotFile {
+export function parsePlotFile(data: Buffer, keyCount = 1, minimumColumns = MINIMUM_COLUMNS): PlotFile {
   const idFields = Math.max(1, Math.floor(keyCount));
   const bom = data.length >= 3 && data.subarray(0, 3).equals(BOM);
   let pos = bom ? 3 : 0;
@@ -172,7 +172,7 @@ export function parsePlotFile(data: Buffer, keyCount = 1): PlotFile {
   }
   let separator: string = SEPARATORS[0];
   for (const candidate of SEPARATORS) {
-    if (readRow(data, pos, candidate.charCodeAt(0)).fields.length >= MINIMUM_COLUMNS) {
+    if (readRow(data, pos, candidate.charCodeAt(0)).fields.length >= minimumColumns) {
       separator = candidate;
       break;
     }

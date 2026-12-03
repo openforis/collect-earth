@@ -13,7 +13,7 @@ import { choiceText, compareAnswers, isBlankAnswer, keyRule, later, MIN_PLOTS, p
 import { fleissKappa } from './training.js';
 import { recordKeysOfUnit } from './rounds.js';
 import { parsePlotFile } from './plots.js';
-import type { Question } from './surveyOutline.js';
+import { QUALIFIER_SEPARATOR, SUMMARY_VALUES_SEPARATOR, type Question } from './surveyOutline.js';
 import { priority } from './sampling.js';
 import type { RoundInfo } from './cep.js';
 import type { Member, PlotAssignment, PlotHoldingKey, ReferencePlot } from './types.js';
@@ -571,7 +571,8 @@ export function parseReferenceAnswers(
   let names: string[];
   let table: { plot: string; cells: Record<string, unknown> }[];
   if (Buffer.isBuffer(body)) {
-    const file = parsePlotFile(body, keyCount);
+    // A key and one answer are enough here: plot files need 3 columns (a place), reference files do not
+    const file = parsePlotFile(body, keyCount, keyCount + 1);
     const header = file.header?.fields ?? [];
     names = header.slice(keyCount);
     table = file.rows.map((row) => ({ plot: row.id, cells: Object.fromEntries(names.map((n, i) => [n, row.fields[keyCount + i] ?? ''])) }));
@@ -608,9 +609,22 @@ export function parseReferenceAnswers(
       let answer: string | null = value;
       if (q.kind === 'number') {
         answer = Number.isFinite(Number(value.replace(',', '.'))) ? value.replace(',', '.') : null;
-      } else if (!q.multiple && q.options && q.options.length > 0) {
-        const lower = value.toLowerCase();
-        answer = (q.options.find((o) => o.code === value) ?? q.options.find((o) => o.code.toLowerCase() === lower || o.label.trim().toLowerCase() === lower))?.code ?? null;
+      } else if (q.options && q.options.length > 0) {
+        const options = q.options;
+        const codeOf = (v: string) => {
+          const lower = v.toLowerCase();
+          return (options.find((o) => o.code === v) ?? options.find((o) => o.code.toLowerCase() === lower || o.label.trim().toLowerCase() === lower))?.code ?? null;
+        };
+        if (!q.multiple) answer = codeOf(value);
+        else {
+          // Each value to its code, keeping its "::qualifier"; one unknown value reports the cell
+          const codes = value.split(SUMMARY_VALUES_SEPARATOR).map((part) => {
+            const i = part.indexOf(QUALIFIER_SEPARATOR);
+            const code = codeOf((i < 0 ? part : part.slice(0, i)).trim());
+            return code === null ? null : i < 0 ? code : code + part.slice(i);
+          });
+          answer = codes.includes(null) ? null : [...new Set(codes)].join(SUMMARY_VALUES_SEPARATOR);
+        }
       }
       if (answer === null) {
         const id = `${column}\u0000${value}`;

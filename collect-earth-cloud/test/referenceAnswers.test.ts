@@ -45,6 +45,23 @@ describe('parseReferenceAnswers', () => {
       { plotKey: '2', answers: { [FOREST]: '30' } },
     ]);
   });
+
+  it('reads the labels of a multiple choice as its codes, and reports one it does not know', () => {
+    const multiple = new Map([[LAND_USE, { ...outline.get(LAND_USE)!, multiple: true }]]);
+    const result = parseReferenceAnswers(Buffer.from('plot,land_use_category\n1,Forest===grassland\n2,Forest===Nope\n3,F::old===Forest\n'), multiple, units, 1);
+    expect(result.rows).toEqual([
+      { plotKey: '1', answers: { [LAND_USE]: 'F===G' } },
+      { plotKey: '3', answers: { [LAND_USE]: 'F::old===F' } },
+    ]);
+    expect(result.unmatchedValues).toEqual([{ column: 'land_use_category', value: 'Forest===Nope', count: 1 }]);
+  });
+
+  it('reads a file of a key and one answer separated by ";" or a tab', () => {
+    for (const sep of [';', '\t']) {
+      const result = parseReferenceAnswers(Buffer.from(`id${sep}land_use_category\n1${sep}Forest\n`), outline, units, 1);
+      expect(result.rows, sep).toEqual([{ plotKey: '1', answers: { [LAND_USE]: 'F' } }]);
+    }
+  });
 });
 
 describe('externalReferenceFigures', () => {
