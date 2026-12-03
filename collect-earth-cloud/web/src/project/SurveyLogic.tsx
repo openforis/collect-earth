@@ -362,7 +362,7 @@ export function RuleDialog({ w, q, rule, kinds, candidates, onClose, onApply }: 
   useDraft(JSON.stringify(draft) !== JSON.stringify(initial));
   const set = (patch: Partial<RuleDraft>) => setDraft((d) => ({ ...d, ...patch }));
   const questions = useMemo(() => byName(candidates), [candidates]);
-  const made = ruleOf(draft.kind === "expression" ? { ...draft, onlyWhen: false } : draft, questions);
+  const made = ruleOf(draft, questions);
   const words = made ? ruleWords(w, made as DesignRule) : null;
   const numbers = numberQuestions(candidates).filter((c) => c.name !== q.name);
   const label = textIn(q.label, w.language, w.design.languages) || q.name;

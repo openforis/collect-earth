@@ -146,7 +146,10 @@ export function ruleKinds(q: DesignQuestion, table: DesignTable | null): RuleKin
 
 /** Whether the builder can change a rule as it is (else it can only be deleted) */
 export const builderRule = (rule: DesignRule) =>
-  rule.kind === "length" || rule.kind === "total" || (rule.kind === "advanced" && rule.expression) || (rule.kind === "range" && [rule.min, rule.max].every((l) => !l || !("expression" in l.bound)));
+  (rule.kind === "advanced" && rule.expression) ||
+  // a range, length or total keeps its condition only as rows: an advanced or never one would be dropped
+  ((!rule.when || draftOf(rule.when) !== null) &&
+    (rule.kind === "length" || rule.kind === "total" || (rule.kind === "range" && [rule.min, rule.max].every((l) => !l || !("expression" in l.bound)))));
 
 export interface LimitDraft {
   mode: "none" | "number" | "question";
@@ -213,7 +216,8 @@ export function ruleDraftOf(rule: DesignRule | null, kinds: readonly RuleKind[],
         ...base,
         kind: "expression",
         expressionText: rule.text,
-        whenText: rule.when?.kind === "advanced" ? rule.when.text : "",
+        // a "never" condition is read from `false()`, which the rows cannot say
+        whenText: rule.when?.kind === "advanced" ? rule.when.text : rule.when?.kind === "never" ? "false()" : "",
       };
     default:
       return base;
@@ -239,6 +243,15 @@ function charsOf(text: string): number | null | undefined {
  * a length needs a limit, a total its number, "only when" its rows
  */
 export function ruleOf(draft: RuleDraft, questions: ReadonlyMap<string, DesignQuestion>): NewRule | null {
+  if (draft.kind === "expression") {
+    const text = draft.expressionText.trim();
+    const whenText = draft.whenText.trim();
+    if (text === "") return null;
+    // A typed condition replaces the rows; else the rows the server read from a simple `if` stay (it uses them when no text comes),
+    // and hidden rows not complete (left from another kind) are not sent
+    const when = whenText === "" && draft.onlyWhen ? rowsOf(draft.when, questions) : null;
+    return { flag: draft.flag, when, message: {}, kind: "expression", text, ...(whenText !== "" ? { whenText } : {}) };
+  }
   let when: ConditionRows | null = null;
   if (draft.onlyWhen) {
     when = rowsOf(draft.when, questions);
@@ -261,11 +274,6 @@ export function ruleOf(draft: RuleDraft, questions: ReadonlyMap<string, DesignQu
     case "total": {
       const total = parseNumber(draft.total);
       return Number.isNaN(total) ? null : { ...base, kind: "total", test: draft.totalTest, total };
-    }
-    case "expression": {
-      const text = draft.expressionText.trim();
-      const whenText = draft.whenText.trim();
-      return text === "" ? null : { ...base, kind: "expression", text, ...(whenText !== "" ? { whenText } : {}) };
     }
   }
 }

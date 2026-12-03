@@ -135,6 +135,21 @@ describe("rules", () => {
     });
     expect(ruleOf({ ...ruleDraftOf(null, ["expression"], ""), kind: "expression", expressionText: " $this > 0 " }, byName)).toEqual({ flag: "error", when: null, message: {}, kind: "expression", text: "$this > 0" });
   });
+
+  it("keeps a rule's condition when it is applied unchanged", () => {
+    const rows = { kind: "all" as const, parts: [{ question: "colour", test: "is" as const, value: "R" }] };
+    // An expression rule's simple `if` comes back as rows: they stay until a condition is typed
+    const expression = ruleDraftOf({ flag: "error", message: {}, when: rows, kind: "advanced", text: "$this != 2", expression: true }, ["expression"], "");
+    expect(ruleOf(expression, byName)).toMatchObject({ kind: "expression", when: rows });
+    expect(ruleOf({ ...expression, whenText: "x > 1" }, byName)).toMatchObject({ when: null, whenText: "x > 1" });
+    // Never is written as false()
+    const never = ruleDraftOf({ flag: "error", message: {}, when: { kind: "never" }, kind: "advanced", text: "$this != 2", expression: true }, ["expression"], "");
+    expect(ruleOf(never, byName)).toMatchObject({ when: null, whenText: "false()" });
+    // A range, length or total with a condition the rows cannot say is only deleted
+    expect(builderRule({ flag: "error", message: {}, when: { kind: "advanced", text: "x > 1" }, kind: "length", min: 1, max: null })).toBe(false);
+    expect(builderRule({ flag: "error", message: {}, when: { kind: "never" }, kind: "total", test: "exactly", total: 100 })).toBe(false);
+    expect(builderRule({ flag: "error", message: {}, when: rows, kind: "length", min: 1, max: null })).toBe(true);
+  });
 });
 
 describe("a rule's message written for the survey", () => {
