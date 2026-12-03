@@ -46,6 +46,11 @@ describe('strata and areas', () => {
     expect([...totalFactors(900, ['1', '2', '3']).byPlot.values()].map((v) => v.factor)).toEqual([300, 300, 300]);
   });
 
+  it('weigh the plots of a very large project', () => {
+    const f = totalFactors(1000, Array.from({ length: 300_000 }, (_, i) => String(i)));
+    expect(f.byPlot.get('0')!.weight).toBe(1);
+  });
+
   it("count a plot's first submitted assessment, whatever order the records come in", () => {
     const row = (operator: string, firstSubmittedOn: number | null, modifiedOn: number) =>
       ({ projectId: 'p', recordKey: '1', operator, modifiedOn, receivedAt: 0, activelySaved: true, step: 1, xml: null, summary: { forest: operator }, deleted: false, deletedOn: null, firstSubmittedOn }) as RecordRow;

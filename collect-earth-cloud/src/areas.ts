@@ -145,7 +145,9 @@ export function totalFactors(area: number, plots: Iterable<string>): Factors {
 
 /** The weight: the factor divided by the smallest one above 0 (RegionCalculationUtils.recalculatePlotWeights). */
 export function withWeights(byPlot: Factors['byPlot']): void {
-  const positive = [...byPlot.values()].map((f) => f.factor).filter((f) => f > 0);
-  const min = positive.length > 0 ? Math.min(...positive) : 0;
+  // a loop, not Math.min(...): one argument per plot overflows the stack on large projects
+  let min = Infinity;
+  for (const f of byPlot.values()) if (f.factor > 0 && f.factor < min) min = f.factor;
+  if (min === Infinity) min = 0;
   for (const f of byPlot.values()) f.weight = min > 0 ? f.factor / min : 0;
 }
