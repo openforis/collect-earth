@@ -1029,7 +1029,7 @@ public abstract class AbstractEarthSurveyService implements DisposableBean {
 			CollectRecord record = getWorkingRecord(key, plotKeyAttributes);
 			if (record == null) {
 				// Opening a plot does not store its record: the first row added does, with the values of the plot file
-				Map<String, String> values = new HashMap<>(parameters == null ? Collections.emptyMap() : parameters);
+				Map<String, String> values = new LinkedHashMap<>(parameters == null ? Collections.emptyMap() : parameters);
 				values.put(OPERATOR_PARAMETER, localPropertiesService.getOperator());
 				record = createNewRecord(plotKeyAttributes, values, new LinkedHashMap<>());
 			}
@@ -1184,7 +1184,8 @@ public abstract class AbstractEarthSurveyService implements DisposableBean {
 
 	private Map<String, String> calculateChanges(Map<String, String> oldPlacemarkParameters,
 			Map<String, String> parameters) {
-		Map<String, String> changedParameters = new HashMap<>(parameters.size());
+		// in the order received (the survey's): a parent code applied after its child would clear it
+		Map<String, String> changedParameters = new LinkedHashMap<>(parameters.size());
 		for (Entry<String, String> entry : parameters.entrySet()) {
 			String param = entry.getKey();
 			String newValue = entry.getValue();
