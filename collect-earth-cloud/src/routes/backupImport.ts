@@ -359,7 +359,9 @@ export async function registerBackupImportRoutes(app: FastifyInstance, store: St
         }
         if (toDo) {
           const asked = typeof body.plotFileName === 'string' ? body.plotFileName.trim().replace(/[^\w.-]+/g, '_') : '';
-          const kept = await storeFile(plotFile && asked ? asked : `${base}_plots.csv`, toDo);
+          // never the done plots' file: it would be replaced by the plots still to do
+          const free = asked !== '' && asked.toLowerCase() !== `${base}_plots_done.csv`.toLowerCase();
+          const kept = await storeFile(plotFile && free ? asked : `${base}_plots.csv`, toDo);
           if (kept === 'over') return reply;
           toDoFile = kept;
         }

@@ -257,6 +257,12 @@ describe('a new project from a Collect Earth backup', () => {
     expect(res.json().doneFile).toMatchObject({ plots: 2 });
     const done = (await plotFiles(projectId)).find((f) => f.filename.endsWith('_done.csv'))!;
     expect(await fileText(projectId, done.id)).toContain('P3,1,42.530000,1.550000,2428,-0.5,');
+
+    // A plot file named as the done file is not given that name: the done plots stay
+    const clash = await post('', { backup: backup(), plotFile: PLOT_FILE, plotFileName: done.filename });
+    expect(clash.statusCode, clash.body).toBe(201);
+    expect(clash.json().plotFile.filename).not.toBe(done.filename);
+    expect(await plotFiles(clash.json().projectId)).toHaveLength(2);
   });
 
   it("counts the plots done by the survey's first round, whatever its code, in the preview as in the project made", async () => {
