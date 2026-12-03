@@ -215,7 +215,7 @@ public class LocalPropertiesService extends Observable {
 	public LocalPropertiesService() {
 		persisted = true;
 		try {
-			init();
+			init(new File(PROPERTIES_FILE_PATH), new File(PROPERTIES_FILE_PATH_INITIAL));
 		} catch (IOException e) {
 			logger.error("Error initilizeng Local Properties", e);
 		}
@@ -587,7 +587,7 @@ public class LocalPropertiesService extends Observable {
 		}
 	}
 
-	private void init() throws IOException {
+	void init(File propertiesFile, File propertiesFileInitial) throws IOException {
 		properties = new Properties() {
 			private static final long serialVersionUID = 4358906731731542445L;
 
@@ -599,12 +599,10 @@ public class LocalPropertiesService extends Observable {
 
 		boolean newInstallation = false;
 
-		File propertiesFileInitial = new File(PROPERTIES_FILE_PATH_INITIAL);
-
 		try {
 
-			File propertiesFile = new File(PROPERTIES_FILE_PATH);
-			if (!propertiesFile.exists() || propertiesFile.length() < 300) {
+			// Only a missing or empty file is a new installation: a small one is the user's settings, and was replaced
+			if (!propertiesFile.exists() || propertiesFile.length() == 0) {
 
 				if (!propertiesFile.exists()) {
 					final boolean success = propertiesFile.createNewFile();
@@ -614,7 +612,9 @@ public class LocalPropertiesService extends Observable {
 				}
 				// The earth.properties file does not exists, this mean that the
 				// earth_properties.initial file is used, only the first time
-				propertiesFile = propertiesFileInitial;
+				if (propertiesFileInitial.exists()) { // else the empty file is read
+					propertiesFile = propertiesFileInitial;
+				}
 				newInstallation = true;
 
 			}
