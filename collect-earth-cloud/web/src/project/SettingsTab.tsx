@@ -119,6 +119,12 @@ function ProgressSettingsForm({ projectId, saved, onSaved }: { projectId: string
   // The local mode (one person): the target is the plots you plan to do, and nobody can go quiet (no quiet days).
   const local = useLocalMode();
   const [draft, setDraft] = useState<ProgressDraft>(() => progressDraftOf(saved));
+  // Newer settings from the server (the form opens on the cached ones) replace the draft unless it was edited
+  const [base, setBase] = useState(saved);
+  if (saved !== base) {
+    setBase(saved);
+    if (JSON.stringify(draft) === JSON.stringify(progressDraftOf(base))) setDraft(progressDraftOf(saved));
+  }
   const [problems, setProblems] = useState<ProgressProblems>({});
   const [error, setError] = useState<unknown>(null);
   const [done, setDone] = useState(false);
