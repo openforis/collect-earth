@@ -6,11 +6,13 @@ import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.OutputStreamWriter;
+import java.text.MessageFormat;
 import java.util.List;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
 import org.apache.commons.io.IOUtils;
+import org.openforis.collect.earth.app.view.Messages;
 import org.openforis.collect.io.data.DataExportStatus;
 import org.openforis.collect.io.data.DataExportStatus.Format;
 import org.openforis.collect.io.data.RecordEntry;
@@ -103,6 +105,7 @@ public class FilteredXmlDataExportProcess extends AbstractProcess<Void, DataExpo
 		if (includeIdm) {
 			includeIdml(zipOutputStream);
 		}
+		int failed = 0;
 		for (CollectRecordSummary summary : recordSummaries) {
 			if (!status.isRunning()) {
 				break;
@@ -111,10 +114,18 @@ public class FilteredXmlDataExportProcess extends AbstractProcess<Void, DataExpo
 			for (Step step : steps) {
 				int stepNum = step.getStepNumber();
 				if (stepNum <= recordStepNumber) {
-					backup(zipOutputStream, summary, Step.valueOf(stepNum));
-					status.incrementProcessed();
+					if (backup(zipOutputStream, summary, Step.valueOf(stepNum))) {
+						status.incrementProcessed();
+					} else {
+						failed++;
+					}
 				}
 			}
+		}
+		if (failed > 0) {
+			// The file misses them: not an export that the next "since the last export" may count from
+			status.setErrorMessage(MessageFormat.format(Messages.getString("FilteredXmlDataExportProcess.recordsFailed"), failed)); //$NON-NLS-1$
+			status.error();
 		}
 	}
 
@@ -145,7 +156,8 @@ public class FilteredXmlDataExportProcess extends AbstractProcess<Void, DataExpo
 		}
 	}
 
-	private void backup(ZipOutputStream zipOutputStream, CollectRecordSummary summary, Step step) {
+	/** @return false when the record, or one of its files, could not be written */
+	private boolean backup(ZipOutputStream zipOutputStream, CollectRecordSummary summary, Step step) {
 		Integer id = summary.getId();
 		try {
 			CollectRecord record = recordManager.load(survey, id, step, false);
@@ -157,13 +169,15 @@ public class FilteredXmlDataExportProcess extends AbstractProcess<Void, DataExpo
 			zipOutputStream.closeEntry();
 			zipOutputStream.flush();
 			backupRecordFiles(zipOutputStream, record);
+			return true;
 		} catch (Exception e) {
 			// Keep exporting the other records, as Collect's own export process does
 			logger.error("Error while backing up the record " + id, e); //$NON-NLS-1$
+			return false;
 		}
 	}
 
-	private void backupRecordFiles(ZipOutputStream zipOutputStream, CollectRecord record) throws RecordFileException {
+	private void backupRecordFiles(ZipOutputStream zipOutputStream, CollectRecord record) throws RecordFileException, IOException {
 		List<FileAttribute> fileAttributes = record.getFileAttributes();
 		for (FileAttribute fileAttribute : fileAttributes) {
 			if (!fileAttribute.isEmpty()) {
@@ -177,7 +191,7 @@ public class FilteredXmlDataExportProcess extends AbstractProcess<Void, DataExpo
 		}
 	}
 
-	private void writeFile(ZipOutputStream zipOutputStream, File file, String entryName) {
+	private void writeFile(ZipOutputStream zipOutputStream, File file, String entryName) throws IOException {
 		FileInputStream fileIs = null;
 		try {
 			ZipEntry entry = new ZipEntry(entryName);
@@ -186,8 +200,6 @@ public class FilteredXmlDataExportProcess extends AbstractProcess<Void, DataExpo
 			IOUtils.copy(fileIs, zipOutputStream);
 			zipOutputStream.closeEntry();
 			zipOutputStream.flush();
-		} catch (IOException e) {
-			logger.error(String.format("Error writing record file (fileName: %s)", entryName), e); //$NON-NLS-1$
 		} finally {
 			IOUtils.closeQuietly(fileIs);
 		}
