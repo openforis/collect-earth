@@ -21,6 +21,9 @@
     "supertest": "^7.1.0"
   },
   "overrides": {
-    "rimraf": "^6.1.4"
+    "rimraf": "^6.1.4",
+    "googleapis-common": {
+      "uuid": "^11.1.1"
+    }
   }
 }
