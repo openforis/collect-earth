@@ -1,7 +1,6 @@
 package org.openforis.collect.earth.app.service;
 
 import java.io.File;
-import java.io.FileNotFoundException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -11,6 +10,7 @@ import org.openforis.collect.earth.core.utils.CsvReaderUtils;
 import org.openforis.idm.metamodel.BooleanAttributeDefinition;
 import org.openforis.idm.metamodel.EntityDefinition;
 import org.openforis.idm.metamodel.NodeDefinition;
+import org.openforis.idm.metamodel.NumberAttributeDefinition;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -57,31 +57,26 @@ public class RegionCalculationUtils{
 
 	private ExportType exportType;
 
+	/** Throws when the expansion factors could not be calculated : the database would be reported, and kept, without its areas */
 	public void handleRegionCalculation(ExportType exportType, JdbcTemplate jdbcTemplate){
-		
-		try {
-			setExportType(exportType);
-			setJdbcTemplate(jdbcTemplate);
-			createWeightFactors();
+		setExportType(exportType);
+		setJdbcTemplate(jdbcTemplate);
+		createWeightFactors();
 
-			// If the region_areas.csv is not present then try to add the areas "per attribute" using the file areas_per_attribute.csv
-			boolean areasAdded = false;
-			if(!addAreasPerRegion()){
-				if( addAreasPerAttribute() ){
-					areasAdded = true;
-				}
-			}else{
+		// If the region_areas.csv is not present then try to add the areas "per attribute" using the file areas_per_attribute.csv
+		boolean areasAdded = false;
+		if(!addAreasPerRegion()){
+			if( addAreasPerAttribute() ){
 				areasAdded = true;
 			}
+		}else{
+			areasAdded = true;
+		}
 
-			if( areasAdded ){
-				handleNumberOfTrees();
-				handleNumberOfShrubs();
-				recalculatePlotWeights();
-			}
-
-		} catch (Exception e) {
-			logger.error( "Error when calculating the expansion factors for the plots ", e);
+		if( areasAdded ){
+			handleNumberOfTrees();
+			handleNumberOfShrubs();
+			recalculatePlotWeights();
 		}
 	}
 
@@ -126,6 +121,9 @@ public class RegionCalculationUtils{
 				String[] csvLine = null;
 
 				while( ( csvLine = csvReader.readNext() ) != null ){
+					if (csvLine.length < 3) {
+						continue; // a blank or short line
+					}
 					try {
 						String region = csvLine[0];
 						String plotFile = csvLine[1];
@@ -167,10 +165,8 @@ public class RegionCalculationUtils{
 				getJdbcTemplate().update(UPDATE + schemaName + PLOT_SET+EXPANSION_FACTOR+"=?, "+PLOT_WEIGHT+"=? WHERE land_use_category=?", updateNoDataValues); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$ //$NON-NLS-4$
 
 
-			} catch (FileNotFoundException e) {
-				logger.error("File not found?", e); //$NON-NLS-1$
 			} catch (Exception e) {
-				logger.error("Error reading the CSV file", e); //$NON-NLS-1$
+				throw new IllegalStateException("Error reading the CSV file " + regionAreas.getAbsolutePath(), e); //$NON-NLS-1$
 			}
 
 			return true;
@@ -278,7 +274,10 @@ public class RegionCalculationUtils{
 				// One count per CSV row ( usually tens of rows ). The values are bound as parameters so that the database compares them with the
 				// columns using their type. Matching them as text in Java failed for booleans ( true vs 1 ) and numbers ( 10 vs 10.0 ) : the count
 				// was 0, and that 0 was written into the plots as their expansion factor
-				String plotCountSelectQuery = "SELECT count( DISTINCT " + EarthConstants.PLOT_ID + ") FROM " + schemaName + "plot WHERE " + attributeWhereConditions; //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+				// Like addAreasPerRegion : the plots without data neither share the area nor get one
+				String noDataFilter = IPCCGeneratorService.surveyContains("land_use_category", earthSurveyService.getCollectSurvey()) //$NON-NLS-1$
+						? " AND ( land_use_category IS NULL OR land_use_category != '" + NO_DATA_LAND_USE + "' )" : ""; //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+				String plotCountSelectQuery = "SELECT count( DISTINCT " + EarthConstants.PLOT_ID + ") FROM " + schemaName + "plot WHERE " + attributeWhereConditions + noDataFilter; //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
 
 				// Build the update query
 				StringBuilder updateQuerySB = new StringBuilder();
@@ -316,10 +315,11 @@ public class RegionCalculationUtils{
 					}
 				}
 				getJdbcTemplate().batchUpdate(updatePlotQuery, batchArgs);
-			} catch (FileNotFoundException e) {
-				logger.error("File not found?", e); //$NON-NLS-1$
+				if (!noDataFilter.isEmpty()) {
+					getJdbcTemplate().update(UPDATE + schemaName + PLOT_SET + EXPANSION_FACTOR + "=0, " + PLOT_WEIGHT + "=0 WHERE land_use_category=?", NO_DATA_LAND_USE); //$NON-NLS-1$ //$NON-NLS-2$
+				}
 			} catch (Exception e) {
-				logger.error("Error reading the CSV file", e); //$NON-NLS-1$
+				throw new IllegalStateException("Error reading the CSV file " + areasPerAttribute.getAbsolutePath(), e); //$NON-NLS-1$
 			}
 
 			return true;
@@ -346,6 +346,8 @@ public class RegionCalculationUtils{
 		NodeDefinition attributeDef = rootEntityDef.getChildDefinition(attributeName);
 		if (attributeDef instanceof BooleanAttributeDefinition) {
 			return Boolean.TRUE.toString().equalsIgnoreCase(stringValue) || "1".equals(stringValue);
+		} else if (attributeDef instanceof NumberAttributeDefinition) {
+			return Double.valueOf(stringValue.trim()); // bound as text, a number failed to match its column in PostgreSQL
 		} else {
 			return stringValue;
 		}
