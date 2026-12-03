@@ -139,7 +139,7 @@ function InviteForm({ projectId, onCreated }: { projectId: string; onCreated: (i
     }
     const [mode, csvFileId] = plots === "" ? [null, null] : (plots.split(":") as ["whole" | "share", string]);
     const count = Number(perPerson);
-    if (mode === "share" && (!Number.isInteger(count) || count < 1 || count > 100000)) {
+    if (role === "operator" && mode === "share" && (!Number.isInteger(count) || count < 1 || count > 100000)) {
       setBadCount(true);
       return;
     }
