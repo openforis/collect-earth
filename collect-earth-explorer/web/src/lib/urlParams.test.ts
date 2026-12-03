@@ -33,6 +33,11 @@ describe("parsePlotUrl", () => {
     const ring = [[0, 0], [1, 0], [1, 1, 5], [0, 0]];
     expect(toPolygon({ type: "Polygon", coordinates: [ring] })).toEqual({ type: "Polygon", coordinates: [ring] });
   });
+  it("keeps a Polygon's outer ring only, closed, as the backend analyses it", () => {
+    const outer = [[0, 0], [4, 0], [4, 4], [0, 4]];
+    const hole = [[1, 1], [2, 1], [2, 2], [1, 1]];
+    expect(toPolygon({ type: "Polygon", coordinates: [outer, hole] })).toEqual({ type: "Polygon", coordinates: [[...outer, [0, 0]]] });
+  });
   it("throws when geoJson is missing", () => {
     expect(() => parsePlotUrl("?", new Date())).toThrow(/geoJson/);
   });

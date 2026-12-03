@@ -12,21 +12,26 @@ export interface PlotParams {
   next?: Polygon;
 }
 
+/** A single-ring Polygon of `ring`, closed. */
+function closed(ring: number[][]): Polygon {
+  const first = ring[0], last = ring[ring.length - 1];
+  return { type: "Polygon", coordinates: [first[0] === last[0] && first[1] === last[1] ? ring : [...ring, first]] };
+}
+
 export function toPolygon(g: AnyGeometry): Polygon {
   if (g.type === "Polygon") {
     const ring: unknown = g.coordinates?.[0];
     // At least two numbers per position, as the backend reads them (a third, an altitude, is ignored).
     const isPosition = (c: unknown) => Array.isArray(c) && c.length >= 2 && Number.isFinite(c[0]) && Number.isFinite(c[1]);
     if (!Array.isArray(ring) || ring.length < 3 || !ring.every(isPosition)) throw new Error("the plot has no outline");
-    return g as Polygon;
+    // Outer ring only, closed: what the backend analyses, so the outline shows no hole the charts still count.
+    return closed(ring);
   }
   if (g.type === "MultiLineString" || g.type === "LineString") {
     const ring: number[][] = g.type === "LineString" ? g.coordinates : g.coordinates[0];
     // Collect Earth sends empty coordinates for plots it holds only as a polygon (KML/WKT column, NFI tracts).
     if (!ring?.length) throw new Error("the plot has no outline");
-    const first = ring[0], last = ring[ring.length - 1];
-    const closed = first[0] === last[0] && first[1] === last[1] ? ring : [...ring, first];
-    return { type: "Polygon", coordinates: [closed] };
+    return closed(ring);
   }
   if (g.type === "Point") {
     // Same ~55 m half-side square the backend's toPolygon builds, so the map and the API agree.
