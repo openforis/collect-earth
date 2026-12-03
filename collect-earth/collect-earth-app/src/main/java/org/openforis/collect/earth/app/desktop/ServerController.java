@@ -123,12 +123,16 @@ public class ServerController {
 	}
 
 	private int getPort() {
+		return Integer.parseInt(listeningPort(localPropertiesService));
+	}
 
-		String webPort = localPropertiesService.getLocalPort();
+	/** The port this computer's server listens on; in CLIENT_MODE getPort() is the remote server's */
+	static String listeningPort(LocalPropertiesService properties) {
+		String webPort = properties.getLocalPort();
 		if (webPort == null || webPort.isEmpty()) {
 			webPort = DEFAULT_PORT;
 		}
-		return Integer.parseInt(webPort);
+		return webPort;
 	}
 
 	private WebAppContext getRoot() {

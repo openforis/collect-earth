@@ -11,6 +11,8 @@ import java.text.MessageFormat;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import java.net.HttpURLConnection;
@@ -216,9 +218,9 @@ public class EarthApp {
 		}
 	}
 
-	/** The CEP file macOS asked to open before the server was started, taken by handleMacStartup. */
-	private static String macFileAtStart;
-	private static boolean macStartupDone;
+	/** The CEP files macOS asked to open before the server was up: the start opens the first, macServerStarted sends the rest */
+	static final List<String> macFilesAtStart = new ArrayList<>();
+	static boolean macServerReady;
 	private static final Object MAC_OPEN_LOCK = new Object();
 
 	/**
@@ -244,8 +246,7 @@ public class EarthApp {
 		} finally {
 			String macFile;
 			synchronized (MAC_OPEN_LOCK) {
-				macFile = macFileAtStart;
-				macStartupDone = true;
+				macFile = macFilesAtStart.isEmpty() ? null : macFilesAtStart.remove(0);
 			}
 			logger.info("Collect Earth started in Mac OS X with the CEP file {}", macFile != null ? macFile : doubleClickedProjectFile);
 			startCollectEarth(macFile != null ? macFile : doubleClickedProjectFile);
@@ -290,18 +291,36 @@ public class EarthApp {
 		}
 	}
 
-	private static void openFileFromMac(String projectFile) {
+	static void openFileFromMac(String projectFile) {
 		synchronized (MAC_OPEN_LOCK) {
-			if (!macStartupDone) {
-				// No server to send it to yet: the start opens it
-				macFileAtStart = projectFile;
+			if (!macServerReady) {
+				// No server to send it to yet (a request now was refused and the file lost)
+				macFilesAtStart.add(projectFile);
 				return;
 			}
 		}
+		sendProjectFile(projectFile);
+	}
+
+	private static void sendProjectFile(String projectFile) {
 		try {
 			openProjectFileInRunningCollectEarth(projectFile);
 		} catch (IOException e) {
 			logger.error("Error opening CEP file {}", projectFile, e);
+		}
+	}
+
+	/** Sends the CEP files macOS asked to open while the server was starting; nothing on the other systems */
+	static void macServerStarted() {
+		List<String> pending;
+		synchronized (MAC_OPEN_LOCK) {
+			macServerReady = true;
+			pending = new ArrayList<>(macFilesAtStart);
+			macFilesAtStart.clear();
+		}
+		if (!pending.isEmpty()) {
+			// Loading a project restarts the server: not inside the event of its start
+			new Thread(() -> pending.forEach(EarthApp::sendProjectFile), "macOpenFiles").start(); //$NON-NLS-1$
 		}
 	}
 
@@ -353,8 +372,7 @@ public class EarthApp {
 
 		if (projectFile.exists()) {
 
-			String hostAddress = ServerController.getHostAddress(getLocalProperties().getHost(),
-					getLocalProperties().getPort());
+			String hostAddress = runningServerAddress();
 
 			URL loadProjectFileInRunningCE = new URL(hostAddress + LoadProjectFileServlet.SERVLET_NAME + "?" //$NON-NLS-1$
 					+ LoadProjectFileServlet.PROJECT_FILE_PARAMETER + "=" + //$NON-NLS-1$
@@ -377,7 +395,7 @@ public class EarthApp {
 
 	/** Asks the running Collect Earth to open its window (OpenWindowServlet), as its tray icon would. */
 	static void openWindowInRunningCollectEarth() throws IOException {
-		String hostAddress = ServerController.getHostAddress(getLocalProperties().getHost(), getLocalProperties().getPort());
+		String hostAddress = runningServerAddress();
 		HttpURLConnection connection = (HttpURLConnection) new URL(hostAddress + OpenWindowServlet.SERVLET_NAME).openConnection();
 		connection.setConnectTimeout(5000);
 		connection.setReadTimeout(5000);
@@ -391,21 +409,27 @@ public class EarthApp {
 		}
 	}
 
+	/** The Collect Earth of this computer, where it listens (not the remote server of CLIENT_MODE) */
+	static String runningServerAddress() {
+		return ServerController.getHostAddress(LocalPropertiesService.LOCAL_HOST, ServerController.listeningPort(getLocalProperties()));
+	}
+
 	private static boolean isAnotherCollectEarthRunning(LocalPropertiesService localProperties) {
 		boolean alreadyRunning = false;
+		final String port = ServerController.listeningPort(localProperties);
 		try {
-			new Socket(LocalPropertiesService.LOCAL_HOST, Integer.parseInt(localProperties.getPort())).close(); // $NON-NLS-1$
+			new Socket(LocalPropertiesService.LOCAL_HOST, Integer.parseInt(port)).close(); // $NON-NLS-1$
 			// If here there is something is serving on port 8028
 			// So stop it
-			logger.warn("There is a server already running {}", localProperties.getPort()); //$NON-NLS-1$
+			logger.warn("There is a server already running {}", port); //$NON-NLS-1$
 			alreadyRunning = true;
 		} catch (final IOException e) {
 			// Nothing there, so OK to proceed
-			logger.info("There is no server running in port {}", localProperties.getPort()); //$NON-NLS-1$
+			logger.info("There is no server running in port {}", port); //$NON-NLS-1$
 			alreadyRunning = false;
 		} catch (final NumberFormatException e) {
 			// Nothing there, so OK to proceed
-			logger.info("Error parsing integer value {}", localProperties.getPort()); //$NON-NLS-1$
+			logger.info("Error parsing integer value {}", port); //$NON-NLS-1$
 			alreadyRunning = false;
 		}
 		return alreadyRunning;
@@ -642,7 +666,7 @@ public class EarthApp {
 				try {
 					openProjectFileInRunningCollectEarth(doubleClickedProjectFile);
 				} catch (IOException e) {
-					final String port = getLocalProperties().getPort();
+					final String port = ServerController.listeningPort(getLocalProperties());
 					logger.warn("Port {} is in use but the project file was not accepted : {}", port, e.getMessage()); //$NON-NLS-1$
 					JOptionPane.showMessageDialog(null,
 							MessageFormat.format(Messages.getString("EarthApp.74"), port, e.getMessage()), //$NON-NLS-1$
@@ -694,13 +718,14 @@ public class EarthApp {
 			}
 
 			if (initializationEvent.equals(ServerInitializationEvent.SERVER_STARTED_NO_DB_CONNECTION_EVENT)) {
-				serverController = null;
+				// No window can open, and Jetty keeps the port: every later start would find it "already running"
+				logger.error("Collect Earth could not connect to its database. Exiting in a controlled manner."); //$NON-NLS-1$
+				exitAfterError("<html>" + Messages.getString("NoticesPage.server.noDb") + "</html>", "Collect Earth"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$ //$NON-NLS-4$
+				return;
 			}
 
 			if (initializationEvent.equals(ServerInitializationEvent.SERVER_STARTED_WITH_DATABASE_CHANGE_EVENT)) {
 				notify(Notice.WARNING, Messages.getString("NoticesPage.server.dbFallback")); //$NON-NLS-1$
-			} else if (initializationEvent.equals(ServerInitializationEvent.SERVER_STARTED_NO_DB_CONNECTION_EVENT)) {
-				notify(Notice.ERROR, Messages.getString("NoticesPage.server.noDb")); //$NON-NLS-1$
 			}
 
 			if (!initializationEvent.equals(ServerInitializationEvent.SERVER_STOPPED_EVENT)) {
@@ -710,6 +735,7 @@ public class EarthApp {
 					// It does not wait for the project's files, prepared meanwhile: its plots map reads the plot file
 					// (LeafletMapController.plotsGeoJson)
 					earthApp.openLeafletMap();
+					macServerStarted();
 					// The announcements and the update offer are StartupNotices' now, a bean of the context
 					closeSplash();
 					prepareProjectFilesAtStart();
@@ -774,13 +800,20 @@ public class EarthApp {
 	 * down in a controlled manner instead of leaving an orphan process running with no window.
 	 */
 	private static void handleFatalRestartFailure() {
+		logger.error("Collect Earth could not restart after a configuration/project change. Exiting in a controlled manner."); //$NON-NLS-1$
+		exitAfterError(Messages.getString("EarthApp.restartFailed"), Messages.getString("EarthApp.restartFailedTitle")); //$NON-NLS-1$ //$NON-NLS-2$
+	}
+
+	/** There is no server to show a page with: a dialog, then the exit, which stops Jetty and frees the port */
+	private static void exitAfterError(String message, String title) {
 		closeSplash();
 		StartupProgressWindow.close();
-		logger.error("Collect Earth could not restart after a configuration/project change. Exiting in a controlled manner."); //$NON-NLS-1$
 		SwingUtilities.invokeLater(() -> {
-			JOptionPane.showMessageDialog(null, Messages.getString("EarthApp.restartFailed"), //$NON-NLS-1$
-					Messages.getString("EarthApp.restartFailedTitle"), JOptionPane.ERROR_MESSAGE); //$NON-NLS-1$
-			System.exit(1);
+			try {
+				JOptionPane.showMessageDialog(null, message, title, JOptionPane.ERROR_MESSAGE);
+			} finally {
+				System.exit(1);
+			}
 		});
 	}
 
