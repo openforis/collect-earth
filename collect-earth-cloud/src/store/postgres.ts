@@ -1926,7 +1926,7 @@ export class PostgresStore implements Store {
       await client.query('COMMIT');
       return 'ok';
     } catch (err) {
-      await client.query('ROLLBACK').catch(() => undefined);
+      await this.rollback(client);
       throw err;
     } finally {
       client.release();
@@ -2349,7 +2349,7 @@ export class PostgresStore implements Store {
         WHERE token_hash = $1
           AND revoked_at IS NULL
           AND used_count < max_uses
-          AND (expires_at IS NULL OR expires_at > $2)
+          AND (expires_at IS NULL OR expires_at >= $2)
         RETURNING token_hash`,
       [hashToken(token), new Date(now)],
     );
@@ -3145,7 +3145,8 @@ export class PostgresStore implements Store {
   async startTrainingAttempts(projectId: string, setId: string, closing: readonly { userId: string; results: unknown }[], at: number): Promise<void> {
     if (!isUuid(setId)) return;
     await this.withProject(projectId, async (client) => {
-      await client.query('SELECT 1 FROM training_sets WHERE project_id = $1 AND id = $2 FOR UPDATE', [projectId, setId]);
+      // a set deleted meanwhile: nothing to do (its attempts would fail on the foreign key)
+      if ((await client.query('SELECT 1 FROM training_sets WHERE project_id = $1 AND id = $2 FOR UPDATE', [projectId, setId])).rowCount === 0) return;
       for (const { userId, results } of closing) {
         await client.query(
           'UPDATE training_attempts SET results = $4 WHERE project_id = $1 AND set_id = $2 AND user_id = $3 AND results IS NULL',
