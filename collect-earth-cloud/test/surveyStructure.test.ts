@@ -103,6 +103,15 @@ describe("the designer's operations on pages, questions and lists", () => {
     expect(pageNames(out)[0]).toEqual(['short_text_demo', 'code_demo', 'integer_demo']);
   });
 
+  it("deletes a question whose name is only a default's constant or a quoted text elsewhere", () => {
+    const flat = Buffer.from(basic.toString('utf8').replace('<default value="FLAT"', '<default value="flat"'), 'utf8');
+    const s = new SurveyEdit(flat);
+    s.apply({ op: 'addQuestion', type: 'text', label: { en: 'Flat' }, page: 'plot_tab' });
+    s.apply({ op: 'setExpression', id: id('memo_text_demo'), part: 'shownWhen', text: "short_text_demo = 'flat'" });
+    const added = all(surveyDesign(s.bytes())).find((q) => q.name === 'flat')!;
+    expect(() => apply(s.bytes(), { op: 'deleteQuestion', id: added.id })).not.toThrow();
+  });
+
   it('makes a question required or not, never a fixed or calculated one', () => {
     const out = apply(basic, { op: 'setRequired', id: id('short_text_demo'), required: true }, { op: 'setRequired', id: id('code_demo'), required: false });
     const items = surveyDesign(out).pages[0].items as DesignQuestion[];

@@ -1213,7 +1213,9 @@ export class SurveyEdit {
     const word = new RegExp(`(^|[^\\w$])${name}($|[^\\w(])`);
     const found: XmlElement[] = [];
     for (const e of descendants(this.schema())) {
-      if (e.attrs.some((a) => (EXPRESSION_ATTRS.includes(a.name) || a.name === 'value' || a.name === 'parent') && word.test(attrValue(this.doc, e, a.name)!))) {
+      // A default's value is a constant, and a quoted text in an expression names no question
+      const named = (a: { name: string }) => word.test(attrValue(this.doc, e, a.name)!.replace(/'[^']*'|"[^"]*"/g, "''"));
+      if (e.attrs.some((a) => (EXPRESSION_ATTRS.includes(a.name) || (a.name === 'value' && e.name !== 'default') || a.name === 'parent') && named(a))) {
         found.push(e);
       }
     }
