@@ -175,6 +175,7 @@ public class RDBExporter extends RDBConnector{
 			
 		} catch (SQLException e1) {
 			logger.error("Error with DB connection", e1);
+			return false;
 		}
 		
 		if (isUserCancelledOperation()) {

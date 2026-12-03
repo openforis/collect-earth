@@ -7,26 +7,23 @@ import org.openforis.collect.earth.app.service.RegionCalculationUtils;
 import org.openforis.collect.earth.app.service.AnalysisProgress;
 import org.openforis.concurrency.Progress;
 import org.openforis.idm.metamodel.Survey;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 @Component
 public class IPCCRDBGenerator  {
 
-	private static final Logger logger = LoggerFactory.getLogger(IPCCRDBGenerator.class);
-	
 	@Autowired
 	RDBExporter rdbExporter;
 	
 	@Autowired
 	private RegionCalculationUtils regionCalculation;
 	
-	public void generateRelationalDatabase(Survey modifiedSurvey, AnalysisProgress infiniteProgressMonitor) {
+	public void generateRelationalDatabase(Survey modifiedSurvey, AnalysisProgress infiniteProgressMonitor) throws IPCCGeneratorException {
 		RDBPostProcessor ipccCallback = postProcessIpccData();
 		if (!rdbExporter.exportDataToRDB(modifiedSurvey, ExportType.IPCC, infiniteProgressMonitor, ipccCallback)) {
-			logger.warn("The IPCC database was not post-processed, the expansion factors of its plots may be missing");
+			// Thrown, so that the half-processed database is not zipped and reused by the next runs
+			throw new IPCCGeneratorException("The IPCC database could not be generated, see the log for the cause");
 		}
 	}
 
