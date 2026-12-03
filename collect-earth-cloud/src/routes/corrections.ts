@@ -272,6 +272,8 @@ export async function registerCorrectionRoutes(app: FastifyInstance, store: Stor
     // else now: 409, and Collect Earth says so and takes the plot off its list)
     const decision = (await store.listQualityDecisions(projectId)).find((d) => d.plot === plot);
     if (decision?.decision !== 'correct') return reply.code(409).send({ error: 'not_to_correct', reason: 'This plot is no longer to be corrected: its decision changed.' });
+    // The export finds a correction by its key: another plot's key would replace that plot's answer
+    if (!recordKeysOfUnit(plot, await store.getRoundInfo(projectId)).includes(body.recordKey)) return reply.code(400).send(bad('recordKey must be a key of this plot'));
     const at = Date.now();
     const saved = await store.saveCorrection(projectId, plot, userId, { recordKey: body.recordKey, xml: body.xml, summary, baseOperator: baseOperator as string | null, at });
     if (saved === 'not_assigned') return reply.code(409).send({ error: 'not_assigned', reason: 'This plot is no longer assigned to you to correct.' });

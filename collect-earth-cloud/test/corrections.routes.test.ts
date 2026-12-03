@@ -160,6 +160,8 @@ describe('corrections', () => {
     // A question left blank comes as null, as Collect Earth's JSON has it (found in the real run): a blank, not a refusal
     const correction = { recordKey: '1,1', xml: '<plot><id>1</id><by>maria</by></plot>', summary: { [LAND_USE]: 'C', [FOREST]: '40', collect_code_round: '1', collect_text_notes: null }, baseOperator: 'ana' };
     expect((await call('PUT', '/corrections/1', rita.token, correction)).json()).toMatchObject({ error: 'not_assigned' });
+    // Another plot's key would replace that plot's answer in the export
+    expect((await call('PUT', '/corrections/1', maria.token, { ...correction, recordKey: '4,1' })).statusCode).toBe(400);
     const saved = await call('PUT', '/corrections/1', maria.token, correction);
     expect(saved.statusCode, saved.body).toBe(200);
     expect(saved.json()).toEqual({ plot: '1', correctedAt: expect.any(Number) });
