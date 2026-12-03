@@ -123,9 +123,9 @@ import {
 import { useApp } from "../appContext";
 import { navigate, setLeaveGuard } from "../router";
 import { setUnsaved, useUnsaved } from "../unsavedChanges";
-import { ToolButton } from "./ToolButton";
+import { ToolButton, ToolWords } from "./ToolButton";
 import { ErrorAlert } from "../components/ErrorAlert";
-import { Explain } from "../components/Explain";
+import { Explain, MoreInfo } from "../components/Explain";
 import { FoldingCard } from "../components/FoldingCard";
 import { Loading } from "../components/Loading";
 import { useT, type MessageKey } from "../i18n";
@@ -133,6 +133,8 @@ import { useLoad } from "../useLoad";
 import {
   conditionWords,
   checkWords,
+  findNode,
+  outlineKeys,
   firstLanguage,
   languageNames,
   questionUsers,
@@ -156,7 +158,20 @@ import { DraftContext, useDraft, useSubmit, type AddResult } from "./surveyDialo
 import { NewSurvey } from "./SurveyNew";
 import { SurveyPreview } from "./SurveyPreview";
 import AutoAwesome from "@mui/icons-material/AutoAwesomeOutlined";
+import ArrowBack from "@mui/icons-material/ArrowBack";
+import ChevronRight from "@mui/icons-material/ChevronRight";
+import FactCheckOutlined from "@mui/icons-material/FactCheckOutlined";
+import ListAltOutlined from "@mui/icons-material/ListAltOutlined";
+import TabOutlined from "@mui/icons-material/TabOutlined";
+import TableChartOutlined from "@mui/icons-material/TableChartOutlined";
+import ArticleOutlined from "@mui/icons-material/ArticleOutlined";
+import Tooltip from "@mui/material/Tooltip";
+import useMediaQuery from "@mui/material/useMediaQuery";
+import { createPortal } from "react-dom";
 import { builderRule, conditionQuestions, listOptions, ruleKinds } from "./surveyLogicView";
+
+/** The most attributes a code list names as using it, before "and N more" */
+const USERS_SHOWN = 6;
 
 /** The most answers a question shows inline; the list's card has them all */
 const INLINE_ANSWERS = 12;
@@ -804,7 +819,24 @@ export function SurveyDesignCards({ projectId }: { projectId: string }) {
             {(older.data?.plots ?? 0) > 0 && (
               <Alert severity="info">{t("survey.olderSurveyPlots", { count: older.data!.plots })}</Alert>
             )}
-            {editing && (
+            {saved && !editing && (
+              <Alert severity="success" role="status" onClose={() => setSaved(false)}>
+                {t("survey.edit.saved")}
+              </Alert>
+            )}
+            {!editing && <DesignView w={w} onLanguage={setChosen} />}
+          </Stack>
+        )}
+      </Paper>
+      {w && !editing && <DesignCards w={w} />}
+      {w && editing && (
+        <Designer
+          w={w}
+          onLanguage={setChosen}
+          addLanguage={addLanguage}
+          // The form as it reads with the texts typed and not saved yet
+          onPreview={() => setPreview(words(withPendingTexts(w.design, changedTexts(store.all())), w.language, t))}
+          intro={
               <Alert severity="info" icon={<EditOutlined />}>
                 {t("survey.edit.explain")}
                 <Box sx={{ mt: 1 }}>{reach}</Box>
@@ -853,14 +885,8 @@ export function SurveyDesignCards({ projectId }: { projectId: string }) {
                   </Alert>
                 ) : null}
               </Alert>
-            )}
-            {saved && !editing && (
-              <Alert severity="success" role="status" onClose={() => setSaved(false)}>
-                {t("survey.edit.saved")}
-              </Alert>
-            )}
-            <DesignView w={w} onLanguage={setChosen} addLanguage={editing ? addLanguage : undefined} />
-            {editing && (
+          }
+          bar={
               <ChangeBar
                 design={w.design}
                 added={added}
@@ -933,11 +959,9 @@ export function SurveyDesignCards({ projectId }: { projectId: string }) {
                   </Box>
                 )}
               </ChangeBar>
-            )}
-          </Stack>
-        )}
-      </Paper>
-      {w && <DesignCards w={w} />}
+          }
+        />
+      )}
       {answer?.editable && answer.design && (
         <VersionsCard
           projectId={projectId}
@@ -1031,6 +1055,664 @@ export function SurveyDesignCards({ projectId }: { projectId: string }) {
   );
 }
 
+// ---------------------------------------------------------------------------------------------------------------
+// The designer: the survey's outline on the left, the settings of what is chosen in it on the right (as Collect's
+// Survey Designer lays a survey out), on a page of its own over the dashboard.
+
+/** What the designer's panel is about */
+type Selected = { kind: "survey" } | { kind: "page"; name: string } | { kind: "node"; id: number } | { kind: "list"; name: string };
+
+/** Collect's terms, each said in a tip with examples (`survey.term.*`), under its name (`survey.termName.*`) */
+type Term = "tab" | "attribute" | "entity" | "codeList" | "item" | "check" | "relevant" | "required" | "type" | "name" | "label" | "description" | "calculated" | "key";
+
+/** A term of Collect's with an "i" that says what it means, with examples; `one`: a tab, a code list (not "Tabs") */
+function TermTip({ term, plain = false, one = false }: { term: Term; plain?: boolean; one?: boolean }) {
+  const t = useT();
+  const name = t(`survey.termName.${term}${one && (term === "tab" || term === "codeList") ? "One" : ""}` as MessageKey);
+  return (
+    <Box component="span" sx={{ display: "inline-flex", alignItems: "center", whiteSpace: "nowrap", ...(plain ? {} : { color: "text.secondary", typography: "caption" }) }}>
+      {name}
+      <MoreInfo text={t(`survey.term.${term}` as MessageKey)} label={`${t("common.moreInfo")}: ${name}`} />
+    </Box>
+  );
+}
+
+/** A group of an item's settings in the panel: its title, and the terms it uses, each with its tip */
+function Group({ title, tips = [], children }: { title: string; tips?: readonly Term[]; children: ReactNode }) {
+  return (
+    <Box component="section" sx={{ border: 1, borderColor: "divider", borderRadius: 1, p: 2, bgcolor: "background.paper" }}>
+      <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", columnGap: 2, rowGap: 0.5, mb: 1 }}>
+        <Typography variant="h3" sx={{ flex: "1 1 auto", m: 0 }}>
+          {title}
+        </Typography>
+        {tips.map((term) => (
+          <TermTip key={term} term={term} one />
+        ))}
+      </Box>
+      <Stack spacing={1}>{children}</Stack>
+    </Box>
+  );
+}
+
+/** What the panel is about: its kind in Collect's word (with its tip), then its label */
+function PanelTitle({ term, kind, label, lang }: { term?: Term; kind?: string; label: string; lang?: string }) {
+  return (
+    <Box>
+      <Typography variant="overline" component="div" sx={{ lineHeight: 1.6, color: "text.secondary" }}>
+        {term ? <TermTip term={term} one /> : kind}
+      </Typography>
+      <Typography variant="h2" sx={{ overflowWrap: "anywhere" }} lang={lang}>
+        {label}
+      </Typography>
+    </Box>
+  );
+}
+
+/** A small mark beside an attribute of the outline: required, relevant under a condition, has checks… */
+function Mark({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <Tooltip title={title}>
+      <Box component="span" role="img" aria-label={title} sx={{ display: "inline-flex", color: "text.secondary", "& .MuiSvgIcon-root": { fontSize: 16 } }}>
+        {children}
+      </Box>
+    </Tooltip>
+  );
+}
+
+/** A line of the outline: what it is (an icon), its label, its marks; chosen, it shows in the panel */
+function OutlineRow({ chosen, onChoose, depth = 0, icon, label, lang, marks, before, after, name }: {
+  chosen: boolean;
+  onChoose: () => void;
+  depth?: number;
+  icon?: ReactNode;
+  label: string;
+  lang?: string;
+  marks?: ReactNode;
+  /** Before the line: the handle it is dragged by, the arrow that folds what is under it */
+  before?: ReactNode;
+  after?: ReactNode;
+  /** What a screen reader says of it beyond its label ("Tab", "Code list") */
+  name?: string;
+}) {
+  return (
+    <Box sx={{ display: "flex", alignItems: "center", pl: depth * 2.5, minWidth: 0 }}>
+      {before}
+      <ButtonBase
+        onClick={onChoose}
+        aria-current={chosen ? "true" : undefined}
+        aria-label={name ? `${name}: ${label}` : undefined}
+        sx={{
+          flex: 1,
+          minWidth: 0,
+          justifyContent: "flex-start",
+          textAlign: "left",
+          gap: 1,
+          px: 1,
+          py: { xs: 1, md: 0.5 },
+          borderRadius: 1,
+          font: "inherit",
+          typography: "body2",
+          bgcolor: chosen ? "action.selected" : undefined,
+          "&:hover": { bgcolor: chosen ? "action.selected" : "action.hover" },
+          "&.Mui-focusVisible": { outline: (theme: Theme) => `2px solid ${theme.palette.primary.main}`, outlineOffset: -2 },
+        }}
+      >
+        {icon && (
+          <Box component="span" aria-hidden sx={{ display: "inline-flex", color: "action.active", "& .MuiSvgIcon-root": { fontSize: 18 } }}>
+            {icon}
+          </Box>
+        )}
+        <Box component="span" lang={lang} sx={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontWeight: chosen ? 600 : 400 }}>
+          {label}
+        </Box>
+        {marks}
+      </ButtonBase>
+      {after}
+    </Box>
+  );
+}
+
+/** The arrow that folds and unfolds what is under a line of the outline */
+function Fold({ open, onToggle, label }: { open: boolean; onToggle: () => void; label: string }) {
+  return (
+    <ButtonBase onClick={onToggle} aria-expanded={open} aria-label={label} sx={{ borderRadius: 1, p: 0.25, color: "action.active" }}>
+      <ChevronRight fontSize="small" sx={{ transition: "transform 120ms", transform: open ? "rotate(90deg)" : "none" }} />
+    </ButtonBase>
+  );
+}
+
+/** A heading of the outline, with what is added under it */
+function OutlineHeading({ children, action }: { children: ReactNode; action?: ReactNode }) {
+  return (
+    <Box sx={{ display: "flex", alignItems: "center", gap: 1, px: 1, pt: 1.5, pb: 0.5 }}>
+      <Typography variant="overline" component="h3" sx={{ flex: 1, m: 0, lineHeight: 1.6, color: "text.secondary" }}>
+        {children}
+      </Typography>
+      {action}
+    </Box>
+  );
+}
+
+/** The marks of an attribute in the outline */
+function marksOf(w: Words, q: DesignQuestion): ReactNode {
+  const { t } = w;
+  return (
+    <>
+      {q.required !== "never" && <Mark title={t("survey.designer.mark.required")}><EmergencyOutlined /></Mark>}
+      {q.shownWhen && q.shownWhen.kind !== "never" && <Mark title={t("survey.designer.mark.relevant")}><VisibilityOutlined /></Mark>}
+      {q.rules.length > 0 && <Mark title={t("survey.designer.mark.checks")}><FactCheckOutlined /></Mark>}
+      {q.formulas && <Mark title={t("survey.designer.mark.calculated")}><CalculateOutlined /></Mark>}
+      {q.hidden && !q.formulas && <Mark title={t("survey.designer.mark.hidden")}><VisibilityOffOutlined /></Mark>}
+    </>
+  );
+}
+
+/** Whether a page shows with the tabs: one with attributes people see, or a new one (the others are hidden tabs) */
+const isHiddenTab = (page: { empty?: boolean; deletable?: boolean }) => page.empty === true && page.deletable !== true;
+
+/** The survey as a tree: its tabs with their attributes and entities, its code lists, and what is hidden from the form */
+const Outline = memo(function Outline({ w, selected, onSelect }: { w: Words; selected: Selected; onSelect: (to: Selected) => void }) {
+  const { design, language, t } = w;
+  const edit = useContext(EditContext);
+  const pages = shownPages(design, true);
+  const tabs = pages.filter((p) => !isHiddenTab(p));
+  const hiddenTabs = pages.filter(isHiddenTab);
+  /** The tabs and groups folded, by name: the tabs start open, the advanced groups folded */
+  const [folded, setFolded] = useState<Record<string, boolean>>({});
+  const [addingPage, setAddingPage] = useState(false);
+  const [addingList, setAddingList] = useState(false);
+  const isFolded = (key: string, byDefault: boolean) => folded[key] ?? byDefault;
+  const toggle = (key: string, byDefault: boolean) => setFolded((f) => ({ ...f, [key]: !(f[key] ?? byDefault) }));
+  const text = (label: Record<string, string>, fallback: string) => textIn(label, language, design.languages) || fallback;
+  const isNode = (id: number) => selected.kind === "node" && selected.id === id;
+  if (!edit) return null;
+
+  const question = (q: DesignQuestion, depth: number, place: DragPlace | null, order: readonly number[]) => (
+    <DropBox key={q.id} dropKey={`n${q.id}`} to={place ? { place, order: [...order], on: q.id } : null}>
+      <OutlineRow
+        chosen={isNode(q.id)}
+        onChoose={() => onSelect({ kind: "node", id: q.id })}
+        depth={depth}
+        icon={(() => { const Icon = TYPE_ICONS[q.type]; return <Icon />; })()}
+        label={text(q.label, q.name)}
+        lang={language}
+        marks={marksOf(w, q)}
+        before={place && !q.fixed ? <DragHandle from={{ place, id: q.id }} /> : <Box sx={{ width: 30, flex: "none" }} />}
+      />
+    </DropBox>
+  );
+  const group = (key: string, title: string, questions: DesignQuestion[]) =>
+    questions.length > 0 && (
+      <Box key={key}>
+        <OutlineRow
+          chosen={false}
+          onChoose={() => toggle(key, true)}
+          label={`${title} (${questions.length})`}
+          before={<Fold open={!isFolded(key, true)} onToggle={() => toggle(key, true)} label={title} />}
+        />
+        {!isFolded(key, true) && questions.map((q) => question(q, 1, null, []))}
+      </Box>
+    );
+
+  return (
+    <Box component="nav" aria-label={t("survey.designer.outline")} sx={{ pb: 2 }}>
+      <Box sx={{ px: 0.5, pt: 1 }}>
+        <OutlineRow chosen={selected.kind === "survey"} onChoose={() => onSelect({ kind: "survey" })} icon={<ArticleOutlined />} label={text(design.title, t("survey.noLabel"))} lang={language} name={t("survey.designer.survey")} />
+      </Box>
+      <OutlineHeading
+        action={
+          <Button size="small" startIcon={<Add />} disabled={edit.busy} onClick={() => setAddingPage(true)}>
+            {t("survey.edit.addPage")}
+          </Button>
+        }
+      >
+        <TermTip term="tab" />
+      </OutlineHeading>
+      <Box sx={{ px: 0.5 }} lang={language}>
+        {tabs.map((page) => {
+          const open = !isFolded(`p${page.name}`, false);
+          const place: DragPlace = { kind: "card", page: page.name };
+          const order = page.items.map((i) => i.id);
+          const label = text(page.label, t("survey.noLabel"));
+          return (
+            // An attribute or entity dropped on the tab but on none of its own goes last
+            <DropBox key={page.name} dropKey={`p${page.name}`} to={{ place, order }} sx={{ borderRadius: 1, mb: 0.5 }}>
+              <OutlineRow
+                chosen={selected.kind === "page" && selected.name === page.name}
+                onChoose={() => onSelect({ kind: "page", name: page.name })}
+                icon={<TabOutlined />}
+                label={label}
+                name={t("survey.termName.tabOne")}
+                marks={<Box component="span" sx={{ color: "text.secondary", typography: "caption" }}>{questionCount(page)}</Box>}
+                before={<Fold open={open} onToggle={() => toggle(`p${page.name}`, false)} label={label} />}
+              />
+              {open && (
+                <>
+                  {page.items.map((item) =>
+                    item.kind === "table" ? (
+                      <DropBox key={item.id} dropKey={`n${item.id}`} to={{ place, order, on: item.id }}>
+                        <OutlineRow
+                          chosen={isNode(item.id)}
+                          onChoose={() => onSelect({ kind: "node", id: item.id })}
+                          depth={1}
+                          icon={<TableChartOutlined />}
+                          label={text(item.label, item.name)}
+                          name={t("survey.termName.entity")}
+                          marks={item.shownWhen && <Mark title={t("survey.designer.mark.relevant")}><VisibilityOutlined /></Mark>}
+                          before={<DragHandle from={{ place, id: item.id }} />}
+                        />
+                        {/* A column dropped here but on no other column goes last */}
+                        <DropBox dropKey={`t${item.id}`} to={{ place: { kind: "table", table: item.id }, order: item.columns.map((c) => c.id) }}>
+                          {item.columns.map((c) => question(c, 2, { kind: "table", table: item.id }, item.columns.map((x) => x.id)))}
+                          <Box sx={{ pl: 2.5 * 2 + 3.75 }}>
+                            <Button size="small" startIcon={<Add />} disabled={edit.busy} onClick={() => edit.addQuestion({ table: item.id })} sx={{ color: "text.secondary" }}>
+                              {t("survey.edit.addColumn")}
+                            </Button>
+                          </Box>
+                        </DropBox>
+                      </DropBox>
+                    ) : (
+                      question(item, 1, place, order)
+                    ),
+                  )}
+                  <Box sx={{ pl: 2.5 + 3.75, display: "flex", flexWrap: "wrap", columnGap: 1 }}>
+                    <Button size="small" startIcon={<Add />} disabled={edit.busy} onClick={() => edit.addQuestion({ page: page.name })} sx={{ color: "text.secondary" }}>
+                      {t("survey.edit.addQuestion")}
+                    </Button>
+                    <Button size="small" startIcon={<Add />} disabled={edit.busy} onClick={() => edit.addTable(page.name)} sx={{ color: "text.secondary" }}>
+                      {t("survey.table.add")}
+                    </Button>
+                  </Box>
+                </>
+              )}
+            </DropBox>
+          );
+        })}
+      </Box>
+      <OutlineHeading
+        action={
+          <Button size="small" startIcon={<Add />} disabled={edit.busy} onClick={() => setAddingList(true)}>
+            {t("survey.list.add")}
+          </Button>
+        }
+      >
+        <TermTip term="codeList" />
+      </OutlineHeading>
+      <Box sx={{ px: 0.5 }} lang={language}>
+        {design.lists.map((l) => (
+          <OutlineRow
+            key={l.name}
+            chosen={selected.kind === "list" && selected.name === l.name}
+            onChoose={() => onSelect({ kind: "list", name: l.name })}
+            icon={<ListAltOutlined />}
+            label={text(l.label, l.name)}
+            name={t("survey.termName.codeListOne")}
+            marks={<Box component="span" sx={{ color: "text.secondary", typography: "caption" }}>{l.items.length}</Box>}
+            before={<Box sx={{ width: 30, flex: "none" }} />}
+          />
+        ))}
+      </Box>
+      {(hiddenTabs.length > 0 || design.fromPlotFile.length + design.calculated.length + design.hidden.length > 0) && (
+        <>
+          <OutlineHeading>{t("survey.designer.advanced")}</OutlineHeading>
+          <Box sx={{ px: 0.5 }} lang={language}>
+            {group("fromPlotFile", t("survey.fromPlotFile.title"), design.fromPlotFile)}
+            {group("calculated", t("survey.designer.calculated"), design.calculated)}
+            {group("hidden", t("survey.hidden.title"), design.hidden)}
+            {hiddenTabs.length > 0 && (
+              <Box>
+                <OutlineRow
+                  chosen={false}
+                  onChoose={() => toggle("hiddenTabs", true)}
+                  label={`${t("survey.designer.hiddenTabs")} (${hiddenTabs.length})`}
+                  before={<Fold open={!isFolded("hiddenTabs", true)} onToggle={() => toggle("hiddenTabs", true)} label={t("survey.designer.hiddenTabs")} />}
+                />
+                {!isFolded("hiddenTabs", true) &&
+                  hiddenTabs.map((page) => (
+                    <OutlineRow
+                      key={page.name}
+                      chosen={selected.kind === "page" && selected.name === page.name}
+                      onChoose={() => onSelect({ kind: "page", name: page.name })}
+                      depth={1}
+                      icon={<TabOutlined />}
+                      label={text(page.label, t("survey.noLabel"))}
+                      name={t("survey.termName.tabOne")}
+                      before={<Box sx={{ width: 30, flex: "none" }} />}
+                    />
+                  ))}
+              </Box>
+            )}
+          </Box>
+        </>
+      )}
+      {addingPage && (
+        <NameDialog
+          title={t("survey.edit.addPage")}
+          label={t("survey.edit.page")}
+          onClose={() => setAddingPage(false)}
+          onDone={(name) => edit.submit([{ op: "addPage", label: { [language]: name } }])}
+        />
+      )}
+      {addingList && <AddListDialog w={w} onClose={() => setAddingList(false)} onAdd={(op) => edit.submit([op])} />}
+    </Box>
+  );
+});
+
+/** A tab's settings: its name, where it is among the tabs, and what is on it */
+function PagePanel({ w, page, order, onSelect }: { w: Words; page: DesignPage & { empty?: boolean; deletable?: boolean }; order: string[]; onSelect: (to: Selected) => void }) {
+  const edit = useContext(EditContext);
+  const { t } = w;
+  if (!edit) return null;
+  const label = textIn(page.label, w.language, w.design.languages) || t("survey.noLabel");
+  return (
+    <Stack spacing={2.5} data-focus-home>
+      <PanelTitle term="tab" label={label} lang={w.language} />
+      <ToolWords.Provider value>
+        <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: "wrap", alignItems: "center" }}>
+          <MoveButtons
+            label={label}
+            up={pageMoveTarget(order, page.name, -1)}
+            down={pageMoveTarget(order, page.name, 1)}
+            onMove={(to) => edit.change([{ op: "movePage", name: page.name, ...(to.before !== undefined ? { before: to.before as string } : {}) }])}
+          />
+          {page.empty && page.deletable && (
+            <Button size="small" variant="outlined" color="error" startIcon={<DeleteOutline />} disabled={edit.busy} onClick={() => edit.change([{ op: "deletePage", name: page.name }], label)}>
+              {t("survey.edit.deletePage")}
+            </Button>
+          )}
+        </Stack>
+      </ToolWords.Provider>
+      <Group title={t("survey.designer.group.text")} tips={["label"]}>
+        <Words target={{ kind: "page", name: page.name }} part="label" value={page.label} label={t("survey.edit.page")} keepOne>
+          {null}
+        </Words>
+      </Group>
+      <Group title={t("survey.designer.group.attributes")} tips={["attribute", "entity"]}>
+        {page.items.length === 0 && <Typography color="text.secondary">{t("survey.edit.emptyPage")}</Typography>}
+        <Box lang={w.language}>
+          {page.items.map((item) => (
+            <OutlineRow
+              key={item.id}
+              chosen={false}
+              onChoose={() => onSelect({ kind: "node", id: item.id })}
+              icon={item.kind === "table" ? <TableChartOutlined /> : (() => { const Icon = TYPE_ICONS[item.type]; return <Icon />; })()}
+              label={textIn(item.label, w.language, w.design.languages) || item.name}
+              marks={item.kind === "question" ? marksOf(w, item) : undefined}
+            />
+          ))}
+        </Box>
+        <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: "wrap" }}>
+          <Button size="small" variant="outlined" startIcon={<Add />} disabled={edit.busy} onClick={() => edit.addQuestion({ page: page.name })}>
+            {t("survey.edit.addQuestion")}
+          </Button>
+          <Button size="small" variant="outlined" startIcon={<Add />} disabled={edit.busy} onClick={() => edit.addTable(page.name)}>
+            {t("survey.table.add")}
+          </Button>
+        </Stack>
+      </Group>
+    </Stack>
+  );
+}
+
+/** An entity's settings: its texts, its rows, when it is relevant, and its attributes */
+function TablePanel({ w: survey, table, siblings, page, onSelect }: { w: Words; table: DesignTable; siblings: readonly DesignItem[]; page: string; onSelect: (to: Selected) => void }) {
+  const edit = useContext(EditContext);
+  const w = useMemo(() => tableWords(survey, table), [survey, table]);
+  const { t } = w;
+  if (!edit) return null;
+  const list = table.rowsList ? w.lists.get(table.rowsList) : undefined;
+  const listName = list ? textIn(list.label, w.language, w.design.languages) || list.name : (table.rowsList ?? "");
+  const kind =
+    table.layout === "group"
+      ? t("survey.table.group")
+      : table.layout === "table"
+        ? table.rowsList ? t("survey.table.table", { list: listName }) : t("survey.table.tableFree")
+        : table.rowsList ? t("survey.table.block", { list: listName }) : t("survey.table.blockFree");
+  return (
+    <ToolWords.Provider value>
+      <Stack spacing={2.5} data-focus-home>
+        <PanelTitle term="entity" label={textIn(table.label, w.language, w.design.languages) || table.name} lang={w.language} />
+        <ItemTools w={w} item={table} siblings={siblings} page={page} part="actions" />
+        <Group title={t("survey.designer.group.text")} tips={["label", "description"]}>
+          <Words target={{ kind: "node", id: table.id }} part="label" value={table.label} label={t("survey.edit.label")} multiline>
+            {null}
+          </Words>
+          <Words target={{ kind: "node", id: table.id }} part="help" value={table.help} label={t("survey.edit.help")} multiline>
+            {null}
+          </Words>
+        </Group>
+        <Group title={t("survey.designer.group.rows")} tips={list ? ["codeList", "name"] : ["name"]}>
+          <Detail>{kind}</Detail>
+          {list && <Detail>{t("survey.answers", { items: answersText(w, list.items) })}</Detail>}
+          {list && (
+            <Box>
+              <Button size="small" startIcon={<EditOutlined />} onClick={() => onSelect({ kind: "list", name: list.name })}>
+                {t("survey.designer.openList")}
+              </Button>
+            </Box>
+          )}
+          <Typography variant="caption" color="text.secondary" sx={{ overflowWrap: "anywhere" }}>
+            {t("survey.name", { name: table.name })}
+          </Typography>
+        </Group>
+        <Group title={t("survey.designer.group.relevance")} tips={["relevant"]}>
+          <ItemTools w={w} item={table} siblings={siblings} page={page} part="logic" />
+          <Detail>{table.shownWhen ? t("survey.shownWhen", { condition: conditionWords(w, table.shownWhen) }) : t("survey.designer.relevantAlways")}</Detail>
+        </Group>
+        <Group title={t("survey.designer.group.attributes")} tips={["attribute"]}>
+          <Box lang={w.language}>
+            {table.columns.map((c) => {
+              const Icon = TYPE_ICONS[c.type];
+              return <OutlineRow key={c.id} chosen={false} onChoose={() => onSelect({ kind: "node", id: c.id })} icon={<Icon />} label={textIn(c.label, w.language, w.design.languages) || c.name} marks={marksOf(w, c)} />;
+            })}
+          </Box>
+          <Box>
+            <Button size="small" variant="outlined" startIcon={<Add />} disabled={edit.busy} onClick={() => edit.addQuestion({ table: table.id })}>
+              {t("survey.edit.addColumn")}
+            </Button>
+          </Box>
+        </Group>
+      </Stack>
+    </ToolWords.Provider>
+  );
+}
+
+/** The settings of what the outline has chosen */
+function DesignerPanel({ w, selected, onSelect, intro }: { w: Words; selected: Selected; onSelect: (to: Selected) => void; intro: ReactNode }) {
+  const { design, language, t } = w;
+  const text = (label: Record<string, string>, fallback: string) => textIn(label, language, design.languages) || fallback;
+  if (selected.kind === "page") {
+    const pages = shownPages(design, true);
+    const page = pages.find((p) => p.name === selected.name);
+    if (page) return <PagePanel w={w} page={page} order={pages.map((p) => p.name)} onSelect={onSelect} />;
+  }
+  if (selected.kind === "list") {
+    const list = design.lists.find((l) => l.name === selected.name);
+    if (list) {
+      return (
+        <Stack spacing={2.5} lang={language}>
+          <PanelTitle term="codeList" label={text(list.label, list.name)} lang={language} />
+          <Group title={t("survey.designer.group.items")} tips={["item", "label", "name"]}>
+            <ListView w={w} list={list} plain />
+          </Group>
+        </Stack>
+      );
+    }
+  }
+  if (selected.kind === "node") {
+    const found = findNode(design, selected.id);
+    if (found?.item.kind === "table" && found.page !== undefined) return <TablePanel w={w} table={found.item} siblings={found.siblings} page={found.page} onSelect={onSelect} />;
+    if (found?.item.kind === "question") {
+      const q = found.item;
+      // A name an entity's conditions use is its own attribute first, as the server reads them
+      const words = found.table ? tableWords(w, found.table) : w;
+      return (
+        <Stack spacing={2.5} lang={language}>
+          <PanelTitle term={q.formulas ? "calculated" : q.key ? "key" : "attribute"} label={text(q.label, q.name)} lang={language} />
+          <QuestionView w={words} q={q} inTable={found.table !== undefined} table={found.table} siblings={found.siblings} page={found.page} panel onList={(name) => onSelect({ kind: "list", name })} />
+        </Stack>
+      );
+    }
+  }
+  // The survey itself: its title, and how changing it works
+  return (
+    <Stack spacing={2.5} data-focus-home>
+      <PanelTitle kind={t("survey.designer.survey")} label={text(design.title, t("survey.noLabel"))} lang={language} />
+      <Group title={t("survey.designer.group.text")}>
+        <Words target={{ kind: "title" }} part="label" value={design.title} label={t("survey.edit.title")}>
+          {null}
+        </Words>
+        <Typography color="text.secondary">{t("survey.counts", { pages: design.pages.length, questions: design.pages.reduce((n, p) => n + questionCount(p), 0), lists: design.lists.length })}</Typography>
+      </Group>
+      {intro}
+      <Group title={t("survey.designer.terms")}>
+        <Typography variant="body2" color="text.secondary">
+          {t("survey.designer.termsIntro")}
+        </Typography>
+        <Box sx={{ display: "flex", flexWrap: "wrap", columnGap: 2, rowGap: 0.5 }}>
+          {(["tab", "attribute", "entity", "codeList", "item", "check", "relevant", "required", "type", "name", "label", "description", "calculated", "key"] as const).map((term) => (
+            <TermTip key={term} term={term} plain one />
+          ))}
+        </Box>
+      </Group>
+    </Stack>
+  );
+}
+
+/**
+ * The designer, on a page of its own over the dashboard (which is put out of reach meanwhile): the outline on the
+ * left, the settings of what is chosen on the right, the languages and the preview above, what is saved below.
+ */
+function Designer({ w, onLanguage, addLanguage, onPreview, intro, bar }: {
+  w: Words;
+  onLanguage: (language: string) => void;
+  addLanguage: () => void;
+  onPreview: () => void;
+  /** How changing the survey works, and the texts' spreadsheet: shown with the survey's own settings */
+  intro: ReactNode;
+  /** What is saved and what is not, with Save and Done */
+  bar: ReactNode;
+}) {
+  const { design, language, t } = w;
+  const { language: uiLanguage } = useApp();
+  const names = useMemo(() => languageNames(uiLanguage), [uiLanguage]);
+  const missing = useMemo(() => untranslated(design, language), [design, language]);
+  const [selected, setSelected] = useState<Selected>({ kind: "survey" });
+  // On a narrow screen, one at a time: the outline, then the settings of what was chosen in it
+  const narrow = useMediaQuery((theme: Theme) => theme.breakpoints.down("md"));
+  const [showPanel, setShowPanel] = useState(false);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const select = useCallback((to: Selected) => {
+    setSelected(to);
+    setShowPanel(true);
+    panelRef.current?.scrollTo({ top: 0 });
+  }, []);
+
+  // The dashboard under the designer is out of reach of the keyboard and of screen readers, and does not scroll
+  useEffect(() => {
+    const root = document.getElementById("root");
+    root?.setAttribute("inert", "");
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      root?.removeAttribute("inert");
+      document.body.style.overflow = overflow;
+    };
+  }, []);
+
+  // What was just added (a tab, an attribute, an entity, a code list, a copy) is chosen, its label ready to be typed
+  const keys = useMemo(() => outlineKeys(design), [design]);
+  const known = useRef<ReadonlySet<string> | null>(null);
+  useEffect(() => {
+    const before = known.current;
+    known.current = new Set(keys);
+    if (!before) return;
+    const added = keys.filter((k) => !before.has(k));
+    // An entity comes with its key column, an attribute sometimes with its code list: the first of them in the form
+    const first = added.find((k) => k.startsWith("n")) ?? added.find((k) => k.startsWith("p")) ?? added[0];
+    if (first === undefined || added.length > 3) return;
+    if (first.startsWith("n")) {
+      const id = Number(first.slice(1));
+      select({ kind: "node", id });
+      const found = findNode(design, id);
+      if (found) focusLabel(found.item.name);
+    } else if (first.startsWith("p")) select({ kind: "page", name: first.slice(1) });
+    else select({ kind: "list", name: first.slice(1) });
+  }, [keys, design, select]);
+
+  // What was chosen and is no longer there (deleted, here or by someone else): the tab it was on, else the survey
+  const found = selected.kind === "node" ? findNode(design, selected.id) : null;
+  const lastTab = useRef<string | null>(null);
+  if (found) lastTab.current = found.page ?? (found.table ? (design.pages.find((p) => p.items.includes(found.table))?.name ?? null) : null);
+  const there =
+    selected.kind === "survey" ||
+    (selected.kind === "page" && design.pageOrder.includes(selected.name)) ||
+    (selected.kind === "list" && design.lists.some((l) => l.name === selected.name)) ||
+    found !== null;
+  if (!there) setSelected(selected.kind === "node" && lastTab.current !== null && design.pageOrder.includes(lastTab.current) ? { kind: "page", name: lastTab.current } : { kind: "survey" });
+
+  return createPortal(
+    <Box
+      component="section"
+      aria-labelledby="survey-designer-title"
+      sx={{ position: "fixed", inset: 0, zIndex: (theme: Theme) => theme.zIndex.appBar + 50, bgcolor: "background.default", display: "flex", flexDirection: "column" }}
+    >
+      <Paper square elevation={1} component="header" sx={{ px: { xs: 1.5, sm: 3 }, py: 1, display: "flex", flexWrap: "wrap", alignItems: "center", columnGap: 2, rowGap: 1, zIndex: 1 }}>
+        <Box sx={{ flex: "1 1 220px", minWidth: 0 }}>
+          <Typography variant="overline" component="h1" id="survey-designer-title" sx={{ lineHeight: 1.4, color: "text.secondary", display: "block" }}>
+            {t("survey.designer.title")}
+          </Typography>
+          <Typography sx={{ fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} lang={language}>
+            {textIn(design.title, language, design.languages) || t("survey.noLabel")}
+          </Typography>
+        </Box>
+        <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", columnGap: 1, rowGap: 0.5 }}>
+          <Tooltip title={missing > 0 ? t("survey.untranslated", { count: missing }) : t("survey.allTranslated")}>
+            <ToggleButtonGroup exclusive size="small" value={language} onChange={(_, v: string | null) => v && onLanguage(v)} aria-label={t("survey.language")} sx={{ flexWrap: "wrap" }}>
+              {design.languages.map((l) => (
+                <ToggleButton key={l} value={l} lang={l} sx={{ py: 0.25 }}>
+                  {names(l)}
+                </ToggleButton>
+              ))}
+            </ToggleButtonGroup>
+          </Tooltip>
+          <Button size="small" startIcon={<Translate />} onClick={addLanguage}>
+            {t("survey.edit.addLanguage")}
+          </Button>
+        </Box>
+        <Button size="small" variant="outlined" startIcon={<VisibilityOutlined />} onClick={onPreview}>
+          {t("survey.preview.open")}
+        </Button>
+      </Paper>
+      <Box sx={{ flex: 1, minHeight: 0, display: "flex" }}>
+        {(!narrow || !showPanel) && (
+          <Box sx={{ width: { xs: "100%", md: 360 }, flex: "none", overflowY: "auto", borderRight: { md: 1 }, borderColor: { md: "divider" }, bgcolor: "background.paper" }}>
+            <Outline w={w} selected={selected} onSelect={select} />
+          </Box>
+        )}
+        {(!narrow || showPanel) && (
+          <Box ref={panelRef} sx={{ flex: 1, minWidth: 0, overflowY: "auto", p: { xs: 1.5, sm: 3 } }}>
+            <Box sx={{ maxWidth: 860, mx: "auto" }}>
+              {narrow && (
+                <Button size="small" startIcon={<ArrowBack />} onClick={() => setShowPanel(false)} sx={{ mb: 1 }}>
+                  {t("survey.designer.outline")}
+                </Button>
+              )}
+              {/* What is left to translate in the language chosen (nothing said once everything is) */}
+              <Typography variant="body2" color="text.secondary" role="status" sx={{ mb: missing > 0 ? 2 : 0 }}>
+                {missing > 0 ? t("survey.untranslated", { count: missing }) : ""}
+              </Typography>
+              <DesignerPanel w={w} selected={selected} onSelect={select} intro={intro} />
+            </Box>
+          </Box>
+        )}
+      </Box>
+      {bar}
+    </Box>,
+    document.body,
+  );
+}
+
 /** "Someone else changed the survey": read it again, the texts typed staying */
 function StaleAlert({ onReadAgain, change = false, dialog = false }: { onReadAgain: () => void; change?: boolean; dialog?: boolean }) {
   const t = useT();
@@ -1071,12 +1753,16 @@ function ChangeBar({ design, added, saving, saved, onSave, onDiscard, children }
   const nameless = useMemo(() => namesEmptied(texts, design), [texts, design]);
   const [asking, setAsking] = useState(false);
   return (
+    // Under the designer, across its width: what waits for Save, and how the rest is saved
     <Paper
-      elevation={3}
-      sx={{ position: "sticky", bottom: { xs: 8, sm: 16 }, zIndex: 2, p: { xs: 1, sm: 2 }, display: "flex", flexWrap: "wrap", alignItems: "center", gap: { xs: 1, sm: 1.5 } }}
+      square
+      elevation={8}
+      component="footer"
+      sx={{ zIndex: 1, px: { xs: 1.5, sm: 3 }, py: { xs: 1, sm: 1.5 }, display: "flex", flexWrap: "wrap", alignItems: "center", gap: { xs: 1, sm: 1.5 }, maxHeight: "50vh", overflowY: "auto" }}
     >
+      <Box sx={{ flex: 1, minWidth: 0 }}>
       {/* On a phone one short line: what is not saved, then the two buttons */}
-      <Typography sx={{ flex: 1, minWidth: 0, display: "flex", alignItems: "center", gap: 1, typography: { xs: "body2", sm: "body1" } }} role="status">
+      <Typography sx={{ display: "flex", alignItems: "center", gap: 1, typography: { xs: "body2", sm: "body1" }, fontWeight: count > 0 ? 600 : 400 }} role="status">
         {saving ? (
           <>
             <CircularProgress size={16} aria-hidden />
@@ -1093,8 +1779,12 @@ function ChangeBar({ design, added, saving, saved, onSave, onDiscard, children }
           t("survey.edit.none")
         )}
       </Typography>
+      <Typography variant="caption" color="text.secondary" sx={{ display: { xs: "none", sm: "block" } }}>
+        {t("survey.designer.howSaved")}
+      </Typography>
+      </Box>
       <Button size="small" onClick={() => (count > 0 ? setAsking(true) : onDiscard())} disabled={saving} sx={{ minWidth: 0 }}>
-        {count > 0 ? t("survey.edit.discard") : t("survey.edit.done")}
+        {count > 0 ? t("survey.edit.discard") : t("survey.designer.close")}
       </Button>
       <Button size="small" variant="contained" onClick={onSave} disabled={saving || count === 0 || tooLong > 0 || nameless > 0}>
         {t("survey.edit.save")}
@@ -1481,10 +2171,14 @@ function Detail({ children, tone }: { children: ReactNode; tone?: "warning" }) {
   );
 }
 
-function QuestionView({ w, q, inTable, table, siblings, page }: {
+function QuestionView({ w, q, inTable, table, siblings, page, panel = false, onList }: {
   w: Words;
   q: DesignQuestion;
   inTable?: boolean;
+  /** In the designer's settings panel: its parts in groups, its tools in words */
+  panel?: boolean;
+  /** Opens its code list in the designer */
+  onList?: (name: string) => void;
   /** The table it is a column of */
   table?: DesignTable;
   /** The items of its page or table, for moving it among them; none for the lists of hidden fields */
@@ -1508,140 +2202,232 @@ function QuestionView({ w, q, inTable, table, siblings, page }: {
   const label = textIn(q.label, w.language, w.design.languages) || q.name;
   const TypeIcon = TYPE_ICONS[q.type];
   const place = siblings ? placeOf(page, table) : null;
+  const labelPart = (
+    <>
+        <Words target={{ kind: "node", id: q.id }} part="label" value={q.label} label={t("survey.edit.label")} multiline>
+          <Typography sx={{ fontWeight: 600, overflowWrap: "anywhere" }}>{label}</Typography>
+        </Words>
+    </>
+  );
+  const chipsPart = (
+    <>
+        <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: "wrap", my: 0.5 }}>
+          <Chip size="small" icon={<TypeIcon />} label={t(TYPE_KEYS[q.type])} />
+          {required && q.required === "always" && !requiredBox && <Chip size="small" color="primary" variant="outlined" icon={<EmergencyOutlined />} label={required} />}
+          {/* A table's key column gives its rows, said on the table already */}
+          {q.key && !inTable && <Chip size="small" variant="outlined" icon={<KeyOutlined />} label={t("survey.key")} />}
+          {q.hidden && <Chip size="small" variant="outlined" icon={<VisibilityOffOutlined />} label={t("survey.notShown")} />}
+          {q.formulas && <Chip size="small" variant="outlined" icon={<CalculateOutlined />} label={t("survey.isCalculated")} />}
+          {q.layout && (
+            <Chip size="small" variant="outlined" icon={q.layout === "buttons" ? <SmartButtonOutlined /> : <ArrowDropDownCircleOutlined />}
+              label={t(q.layout === "buttons" ? "survey.layout.buttons" : "survey.layout.dropdown")} />
+          )}
+          {q.notExported && <Chip size="small" variant="outlined" icon={<FileDownloadOffOutlined />} label={t("survey.notExported")} />}
+        </Stack>
+    </>
+  );
+  const helpPart = (
+    <>
+        <Words target={{ kind: "node", id: q.id }} part="help" value={q.help} label={t("survey.edit.help")} multiline>
+          {help && (
+            <Typography variant="body2" color="text.secondary" sx={{ whiteSpace: "pre-line", overflowWrap: "anywhere", mb: 0.5 }}>
+              {help}
+            </Typography>
+          )}
+        </Words>
+    </>
+  );
+  const relevancePart = (
+    <>
+        {q.shownWhen && q.shownWhen.kind !== "never" && <Detail>{t("survey.shownWhen", { condition: conditionWords(w, q.shownWhen) })}</Detail>}
+        {q.shownWhen?.kind === "advanced" && <ExplainButton w={w} question={q.id} which="shownWhen" />}
+    </>
+  );
+  const requiredPart = (
+    <>
+        {required && q.required !== "always" && <Detail>{required}</Detail>}
+        {typeof q.required === "object" && q.required.when.kind === "advanced" && <ExplainButton w={w} question={q.id} which="required" />}
+    </>
+  );
+  const sublistPart = (
+    <>
+        {q.parentQuestion && <Detail>{t("survey.subList", { question: textIn(w.questions.get(q.parentQuestion)?.label ?? {}, w.language, w.design.languages) || q.parentQuestion })}</Detail>}
+    </>
+  );
+  const answersPart = (
+    <>
+        {list && !q.formulas && <Detail>{t("survey.answers", { items: answersText(w, list.items) })}</Detail>}
+    </>
+  );
+  const rulesPart = (
+    <>
+        {q.rules.map((r, i) => (
+          <Box key={i}>
+            <Detail tone={r.flag === "warning" ? "warning" : undefined}>
+              {ruleWords(w, r)}
+              {edit && siblings && kinds.length + q.rules.length > 0 && (
+                <Box component="span" sx={panel ? { display: "flex", flexWrap: "wrap", gap: 1, my: 0.75 } : undefined}>
+                  {builderRule(r) && kinds.length > 0 && (
+                    <ToolButton title={t("survey.logic.editRule")} label={`${t("survey.logic.editRule")}: ${ruleWords(w, r)}`} disabled={edit.busy} onClick={() => setRuleOpen({ index: i, anchor: ruleAnchor(r) })}>
+                      <EditOutlined fontSize="small" />
+                    </ToolButton>
+                  )}
+                  {assistant && w.design.languages.length > 1 && Object.values(r.message).some((m) => m) && (
+                    <ToolButton title={t("survey.help.translate")} label={`${t("survey.help.translate")}: ${ruleWords(w, r)}`} disabled={edit.busy} onClick={() => setTranslating({ index: i, anchor: ruleAnchor(r) })}>
+                      <Translate fontSize="small" />
+                    </ToolButton>
+                  )}
+                  <ToolButton title={t("survey.logic.deleteRule")} label={`${t("survey.logic.deleteRule")}: ${ruleWords(w, r)}`} color="error" disabled={edit.busy}
+                    onClick={() => edit.change([{ op: "deleteRule", id: q.id, index: i }], t("survey.logic.ruleWhat", { rule: `“${ruleWords(w, r)}”` }))}>
+                    <DeleteOutline fontSize="small" />
+                  </ToolButton>
+                </Box>
+              )}
+              <Words target={{ kind: "rule", node: q.id, index: i }} part="message" value={r.message} label={t("survey.edit.message")} multiline anchor={ruleAnchor(r)}>
+                {textIn(r.message, w.language, w.design.languages) && ` — ${t("survey.rule.message", { message: textIn(r.message, w.language, w.design.languages) })}`}
+              </Words>
+            </Detail>
+            {r.kind === "advanced" && <ExplainButton w={w} question={q.id} which="rule" index={i} />}
+          </Box>
+        ))}
+        {edit && kinds.length > 0 && (
+          <Box sx={{ my: 0.5 }}>
+            <Button size="small" startIcon={<Add />} disabled={edit.busy} onClick={() => setRuleOpen({ index: null })}>
+              {t("survey.logic.addRule")}
+            </Button>
+          </Box>
+        )}
+        {edit && translating !== null && q.rules[translating.index] && (
+          <TranslateDialog
+            w={w}
+            message={q.rules[translating.index].message}
+            onClose={() => setTranslating(null)}
+            onApply={(texts) => {
+              // The rule where it is now (someone else may have changed the rules meanwhile)
+              const index = ruleIndexOf(q.rules, translating.anchor);
+              if (index === null) return Promise.resolve({ saved: false, problem: <Alert severity="warning">{t("survey.logic.ruleGone")}</Alert> });
+              const ops: SurveyOperation[] = Object.entries(texts).map(([language, text]) => ({ op: "setText", target: { kind: "rule", node: q.id, index }, part: "message", language, text }));
+              return edit.submit(ops);
+            }}
+          />
+        )}
+        {edit && ruleOpen && (
+          <RuleDialog
+            w={w}
+            q={q}
+            rule={ruleOpen.index === null ? null : (q.rules[ruleOpen.index] ?? null)}
+            kinds={kinds}
+            candidates={candidates}
+            onClose={() => setRuleOpen(null)}
+            onApply={(rule) => {
+              if (ruleOpen.anchor === undefined) return edit.submit([{ op: "addRule", id: q.id, rule }]);
+              // The rule where it is now (someone else may have changed the rules meanwhile)
+              const index = ruleIndexOf(q.rules, ruleOpen.anchor);
+              if (index === null) return Promise.resolve({ saved: false, problem: <Alert severity="warning">{t("survey.logic.ruleGone")}</Alert> });
+              return edit.submit([{ op: "setRule", id: q.id, index, rule }]);
+            }}
+          />
+        )}
+    </>
+  );
+  const formulasPart = (
+    <>
+        {q.formulas && (
+          <Box component="ol" sx={{ m: 0, mt: 0.5, pl: 3, fontFamily: "monospace", fontSize: "0.8125rem", color: "text.secondary" }}>
+            {q.formulas.map((f, i) => {
+              const formula = f.expression ?? f.value ?? "";
+              return (
+                <li key={i} style={{ overflowWrap: "anywhere" }}>
+                  {f.when ? t("survey.formula.if", { formula, condition: f.when }) : formula}
+                  <Box component="span" sx={{ fontFamily: "body1.fontFamily" }}>
+                    <ExplainButton w={w} question={q.id} which="formula" index={i} />
+                  </Box>
+                </li>
+              );
+            })}
+          </Box>
+        )}
+        {q.uses.length > 0 && <Detail>{t("survey.uses", { names: q.uses.join(", ") })}</Detail>}
+        {edit && q.formulas && (
+          <Box sx={{ my: 0.5 }}>
+            <Button size="small" startIcon={<EditOutlined />} disabled={edit.busy} onClick={() => setEditingFormulas(true)}>
+              {t("survey.formulas.edit")}
+            </Button>
+          </Box>
+        )}
+        {edit && editingFormulas && (
+          <FormulasDialog
+            w={w}
+            q={q}
+            onClose={() => setEditingFormulas(false)}
+            onApply={(formulas) => edit.submit([{ op: "setFormulas", id: q.id, formulas }])}
+          />
+        )}
+    </>
+  );
+  const namePart = (
+    <>
+        <Typography variant="caption" color="text.secondary" sx={{ overflowWrap: "anywhere" }}>
+          {t("survey.name", { name: q.name })}
+        </Typography>
+    </>
+  );
+  if (panel) {
+    // The settings panel of the designer: the same parts in groups, each tool saying what it does
+    return (
+      <ToolWords.Provider value>
+        <Stack spacing={2.5} data-question={q.name} data-focus-home>
+          {siblings && <ItemTools w={w} item={q} siblings={siblings} page={page} table={table} part="actions" />}
+          <Group title={t("survey.designer.group.text")} tips={["label", "description"]}>
+            {labelPart}
+            {helpPart}
+          </Group>
+          <Group title={t("survey.designer.group.answer")} tips={list ? ["type", "codeList", "name"] : ["type", "name"]}>
+            {chipsPart}
+            {sublistPart}
+            {answersPart}
+            {list && onList && (
+              <Box>
+                <Button size="small" startIcon={<EditOutlined />} onClick={() => onList(list.name)}>
+                  {t("survey.designer.openList")}
+                </Button>
+              </Box>
+            )}
+            {namePart}
+          </Group>
+          {(siblings || q.shownWhen || q.rules.length > 0 || q.required !== "never") && (
+            <Group title={t("survey.designer.group.logic")} tips={["relevant", "required", "check"]}>
+              {siblings && <ItemTools w={w} item={q} siblings={siblings} page={page} table={table} part="logic" />}
+              {siblings && canShow(q) && !q.shownWhen && <Detail>{t("survey.designer.relevantAlways")}</Detail>}
+              {relevancePart}
+              {requiredPart}
+              {q.rules.length === 0 && kinds.length > 0 && <Detail>{t("survey.designer.noChecks")}</Detail>}
+              {rulesPart}
+            </Group>
+          )}
+          {q.formulas && (
+            <Group title={t("survey.designer.group.advanced")} tips={["calculated"]}>
+              {formulasPart}
+            </Group>
+          )}
+        </Stack>
+      </ToolWords.Provider>
+    );
+  }
   return (
     <DropBox data-question={q.name} data-focus-home dropKey={`n${q.id}`} to={place && siblings ? { place, order: siblings.map((s) => s.id), on: q.id } : null}
       sx={{ pl: 1.5, borderLeft: 3, borderColor: q.hidden || q.formulas ? "divider" : "primary.light", contentVisibility: "auto", containIntrinsicSize: "auto 160px" }}>
-      <Words target={{ kind: "node", id: q.id }} part="label" value={q.label} label={t("survey.edit.label")} multiline>
-        <Typography sx={{ fontWeight: 600, overflowWrap: "anywhere" }}>{label}</Typography>
-      </Words>
+      {labelPart}
       {siblings && <ItemTools w={w} item={q} siblings={siblings} page={page} table={table} />}
-      <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: "wrap", my: 0.5 }}>
-        <Chip size="small" icon={<TypeIcon />} label={t(TYPE_KEYS[q.type])} />
-        {required && q.required === "always" && !requiredBox && <Chip size="small" color="primary" variant="outlined" icon={<EmergencyOutlined />} label={required} />}
-        {/* A table's key column gives its rows, said on the table already */}
-        {q.key && !inTable && <Chip size="small" variant="outlined" icon={<KeyOutlined />} label={t("survey.key")} />}
-        {q.hidden && <Chip size="small" variant="outlined" icon={<VisibilityOffOutlined />} label={t("survey.notShown")} />}
-        {q.formulas && <Chip size="small" variant="outlined" icon={<CalculateOutlined />} label={t("survey.isCalculated")} />}
-        {q.layout && (
-          <Chip size="small" variant="outlined" icon={q.layout === "buttons" ? <SmartButtonOutlined /> : <ArrowDropDownCircleOutlined />}
-            label={t(q.layout === "buttons" ? "survey.layout.buttons" : "survey.layout.dropdown")} />
-        )}
-        {q.notExported && <Chip size="small" variant="outlined" icon={<FileDownloadOffOutlined />} label={t("survey.notExported")} />}
-      </Stack>
-      <Words target={{ kind: "node", id: q.id }} part="help" value={q.help} label={t("survey.edit.help")} multiline>
-        {help && (
-          <Typography variant="body2" color="text.secondary" sx={{ whiteSpace: "pre-line", overflowWrap: "anywhere", mb: 0.5 }}>
-            {help}
-          </Typography>
-        )}
-      </Words>
-      {q.shownWhen && q.shownWhen.kind !== "never" && <Detail>{t("survey.shownWhen", { condition: conditionWords(w, q.shownWhen) })}</Detail>}
-      {q.shownWhen?.kind === "advanced" && <ExplainButton w={w} question={q.id} which="shownWhen" />}
-      {required && q.required !== "always" && <Detail>{required}</Detail>}
-      {typeof q.required === "object" && q.required.when.kind === "advanced" && <ExplainButton w={w} question={q.id} which="required" />}
-      {q.parentQuestion && <Detail>{t("survey.subList", { question: textIn(w.questions.get(q.parentQuestion)?.label ?? {}, w.language, w.design.languages) || q.parentQuestion })}</Detail>}
-      {list && !q.formulas && <Detail>{t("survey.answers", { items: answersText(w, list.items) })}</Detail>}
-      {q.rules.map((r, i) => (
-        <Box key={i}>
-          <Detail tone={r.flag === "warning" ? "warning" : undefined}>
-            {ruleWords(w, r)}
-            {edit && siblings && kinds.length + q.rules.length > 0 && (
-              <>
-                {builderRule(r) && kinds.length > 0 && (
-                  <ToolButton title={t("survey.logic.editRule")} label={`${t("survey.logic.editRule")}: ${ruleWords(w, r)}`} disabled={edit.busy} onClick={() => setRuleOpen({ index: i, anchor: ruleAnchor(r) })}>
-                    <EditOutlined fontSize="small" />
-                  </ToolButton>
-                )}
-                {assistant && w.design.languages.length > 1 && Object.values(r.message).some((m) => m) && (
-                  <ToolButton title={t("survey.help.translate")} label={`${t("survey.help.translate")}: ${ruleWords(w, r)}`} disabled={edit.busy} onClick={() => setTranslating({ index: i, anchor: ruleAnchor(r) })}>
-                    <Translate fontSize="small" />
-                  </ToolButton>
-                )}
-                <ToolButton title={t("survey.logic.deleteRule")} label={`${t("survey.logic.deleteRule")}: ${ruleWords(w, r)}`} color="error" disabled={edit.busy}
-                  onClick={() => edit.change([{ op: "deleteRule", id: q.id, index: i }], t("survey.logic.ruleWhat", { rule: `“${ruleWords(w, r)}”` }))}>
-                  <DeleteOutline fontSize="small" />
-                </ToolButton>
-              </>
-            )}
-            <Words target={{ kind: "rule", node: q.id, index: i }} part="message" value={r.message} label={t("survey.edit.message")} multiline anchor={ruleAnchor(r)}>
-              {textIn(r.message, w.language, w.design.languages) && ` — ${t("survey.rule.message", { message: textIn(r.message, w.language, w.design.languages) })}`}
-            </Words>
-          </Detail>
-          {r.kind === "advanced" && <ExplainButton w={w} question={q.id} which="rule" index={i} />}
-        </Box>
-      ))}
-      {edit && kinds.length > 0 && (
-        <Box sx={{ my: 0.5 }}>
-          <Button size="small" startIcon={<Add />} disabled={edit.busy} onClick={() => setRuleOpen({ index: null })}>
-            {t("survey.logic.addRule")}
-          </Button>
-        </Box>
-      )}
-      {edit && translating !== null && q.rules[translating.index] && (
-        <TranslateDialog
-          w={w}
-          message={q.rules[translating.index].message}
-          onClose={() => setTranslating(null)}
-          onApply={(texts) => {
-            // The rule where it is now (someone else may have changed the rules meanwhile)
-            const index = ruleIndexOf(q.rules, translating.anchor);
-            if (index === null) return Promise.resolve({ saved: false, problem: <Alert severity="warning">{t("survey.logic.ruleGone")}</Alert> });
-            const ops: SurveyOperation[] = Object.entries(texts).map(([language, text]) => ({ op: "setText", target: { kind: "rule", node: q.id, index }, part: "message", language, text }));
-            return edit.submit(ops);
-          }}
-        />
-      )}
-      {edit && ruleOpen && (
-        <RuleDialog
-          w={w}
-          q={q}
-          rule={ruleOpen.index === null ? null : (q.rules[ruleOpen.index] ?? null)}
-          kinds={kinds}
-          candidates={candidates}
-          onClose={() => setRuleOpen(null)}
-          onApply={(rule) => {
-            if (ruleOpen.anchor === undefined) return edit.submit([{ op: "addRule", id: q.id, rule }]);
-            // The rule where it is now (someone else may have changed the rules meanwhile)
-            const index = ruleIndexOf(q.rules, ruleOpen.anchor);
-            if (index === null) return Promise.resolve({ saved: false, problem: <Alert severity="warning">{t("survey.logic.ruleGone")}</Alert> });
-            return edit.submit([{ op: "setRule", id: q.id, index, rule }]);
-          }}
-        />
-      )}
-      {q.formulas && (
-        <Box component="ol" sx={{ m: 0, mt: 0.5, pl: 3, fontFamily: "monospace", fontSize: "0.8125rem", color: "text.secondary" }}>
-          {q.formulas.map((f, i) => {
-            const formula = f.expression ?? f.value ?? "";
-            return (
-              <li key={i} style={{ overflowWrap: "anywhere" }}>
-                {f.when ? t("survey.formula.if", { formula, condition: f.when }) : formula}
-                <Box component="span" sx={{ fontFamily: "body1.fontFamily" }}>
-                  <ExplainButton w={w} question={q.id} which="formula" index={i} />
-                </Box>
-              </li>
-            );
-          })}
-        </Box>
-      )}
-      {q.uses.length > 0 && <Detail>{t("survey.uses", { names: q.uses.join(", ") })}</Detail>}
-      {edit && q.formulas && (
-        <Box sx={{ my: 0.5 }}>
-          <Button size="small" startIcon={<EditOutlined />} disabled={edit.busy} onClick={() => setEditingFormulas(true)}>
-            {t("survey.formulas.edit")}
-          </Button>
-        </Box>
-      )}
-      {edit && editingFormulas && (
-        <FormulasDialog
-          w={w}
-          q={q}
-          onClose={() => setEditingFormulas(false)}
-          onApply={(formulas) => edit.submit([{ op: "setFormulas", id: q.id, formulas }])}
-        />
-      )}
-      <Typography variant="caption" color="text.secondary" sx={{ overflowWrap: "anywhere" }}>
-        {t("survey.name", { name: q.name })}
-      </Typography>
+      {chipsPart}
+      {helpPart}
+      {relevancePart}
+      {requiredPart}
+      {sublistPart}
+      {answersPart}
+      {rulesPart}
+      {formulasPart}
+      {namePart}
     </DropBox>
   );
 }
@@ -1693,21 +2479,30 @@ function TableView({ w: survey, table, siblings, page }: { w: Words; table: Desi
 }
 
 /** A list and its answers (memo: a list's fields are many, and typing elsewhere leaves them as they are) */
-const ListView = memo(function ListView({ w, list }: { w: Words; list: DesignList }) {
+const ListView = memo(function ListView({ w, list, plain = false }: { w: Words; list: DesignList; /** In the designer's panel: no frame of its own */ plain?: boolean }) {
   const { t } = w;
   const edit = useContext(EditContext);
+  // A list many attributes use (the IPCC one: over sixty) names the first of them, the others on request
+  const [allUsers, setAllUsers] = useState(false);
+  const users = allUsers || list.usedBy.length <= USERS_SHOWN + 2 ? list.usedBy : list.usedBy.slice(0, USERS_SHOWN);
+  const more = list.usedBy.length - users.length;
   return (
     // Off screen, its layout is skipped (a long list's fields are many: typing elsewhere stays quick)
-    <Box sx={{ pl: 1.5, borderLeft: 3, borderColor: "divider", contentVisibility: "auto", containIntrinsicSize: "auto 240px" }} data-focus-home>
+    <Box sx={plain ? undefined : { pl: 1.5, borderLeft: 3, borderColor: "divider", contentVisibility: "auto", containIntrinsicSize: "auto 240px" }} data-focus-home>
       <Words target={{ kind: "list", name: list.name }} part="label" value={list.label} label={t("survey.edit.list")}>
         <Typography sx={{ fontWeight: 600, overflowWrap: "anywhere" }}>{textIn(list.label, w.language, w.design.languages) || list.name}</Typography>
       </Words>
       <Detail>
         {[
           t("survey.list.count", { count: list.items.length }),
-          list.usedBy.length > 0 ? t("survey.list.usedBy", { names: list.usedBy.join(", ") }) : t("survey.list.unused"),
+          list.usedBy.length > 0 ? t("survey.list.usedBy", { names: users.join(", ") }) + (more > 0 ? ` ${t("survey.designer.usedByMore", { count: more })}` : "") : t("survey.list.unused"),
           ...(list.external ? [t("survey.list.external")] : []),
         ].join(" · ")}
+        {more > 0 && (
+          <Button size="small" onClick={() => setAllUsers(true)} sx={{ ml: 0.5, verticalAlign: "baseline" }}>
+            {t("survey.designer.showAll")}
+          </Button>
+        )}
       </Detail>
       <ItemTree w={w} list={list.name} items={list.items} />
       {edit && !list.external && <AddItemForm w={w} list={list} />}
@@ -2072,7 +2867,15 @@ const canRequire = (q: DesignQuestion) => !q.fixed && !q.formulas;
 const canShow = (item: DesignItem) => item.kind === "table" || (canRequire(item) && !item.hidden);
 
 /** What can be done with a question or table while the survey is edited: move it, require it, delete it */
-function ItemTools({ w, item, siblings, page, table }: { w: Words; item: DesignItem; siblings: readonly DesignItem[]; page?: string; table?: DesignTable }) {
+function ItemTools({ w, item, siblings, page, table, part }: {
+  w: Words;
+  item: DesignItem;
+  siblings: readonly DesignItem[];
+  page?: string;
+  table?: DesignTable;
+  /** In the designer's panel, one half at a time: moving, copying and deleting it; or when it is relevant and required */
+  part?: "actions" | "logic";
+}) {
   const edit = useContext(EditContext);
   const [menu, setMenu] = useState<HTMLElement | null>(null);
   const [showing, setShowing] = useState(false);
@@ -2088,17 +2891,21 @@ function ItemTools({ w, item, siblings, page, table }: { w: Words; item: DesignI
   const others = edit.pages.filter((p) => p.name !== page);
   const usedBy = item.kind === "table" ? usersOfTable(edit.users, item) : usersOfQuestion(edit.users, item);
   const place = placeOf(page, table);
+  const actions = part !== "logic";
+  const logic = part !== "actions";
   return (
-    <Stack direction="row" spacing={0.5} useFlexGap sx={{ flexWrap: "wrap", alignItems: "center", my: 0.5 }}>
+    <Stack direction="row" spacing={part ? 1 : 0.5} useFlexGap sx={{ flexWrap: "wrap", alignItems: "center", my: 0.5 }}>
       {/* The fields Collect Earth fills stay where they are (the server refuses moving them) */}
-      {place && (item.kind === "table" || !item.fixed) && <DragHandle from={{ place, id: item.id }} />}
+      {!part && place && (item.kind === "table" || !item.fixed) && <DragHandle from={{ place, id: item.id }} />}
+      {actions && (
       <MoveButtons
         label={label}
         up={moveTarget(siblings, item.id, -1)}
         down={moveTarget(siblings, item.id, 1)}
         onMove={(to) => edit.change([{ op: "moveQuestion", id: item.id, ...(to.before !== undefined ? { before: to.before } : {}) }])}
       />
-      {page !== undefined && others.length > 0 && (
+      )}
+      {actions && page !== undefined && others.length > 0 && (
         <>
           <ToolButton title={t("survey.edit.moveTo")} label={`${t("survey.edit.moveTo")}: ${label}`} disabled={edit.busy} onClick={(e) => setMenu(e.currentTarget)}>
             <DriveFileMoveOutlined fontSize="small" />
@@ -2112,12 +2919,12 @@ function ItemTools({ w, item, siblings, page, table }: { w: Words; item: DesignI
           </Menu>
         </>
       )}
-      {canShow(item) && (
-        <ToolButton title={t("survey.logic.shown")} label={`${t("survey.logic.shown")}: ${label}`} disabled={edit.busy} onClick={() => setShowing(true)}>
+      {logic && canShow(item) && (
+        <ToolButton title={t("survey.logic.shown")} label={`${t(part ? "survey.designer.relevantChange" : "survey.logic.shown")}: ${label}`} disabled={edit.busy} onClick={() => setShowing(true)}>
           <VisibilityOutlined fontSize="small" />
         </ToolButton>
       )}
-      {question && canRequire(question) && (
+      {logic && question && canRequire(question) && (
         <RequiredControl w={w} q={question} candidates={candidates} busy={edit.busy}
           onChange={(required) => edit.change([{ op: "setRequired", id: question.id, required }])}
           onWhen={(required) => edit.submit([{ op: "setRequired", id: question.id, required }])}
@@ -2137,18 +2944,20 @@ function ItemTools({ w, item, siblings, page, table }: { w: Words; item: DesignI
         />
       )}
       {/* Right under this one: before the next question of its page or table */}
+      {actions && (
       <ToolButton title={t(table ? "survey.edit.addColumnBelow" : "survey.edit.addBelow")} label={`${t(table ? "survey.edit.addColumnBelow" : "survey.edit.addBelow")}: ${label}`} disabled={edit.busy}
         onClick={() => edit.addQuestion({ ...(table ? { table: table.id } : { page }), before: siblings[siblings.findIndex((s) => s.id === item.id) + 1]?.id })}>
         <Add fontSize="small" />
       </ToolButton>
+      )}
       {/* A copy right below, with its answers, conditions and rules: a table's questions are copied one by one */}
-      {question && !question.fixed && (
+      {actions && question && !question.fixed && (
         <ToolButton title={t("survey.edit.duplicate")} label={`${t("survey.edit.duplicate")}: ${label}`} disabled={edit.busy}
           onClick={() => edit.change([{ op: "copyQuestion", id: question.id }])}>
           <ContentCopy fontSize="small" />
         </ToolButton>
       )}
-      {(item.kind === "table" || !item.fixed) && (
+      {actions && (item.kind === "table" || !item.fixed) && (
         // What other questions name stays until they no longer do (the server refuses it)
         <ToolButton
           title={usedBy.length > 0 ? t("survey.edit.usedBy", { names: usedBy.join(", ") }) : t("survey.edit.delete")}

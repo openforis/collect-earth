@@ -293,3 +293,40 @@ export function refusalWords(t: Translate, code: unknown, values: Readonly<Recor
       return t(`survey.refusal.${code}` as MessageKey, values);
   }
 }
+
+// --- the designer's outline ---------------------------------------------------------------------------------------
+
+/** Where a node of the survey is: on a tab, in an entity, or among what the form does not show */
+export type FoundNode =
+  | { item: DesignQuestion; page: string; siblings: readonly DesignItem[]; table?: undefined }
+  | { item: DesignQuestion; table: DesignTable; siblings: readonly DesignItem[]; page?: undefined }
+  | { item: DesignTable; page: string; siblings: readonly DesignItem[]; table?: undefined }
+  | { item: DesignQuestion; page?: undefined; siblings?: undefined; table?: undefined };
+
+export function findNode(design: SurveyDesign, id: number): FoundNode | null {
+  for (const page of design.pages) {
+    for (const item of page.items) {
+      if (item.id === id) return item.kind === "table" ? { item, page: page.name, siblings: page.items } : { item, page: page.name, siblings: page.items };
+      if (item.kind === "table") {
+        const column = item.columns.find((c) => c.id === id);
+        if (column) return { item: column, table: item, siblings: item.columns };
+      }
+    }
+  }
+  const apart = [...design.fromPlotFile, ...design.calculated, ...design.hidden].find((q) => q.id === id);
+  return apart ? { item: apart } : null;
+}
+
+/** Everything the outline can choose, named: what is new among them after a change is what was just added */
+export function outlineKeys(design: SurveyDesign): string[] {
+  const keys: string[] = [];
+  for (const page of design.pages) {
+    for (const item of page.items) {
+      keys.push(`n${item.id}`);
+      if (item.kind === "table") for (const c of item.columns) keys.push(`n${c.id}`);
+    }
+  }
+  for (const name of design.pageOrder) keys.push(`p${name}`);
+  for (const l of design.lists) keys.push(`l${l.name}`);
+  return keys;
+}

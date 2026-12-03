@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { surveyDesign } from "../../../src/survey/design";
 import type { DesignTable, SurveyCheckCode } from "../api";
 import { CATALOGUES, LANGUAGES, translator, type MessageKey } from "../i18n";
-import { checkWords, conditionWords, firstLanguage, refusalWords, languageNames, questionLabel, questionUsers, usersOfQuestion, usersOfTable, requiredWords, ruleWords, tableWords, textIn, untranslated, words } from "./surveyDesignView";
+import { checkWords, conditionWords, findNode, firstLanguage, outlineKeys, refusalWords, languageNames, questionLabel, questionUsers, usersOfQuestion, usersOfTable, requiredWords, ruleWords, tableWords, textIn, untranslated, words } from "./surveyDesignView";
 
 const template = (name: string) =>
   surveyDesign(readFileSync(new URL(`../../../templates/collect_earth${name}.idm.xml`, import.meta.url)));
@@ -40,7 +40,7 @@ describe("the survey in words", () => {
     expect(ruleWords(en, question("integer_demo").rules[0])).toBe("The answer must be more than 5 and less than 20");
     expect(ruleWords(en, question("short_text_demo").rules[0])).toBe("The answer must have at least 6 characters");
     expect(ruleWords(en, { flag: "warning", message: {}, when: null, kind: "total", test: "atMost", total: 100 })).toBe("The column should add up to at most 100 (a warning)");
-    expect(ruleWords(en, { flag: "error", message: {}, when: null, kind: "advanced", text: "a != b", expression: true })).toBe("Rule: a != b");
+    expect(ruleWords(en, { flag: "error", message: {}, when: null, kind: "advanced", text: "a != b", expression: true })).toBe("Check: a != b");
     const w = words(ipcc, "en", translator("en"));
     const year = w.questions.get("second_lu_conversion_year")!;
     expect(ruleWords(w, year.rules[0])).toBe(
@@ -86,7 +86,7 @@ describe("the survey check's problems", () => {
         expect(CATALOGUES[language][key], `${language} ${key}`).toBeTruthy();
       }
     }
-    expect(translator("es")("surveyCheck.unknownQuestion", { name: "lu", in: "plot" })).toBe("No hay ninguna pregunta lu en plot.");
+    expect(translator("es")("surveyCheck.unknownQuestion", { name: "lu", in: "plot" })).toBe("No hay ningún atributo lu en plot.");
   });
 });
 
@@ -130,8 +130,8 @@ describe("the server's refusals and the check's syntax, in the dashboard's langu
   const es = translator("es");
   const fr = translator("fr");
   it("words a refusal from its code and values; none for one without a code", () => {
-    expect(refusalWords(es, "gone", { what: "question", name: "trees" })).toContain("La pregunta trees ya no está");
-    expect(refusalWords(fr, "nameTaken", { what: "list", name: "colours" })).toContain("liste de réponses nommée colours");
+    expect(refusalWords(es, "gone", { what: "question", name: "trees" })).toContain("El atributo trees ya no está");
+    expect(refusalWords(fr, "nameTaken", { what: "list", name: "colours" })).toContain("liste de codes nommée colours");
     expect(refusalWords(es, "inUse", { name: "A", users: "q1, q2" })).toBe("A se usa en q1, q2: cambie eso primero.");
     expect(refusalWords(es, "tooMany")).toContain("Demasiados cambios");
     expect(refusalWords(fr, "fixedField", { name: "plot_id" })).toBe("plot_id est rempli par Collect Earth : il ne peut pas être copié.");
@@ -157,5 +157,38 @@ describe("the server's refusals and the check's syntax, in the dashboard's langu
         expect(catalogue[key], `${language} ${key}`).toBeTruthy();
       }
     }
+  });
+});
+
+describe("the designer's outline", () => {
+  const mp = template("_multipurpose");
+  const change = mp.pages.flatMap((p) => p.items).find((i) => i.name === "change") as DesignTable;
+
+  it("finds an attribute on its tab, an entity's attribute in its entity, and what the form does not show apart", () => {
+    const page = mp.pages.find((p) => p.items.includes(change))!;
+    expect(findNode(mp, change.id)).toMatchObject({ item: { kind: "table", name: "change" }, page: page.name });
+    const column = change.columns[1];
+    const found = findNode(mp, column.id)!;
+    expect(found.item).toBe(column);
+    expect(found.table).toBe(change);
+    expect(found.siblings).toBe(change.columns);
+    expect(found.page).toBeUndefined();
+    const first = mp.pages[0].items.find((i) => i.kind === "question")!;
+    expect(findNode(mp, first.id)).toMatchObject({ item: first, page: mp.pages[0].name, siblings: mp.pages[0].items });
+    const hidden = mp.hidden[0];
+    expect(findNode(mp, hidden.id)).toEqual({ item: hidden });
+    expect(findNode(mp, -1)).toBeNull();
+  });
+
+  it("names everything the outline can choose, so that what a change added is told from what was there", () => {
+    const keys = outlineKeys(mp);
+    expect(new Set(keys).size).toBe(keys.length);
+    expect(keys).toContain(`n${change.id}`);
+    expect(keys).toContain(`n${change.columns[0].id}`);
+    for (const name of mp.pageOrder) expect(keys).toContain(`p${name}`);
+    for (const l of mp.lists) expect(keys).toContain(`l${l.name}`);
+    // An attribute added: its key is the one new among them
+    const more = { ...mp, pages: mp.pages.map((p, i) => (i === 0 ? { ...p, items: [...p.items, { ...basic.pages[0].items[0], id: 99999 }] } : p)) };
+    expect(outlineKeys(more).filter((k) => !keys.includes(k))).toEqual(["n99999"]);
   });
 });
