@@ -38,7 +38,7 @@ export async function checkUploadFits(
   }
   const storage = await store.getProjectStorage(projectId);
   const usedBytes = totalStorageBytes(storage);
-  const replaced = upload.kind === 'cep' ? storage.cepBytes : upload.kind === 'csv' ? (storage.csvBytesByFilename[upload.filename] ?? 0) : 0;
+  const replaced = upload.kind === 'cep' ? storage.cepBytes : upload.kind === 'csv' && Object.hasOwn(storage.csvBytesByFilename, upload.filename) ? storage.csvBytesByFilename[upload.filename] : 0;
   if (usedBytes - replaced + newBytes > limitBytes) {
     return { error: 'storage_limit_reached', usedBytes, limitBytes };
   }

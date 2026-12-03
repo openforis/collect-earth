@@ -247,6 +247,8 @@ describe('storage per project', () => {
     expect((await putCsv(ctx.app, project.projectId, project.adminToken, 'a.csv', 100 * 1024)).statusCode).toBe(201);
     expect((await putCsv(ctx.app, project.projectId, project.adminToken, 'a.csv', 120 * 1024)).statusCode).toBe(201);
     expect((await putCsv(ctx.app, project.projectId, project.adminToken, 'b.csv', 100 * 1024)).statusCode).toBe(413);
+    // a file named like an object's own property is a new file too
+    expect((await putCsv(ctx.app, project.projectId, project.adminToken, 'toString', 100 * 1024)).statusCode).toBe(413);
   });
 
   it("never refuses collectors' records; the overview shows the project is over", async () => {
