@@ -123,9 +123,10 @@ export function ReviewList({
   // The search is asked for once typing stops
   useEffect(() => {
     if (search === query.q) return;
-    const timer = window.setTimeout(() => onQuery({ ...query, q: search, offset: 0 }), 300);
+    // as set() below: a plot picked may no longer be shown
+    const timer = window.setTimeout(() => (onSelection(NO_SELECTION), onQuery({ ...query, q: search, offset: 0 })), 300);
     return () => window.clearTimeout(timer);
-  }, [search, query, onQuery]);
+  }, [search, query, onQuery, onSelection]);
 
   const load = () => {
     const call = ++latest.current;
@@ -261,7 +262,8 @@ export function ReviewList({
                         size="small"
                         checked={state === "all"}
                         indeterminate={state === "some"}
-                        onChange={() => onSelection(togglePage(selection.allMatching ? NO_SELECTION : selection, page))}
+                        // unticked while "all matching": nothing picked, not this page alone
+                        onChange={() => onSelection(selection.allMatching ? NO_SELECTION : togglePage(selection, page))}
                         slotProps={{ input: { "aria-label": t("reviewList.selectPage") } }}
                       />
                     </TableCell>
@@ -279,7 +281,9 @@ export function ReviewList({
                         <Checkbox
                           size="small"
                           checked={isPicked(selection, line.plot)}
-                          onChange={() => onSelection(selection.allMatching ? { plots: new Set(page.filter((p) => p !== line.plot)), allMatching: false } : toggle(selection, line.plot))}
+                          // shortcut: no "all matching but these"; add an exclusions set if coordinators ask for it
+                          disabled={selection.allMatching}
+                          onChange={() => onSelection(toggle(selection, line.plot))}
                           slotProps={{ input: { "aria-label": t("reviewList.selectLine", { plot: line.plot }) } }}
                         />
                       </TableCell>
