@@ -84,9 +84,17 @@ public class AnnouncementService {
 			logger.warn("The announcements could not be fetched : {}", e.getMessage());
 			return;
 		}
+		List<Announcement> announcements;
+		try {
+			announcements = parse(json);
+		} catch (RuntimeException e) {
+			// A captive portal's page or a broken file: not a defect of this installation, and the offers after it still come
+			logger.warn("The announcements could not be read : {}", e.getMessage());
+			return;
+		}
 		Set<String> shown = loadShown();
 		int[] version = installed();
-		for (Announcement a : parse(json)) {
+		for (Announcement a : announcements) {
 			if (!shown.contains(a.id) && a.isValidOn(LocalDate.now()) && a.isFor(version)) {
 				notices.post(new Notice("announcement", a.severity(), a.title, a.message).html(), option -> markShown(a.id));
 			}
@@ -167,7 +175,7 @@ public class AnnouncementService {
 				if (element != null && !element.isJsonNull()) {
 					JsonObject obj = element.getAsJsonObject();
 					Announcement a = new Announcement(obj.get("id").getAsString(), obj.get("title").getAsString(),
-							obj.get("message").getAsString(), obj.get("severity").getAsString(),
+							obj.get("message").getAsString(), text(obj, "severity"),
 							text(obj, "start_date"), text(obj, "end_date"));
 					a.versions(text(obj, "min_version"), text(obj, "max_version"));
 					announcements.add(a);
@@ -176,7 +184,7 @@ public class AnnouncementService {
 				logger.warn("Error reading the announcement {}", element, e);
 			}
 		}
-		Collections.sort(announcements, Comparator.comparing(a -> a.severityWord));
+		Collections.sort(announcements, Comparator.comparingInt(a -> List.of(Notice.ERROR, Notice.WARNING, Notice.INFO).indexOf(a.severity())));
 		return announcements;
 	}
 
