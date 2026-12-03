@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 
 // Every query run by runMigrations, in order, tagged with the client that ran it.
@@ -68,6 +69,11 @@ describe('runMigrations', () => {
     await runMigrations('postgres://unused');
     expect(calls.some((c) => files.some((f) => f.sql === c.sql))).toBe(false);
     expect(calls.some((c) => c.sql.includes('INSERT INTO schema_migrations'))).toBe(false);
+  });
+
+  it('028 stays as deployed: edited, it would run again alone and its shorter list of AI run kinds would refuse 049\'s', () => {
+    const sql = readMigrations().find((f) => f.name === '028_ai_views.sql')!.sql.replace(/\r\n/g, '\n');
+    expect(createHash('sha256').update(sql).digest('hex'), 'add a new migration instead of editing 028').toBe('c066a61109d154d31be246b492cc10e8bb068fab68c7ffa819b9c8c0c04069ee');
   });
 
   it('runs every file when schema_migrations has no checksum column yet (before 024): those run before it are recorded once it is there', async () => {

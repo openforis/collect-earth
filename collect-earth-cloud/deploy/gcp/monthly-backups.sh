@@ -39,7 +39,8 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 [[ -n "$PROJECT" ]] || { echo "Give the Google Cloud project: --project <PROJECT>" >&2; exit 2; }
-[[ "$KEEP_MONTHS" =~ ^[0-9]+$ && "$KEEP_MONTHS" -ge 1 ]] || { echo "--keep-months must be a whole number of months" >&2; exit 2; }
+[[ "$KEEP_MONTHS" =~ ^0*[1-9][0-9]*$ ]] || { echo "--keep-months must be a whole number of months" >&2; exit 2; }
+KEEP_MONTHS=$((10#$KEEP_MONTHS))  # base 10: bash reads 08 as octal
 command -v gcloud >/dev/null || { echo "gcloud is needed (Cloud Shell has it)" >&2; exit 2; }
 [[ -n "$REGION" ]] || REGION="$(gcloud sql instances describe "$SQL_INSTANCE" --project="$PROJECT" --format='value(region)')"
 
