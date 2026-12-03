@@ -94,6 +94,7 @@ const CODE_MESSAGES: Record<string, MessageKey> = {
   note_removed: "error.noteRemoved",
   note_column_in_file: "error.noteColumnInFile",
   no_plots: "error.noPlots",
+  not_utf8: "error.notUtf8",
   training_plot_in_file: "error.trainingPlotInFile",
   training_plot_clash: "training.clash",
   // The Collect Earth backup (POST /exports/collect-backup/link).

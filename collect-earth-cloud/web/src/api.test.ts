@@ -186,6 +186,7 @@ describe("error messages", () => {
     ["terms_not_accepted", 400, "error.termsNotAccepted"],
     ["email_not_confirmed", 403, "error.emailNotConfirmed"],
     ["no_plots", 400, "error.noPlots"],
+    ["not_utf8", 400, "error.notUtf8"],
     ["no_such_week", 404, "weekly.noSuchWeek"],
   ];
   it.each(cases)("%s becomes a sentence", (code, status, key) => {

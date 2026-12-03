@@ -1,4 +1,5 @@
 import { telemetry } from '../telemetry.js';
+import { isUtf8 } from 'node:buffer';
 import { createHash } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { isUuid } from '../accountRules.js';
@@ -225,6 +226,10 @@ export async function registerAssignmentRoutes(
           error: 'no_plots',
           reason: 'This file has no plots: only a header row, or no row with a number in it. Each plot needs its own row, with its id and coordinates.',
         });
+      }
+      // shortcut: refuses non-UTF-8 ids (each such letter reads as the same U+FFFD, merging plots) instead of decoding them; upgrade once Collect Earth's plot-file charset is confirmed
+      if (!isUtf8(data) && plotIds.some((id) => id.includes('\uFFFD'))) {
+        return reply.code(400).send({ error: 'not_utf8', reason: 'Some plot ids have letters that are not UTF-8: save the file as "CSV UTF-8" and upload it again.' });
       }
       // The server puts the coordinator's note in a column of that name (Task 16): a file that has one
       // of its own would be read two ways (by name in the web balloon, by place in the form).

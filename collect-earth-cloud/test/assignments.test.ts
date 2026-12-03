@@ -59,6 +59,18 @@ describe('CSV files and assignments', () => {
     expect(res.json().reason).toMatch(/no plots/);
   });
 
+  it('refuses a file whose plot ids are not UTF-8: each such letter would read the same, merging plots', async () => {
+    const res = await ctx.app.inject({
+      method: 'PUT',
+      url: `/v1/projects/${project.projectId}/csv-files/latin1.csv`,
+      headers: { authorization: `Bearer ${project.adminToken}`, 'content-type': 'text/csv' },
+      payload: Buffer.from('id,lat,lon\n\u00e9,1,2\n\u00f6,3,4\n', 'latin1'),
+    });
+    expect(res.statusCode, res.body).toBe(400);
+    expect(res.json().error).toBe('not_utf8');
+    expect((await uploadCsv(ctx.app, project.projectId, project.adminToken, 'utf8.csv', 'id,lat,lon\n\u00e9,1,2\n\u00f6,3,4\n')).statusCode).toBe(201);
+  });
+
   it('takes a file with repeated ids or unusable coordinates, and says so', async () => {
     const res = await uploadCsv(ctx.app, project.projectId, project.adminToken, 'odd.csv',
       'id,lat,lon\n1,0,0\n1,0,0\n2,abc,0\n3,95,10\n4,"1,5",2\n');
