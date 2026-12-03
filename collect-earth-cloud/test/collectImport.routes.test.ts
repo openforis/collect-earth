@@ -129,6 +129,15 @@ describe('importing a Collect Earth backup', () => {
     expect(await ctx.store.getRecord(pid, '103,1', 'bob')).not.toBeNull();
   });
 
+  it("refuses to keep a typed name that is another project's account: its records would be that person's", async () => {
+    await account('anna');
+    expect((await post('/preview', zip())).statusCode).toBe(200);
+    const res = await post('', zip());
+    expect(res.statusCode).toBe(400);
+    expect(res.json()).toMatchObject({ error: 'name_is_account', name: 'anna' });
+    expect(await ctx.store.listRecordStates(pid)).toEqual([]);
+  });
+
   it('imports a backup of many records one file at a time, the copy of the last step folder being the record', async () => {
     const many: [string, string][] = Array.from({ length: 500 }, (_, i) => [`1/${i}.xml`, recordXml(String(1000 + i), 'anna', true, '2026-10-02T10:00:00.000+02:00')]);
     // Collect writes a record once per step up to its own: 1/7.xml and 2/7.xml are one record, at step 2

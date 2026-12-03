@@ -196,6 +196,12 @@ export async function registerCollectImportRoutes(app: FastifyInstance, store: S
     const projectId = request.membership!.projectId;
     const prepared = await prepare(store, request, reply);
     if (!prepared) return reply;
+    // A typed name that is an account outside the project would make the records that person's (as from-backup refuses)
+    for (const o of prepared.operators) {
+      if (!o.member && (await store.isAccountUsername(o.username))) {
+        return reply.code(400).send({ error: 'name_is_account', reason: `"${o.name}" is the name of an account on this server: choose a person of this project for its records.`, name: o.name });
+      }
+    }
     const over = await checkUploadFits(store, projectId, { kind: 'records' }, prepared.bytes);
     if (over) return reply.code(413).send(over);
     let stored = 0;

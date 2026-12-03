@@ -631,8 +631,11 @@ export async function registerAssignmentRoutes(
       merged = mergePlotFiles(parts, keyCount, { plotFile, readable });
       mergedBytes += merged.data.length;
     }
+    // Two requests that both missed while building: the one replaced no longer counts
+    const replaced = mergedPlots.get(cacheKey);
+    if (replaced && replaced !== merged) mergedBytes -= replaced.data.length;
     mergedPlots.set(cacheKey, merged);
-    while (mergedPlots.size > MERGED_CACHE_ENTRIES || mergedBytes > MERGED_CACHE_BYTES) {
+    while (mergedPlots.size > 0 && (mergedPlots.size > MERGED_CACHE_ENTRIES || mergedBytes > MERGED_CACHE_BYTES)) {
       const [oldest, value] = mergedPlots.entries().next().value as [string, MergedPlots];
       mergedPlots.delete(oldest);
       mergedBytes -= value.data.length;
