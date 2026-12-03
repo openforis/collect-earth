@@ -307,10 +307,15 @@ export function ownerNotifier(store: Store, mailer: Mailer, log: FastifyBaseLogg
       // the log as it is when the alert is raised, the same file for every administrator
       const attachment = errorLogAttachment(alert, server, alert.kind === 'server_errors' ? (errorLog?.() ?? null) : null);
       for (const admin of admins) {
-        const mail = await store.getAccountMail(admin.userId);
-        if (!mail?.email || !mail.emailConfirmedAt) continue;
-        const m = alertMail(alert, mail.language ?? 'en', server, project, attachment?.filename ?? null);
-        await mailer.send({ to: mail.email, ...m, tag: `owner.alert.${alert.kind}`, ...(attachment ? { attachments: [attachment] } : {}) });
+        // one administrator's mail failing does not keep it from the others
+        try {
+          const mail = await store.getAccountMail(admin.userId);
+          if (!mail?.email || !mail.emailConfirmedAt) continue;
+          const m = alertMail(alert, mail.language ?? 'en', server, project, attachment?.filename ?? null);
+          await mailer.send({ to: mail.email, ...m, tag: `owner.alert.${alert.kind}`, ...(attachment ? { attachments: [attachment] } : {}) });
+        } catch (err) {
+          log.warn({ err }, 'owner alert: the mail to one administrator could not be sent');
+        }
       }
     } catch (err) {
       log.warn({ err }, 'owner alert: the mail could not be sent');

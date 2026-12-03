@@ -1,8 +1,10 @@
 import { Writable } from 'node:stream';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ErrorLog, MAX_BYTES } from '../src/errorLog.js';
-import { TestMailer } from '../src/mail.js';
-import { alertMail, errorLogAttachment, OwnerAlerts, STORAGE_PERCENT, THRESHOLDS, type OwnerAlert } from '../src/ownerAlerts.js';
+import type { FastifyBaseLogger } from 'fastify';
+import { TestMailer, type Mailer } from '../src/mail.js';
+import { alertMail, errorLogAttachment, ownerNotifier, OwnerAlerts, STORAGE_PERCENT, THRESHOLDS, type OwnerAlert } from '../src/ownerAlerts.js';
+import type { Store } from '../src/store/store.js';
 import { bearer, createProject, makeContext, setupPlatformAdmin, type TestContext } from './helpers.js';
 
 describe('the owner alerts', () => {
@@ -127,6 +129,26 @@ describe('the error log the alert mail carries', () => {
     await new Promise<void>((r) => tee.write(`${line(50, 'error')}\n`, () => r()));
     expect(written.join('')).toBe(`${line(30, 'info')}\n${line(50, 'error')}\n`);
     expect(log.size()).toBe(1);
+  });
+});
+
+describe('the alert mail', () => {
+  it('still goes to the other administrators when one mail fails', async () => {
+    const admins = ['a', 'b'].map((userId) => ({ userId, isPlatformAdmin: true, disabledAt: null }));
+    const store = {
+      appendOwnerAlert: async () => {},
+      getSettings: async () => ({ alertWebhookUrl: null }),
+      listUsers: async () => admins,
+      getAccountMail: async (id: string) => ({ email: `${id}@example.org`, emailConfirmedAt: 1, language: 'en' }),
+    } as unknown as Store;
+    const to: string[] = [];
+    const mailer = { transport: 'test', delivers: true, send: async (m: { to: string }) => {
+      if (m.to === 'a@example.org') throw new Error('refused');
+      to.push(m.to);
+    } } as unknown as Mailer;
+    const log = { error: () => {}, warn: () => {} } as unknown as FastifyBaseLogger;
+    await ownerNotifier(store, mailer, log, async () => 'ce')({ kind: 'failed_logins', at: 0, count: 50 });
+    expect(to).toEqual(['b@example.org']);
   });
 });
 
