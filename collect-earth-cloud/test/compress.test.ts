@@ -1,5 +1,6 @@
 import { gunzipSync } from 'node:zlib';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { acceptsGzip } from '../src/compress.js';
 import { bearer, createProject, makeContext, type TestContext } from './helpers.js';
 import { idOnlyCep } from './fixtures/cep.js';
 
@@ -42,5 +43,12 @@ describe('compressed answers', () => {
     const cep = await ctx.app.inject({ method: 'GET', url: `/v1/projects/${project.projectId}/cep`, headers: { ...bearer(project.adminToken), 'accept-encoding': 'gzip' } });
     expect(cep.statusCode).toBe(200);
     expect(cep.headers['content-encoding']).toBeUndefined();
+  });
+});
+
+describe('Accept-Encoding', () => {
+  it('asks for gzip when it names it without q=0', () => {
+    expect(['gzip', 'deflate, GZIP', 'gzip;q=0.5', 'br, gzip ; q=1.0'].map(acceptsGzip)).toEqual([true, true, true, true]);
+    expect(['', 'gzip;q=0', 'gzip; q=0.000, br', 'x-gzip', 'deflate'].map(acceptsGzip)).toEqual([false, false, false, false, false]);
   });
 });

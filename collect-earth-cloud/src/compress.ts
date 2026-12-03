@@ -9,6 +9,15 @@ export const MIN_COMPRESSED_BYTES = 1024;
 /** What compresses: JSON, CSV and other text. Zips (a project file, a backup) and images are compressed already. */
 const COMPRESSIBLE = /^(application\/(json|xml|javascript)|text\/)/i;
 
+/** Whether an Accept-Encoding asks for gzip: named, without `;q=0`. */
+export function acceptsGzip(header: string): boolean {
+  return header.split(',').some((part) => {
+    const [name, ...params] = part.split(';').map((s) => s.trim());
+    const q = params.find((p) => /^q\s*=/i.test(p));
+    return name.toLowerCase() === 'gzip' && (q === undefined || Number(q.split('=')[1]) > 0);
+  });
+}
+
 /**
  * Gzips the answers that gain from it, for the clients that ask (Accept-Encoding: gzip): the dashboard's JSON, which
  * shrinks to a tenth or a fifth (a project's People, Progress, review queue), and to a third for its map; the plot files
@@ -24,7 +33,7 @@ export function registerCompression(app: FastifyInstance): void {
     if (Buffer.byteLength(payload) < MIN_COMPRESSED_BYTES) return payload;
     const vary = String(reply.getHeader('vary') ?? '');
     if (!/accept-encoding/i.test(vary)) reply.header('vary', vary ? `${vary}, Accept-Encoding` : 'Accept-Encoding');
-    if (!/\bgzip\b/i.test(String(request.headers['accept-encoding'] ?? ''))) return payload;
+    if (!acceptsGzip(String(request.headers['accept-encoding'] ?? ''))) return payload;
     reply.header('content-encoding', 'gzip');
     reply.removeHeader('content-length');
     return gzipAsync(payload);
