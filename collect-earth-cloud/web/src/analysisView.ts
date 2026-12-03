@@ -1,6 +1,6 @@
 import type { AnalysisAnswer, AnalysisModel, AnalysisTable } from "./api";
 import type { MessageKey, Translate } from "./i18n";
-import { applyQuestion, measuresOf } from "./analysisQuestion";
+import { applyQuestion, measuresOf, ref, type Measure } from "./analysisQuestion";
 import { templatesOf } from "./analysisSuggest";
 import { csvText, csvTime } from "./csv";
 
@@ -377,15 +377,21 @@ export interface SavedView {
 
 /**
  * A view's configuration with its column names in another language (or with other labels): each name the `from`
- * cube has is replaced by the `to` cube's name for the same column; names neither has (the person's own
- * expressions) are kept.
+ * cube has is replaced by the `to` cube's name for the same column, and each measure's label (of each set of
+ * `measures`) by its label in `to`; names neither has (the person's own expressions) are kept.
  */
-export function translateView(config: ViewConfig, from: Cube, to: Cube): ViewConfig {
+export function translateView(config: ViewConfig, from: Cube, to: Cube, measures: readonly { from: readonly Measure[]; to: readonly Measure[] }[] = []): ViewConfig {
   const toById = new Map(to.columns.map((c) => [c.id, c.name]));
   const map = new Map<string, string>();
   for (const c of from.columns) {
     const name = toById.get(c.id);
     if (name !== undefined) map.set(c.name, name);
+  }
+  for (const set of measures) {
+    for (const m of set.from) {
+      const target = set.to.find((x) => x.id === m.id);
+      if (target) map.set(m.label, target.label);
+    }
   }
   const name = (n: string) => map.get(n) ?? n;
   // A filter's values on a column of labels: the same item's label in the other language
@@ -413,7 +419,15 @@ export function translateView(config: ViewConfig, from: Cube, to: Cube): ViewCon
   if (config.sort) out.sort = config.sort.map(([c, dir]) => [name(c), dir]);
   if (config.expressions) {
     // An expression reads the columns by their names in double quotes
-    out.expressions = Object.fromEntries(Object.entries(config.expressions).map(([k, e]) => [k, e.replace(/"((?:[^"\\]|\\.)*)"/g, (m, n: string) => (map.has(n) ? `"${map.get(n)}"` : m))]));
+    out.expressions = Object.fromEntries(
+      Object.entries(config.expressions).map(([k, e]) => [
+        name(k),
+        e.replace(/"((?:[^"\\]|\\.)*)"/g, (m, raw: string) => {
+          const to = map.get(raw.replace(/\\(.)/g, "$1"));
+          return to === undefined ? m : ref(to);
+        }),
+      ]),
+    );
   }
   for (const key of ["columns_config", "plugin_config"] as const) {
     const v = config[key];

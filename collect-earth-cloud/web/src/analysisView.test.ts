@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { AnalysisAnswer, AnalysisModel } from "./api";
-import { codesCsv, cubeOf, defaultView, fitToCube, isVariant, labelIn, niceStep, numberRangeQueries, parseSavedViews, pivotCsv, rangeSql, rangesOfRow, readCsvSql, tableChoices, translateView, withSavedView } from "./analysisView";
+import { measuresOf, questionOf } from "./analysisQuestion";
+import { codesCsv, cubeOf, defaultView, fitToCube, isVariant, labelIn, niceStep, numberRangeQueries, parseSavedViews, pivotCsv, rangeSql, rangesOfRow, readCsvSql, tableChoices, translateView, withSavedView, type Cube } from "./analysisView";
 import { recordsCsv } from "./csv";
 import { translator } from "./i18n";
 
@@ -200,6 +201,18 @@ describe("saved views", () => {
       expressions: { share: '"Árboles (%)" / 100 + "unknown"' },
       columns_config: { Área: { fixed: 0 } },
     });
+  });
+
+  it("keep their measures in another language, and names with quotes in the expressions", () => {
+    const from = cubeOf(data(), "plot", "en", en);
+    const to = cubeOf(data(), "plot", "es", es);
+    const config = defaultView(data(), from, en);
+    const before = questionOf(config, measuresOf(from, en));
+    const translated = translateView(config, from, to, [{ from: measuresOf(from, en), to: measuresOf(to, es) }]);
+    expect(questionOf(translated, measuresOf(to, es))).toMatchObject({ measures: before.measures, extra: [] });
+    expect(before.measures.length).toBeGreaterThan(0);
+    const quoted = (name: string): Cube => ({ table: "plot", sql: "", columns: [{ id: "h", name, sql: "", kind: "number", group: "survey" }] });
+    expect(translateView({ expressions: { x: '"Height \\"measured\\"" * 2' } }, quoted('Height "measured"'), quoted('Hauteur "mesurée"')).expressions).toEqual({ x: '"Hauteur \\"mesurée\\"" * 2' });
   });
 
   it("are read from storage leniently and replaced by name", () => {

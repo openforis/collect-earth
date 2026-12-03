@@ -17,7 +17,7 @@ export interface Measure {
 }
 
 /** Perspective's expression for a column: its name in double quotes. */
-const ref = (name: string) => `"${name.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
+export const ref = (name: string) => `"${name.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
 
 /**
  * The measures of a cube: the number of plots (or rows, for a nested table) and its shares, the area and its shares

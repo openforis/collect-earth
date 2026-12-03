@@ -363,8 +363,12 @@ export function Pivot({ projectId, projectName, role, data, language, standalone
       void e.rows(answeredSql(cube, fields, t("analysis.noAnswer"))).then((r) => shownRef.current === next && setNoAnswers(unansweredTemplates(next.templates, fields, r[0])), () => undefined);
     });
 
-  const savedConfig = (view: { table: string; language: string; config: ViewConfig }, next: Shown) =>
-    view.language === next.language ? view.config : translateView(view.config, cubeOf(data, view.table, view.language, translator(view.language), ranges.current), next.cube);
+  const savedConfig = (view: { table: string; language: string; config: ViewConfig }, next: Shown) => {
+    if (view.language === next.language) return view.config;
+    const fromCube = cubeOf(data, view.table, view.language, translator(view.language), ranges.current);
+    const sets = measureSets(fromCube, translator(view.language));
+    return translateView(view.config, fromCube, next.cube, [{ from: sets.once, to: next.sets.once }, { from: sets.many, to: next.sets.many }]);
+  };
   const templateConfig = (id: string, next: Shown, current: ViewConfig | null, from: Template[] = next.templates) => {
     const tpl = from.find((x) => x.id === id) ?? next.templates[0];
     const base = current ? { ...keepable(current), expressions: {}, aggregates: {}, columns_config: {} } : keepable(defaultView(data, next.cube, t));
@@ -472,7 +476,7 @@ export function Pivot({ projectId, projectName, role, data, language, standalone
   useEffect(() => {
     engineModule.current?.setViewerLanguage(language);
     const before = shownRef.current;
-    if (before && before.language !== language) void show(before.cube.table, (next, b, current) => (current && b ? translateView(current, b.cube, next.cube) : templateConfig("default", next, null)));
+    if (before && before.language !== language) void show(before.cube.table, (next, b, current) => (current && b ? translateView(current, b.cube, next.cube, [{ from: b.sets.once, to: next.sets.once }, { from: b.sets.many, to: next.sets.many }]) : templateConfig("default", next, null)));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [language]);
 
