@@ -575,8 +575,8 @@ public class CloudSyncService implements ApplicationListener<ContextRefreshedEve
 	}
 
 	/**
-	 * Where a record of the project open is: "sent" (the server has it), "pending", "failed" (it is retried), or
-	 * "local" when it is not in the queue.
+	 * Where a record of the project open is: "sent" (the server has it), "pending", "failed" (it is retried, or in
+	 * conflict: {@link #inConflict}), or "local" when it is not in the queue.
 	 */
 	public String recordState(String recordKey) {
 		if (earthSurveyService.getCollectSurvey() == null) {
@@ -594,6 +594,12 @@ public class CloudSyncService implements ApplicationListener<ContextRefreshedEve
 			return "failed";
 		}
 		return "local";
+	}
+
+	/** In conflict: the server keeps a newer save, and the record is not sent again unless saved again */
+	public boolean inConflict(String recordKey) {
+		return earthSurveyService.getCollectSurvey() != null
+				&& CloudSyncQueueDao.STATUS_CONFLICT.equals(queueDao.getRecordStatus(recordKey, surveyUri(), cloudProjectId()));
 	}
 
 	/** Runs one final sync then stops the background thread. Safe to call even if sync never started. */
