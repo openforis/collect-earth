@@ -181,6 +181,12 @@ describe("summarize", () => {
     expect(summarize("charts", everyType.charts[5])).toContain("to 2020");
     expect(summarize("charts", everyType.charts[5])).toEqual(expect.arrayContaining(["CHIRPS", "Against normal"]));
   });
+
+  it("names a custom index whose name is not text as an unnamed one instead of failing", () => {
+    expect(summarize("charts", { type: "landsat-series", params: { formula: "nir", name: 123 } })).toEqual(
+      summarize("charts", { type: "landsat-series", params: { formula: "nir" } }),
+    );
+  });
 });
 
 describe("previewUrl", () => {

@@ -167,7 +167,7 @@ export function summarize(kind: Kind, entry: Entry): string[] {
     else if (name === "bands") out.push(v === "true-colour" ? ct("summary.trueColour") : String(v).toUpperCase());
     else if (name === "maxCloud") out.push(v === "any" ? ct("summary.noCloudLimit") : ct("summary.cloud", { n: String(v) }));
     else if (name === "index" && !isCustom(entry)) out.push(String(v));
-    else if (name === "formula") out.push((p.name as string | undefined)?.trim() || t("config.customIndex"));
+    else if (name === "formula") out.push((typeof p.name === "string" ? p.name.trim() : "") || t("config.customIndex"));
     else if (ANALYSES.includes(name)) {
       const analysis = ct(`analysis.${name}` as `analysis.median`);
       out.push(v === true ? analysis : ct("summary.off", { name: analysis }));
