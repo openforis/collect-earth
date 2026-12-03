@@ -447,7 +447,9 @@ public class CorrectionService implements ApplicationListener<ContextRefreshedEv
 		}
 		ObjectNode copy = plot.deepCopy();
 		for (JsonNode answer : copy.path("answers")) { //$NON-NLS-1$
-			((ObjectNode) answer).remove("xml"); //$NON-NLS-1$
+			if (answer instanceof ObjectNode) {
+				((ObjectNode) answer).remove("xml"); //$NON-NLS-1$
+			}
 		}
 		@SuppressWarnings("unchecked")
 		Map<String, Object> info = json.convertValue(copy, LinkedHashMap.class);
