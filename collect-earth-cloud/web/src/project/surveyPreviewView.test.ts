@@ -43,6 +43,12 @@ describe("the preview of the form", () => {
     expect(brokenRules(share, answers, { table, row: "F" }, typeOf)).toHaveLength(1);
     answers.rows.cover.G.share = "40";
     expect(brokenRules(share, answers, { table, row: "F" }, typeOf)).toEqual([]);
+    // 0.1 + 0.2 is exactly 0.3 to a person, not quite in floating point
+    const exact: DesignQuestion = { ...share, rules: [{ flag: "error", message: {}, when: null, kind: "total", test: "exactly", total: 0.3 }] };
+    const shares: Answers = { plot: {}, rows: { cover: { F: { share: "0.1" }, G: { share: "0.2" } } } };
+    expect(brokenRules(exact, shares, { table, row: "F" }, typeOf)).toEqual([]);
+    shares.rows.cover.G.share = "0.25";
+    expect(brokenRules(exact, shares, { table, row: "F" }, typeOf)).toHaveLength(1);
   });
 
   it("offers a sub-list's answers under its parent question's", () => {

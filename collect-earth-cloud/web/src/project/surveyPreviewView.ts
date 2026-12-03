@@ -164,7 +164,9 @@ export function brokenRules(
           const v = number(row[q.name]);
           if (!Number.isNaN(v)) sum += v;
         }
-        return rule.test === "atLeast" ? sum < rule.total : rule.test === "atMost" ? sum > rule.total : sum !== rule.total;
+        // Shares such as 0.1 + 0.2 do not add up exactly in floating point: a hair's difference is no difference
+        const eps = 1e-9 * Math.max(1, Math.abs(rule.total));
+        return rule.test === "atLeast" ? sum < rule.total - eps : rule.test === "atMost" ? sum > rule.total + eps : Math.abs(sum - rule.total) > eps;
       }
       default:
         return false;
