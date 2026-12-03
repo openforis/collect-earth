@@ -9,7 +9,7 @@ import type { DashboardTelemetry } from "./api";
 /** An address without its query, and with the token of a link replaced. */
 export function scrubUrl(url: string): string {
   const noQuery = url.split(/[?#]/)[0];
-  return noQuery.replace(/\/(join|reset|p|progress|unsubscribe|confirm-email)\/[^/]+/g, "/$1/:token");
+  return noQuery.replace(/\/(join|reset|p|progress|unsubscribe|confirm-email)\/[^/]+/g, "/$1/:token").replace(/\/v1\/collect-backup\/[^/]+/g, "/v1/collect-backup/:token");
 }
 
 interface SentryEventLike {
