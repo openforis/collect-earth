@@ -647,9 +647,10 @@ public class BalloonInputFieldsUtils {
 							result.addMergeChanges(partialChangeSet);
 						} else {
 							// a single answer keeps its "===": only the values of a multiple attribute are joined by it
-							String[] parameterValues = handler.getAttributeDefinition(entity, cleanName).isMultiple()
-									? parameterValue.split(BalloonInputFieldsUtils.PARAMETER_SEPARATOR)
-									: new String[] { parameterValue };
+							AttributeDefinition attributeDef = handler.getAttributeDefinition(entity, cleanName);
+							String[] parameterValues = attributeDef != null && !attributeDef.isMultiple()
+									? new String[] { parameterValue }
+									: parameterValue.split(BalloonInputFieldsUtils.PARAMETER_SEPARATOR);
 							NodeChangeSet partialChangeSet = handler.updateMultipleAttribute(cleanName, entity,
 									parameterValues);
 							countClearedAsEmpty(partialChangeSet);
