@@ -3,7 +3,7 @@
 // position when it is a coordinate attribute (collect_coord_...), or when a word of its name says latitude, longitude,
 // coordinates, easting or northing (a plot file's column, e.g. collect_real_latitude, collect_text_plot_lon). Words, not
 // letters: "translation" or "colony" are not positions.
-const POSITION_WORDS = new Set(['lat', 'latitude', 'lon', 'lng', 'longitude', 'coord', 'coords', 'coordinate', 'coordinates', 'easting', 'northing', 'utm', 'xcoord', 'ycoord', 'geometry', 'wkt']);
+const POSITION_WORDS = new Set(['lat', 'latitude', 'latitud', 'lon', 'lng', 'longitude', 'longitud', 'coord', 'coords', 'coordinate', 'coordinates', 'xcoordinate', 'ycoordinate', 'easting', 'northing', 'utm', 'xcoord', 'ycoord', 'geometry', 'wkt']);
 
 /** Whether the answer of a summary key (or of an analysis column's key) is a place. */
 export function isPositionKey(key: string): boolean {

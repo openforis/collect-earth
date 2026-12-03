@@ -5,7 +5,8 @@ import { batchRequest, bearer, createProject, envelope, makeContext, setupPlatfo
 describe('the answers that say where a plot is', () => {
   it('are the coordinates, and the columns named latitude, longitude, easting or northing', () => {
     for (const key of ['collect_coord_location', 'collect_real_latitude', 'collect_real_longitude', 'collect_text_plot_lat', 'collect_real_lon', 'collect_real_lng',
-      'collect_real_utm_easting', 'collect_real_northing', 'collect_text_coordinates', 'collect_coord_tree[1].collect_coord_position', 'collect_entity_tree[1].collect_real_tree_latitude']) {
+      'collect_real_utm_easting', 'collect_real_northing', 'collect_text_coordinates', 'collect_coord_tree[1].collect_coord_position', 'collect_entity_tree[1].collect_real_tree_latitude',
+      'collect_real_xcoordinate', 'collect_real_ycoordinate', 'collect_real_latitud', 'collect_real_longitud']) {
       expect(isPositionKey(key), key).toBe(true);
     }
   });
