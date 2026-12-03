@@ -291,7 +291,8 @@ export async function registerPlatformRoutes(app: FastifyInstance, store: Store,
       const maxUses = forUserId !== null ? 1 : Number.isInteger(body.maxUses) && body.maxUses! > 0 ? body.maxUses! : 1;
       // A link lasts DEFAULT_INVITE_DAYS unless told otherwise; never to expire is asked for (0), not what silence gives:
       // a forgotten link that still lets anyone in is how a project gets people nobody invited
-      const days = forUserId !== null ? 7 : typeof body.expiresInDays === 'number' && body.expiresInDays >= 0 ? body.expiresInDays : DEFAULT_INVITE_DAYS;
+      // (at most ten years: a date beyond what the database holds is no 500)
+      const days = forUserId !== null ? 7 : typeof body.expiresInDays === 'number' && body.expiresInDays >= 0 ? Math.min(body.expiresInDays, 3650) : DEFAULT_INVITE_DAYS;
       const expiresAt = days > 0 ? Date.now() + days * 24 * 60 * 60 * 1000 : null;
       // A person's own link (the new project file) gives no plots: they have theirs
       let plots: InvitePlots | null = null;
