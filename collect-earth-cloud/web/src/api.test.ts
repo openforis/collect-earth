@@ -298,6 +298,28 @@ describe("transport", () => {
     expect(errorMessageKey(error)).toBe("error.wrongPassword");
     expect(ended).not.toHaveBeenCalled();
   });
+
+  it("a session that ended while changing the password ends the session, and is not a wrong password", async () => {
+    setToken("revoked");
+    const ended = vi.fn();
+    setUnauthorizedHandler(ended);
+    fetchMock.mockResolvedValue(jsonResponse(401, { error: "unauthorized" }));
+    const error = await changePassword("right", "newpassword").catch((e: unknown) => e);
+    expect(errorMessageKey(error)).toBe("error.sessionEnded");
+    expect(ended).toHaveBeenCalledOnce();
+  });
+
+  it("a late 401 for a session this tab no longer holds ends nothing", async () => {
+    setToken("old");
+    const ended = vi.fn();
+    setUnauthorizedHandler(ended);
+    fetchMock.mockImplementation(async () => {
+      setToken("new"); // another tab signed in anew while the request was out
+      return jsonResponse(401, { error: "unauthorized" });
+    });
+    await expect(listProjects()).rejects.toBeInstanceOf(ApiError);
+    expect(ended).not.toHaveBeenCalled();
+  });
 });
 
 describe("normalising responses", () => {
@@ -1308,6 +1330,17 @@ describe("mergeGridFiles", () => {
 
   it("merges nothing when no two files share their columns", async () => {
     const files = [csv("a.csv", "id,lat\n1,2\n"), csv("b.csv", "id,lon\n1,2\n")];
+    expect(await mergeGridFiles(files, "all.csv")).toEqual({ merged: null, separate: files });
+  });
+
+  it("writes a Windows-1252 file and a UTF-8 one as one UTF-8 file", async () => {
+    const latin = new File([new Uint8Array([...new TextEncoder().encode("id,lat,lon,zone\n1,6.1,2.3,F"), 0xe9, 0x0a])], "a.csv");
+    const { merged } = await mergeGridFiles([latin, csv("b.csv", "id,lat,lon,zone\n2,6.2,2.4,Prés\n")], "all.csv");
+    expect(await merged!.text()).toBe("id,lat,lon,zone\n1,6.1,2.3,Fé\n2,6.2,2.4,Prés\n");
+  });
+
+  it("columns that differ only by a quoted comma or a space are not merged", async () => {
+    const files = [csv("a.csv", 'id,"a,b",c\n1,x,y\n'), csv("b.csv", "id,a,b,c\n2,x,y,z\n"), csv("c.csv", "id,land use\n3,F\n"), csv("d.csv", "id,landuse\n4,F\n")];
     expect(await mergeGridFiles(files, "all.csv")).toEqual({ merged: null, separate: files });
   });
 });

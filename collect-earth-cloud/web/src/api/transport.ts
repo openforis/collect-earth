@@ -163,6 +163,11 @@ export function setUnauthorizedHandler(handler: (() => void) | null): void {
   unauthorizedHandler = handler;
 }
 
+/** Ends the session as a 401 would, for calls that read their own 401s (noSessionEnd). */
+export function endSession(): void {
+  if (getToken()) unauthorizedHandler?.();
+}
+
 interface RequestOptions {
   json?: unknown;
   /** Do not treat a 401 as "your session ended" (log in, wrong current password…). */
@@ -186,13 +191,15 @@ async function parseBody(response: Response): Promise<unknown> {
   }
 }
 
-function fail(status: number, body: unknown, options: RequestOptions): never {
+function fail(status: number, body: unknown, options: RequestOptions, sentToken: string | null): never {
   const error = apiErrorFrom(status, body);
-  if (status === 401 && !options.noSessionEnd && getToken()) unauthorizedHandler?.();
+  // A 401 for a token this tab no longer holds (another tab signed in anew) ends nothing.
+  if (status === 401 && !options.noSessionEnd && sentToken !== null && sentToken === getToken()) unauthorizedHandler?.();
   throw error;
 }
 
 export async function send(method: string, path: string, options: RequestOptions = {}): Promise<Response> {
+  const sentToken = options.anonymous ? null : getToken();
   let response: Response;
   try {
     response = await fetch(path, {
@@ -204,7 +211,7 @@ export async function send(method: string, path: string, options: RequestOptions
   } catch {
     throw new ApiError(0, NETWORK_ERROR);
   }
-  if (!response.ok) fail(response.status, await parseBody(response), options);
+  if (!response.ok) fail(response.status, await parseBody(response), options, sentToken);
   return response;
 }
 
@@ -241,7 +248,7 @@ export function upload<T>(method: string, path: string, body: Blob, contentType:
         return;
       }
       try {
-        fail(xhr.status, parsed, {});
+        fail(xhr.status, parsed, {}, token);
       } catch (error) {
         reject(error);
       }

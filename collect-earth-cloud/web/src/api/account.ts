@@ -22,10 +22,17 @@ import type {
   TwoFactorSetup,
   UnsubscribeAnswer,
 } from "../../../src/wire/account";
-import { ApiError, p, request, safeUrl, send } from "./transport";
+import { ApiError, endSession, p, request, safeUrl, send } from "./transport";
 import { Role } from "./common";
 
 // --- server & account --------------------------------------------------------------
+
+/** A 401 on a password-checked call is a wrong password (invalid_credentials) or a session that ended (unauthorized). */
+function passwordRejected(error: unknown): never {
+  if (error instanceof ApiError && error.code === "invalid_credentials") throw new ApiError(401, "wrong_password", error.reason);
+  if (error instanceof ApiError && error.code === "unauthorized") endSession();
+  throw error;
+}
 
 export async function getServerInfo(): Promise<ServerInfo> {
   const info = await request<ServerInfo>("GET", "/v1/server-info", { noSessionEnd: true });
@@ -115,9 +122,7 @@ export async function changePassword(currentPassword: string, newPassword: strin
   try {
     await send("PUT", "/v1/me/password", { json: { currentPassword, newPassword, ...(language ? { language } : {}) }, noSessionEnd: true });
   } catch (error) {
-    // Here a 401 means the current password is wrong, not that the session ended.
-    if (error instanceof ApiError && error.status === 401) throw new ApiError(401, "wrong_password", error.reason);
-    throw error;
+    passwordRejected(error);
   }
 }
 
@@ -130,9 +135,7 @@ export async function deleteAccount(password: string): Promise<void> {
   try {
     await send("DELETE", "/v1/me", { json: { password }, noSessionEnd: true });
   } catch (error) {
-    // Here a 401 means the password is wrong, not that the session ended.
-    if (error instanceof ApiError && error.status === 401) throw new ApiError(401, "wrong_password", error.reason);
-    throw error;
+    passwordRejected(error);
   }
 }
 
@@ -158,8 +161,7 @@ export async function setEmail(email: string | null, language: string, currentPa
   try {
     return await request<Notifications>("PUT", "/v1/me/email", { json: { email, language, currentPassword }, noSessionEnd: true });
   } catch (error) {
-    if (error instanceof ApiError && error.status === 401) throw new ApiError(401, "wrong_password", error.reason);
-    throw error;
+    passwordRejected(error);
   }
 }
 
