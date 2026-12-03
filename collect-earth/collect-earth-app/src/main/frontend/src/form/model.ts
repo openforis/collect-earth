@@ -296,6 +296,8 @@ export function columnFillTargets(item: TableItem, column: number, infos: Record
   const fields = item.rows.map((r) => r.fields[column]).filter((f): f is Field => !!f);
   const choice = (f: Field) => !!f.code && !f.multiple && !f.readOnly && !f.calculated;
   if (fields.length < 2 || !fields.every(choice)) return null;
+  // a list that depends on each row's own answer differs per row: one answer for all could be outside a row's list
+  if (new Set(fields.map((f) => f.code?.parent)).size > 1) return null;
   return fields.filter((f) => isVisible(infos, f.name));
 }
 

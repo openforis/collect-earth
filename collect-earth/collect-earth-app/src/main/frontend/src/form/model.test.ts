@@ -434,6 +434,12 @@ describe("Every row… over a table's choice column", () => {
     expect(columnFillTargets(table([[code("c1", { calculated: true })], [code("c2", { calculated: true })]]), 0, {})).toBeNull();
     expect(columnFillTargets(table([[code("one")]]), 0, {})).toBeNull();
   });
+
+  it("offers nothing over a column whose list depends on an answer of each row, but fills one of a parent outside the table", () => {
+    const child = (name: string, parent: string) => code(name, { code: { layout: "buttons", parent, items: [] } });
+    expect(columnFillTargets(table([[child("s1", "p1")], [child("s2", "p2")]]), 0, {})).toBeNull();
+    expect(columnFillTargets(table([[child("s1", "lu")], [child("s2", "lu")]]), 0, {})?.map((f) => f.name)).toEqual(["s1", "s2"]);
+  });
 });
 
 describe("stepComplete and stepAfterAnswer", () => {
