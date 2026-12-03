@@ -879,8 +879,10 @@ export class PostgresStore implements Store {
     });
   }
 
-  async setRecordSurveyRevisions(projectId: string, entries: readonly { recordKey: string; operator: string; revision: string }[]): Promise<void> {
-    if (entries.length === 0) return;
+  async setRecordSurveyRevisions(projectId: string, given: readonly { recordKey: string; operator: string; revision: string }[]): Promise<void> {
+    if (given.length === 0) return;
+    // one row per record, the last given (two in one statement fail it whole)
+    const entries = [...new Map(given.map((e) => [`${e.recordKey}\u0000${e.operator}`, e])).values()];
     await this.withProject(projectId, async (client) => {
       await client.query(
         `INSERT INTO record_survey_revisions (project_id, record_key, operator, revision)
@@ -1318,7 +1320,7 @@ export class PostgresStore implements Store {
        ON CONFLICT (user_id, project_id) DO UPDATE SET
          last_sent_at = CASE WHEN q.pending = '[]'::jsonb AND q.last_sent_at <= $4 THEN $3 ELSE q.last_sent_at END,
          pending = CASE WHEN q.pending = '[]'::jsonb AND q.last_sent_at <= $4 THEN '[]'::jsonb ELSE q.pending || jsonb_build_array($5::jsonb) END
-       RETURNING (xmax = 0) AS inserted, last_sent_at = $3 AS now`,
+       RETURNING (xmax = 0) AS inserted, pending = '[]'::jsonb AS now`,
       [coordinatorId, projectId, new Date(at), new Date(at - windowMs), JSON.stringify(join)],
     );
     const r = res.rows[0];
@@ -1949,13 +1951,14 @@ export class PostgresStore implements Store {
   async setSurveyGuide(projectId: string, input: { kind: 'link'; url: string } | { kind: 'file'; filename: string; data: Buffer; urlOf: (token: string) => string }, by: string | null): Promise<SurveyGuide> {
     return this.withProject(projectId, async (client) => {
       const had = await client.query<{ token: string }>(`SELECT token FROM survey_guides WHERE project_id = $1 FOR UPDATE`, [projectId]);
+      // with no row yet nothing is locked: a first upload at the same time writes its URL with its own token too
       const token = had.rows[0]?.token ?? generateToken();
       const file = input.kind === 'file';
       const res = await client.query(
         `INSERT INTO survey_guides (project_id, kind, url, filename, data, token, updated_by, updated_at)
          VALUES ($1, $2, $3, $4, $5, $6, $7, now())
          ON CONFLICT (project_id) DO UPDATE SET kind = EXCLUDED.kind, url = EXCLUDED.url, filename = EXCLUDED.filename, data = EXCLUDED.data,
-           updated_by = EXCLUDED.updated_by, updated_at = now()
+           token = EXCLUDED.token, updated_by = EXCLUDED.updated_by, updated_at = now()
          RETURNING kind, url, filename, COALESCE(octet_length(data), 0) AS bytes, token, updated_at`,
         [projectId, input.kind, file ? input.urlOf(token) : input.url, file ? input.filename : '', file ? input.data : null, token, by],
       );
