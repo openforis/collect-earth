@@ -107,7 +107,11 @@ function SetupForm({ projectId, setup, onSaved, onCancel }: { projectId: string;
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const rows: CodeRow[] = useMemo(
-    () => codeRows(setup.questions, setup.lists, [initial, final], s?.codes ?? {}, (i) => labelIn(i.labels, language, setup, i.code)).map((r) => ({ ...r, choice: chosen[`${r.list}\u0000${r.code}`] ?? r.choice })),
+    () => codeRows(setup.questions, setup.lists, [initial, final], s?.codes ?? {}, (i) => labelIn(i.labels, language, setup, i.code)).map((r) => {
+        // "leave out" is a null choice, so `??` would bring back the saved or suggested category
+        const key = `${r.list}\u0000${r.code}`;
+        return { ...r, choice: key in chosen ? chosen[key] : r.choice };
+      }),
     [setup, initial, final, s, language, chosen],
   );
   // The areas are set in one place, Setup › Areas: the figures wait for them, the settings do not
