@@ -4,7 +4,7 @@ import Button from "@mui/material/Button";
 import CssBaseline from "@mui/material/CssBaseline";
 import { ThemeProvider } from "@mui/material/styles";
 import visuallyHidden from "@mui/utils/visuallyHidden";
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ApiError, errorMessageKey, getMe, getServerInfo, logout, setUnauthorizedHandler, type Me, type ServerInfo, type Session } from "./api";
 import { AppContext, type AppState } from "./appContext";
 import { Loading } from "./components/Loading";
@@ -124,11 +124,20 @@ export function App() {
     fallback: route.name === "plot" ? t("quality.plot", { plot: route.plot }) : route.name === "notFound" ? t("notFound.title") : null,
   });
 
+  // Each sign-in or sign-out starts a new session here: a profile asked for in an earlier one is dropped when it comes.
+  const session = useRef(0);
+  const loadMe = useCallback(async () => {
+    const asked = ++session.current;
+    const loaded = await getMe();
+    if (session.current === asked) setMe(loaded);
+  }, []);
+
   // The server said our session is no longer valid: back to logging in, on the same page.
   // Logging out (or in) in another tab: this one follows.
   useEffect(() => {
     const signedOut = () => {
       setToken(null);
+      session.current++;
       setMe(null);
       setSessionEnded(true);
     };
@@ -136,13 +145,13 @@ export function App() {
     const off = onOtherTabToken((token) => {
       if (!token) return signedOut();
       setSessionEnded(false);
-      getMe().then(setMe, () => undefined);
+      loadMe().catch(() => undefined);
     });
     return () => {
       setUnauthorizedHandler(null);
       off();
     };
-  }, []);
+  }, [loadMe]);
 
   const refreshInfo = useCallback(async () => {
     const loaded = await getServerInfo();
@@ -152,16 +161,17 @@ export function App() {
 
   const refreshMe = useCallback(async () => {
     if (!getToken()) {
+      session.current++;
       setMe(null);
       return;
     }
     try {
-      setMe(await getMe());
+      await loadMe();
     } catch (error) {
       // A 401 already went through the handler above; anything else is a real problem.
       if (!(error instanceof ApiError && error.status === 401)) throw error;
     }
-  }, []);
+  }, [loadMe]);
 
   const start = useCallback(async () => {
     setChecking(true);
@@ -192,7 +202,7 @@ export function App() {
         loggedIn: async (session: Session) => {
           setToken(session.token);
           setSessionEnded(false);
-          setMe(await getMe());
+          await loadMe();
         },
         logOut: async () => {
           try {
@@ -201,19 +211,20 @@ export function App() {
             // the session is dropped here anyway
           }
           setToken(null);
+          session.current++;
           setMe(null);
           navigate("/");
         },
         refreshMe,
         refreshInfo,
       },
-    [info, me, language, refreshMe, refreshInfo],
+    [info, me, language, refreshMe, refreshInfo, loadMe],
   );
 
   let content;
   if (checking) {
     content = <Loading />;
-  } else if (!state) {
+  } else if (startError !== null || !state) {
     content = (
       <Box sx={{ maxWidth: 560, mx: "auto", mt: 8, px: 2 }}>
         <Alert
