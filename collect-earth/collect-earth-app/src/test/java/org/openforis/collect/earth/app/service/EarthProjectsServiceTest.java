@@ -212,4 +212,44 @@ public class EarthProjectsServiceTest {
 		// a project file of the cloud project itself (a coordinator's updated one) is still opened there
 		assertNull(projects.refusalOf(updated));
 	}
+
+	/**
+	 * A project file is never unzipped over the folder of another survey: one whose name differs only by spaces, or
+	 * that shares the first 20 characters of an older Collect Earth's folder name.
+	 */
+	@Test
+	public void aProjectFileIsNotUnzippedOverAnotherSurveysFolder() throws IOException {
+		File projectsFolder = new File(folder, "projects");
+		EarthProjectsService projects = new EarthProjectsService() {
+			@Override
+			public String getProjectsFolder() {
+				return projectsFolder.getAbsolutePath();
+			}
+		};
+		projects.init(new LocalPropertiesService(new Properties()));
+		File spaced = held(projectsFolder, "MySurvey", "My Survey");
+		File cut = held(projectsFolder, "abcdefghijklmnopqrst", "abcdefghijklmnopqrstuvwxyz_1");
+
+		File other = projectFile("other", "survey_name=MySurvey\n");
+		String refusal = projects.refusalOf(other);
+		assertNotNull(refusal);
+		assertTrue(refusal.contains("My Survey"), refusal);
+		assertThrows(IOException.class, () -> projects.loadCompressedProjectFile(other));
+		assertEquals("survey_name=My Survey\n",
+				new String(Files.readAllBytes(new File(spaced, "project_definition.properties").toPath()), StandardCharsets.UTF_8));
+
+		// The old 20-character folder only for its own survey
+		assertEquals(new File(projectsFolder, "abcdefghijklmnopqrstuvwxyz_2").getCanonicalFile(),
+				projects.projectFolderFor(projectFile("second", "survey_name=abcdefghijklmnopqrstuvwxyz_2\n")));
+		File same = projectFile("same", "survey_name=abcdefghijklmnopqrstuvwxyz_1\n");
+		assertEquals(cut.getCanonicalFile(), projects.projectFolderFor(same));
+		assertNull(projects.refusalOf(same));
+	}
+
+	private static File held(File projectsFolder, String folderName, String surveyName) throws IOException {
+		File project = new File(projectsFolder, folderName);
+		assertTrue(project.mkdirs());
+		Files.write(new File(project, "project_definition.properties").toPath(), ("survey_name=" + surveyName + "\n").getBytes(StandardCharsets.UTF_8));
+		return project;
+	}
 }
