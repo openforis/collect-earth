@@ -496,6 +496,9 @@ export class InMemoryStore implements Store {
     const training = this.training.get(projectId);
     if (training) renameRows(training.records);
     entry.recordEvents = entry.recordEvents.map((e) => (e.operator === from ? { ...e, operator: to, summary: renameOperatorInSummary(e.summary, from, to) } : e));
+    for (const byPlot of entry.periodAnswers.values()) {
+      for (const [plot, a] of byPlot) if (a.operator === from) byPlot.set(plot, { ...a, operator: to, answers: renameOperatorInSummary(a.answers, from, to) });
+    }
     for (const d of entry.decisions.values()) {
       if (d.seen) d.seen = d.seen.map((s) => (s.operator === from ? { ...s, operator: to } : s));
     }

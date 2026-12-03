@@ -450,7 +450,7 @@ export interface Store {
   removeMember(projectId: string, userId: string): Promise<'ok' | 'last_admin'>;
   /**
    * Renames an operator on everything of the project (src/anonymize.ts): the records (their key, summary and XML), the
-   * record history, the training records and the quality decisions' "seen", in one transaction. Gives the number of
+   * record history, the training records, the earlier periods' answers and the quality decisions' "seen", in one transaction. Gives the number of
    * records renamed. The caller checks the person is no longer a member and that `to` is a free pseudonym. With the
    * account's id (when the name is still an account's), the project's log entries about it (removed, role changed) no
    * longer point at the account, so the log cannot name them either.

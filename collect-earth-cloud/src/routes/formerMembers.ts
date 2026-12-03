@@ -21,10 +21,11 @@ export async function registerFormerMemberRoutes(app: FastifyInstance, store: St
   const admin = { preHandler: requireProjectMembership(store, 'admin') };
 
   const former = async (projectId: string, log: FastifyRequest['log']) => {
-    const [records, served] = await Promise.all([store.listRecordStates(projectId), states.get(projectId, log)]);
+    // The earlier periods' answers of a repeated survey count: someone's work may be there only
+    const [records, periods, served] = await Promise.all([store.listRecordStates(projectId), store.listPeriodAnswers(projectId), states.get(projectId, log)]);
     const members = new Set(served.members.map((m) => m.username));
     const counts = new Map<string, number>();
-    for (const r of records) if (r.operator && !members.has(r.operator)) counts.set(r.operator, (counts.get(r.operator) ?? 0) + 1);
+    for (const r of [...records, ...periods]) if (r.operator && !members.has(r.operator)) counts.set(r.operator, (counts.get(r.operator) ?? 0) + 1);
     return counts;
   };
 
@@ -54,7 +55,8 @@ export async function registerFormerMemberRoutes(app: FastifyInstance, store: St
       // A member (remove them first), or a name on no record
       return reply.code(409).send({ error: 'not_a_former_member', reason: 'only someone no longer in the project, with records, can be anonymised' });
     }
-    const pseudonym = nextPseudonym((await store.listRecordStates(projectId)).map((r) => r.operator));
+    const named = await Promise.all([store.listRecordStates(projectId), store.listPeriodAnswers(projectId)]);
+    const pseudonym = nextPseudonym(named.flat().map((r) => r.operator));
     // Their account (if the name is still one's): the project's log entries about it stop pointing at it
     const account = await store.getUserByUsername(operator);
     const records = await store.anonymizeOperator(projectId, operator, pseudonym, account?.id ?? null);

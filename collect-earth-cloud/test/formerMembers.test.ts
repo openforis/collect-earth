@@ -81,6 +81,19 @@ describe('former members', () => {
     expect((await call('POST', '/former-members/anonymize', owner.token, { operator: 'former-member-1' })).statusCode).toBe(400);
   });
 
+  it("renames them in the earlier periods' answers of a repeated survey too, where someone's only work may be", async () => {
+    await ctx.store.replacePeriodAnswers(pid, '2020', [
+      { plotKey: '1', operator: 'ana', savedAt: 1, answers: { collect_text_operator: 'ana', lu: 'F' } },
+      { plotKey: '2', operator: 'cid', savedAt: 2, answers: { lu: 'C' } },
+    ]);
+    await call('DELETE', `/members/${people.ana.userId}`);
+    expect((await call('GET', '/former-members')).json().formerMembers.map((f: { operator: string; records: number }) => [f.operator, f.records])).toEqual([['ana', 3], ['cid', 1]]);
+    expect((await call('POST', '/former-members/anonymize', owner.token, { operator: 'cid' })).json().operator).toBe('former-member-1');
+    expect((await call('POST', '/former-members/anonymize', owner.token, { operator: 'ana' })).json().operator).toBe('former-member-2');
+    const periods = await ctx.store.listPeriodAnswers(pid, '2020');
+    expect(periods.map((p) => [p.plotKey, p.operator, p.answers.collect_text_operator]).sort()).toEqual([['1', 'former-member-2', 'former-member-2'], ['2', 'former-member-1', undefined]]);
+  });
+
   it('is for coordinators only', async () => {
     expect((await call('GET', '/former-members', people.bo.token)).statusCode).toBe(403);
     expect((await call('POST', '/former-members/anonymize', people.bo.token, { operator: 'ana' })).statusCode).toBe(403);

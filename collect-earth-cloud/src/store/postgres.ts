@@ -2138,6 +2138,8 @@ export class PostgresStore implements Store {
         [projectId, from, to, pattern],
       );
       await client.query(`UPDATE record_events SET operator = $3, summary = CASE WHEN summary IS NULL THEN NULL ELSE ${summary('summary')} END WHERE project_id = $1 AND operator = $2`, [projectId, from, to]);
+      // The earlier periods' answers of a repeated survey (copied from the project repeated) go by it too
+      await client.query(`UPDATE period_answers SET operator = $3, answers = ${summary('answers')} WHERE project_id = $1 AND operator = $2`, [projectId, from, to]);
       // The answer a correction started from goes by the person's name too
       await client.query('UPDATE quality_corrections SET base_operator = $3 WHERE project_id = $1 AND base_operator = $2', [projectId, from, to]);
       await client.query(
