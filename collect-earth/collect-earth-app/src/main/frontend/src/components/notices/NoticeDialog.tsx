@@ -44,12 +44,15 @@ export function NoticeDialog() {
     if (!notice) return;
     setBusy(true);
     answered.current.add(notice.id);
-    // Gone already (answered from another page) is no error for this page
-    answerNotice(notice.id, option).catch(() => undefined).finally(() => {
+    answerNotice(notice.id, option).then(() => {
       setBusy(false);
       setNotices((list) => list.filter((n) => n.id !== notice.id));
       if (changesAppInfo(notice)) window.dispatchEvent(new Event(APP_INFO_CHANGED));
       if (opensSendToCloud(notice, option)) window.dispatchEvent(new Event(SEND_TO_CLOUD));
+    }, () => {
+      // Not answered (the server unreachable): shown again, to answer once more
+      answered.current.delete(notice.id);
+      setBusy(false);
     });
   };
   if (!notice) return null;
