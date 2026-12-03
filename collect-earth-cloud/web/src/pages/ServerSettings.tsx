@@ -77,7 +77,10 @@ function SettingsGroup({ id, title, intro, more, unsaved, invalid, onSave, onDis
           </Stack>
           {intro && (more ? <Explain variant="body2" text={intro} more={more} /> : <Typography variant="body2" color="text.secondary">{intro}</Typography>)}
         </div>
-        {children}
+        {/* Nothing changes while it saves: the save's end clears the draft, and a change made meanwhile would be lost */}
+        <fieldset disabled={busy} style={{ border: 0, margin: 0, padding: 0, minWidth: 0 }}>
+          <Stack spacing={2}>{children}</Stack>
+        </fieldset>
         {saved && !unsaved && <Alert severity="success" role="status">{t("server.groupSaved")}</Alert>}
         <ErrorAlert error={error} />
         {(unsaved || extra) && (
@@ -184,7 +187,8 @@ function AnnouncementGroup({ settings, onSave }: { settings: ServerSettings; onS
   const unsaved = text !== initialText || until !== initialUntil;
   const save = async (changes: SettingsChange) => {
     await onSave(changes);
-    await refreshMe();
+    // Saved already: the banner shown here catches up on the next page load if this reading fails
+    await refreshMe().catch(() => undefined);
   };
   const clear = async () => {
     setClearing(true);
@@ -372,11 +376,14 @@ function SignupRulesGroup({ settings, onSave }: { settings: ServerSettings; onSa
   const typed = domains ?? initialDomains;
   const parsed = signupDomainsOf(typed);
   const unsaved = numbers.unsaved || typed.trim() !== initialDomains;
+  // With no lock the minutes are hidden: a wrong value there neither blocks Save nor is sent
+  const lockOff = numbers.values.loginLockFailures === 0;
+  const invalidNumbers = keys.some((k) => numbers.values[k] === null && !(k === "loginLockMinutes" && lockOff));
   return (
     <SettingsGroup id="signup-rules" title={t("server.group.signupRules")} intro={t("server.signupRulesIntro")}
-      unsaved={unsaved} invalid={numbers.invalid || parsed === undefined}
+      unsaved={unsaved} invalid={invalidNumbers || parsed === undefined}
       onSave={async () => {
-        await onSave({ ...(Object.fromEntries(keys.map((k) => [k, numbers.values[k]])) as SettingsChange), signupDomains: parsed ?? null });
+        await onSave({ ...(Object.fromEntries(keys.map((k) => [k, numbers.values[k] ?? settings[k]])) as SettingsChange), signupDomains: parsed ?? null });
         numbers.reset();
         setDomains(null);
       }}
