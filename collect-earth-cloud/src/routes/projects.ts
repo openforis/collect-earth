@@ -396,7 +396,9 @@ export async function registerProjectRoutes(
           : zipCep(shapefileOf(table, geometries, 'plots', new Date()), new Date());
       }
       const count = keep ? exported.filter(keep).length : records.length;
-      await audit(store, request, 'export.downloaded', { records: count, ...(format === 'csv' ? {} : { format }), ...(noPositions ? { coordinates: false } : {}), ...(labels ? { labels: true } : {}), ...(answersOnly ? { answersOnly: true } : {}), ...choice.details, readFrom });
+      // A download that left records out (an answer, a date, the answers only) is not where "since my last download" starts
+      const partial = choice.details.question !== undefined || (choice.details.since !== undefined && choice.details.sinceLast !== true) || answersOnly;
+      await audit(store, request, 'export.downloaded', { records: count, ...(format === 'csv' ? {} : { format }), ...(noPositions ? { coordinates: false } : {}), ...(labels ? { labels: true } : {}), ...(answersOnly ? { answersOnly: true } : {}), ...choice.details, ...(partial ? { partial: true } : {}), readFrom });
       return reply
         .header('content-type', type)
         .header('content-disposition', attachment(`${project.name}-${file}`, `export-${file}`))
@@ -421,14 +423,14 @@ export async function registerProjectRoutes(
 
 /**
  * When this person last downloaded the data (an `export.downloaded` without a kind: the activity files, the backups and
- * the analysis file have one), or null: never, or no person (a project token).
+ * the analysis file have one; nor a partial one, of some records only), or null: never, or no person (a project token).
  */
 async function lastDataDownload(store: Store, projectId: string, userId: string | undefined): Promise<number | null> {
   if (!userId) return null;
   const limit = 100;
   for (let before: EventCursor | undefined; ; ) {
     const page = await store.listAudit(projectId, { limit, actor: userId, action: 'export.downloaded', before });
-    const found = page.find((e) => e.details.kind === undefined);
+    const found = page.find((e) => e.details.kind === undefined && e.details.partial !== true && e.details.question === undefined);
     if (found) return typeof found.details.readFrom === 'number' ? found.details.readFrom : found.at;
     if (page.length < limit) return null;
     before = { at: page[limit - 1].at, id: page[limit - 1].id };

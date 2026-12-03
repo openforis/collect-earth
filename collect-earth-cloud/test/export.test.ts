@@ -471,7 +471,7 @@ describe('the data download\'s choices: the labels, the records changed since th
     expect(keysOf(await lines('/export.csv?lang=es&question=collect_text_province&value=Sofala'))).toEqual(['1,1']);
     // the question is noted, never the answer
     const [logged] = await ctx.store.listAudit(pid, { limit: 1, action: 'export.downloaded' });
-    expect(logged.details).toEqual({ records: 1, question: 'collect_text_province', readFrom: expect.any(Number) });
+    expect(logged.details).toEqual({ records: 1, question: 'collect_text_province', partial: true, readFrom: expect.any(Number) });
     const missing = await get('/export.csv?question=collect_text_province');
     expect(missing.statusCode).toBe(400);
   });
@@ -500,6 +500,11 @@ describe('the data download\'s choices: the labels, the records changed since th
       expect(keysOf(await lines('/export.csv?lang=es&since=last')).sort()).toEqual(['2,1', '4,1']);
       const [second] = await ctx.store.listAudit(pid, { limit: 1, action: 'export.downloaded' });
       expect(second.details).toEqual({ records: 2, since: readFrom, sinceLast: true, readFrom: expect.any(Number) });
+      // a download of some records only (an answer, a date, the answers only) is not where the next one starts
+      for (const some of ['question=collect_code_land_use_category&value=G', 'since=2020-01-01', 'records=answers']) {
+        expect((await get(`/export.csv?lang=es&${some}`)).statusCode).toBe(200);
+      }
+      expect(await lastDownload()).toBe(second.details.readFrom);
     } finally {
       vi.restoreAllMocks();
     }
