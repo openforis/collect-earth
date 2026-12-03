@@ -1,5 +1,6 @@
 package org.openforis.collect.earth.app.service.settings;
 
+import java.util.Locale;
 import java.util.Map;
 
 import org.apache.commons.lang3.StringUtils;
@@ -78,7 +79,7 @@ public final class PlotGeometry {
 
 	/** The shape stored, SQUARE when blank or unknown, as LocalPropertiesService.getSampleShape reads it. */
 	public static SAMPLE_SHAPE shapeOf(Map<String, String> values) {
-		String value = Condition.valueOf(values, EarthProperty.SAMPLE_SHAPE.toString()).trim().toUpperCase();
+		String value = Condition.valueOf(values, EarthProperty.SAMPLE_SHAPE.toString()).trim().toUpperCase(Locale.ROOT);
 		try {
 			return value.isEmpty() ? SAMPLE_SHAPE.SQUARE : SAMPLE_SHAPE.valueOf(value);
 		} catch (IllegalArgumentException e) {
@@ -92,7 +93,7 @@ public final class PlotGeometry {
 	 * This is how the Swing panel showed them.
 	 */
 	public static BUFFER_SHAPE bufferShapeOf(Map<String, String> values) {
-		String value = Condition.valueOf(values, EarthProperty.BUFFER_SHAPE.toString()).trim().toUpperCase();
+		String value = Condition.valueOf(values, EarthProperty.BUFFER_SHAPE.toString()).trim().toUpperCase(Locale.ROOT);
 		if (value.isEmpty()) {
 			return StringUtils.isBlank(Condition.valueOf(values, EarthProperty.DISTANCE_TO_BUFFERS.toString())) ? BUFFER_SHAPE.NONE
 					: BUFFER_SHAPE.SQUARE;
