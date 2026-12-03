@@ -1012,8 +1012,8 @@ export class SurveyEdit {
     if (siblings.some((s) => attrValue(this.doc, s, 'name') === name)) throw new SurveyEditError(`There is a question ${name} already.`, 'nameTaken', { what: 'question', name });
     const previous = options.after ?? siblings[siblings.length - 1];
     const attrs: Array<[string, string]> = [['id', String(this.nextId())], ['name', name]];
-    const tab = previous && attrValue(this.doc, previous, 'ui:tab');
     const uiPrefix = this.uiPrefix();
+    const tab = previous && uiPrefix ? attrValue(this.doc, previous, `${uiPrefix}:tab`) : undefined;
     attrs.push(...(options.attrs ?? []));
     if (tab !== undefined && parent === this.rootEntity() && uiPrefix) attrs.push([`${uiPrefix}:tab`, tab]);
     const question = newElement(tag, attrs, this.labelsOf(labels, 'instance'));
