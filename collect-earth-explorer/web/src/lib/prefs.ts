@@ -9,6 +9,8 @@ type Value = boolean | string;
 const listeners = new Set<() => void>();
 // Used when storage throws (private mode, blocked site data), so a choice still lasts the session; alone in the preview.
 const memory = new Map<string, Value>();
+// Keys whose last write did not reach storage (quota, older Safari private mode): read from memory.
+const unsaved = new Set<string>();
 const preview = typeof location !== "undefined" && new URLSearchParams(location.search).get("preview") === "1";
 
 function subscribe(listener: () => void) {
@@ -21,7 +23,7 @@ export function readPref(key: string, initial: boolean): boolean;
 export function readPref(key: string, initial: string): string;
 export function readPref(key: string, initial: Value): Value;
 export function readPref(key: string, initial: Value): Value {
-  if (preview) return memory.get(key) ?? initial;
+  if (preview || unsaved.has(key)) return memory.get(key) ?? initial;
   try {
     const v = localStorage.getItem(key);
     if (v === null) return initial;
@@ -46,8 +48,9 @@ export function writePref(key: string, v: Value) {
   memory.set(key, v);
   try {
     if (!preview) localStorage.setItem(key, String(v));
+    unsaved.delete(key);
   } catch {
-    // storage unavailable: the in-memory value stands in
+    unsaved.add(key); // storage unavailable: the in-memory value stands in
   }
   listeners.forEach((l) => l());
 }
