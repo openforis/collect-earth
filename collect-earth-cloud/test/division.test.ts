@@ -137,6 +137,11 @@ describe('divide: evenly', () => {
     const f = byPerson(divide(even(['a', 'b']), ids(2), null, full));
     expect(f.a.own).toEqual(['1', '2']);
     expect(f.b).toEqual({ own: [], copies: ['2'] });
+    // With percents: the plot given in place of the checker counts towards the shares, and never goes to someone at 0%
+    const quarter = byPerson(divide(even(['a', 'b'], { percents: [25, 25] }), ids(4), null, new Map([checked('2', ['b'])])));
+    expect(quarter).toEqual({ a: { own: ['1', '2'], copies: [] }, b: { own: [], copies: ['2'] } });
+    const zero = byPerson(divide(even(['a', 'b'], { percents: [50, 0] }), ids(2), null, new Map([checked('1', ['a'])])));
+    expect(zero).toEqual({ a: { own: ['2'], copies: ['1'] } });
     // Everyone checked it: nobody gets it as main, and it counts as unassigned.
     const all = new Map([checked('1', ['a', 'b'])]);
     const plots = divide(even(['a', 'b']), ids(3), null, all);

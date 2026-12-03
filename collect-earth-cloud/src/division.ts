@@ -325,15 +325,17 @@ function deal(
     if (!extra.some((e) => e > 0)) {
       continue;
     }
-    // Everyone with room checked it: the one who did not with the fewest plots.
+    // Everyone with room checked it: the one who did not (and was not given 0%) with the fewest plots, in place of
+    // one of those with room, so no more plots are given out than the shares ask
     let best = -1;
     for (let i = 0; i < n; i += 1) {
-      if (!checkers?.has(i) && (best < 0 || lists[i].length < lists[best].length)) {
+      if (!checkers?.has(i) && (!percents || percents[i] > 0) && (best < 0 || lists[i].length < lists[best].length)) {
         best = i;
       }
     }
     if (best >= 0) {
       lists[best].push(plot);
+      extra[extra.findIndex((e) => e > 0)] -= 1;
     }
   }
   return { lists, copies, kept };
