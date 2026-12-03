@@ -345,7 +345,8 @@ function QueueCard({
           size="small"
           multiline
           inputRef={commentRef}
-          slotProps={{ htmlInput: { maxLength: 2000 } }}
+          // what is typed while a decision saves would be wiped when the next card opens
+          slotProps={{ htmlInput: { maxLength: 2000, readOnly: busy } }}
         />
         <Stack direction={{ xs: "column", sm: "row" }} spacing={1}>
           {DECISIONS.map((d) => (
@@ -396,12 +397,15 @@ export function ReviewQueue({
   projectId,
   canBulk,
   onDecision,
+  outside,
   onBulk,
 }: {
   projectId: string;
   canBulk: boolean;
   /** A decision was made (or undone, with null) here. */
   onDecision?: (plot: string, decision: QualityDecision | null) => void;
+  /** A decision made elsewhere on the page, shown on its card here too. */
+  outside?: { plot: string; decision: QualityDecision | null } | null;
   /** Bulk decisions were made. */
   onBulk?: () => void;
 }) {
@@ -422,6 +426,9 @@ export function ReviewQueue({
   /** Decisions made or undone here (null: undone), by plot. */
   const [local, setLocal] = useState<Map<string, QualityDecision | null>>(new Map());
   const [decidedHere, setDecidedHere] = useState<Set<string>>(new Set());
+  useEffect(() => {
+    if (outside) setLocal((m) => new Map(m).set(outside.plot, outside.decision));
+  }, [outside]);
   const decidedRef = useRef(decidedHere);
   decidedRef.current = decidedHere;
   const [comment, setComment] = useState("");
@@ -457,7 +464,8 @@ export function ReviewQueue({
       getReviewQueue(projectId, sequence ? NO_QUEUE_FILTER : filter, sequence ? null : after, sequence).then(
         (answer) => {
           if (call !== latest.current) return;
-          setData(answer);
+          // a page brings the labels and options of its own questions only: the cards loaded before keep theirs
+          setData((prev) => (after === null || !prev ? answer : { ...answer, labels: { ...prev.labels, ...answer.labels }, options: { ...prev.options, ...answer.options } }));
           setItems((prev) => {
             if (after === null) return answer.items;
             const known = new Set(prev.map((i) => i.plot));
@@ -593,6 +601,8 @@ export function ReviewQueue({
   };
 
   const move = (step: 1 | -1, withFocus: boolean) => {
+    // a decision being saved moves on by itself when it is done
+    if (busy) return;
     const next = stepIndex(index, items.length, step);
     if (next === index) return;
     const item = items[next];
@@ -766,8 +776,8 @@ export function ReviewQueue({
                     onDecide={(kind) => void decide(kind)}
                     onUndo={() => void undo()}
                     onMove={(step) => move(step, false)}
-                    canMoveBack={index > 0}
-                    canMoveOn={index < items.length - 1}
+                    canMoveBack={!busy && index > 0}
+                    canMoveOn={!busy && index < items.length - 1}
                   />
                 )
               )}

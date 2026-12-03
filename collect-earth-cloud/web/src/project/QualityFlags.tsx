@@ -35,6 +35,7 @@ import {
   type FlagKind,
   type FlagsAnswer,
   type FlagsFilter,
+  type QualityDecision,
 } from "../api";
 import { useApp, useLocalMode } from "../appContext";
 import { ErrorAlert } from "../components/ErrorAlert";
@@ -63,7 +64,7 @@ const DECISION_LABELS: Record<DecisionKind, MessageKey> = {
 };
 
 /** A flagged plot decided where it is listed (coordinators): a menu of the decisions, then what was decided */
-function FlagDecision({ projectId, plot, decided, onDecided }: { projectId: string; plot: string; decided: DecisionKind | undefined; onDecided: (d: DecisionKind) => void }) {
+function FlagDecision({ projectId, plot, decided, onDecided }: { projectId: string; plot: string; decided: DecisionKind | undefined; onDecided: (d: DecisionKind, saved: QualityDecision) => void }) {
   const t = useT();
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const [busy, setBusy] = useState(false);
@@ -74,8 +75,7 @@ function FlagDecision({ projectId, plot, decided, onDecided }: { projectId: stri
     setBusy(true);
     setError(null);
     try {
-      await setQualityDecision(projectId, plot, decision, "");
-      onDecided(decision);
+      onDecided(decision, await setQualityDecision(projectId, plot, decision, ""));
     } catch (err) {
       setError(err);
     } finally {
@@ -296,11 +296,13 @@ function PeopleCounts({ data, onPerson }: { data: FlagsAnswer; onPerson: (userna
  * collectors, never My work): plots found from how they were collected, without any
  * check. A reason to open the plot, never a verdict: nothing is blocked or changed.
  */
-export function QualityFlags({ projectId, canEdit, folded = false }: {
+export function QualityFlags({ projectId, canEdit, folded = false, onDecision }: {
   projectId: string;
   canEdit: boolean;
   /** Folded to one line under its count (Review: the queue comes first) */
   folded?: boolean;
+  /** A plot was decided here (so the queue and the differences on the same page show it). */
+  onDecision?: (plot: string, decision: QualityDecision) => void;
 }) {
   const t = useT();
   const { language } = useApp();
@@ -405,7 +407,7 @@ export function QualityFlags({ projectId, canEdit, folded = false }: {
                           {" · "}
                           {t(FLAG_KIND_KEYS[f.kind])}
                         </Typography>
-                        {canEdit && !local && <FlagDecision projectId={projectId} plot={f.plot} decided={decided.get(f.plot)} onDecided={(d) => setDecided((m) => new Map(m).set(f.plot, d))} />}
+                        {canEdit && !local && <FlagDecision projectId={projectId} plot={f.plot} decided={decided.get(f.plot)} onDecided={(d, saved) => (setDecided((m) => new Map(m).set(f.plot, d)), onDecision?.(f.plot, saved))} />}
                         {flagSaysMore(f.kind) && <Typography variant="body2">{flagText(t, f, language, { local })}</Typography>}
                       </Box>
                     ))}

@@ -25,7 +25,7 @@ import ToggleButtonGroup from "@mui/material/ToggleButtonGroup";
 import Typography from "@mui/material/Typography";
 import ExpandMore from "@mui/icons-material/ExpandMore";
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
-import { ApiError, getQuality, saveQualityMargins, type AnswerOptions, type GuidanceNote, type QualityAnswer, type Rate } from "../api";
+import { ApiError, getQuality, saveQualityMargins, type AnswerOptions, type GuidanceNote, type QualityAnswer, type QualityDecision, type Rate } from "../api";
 import { useApp, useLocalMode } from "../appContext";
 import { ErrorAlert } from "../components/ErrorAlert";
 import { Explain, MoreInfo } from "../components/Explain";
@@ -737,6 +737,8 @@ function TeamQualityTab({ projectId, view }: { projectId: string; view: ProjectV
   const sectionsRef = useRef<HTMLDivElement>(null);
   /** A plot to show in the differences list (from the assistant's links); `at` makes each click a new one. */
   const [focus, setFocus] = useState<PlotFocus | null>(null);
+  // The last decision made outside the queue (in the differences or the plots worth a look)
+  const [outside, setOutside] = useState<{ plot: string; decision: QualityDecision | null } | null>(null);
   const busy = error instanceof ApiError && error.code === "busy";
   const [hidden, setHidden] = useState(() => typeof document !== "undefined" && document.visibilityState === "hidden");
   /** Answers in a row that were stale or busy: the wait before asking again grows with them. */
@@ -809,6 +811,11 @@ function TeamQualityTab({ projectId, view }: { projectId: string; view: ProjectV
     update((prev) => ({ decisions: withDecision(prev.decisions, plot, decision) }));
     setCorrectionsRefresh((n) => n + 1);
   };
+  // Decided below the queue: the queue keeps its own copy of the decisions, so it is told too
+  const decidedOutside = (plot: string, decision: Parameters<typeof withDecision>[2]) => {
+    onDecision(plot, decision);
+    setOutside({ plot, decision });
+  };
   // The sections of Figures there are now (those of the checks only once a plot is checked; the data problems with none last)
   const figuresSections: FiguresSection[] = ["overview", ...(data.plotsChecked > 0 ? (["confusions", "people", "weeks"] as const) : []), "answers", "health", ...(data.problemsTotal === 0 ? (["problems"] as const) : [])];
   const figuresShown: FiguresSection = figuresSections.includes(figures) ? figures : "overview";
@@ -840,6 +847,7 @@ function TeamQualityTab({ projectId, view }: { projectId: string; view: ProjectV
             projectId={projectId}
             canBulk
             onDecision={onDecision}
+            outside={outside}
             onBulk={() => {
               reload();
               setCorrectionsRefresh((n) => n + 1);
@@ -847,8 +855,8 @@ function TeamQualityTab({ projectId, view }: { projectId: string; view: ProjectV
           />
           {/* The plots decided "Correct it in Collect Earth": who corrects them (docs/plans/2026-11-20-review-at-scale.md) */}
           <CorrectionsPanel projectId={projectId} refresh={correctionsRefresh} />
-          {data.plotsChecked > 0 && <QualityDifferences projectId={projectId} data={data} focus={focus} onDecision={onDecision} />}
-          <QualityFlags projectId={projectId} canEdit folded />
+          {data.plotsChecked > 0 && <QualityDifferences projectId={projectId} data={data} focus={focus} onFocused={() => setFocus(null)} onDecision={decidedOutside} />}
+          <QualityFlags projectId={projectId} canEdit folded onDecision={decidedOutside} />
         </>
       )}
       {/* What the reference plots say of the collection so far, by layer (the reference, the questions, the people, the plots) */}

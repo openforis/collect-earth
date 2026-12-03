@@ -248,12 +248,15 @@ export function QualityDifferences({
   projectId,
   data,
   focus,
+  onFocused,
   onDecision,
 }: {
   projectId: string;
   data: QualityAnswer;
   /** A plot to show: its page is opened and it is scrolled into view. */
   focus?: PlotFocus | null;
+  /** The focus was acted on: cleared, so coming back to Review does not show the plot again. */
+  onFocused?: () => void;
   /** A plot's decision was made (or undone, with null). */
   onDecision: (plot: string, decision: QualityDecision | null) => void;
 }) {
@@ -287,6 +290,7 @@ export function QualityDifferences({
   // A plot asked for from elsewhere: open its page (showing decided plots again if it is one).
   useEffect(() => {
     if (!focus) return;
+    onFocused?.();
     let index = listed.findIndex((g) => g.plot === focus.plot);
     if (index < 0 && hideDecided) {
       index = groups.findIndex((g) => g.plot === focus.plot);
