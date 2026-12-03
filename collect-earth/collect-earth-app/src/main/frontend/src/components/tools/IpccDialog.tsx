@@ -71,7 +71,7 @@ export function IpccDialog({ open, texts, onClose }: Props) {
       setStep("form");
     }
   };
-  const choose = () => state && chooseFile("SAVE", ["zip"], state.path || "lulucf.zip").then((chosen) => { if (chosen) setState({ ...state, path: chosen }); }, fail);
+  const choose = () => state && chooseFile("SAVE", ["zip"], state.path || "lulucf.zip").then((chosen) => { if (chosen) setState((cur) => (cur ? { ...cur, path: chosen } : cur)); }, fail);
   const generate = () => {
     if (!form || !state) return;
     setBusy(true);
