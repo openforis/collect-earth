@@ -39,6 +39,15 @@ export function isHeldKey(e: Pick<KeyPress, "key" | "ctrlKey" | "metaKey" | "alt
 }
 
 /**
+ * The text of a box once a held key is typed in it, at its end where the keys held before went: null for a key that
+ * edits no text there (Delete, with nothing after the end; Backspace in an empty box), which is pressed instead
+ */
+export function heldText(text: string, key: string): string | null {
+  if (key.length === 1) return text + key;
+  return key === "Backspace" && text ? text.slice(0, -1) : null;
+}
+
+/**
  * The keys held while the focus moves on, in the order typed, letters and digits alike; and, after the focus moved
  * where the user did not expect it, the number keys ignored for a moment (RETARGET_GUARD), which were meant for the
  * question it left.
