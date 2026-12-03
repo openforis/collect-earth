@@ -38,12 +38,14 @@ export function cepWithGuide(zip: Buffer, url: string, date: Date): Buffer {
 /**
  * Writes the guide's address into the project file the server keeps (the served one and the one as uploaded): nothing
  * when the project has no project file yet (the upload writes it then, acceptCep). The people who had the project file
- * still have it: Collect Earth takes the address by itself during its sync.
+ * still have it: Collect Earth takes the address by itself during its sync. False when the project file kept changing.
  */
-export async function writeGuideToCep(store: Store, projectId: string, url: string): Promise<void> {
+export async function writeGuideToCep(store: Store, projectId: string): Promise<boolean> {
   for (let attempt = 0; attempt < 3; attempt++) {
     const [served, before] = await Promise.all([store.getCep(projectId), store.getCepInfo(projectId)]);
-    if (!served || !before) return;
+    if (!served || !before) return true;
+    // read after the project file: a guide changed meanwhile makes replaceCep lose here, and the next try takes it
+    const url = (await store.getSurveyGuide(projectId))?.url ?? '';
     const date = new Date();
     const stored = await store.getOriginalCep(projectId);
     const original = stored && !stored.equals(served) ? cepWithGuide(stored, url, date) : null;
@@ -56,15 +58,17 @@ export async function writeGuideToCep(store: Store, projectId: string, url: stri
         if (a.lastCepDownloadAt !== null && a.lastCepDownloadAt >= before.updatedAt) await store.touchMemberActivity(projectId, a.userId, { lastCepDownloadAt: after.updatedAt });
       }
     }
-    return;
+    return true;
   }
-  throw new Error('the project file kept changing: the guide could not be written into it');
+  return false;
 }
 
 export async function registerSurveyGuideRoutes(app: FastifyInstance, store: Store, config: Config): Promise<void> {
   const member = { preHandler: requireProjectMembership(store) };
   const admin = { preHandler: requireProjectMembership(store, 'admin') };
   const url = '/v1/projects/:pid/survey-guide';
+  // the guide is saved either way; saving it again writes it into the project file
+  const FILE_BUSY = { error: 'project_file_busy', reason: 'The project file kept changing: save the guide again.' };
 
   app.get(url, member, async (request: FastifyRequest, reply: FastifyReply) => reply.send(answerOf(await store.getSurveyGuide(request.membership!.projectId))));
 
@@ -88,16 +92,16 @@ export async function registerSurveyGuideRoutes(app: FastifyInstance, store: Sto
       if (problem) return reply.code(400).send({ error: 'bad_request', reason: problem });
       guide = await store.setSurveyGuide(projectId, { kind: 'link', url: (link as string).trim() }, by);
     }
-    await writeGuideToCep(store, projectId, guide.url);
     await audit(store, request, 'settings.changed', { setting: 'surveyGuide', kind: guide.kind });
+    if (!(await writeGuideToCep(store, projectId))) return reply.code(409).send(FILE_BUSY);
     return reply.send(answerOf(guide));
   });
 
   app.delete(url, admin, async (request: FastifyRequest, reply: FastifyReply) => {
     const projectId = request.membership!.projectId;
     if (await store.deleteSurveyGuide(projectId)) {
-      await writeGuideToCep(store, projectId, '');
       await audit(store, request, 'settings.changed', { setting: 'surveyGuide', kind: 'none' });
+      if (!(await writeGuideToCep(store, projectId))) return reply.code(409).send(FILE_BUSY);
     }
     return reply.code(204).send();
   });

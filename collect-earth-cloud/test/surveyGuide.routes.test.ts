@@ -1,5 +1,5 @@
 import { unzipSync, strFromU8 } from 'fflate';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cepProperties, readCep } from '../src/cep.js';
 import { MAX_GUIDE_BYTES } from '../src/surveyGuide.js';
 import { cepWith, idOnlyCep } from './fixtures/cep.js';
@@ -98,6 +98,25 @@ describe("a project's survey guide: kept apart from the project file, which carr
     // the project file uploaded again without a guide inside: the project's guide stays, and its address is written again
     expect((await putCep(idOnlyCep())).json().guideMoved).toBeUndefined();
     expect((await servedProperties()).get('survey_guide_url')).toBe(guide.url);
+  });
+
+  it('the project file gets the guide as it is when written; one that keeps changing answers 409 with the guide saved', async () => {
+    expect((await putCep(idOnlyCep())).statusCode).toBe(200);
+    const replaceCep = ctx.store.replaceCep.bind(ctx.store);
+    // another coordinator saves a guide while this one is being written: this write loses and takes theirs on its next try
+    const spy = vi.spyOn(ctx.store, 'replaceCep').mockImplementationOnce(async () => {
+      await ctx.store.setSurveyGuide(pid, { kind: 'link', url: 'https://example.org/theirs.pdf' }, null);
+      return false;
+    });
+    expect((await call('PUT', owner.token, { url: 'https://example.org/mine.pdf' })).statusCode).toBe(200);
+    expect((await servedProperties()).get('survey_guide_url')).toBe('https://example.org/theirs.pdf');
+    spy.mockImplementation(async () => false);
+    const busy = await call('PUT', owner.token, { url: 'https://example.org/again.pdf' });
+    expect(busy.statusCode).toBe(409);
+    expect(busy.json().error).toBe('project_file_busy');
+    expect((await call('GET')).json().guide.url).toBe('https://example.org/again.pdf');
+    expect(await ctx.store.listAudit(pid, { limit: 10, action: 'settings.changed' })).toHaveLength(2);
+    spy.mockImplementation(replaceCep);
   });
 
   it('a guide set before any project file is written into the one uploaded later', async () => {
