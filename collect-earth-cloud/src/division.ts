@@ -280,6 +280,10 @@ function deal(
     for (const i of [...holders.slice(1), ...checkers]) {
       copies.push({ plotKey: plot, userId: people[i], overlap: true });
     }
+    // checkers outside this division keep their copy too, or their check would count as a main assessment
+    for (const userId of by.check) {
+      if (!index.has(userId) && !by.main.has(userId)) copies.push({ plotKey: plot, userId, overlap: true });
+    }
     if (holders.length > 0) {
       owner.set(plot, holders[0]);
       pinned[holders[0]] += 1;

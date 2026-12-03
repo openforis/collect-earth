@@ -409,6 +409,13 @@ describe('divide: copies kept for what people submitted', () => {
     expect(p.c.own).toEqual(['18,3']);
     expect(p.x.copies).toEqual(['18,3']);
   });
+
+  it('keeps the copy of a checker who is not in the new division', () => {
+    const submitted: SubmittedBy = new Map([['2', { main: new Set(['a']), check: new Set(['z']) }]]);
+    const p = byPerson(divide(even(['a', 'b']), ['1', '2'], null, submitted));
+    expect(p.a.own).toContain('2');
+    expect(p.z.copies).toEqual(['2']);
+  });
 });
 
 describe('copies drawn for checks (Task 13) through a new division and a move', () => {
