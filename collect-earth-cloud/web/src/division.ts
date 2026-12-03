@@ -166,7 +166,7 @@ function groupsToSend(form: DivisionForm, columns: CsvColumns | null): { value: 
   const column = selectedColumn(form, columns);
   if (!column) return [];
   return (column.values ?? [])
-    .map((v) => ({ value: v.value, people: form.groups[v.value] ?? [] }))
+    .map((v) => ({ value: v.value, people: Object.hasOwn(form.groups, v.value) ? form.groups[v.value] : [] }))
     .filter((g) => g.people.length > 0);
 }
 

@@ -191,6 +191,12 @@ describe("formProblem and toRequest", () => {
     });
   });
 
+  it("a column value named like an object member is a value like any other", () => {
+    const odd: CsvColumns = { ...columns, columns: [{ index: 2, name: "kind", distinctCount: 2, values: [{ value: "constructor", count: 5 }, { value: "x", count: 5 }] }] };
+    const form: DivisionForm = { ...base, mode: "column", column: 2, groups: { x: ["u1"] } };
+    expect(toRequest(form, odd)).toEqual({ mode: "column", column: 2, groups: [{ value: "x", people: ["u1"] }], order: "file" });
+  });
+
   it("quality check: a whole number from 5 to 50, and two people", () => {
     const form: DivisionForm = { ...base, mode: "even", overlap: true };
     for (const bad of ["", "4", "51", "10.5", "abc"]) {

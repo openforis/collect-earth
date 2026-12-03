@@ -36,7 +36,7 @@ import ArrowForward from "@mui/icons-material/ArrowForward";
 // Its sizes are pixel strings ("1px"): in MUI's sx a number of 1 or less is a fraction (width: 1 is 100%), which made
 // a hidden label as wide as the page and gave the page a horizontal scroll.
 import visuallyHidden from "@mui/utils/visuallyHidden";
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import {
   ApiError,
   getCsvColumns,
@@ -168,7 +168,7 @@ function GroupsTable({
           </TableHead>
           <TableBody>
             {values.map(({ value, count }) => {
-              const chosen = form.groups[value] ?? [];
+              const chosen = Object.hasOwn(form.groups, value) ? form.groups[value] : [];
               return (
                 <TableRow key={value}>
                   <TableCell component="th" scope="row" sx={{ wordBreak: "break-word", fontStyle: value.trim() === "" ? "italic" : undefined }}>
@@ -255,9 +255,12 @@ function DivideForm({
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
+  // Bumped by every edit: a preview answered after one is for a form no longer shown.
+  const revision = useRef(0);
 
   const problem = formProblem(form, columns);
   const change = (next: Partial<DivisionForm>) => {
+    revision.current++;
     setForm((f) => ({ ...f, ...next }));
     setPreview(null);
     setNotice(null);
@@ -275,11 +278,12 @@ function DivideForm({
       return;
     }
     setBusy(true);
+    const asked = revision.current;
     try {
       const request: DivisionBody = dryRun ? toRequest(form, columns) : withSeed(toRequest(form, columns), preview?.distribution ?? null);
       const result = await saveDistribution(projectId, fileId, request, dryRun);
       if (dryRun) {
-        setPreview(result);
+        if (asked === revision.current) setPreview(result);
       } else {
         setPreview(null);
         setNotice(form.mode === "whole" ? t("divide.appliedWhole") : t("divide.applied"));
