@@ -76,3 +76,12 @@ test("sentinel2 composite with a window and cloud limit no scene meets is a 404 
     return true;
   });
 });
+
+test("the standard composite of a window before Sentinel-2 began is a 404 not_found, not a 500", live, async () => {
+  await eeAuth();
+  await assert.rejects(sentinel2CompositeTiles(ee.Geometry(belize), "2015-01-01"), (e) => {
+    assert.equal(e.status, 404, `${e.status} ${e.message}`);
+    assert.equal(e.message, "no Sentinel-2 scenes from 2014-01-01 to 2015-01-01");
+    return true;
+  });
+});

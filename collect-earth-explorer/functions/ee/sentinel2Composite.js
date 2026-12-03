@@ -27,18 +27,10 @@ function buildComposite(plot, end, { bands, maxCloud, start = monthsBefore(end, 
   return { image: sharpen(collection.median().select(viz.bands)), collection, start, viz };
 }
 
-/**
- * Whether the composite's window can plausibly hold no scene: only an explicit window or a cloud limit
- * (the route passes them only when not the default). The standard 12 months always has scenes, so it skips the check. Pure.
- */
-function mayBeEmpty(options = {}) {
-  return options.start !== undefined || options.maxCloud !== undefined;
-}
-
-/** The unvisualised composite ending at `end` with its label; options as buildComposite. 404 not_found when a custom window has no scene. */
+/** The unvisualised composite ending at `end` with its label; options as buildComposite. 404 not_found when the window has no scene (an `end` before Sentinel-2, a plot outside its coverage). */
 async function sentinel2CompositeImage(plot, end, options) {
   const { image, collection, start, viz } = buildComposite(plot, end, options);
-  if (mayBeEmpty(options)) notFoundIfEmpty(await evaluate(collection.size()), `no Sentinel-2 scenes from ${start} to ${end}`);
+  notFoundIfEmpty(await evaluate(collection.size()), `no Sentinel-2 scenes from ${start} to ${end}`);
   return { image, start, viz, label: sentinel2CompositeLabel(start, end) };
 }
 
@@ -49,4 +41,4 @@ async function sentinel2CompositeTiles(plot, end, options) {
   return { tileUrl, label, dateRange: { start, end } };
 }
 
-module.exports = { sentinel2CompositeTiles, sentinel2CompositeImage, buildComposite, monthsBefore, mayBeEmpty };
+module.exports = { sentinel2CompositeTiles, sentinel2CompositeImage, buildComposite, monthsBefore };
