@@ -111,7 +111,7 @@ describe("SeriesChart", () => {
 
   it("without a y range, widens the default one to hold values outside it", () => {
     render(<SeriesChart points={[POINTS[0], { date: T1, value: 50 }]} name="Custom" />);
-    expect((last().layout.yaxis?.range as number[])[1]).toBeGreaterThan(50);
+    expect(last().layout.yaxis?.range?.[1]).toBeGreaterThan(50);
     captured.length = 0;
     render(<SeriesChart points={POINTS} name="NDVI" />);
     expect(last().layout.yaxis?.range).toEqual([-0.25, 1]);
