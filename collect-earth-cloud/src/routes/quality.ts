@@ -414,18 +414,18 @@ export async function registerQualityRoutes(
     // Nor is a copy of theirs or a reference plot named as another flag's previous or first plot.
     const unnamed = reviewerName !== null ? new Set([...copies, ...figures.reference.byPlot.map((p) => p.plot)]) : null;
     const hidden = new Set([...figures.reference.byPlot.map((p) => p.plot), ...unchecked]);
-    const queue = reviewQueue(
-      {
-        pairs: figures.report.pairs,
-        flags: flags.flags,
-        everyonesFlags: everyones,
-        resubmitted: resubmittedAfterRecheck(figures.flags, decisions),
-        decided: new Map(decisions.map((d) => [d.plot, d.decision])),
-        hidden,
-      },
-      { person, kind },
-    );
-    return { figures, decisions, settings, outline, members, queue, flags, everyones, own, hidden, unnamed };
+    const queueInput = {
+      pairs: figures.report.pairs,
+      flags: flags.flags,
+      everyonesFlags: everyones,
+      resubmitted: resubmittedAfterRecheck(figures.flags, decisions),
+      decided: new Map(decisions.map((d) => [d.plot, d.decision])),
+      hidden,
+    };
+    const queue = reviewQueue(queueInput, { person, kind });
+    // Every plot waiting whatever the filters: the list must not show a filtered-out one as decided
+    const waitingPlots = new Set((person === null && kind === null ? queue : reviewQueue({ ...queueInput, flags: everyones }, {})).items.map((i) => i.plot));
+    return { figures, decisions, settings, outline, members, queue, waitingPlots, flags, everyones, own, hidden, unnamed };
   }
 
   // The review queue (Task 7), for coordinators and reviewers (never collectors): differences
@@ -552,11 +552,12 @@ export async function registerQualityRoutes(
     if (!built) {
       return reply;
     }
-    const { figures, decisions, queue, everyones, own, hidden } = built;
+    const { figures, decisions, queue, waitingPlots, everyones, own, hidden } = built;
     const byPlot = new Map(decisions.map((d) => [d.plot, d]));
     const { lines, total } = reviewList(
       {
         queue: queue.items,
+        waiting: waitingPlots,
         pairs: figures.report.pairs,
         flags: everyones,
         decided: new Map(decisions.map((d) => [d.plot, { decision: d.decision, at: d.decidedAt }])),
@@ -678,10 +679,11 @@ export async function registerQualityRoutes(
     if (!built) {
       return reply;
     }
-    const { figures, decisions, queue, everyones, own, hidden } = built;
+    const { figures, decisions, queue, waitingPlots, everyones, own, hidden } = built;
     const { lines } = reviewList(
       {
         queue: queue.items,
+        waiting: waitingPlots,
         pairs: figures.report.pairs,
         flags: everyones,
         decided: new Map(decisions.map((d) => [d.plot, { decision: d.decision, at: d.decidedAt }])),

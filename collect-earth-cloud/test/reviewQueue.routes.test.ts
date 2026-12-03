@@ -221,6 +221,18 @@ describe('the review queue: GET /quality/queue, decisions by reviewers, POST /qu
     }
   });
 
+  it('the list: a plot waiting again but filtered out of the queue is not shown as decided, nor taken by a decision by the filters', async () => {
+    await fresh();
+    const decided = await call('PUT', '/quality/decisions/1', owner.token, { decision: 'recheck' });
+    expect(decided.statusCode, decided.body).toBe(200);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    await sendAsPeople(ctx, pid, projectToken, [envelope({ ...check(1, 'ben', 'C'), modifiedOn: decided.json().decidedAt + 1000 })]);
+    expect((await fresh('/quality/queue?kind=resubmitted')).items.map((i: { plot: string }) => i.plot)).toEqual(['1']);
+    // plot 1 still differs, but waits as "submitted again": the difference filter leaves it out of the queue
+    const list = (await fresh('/quality/review-list?state=decided&kind=difference')).lines.map((l: { plot: string }) => l.plot);
+    expect(list).not.toContain('1');
+  });
+
   it('one decision for many plots: picked or by the filters, a dry run first, plots that cannot take it skipped and named, one audit entry', async () => {
     await fresh();
     const apply = (payload: unknown, token = owner.token, dry = false) => call('POST', `/quality/decisions:apply${dry ? '?dryRun=1' : ''}`, token, payload);

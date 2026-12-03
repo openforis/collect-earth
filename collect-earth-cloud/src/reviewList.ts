@@ -32,6 +32,8 @@ export interface ReviewLine {
 export interface ReviewListInput {
   /** The queue, filtered by person and kind (reviewQueue), in its order */
   queue: readonly QueueItem[];
+  /** Every plot waiting in the queue, whatever the filters: a filtered-out one is still not "decided" */
+  waiting: ReadonlySet<string>;
   pairs: DifferingPairs;
   /** Everyone's flags as listed (newest first), for the kinds of a decided plot */
   flags: readonly Flag[];
@@ -60,10 +62,8 @@ const byName = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 /** The lines asked for, and how many match the query in all */
 export function reviewList(input: ReviewListInput, query: ReviewListQuery): { lines: ReviewLine[]; total: number } {
   const lines: (ReviewLine & { order: number; decidedAt: number | null })[] = [];
-  const waiting = new Set<string>();
   if (query.state !== 'decided') {
     input.queue.forEach((item, order) => {
-      waiting.add(item.plot);
       const kinds = new Set<string>(item.section === 'flag' ? [] : [item.section]);
       if (item.pairs.length > 0) kinds.add('difference');
       for (const f of item.flags) kinds.add(f.kind);
@@ -87,9 +87,8 @@ export function reviewList(input: ReviewListInput, query: ReviewListQuery): { li
       kinds.add(f.kind);
       flagsOf.set(f.plot, kinds);
     }
-    const queued = new Set(input.queue.map((i) => i.plot));
     for (const [plot, d] of input.decided) {
-      if (queued.has(plot) || input.left?.has(plot)) continue;
+      if (input.waiting.has(plot) || input.left?.has(plot)) continue;
       const pairs = pairsOf.get(plot) ?? [];
       const people = new Set(input.operatorsOf(plot));
       for (const i of pairs) people.add(input.pairs.people[input.pairs.first[i]]).add(input.pairs.people[input.pairs.check[i]]);
