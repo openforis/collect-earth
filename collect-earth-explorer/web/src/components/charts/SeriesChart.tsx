@@ -46,6 +46,15 @@ function useSwitch(name: keyof typeof STANDARD, analyses: Record<string, unknown
 }
 
 const DEFAULT_Y_RANGE: [number, number] = [-0.25, 1];
+/** The default range, widened with 5% padding to hold every finite value (custom formulas, NDWI over forest). */
+function fitRange(points: Point[]): [number, number] {
+  const ys = points.map((p) => p.value).filter(Number.isFinite);
+  const lo = Math.min(DEFAULT_Y_RANGE[0], ...ys);
+  const hi = Math.max(DEFAULT_Y_RANGE[1], ...ys);
+  if (lo === DEFAULT_Y_RANGE[0] && hi === DEFAULT_Y_RANGE[1]) return DEFAULT_Y_RANGE;
+  const pad = (hi - lo) * 0.05;
+  return [lo - pad, hi + pad];
+}
 /** How far below the top of the y range the marker symbols sit so the top margin does not clip them. */
 const MARKER_INSET = 0.03;
 /** The container carries the height too: Plotly drops `height` from the layout it is given, and the next re-plot would collapse the chart. */
@@ -62,8 +71,8 @@ const yearOf = (ms: number) => new Date(ms).getUTCFullYear();
  * `data` and `layout` are memoised and `uirevision` is constant, so a re-render neither
  * re-plots nor resets the user's zoom.
  */
-export default function SeriesChart({ points, name, color = "#587F2E", markers, onClickPoint, onCompareYears, onCompareScenes, yRange = DEFAULT_Y_RANGE, selected, compared, sides, analyses, bars, bar, colors }: Props) {
-  const [yMin, yMax] = yRange;
+export default function SeriesChart({ points, name, color = "#587F2E", markers, onClickPoint, onCompareYears, onCompareScenes, yRange, selected, compared, sides, analyses, bars, bar, colors }: Props) {
+  const [yMin, yMax] = yRange ?? fitRange(points);
   const markerX = markers?.x;
   const markerName = markers?.name;
   const markerColor = markers?.color;

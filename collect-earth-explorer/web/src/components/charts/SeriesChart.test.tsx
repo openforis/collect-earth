@@ -109,6 +109,14 @@ describe("SeriesChart", () => {
     expect(last().layout.yaxis?.range).toEqual([0, 1]);
   });
 
+  it("without a y range, widens the default one to hold values outside it", () => {
+    render(<SeriesChart points={[POINTS[0], { date: T1, value: 50 }]} name="Custom" />);
+    expect((last().layout.yaxis?.range as number[])[1]).toBeGreaterThan(50);
+    captured.length = 0;
+    render(<SeriesChart points={POINTS} name="NDVI" />);
+    expect(last().layout.yaxis?.range).toEqual([-0.25, 1]);
+  });
+
   it("re-rendering with the same props hands Plot the same data and layout objects", () => {
     const { rerender } = render(<SeriesChart points={POINTS} name="NDVI" markers={MARKERS} />);
     const first = last();
