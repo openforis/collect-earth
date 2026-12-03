@@ -154,7 +154,13 @@ export async function registerRepeatSurveyRoutes(app: FastifyInstance, store: St
     const body = (request.body ?? {}) as RepeatBody;
     const newer = newerCepOf(body, reply);
     if (newer === null) return reply;
-    const outline = outlineOf(newer ?? (await store.getCep(projectId)));
+    let outline: Map<string, Question> | null;
+    try {
+      outline = outlineOf(newer ?? (await store.getCep(projectId)));
+    } catch (e) {
+      if (e instanceof CepError) return reply.code(409).send({ error: 'unreadable', reason: 'the survey of the project file cannot be read' });
+      throw e;
+    }
     if (!outline) return reply.code(409).send({ error: 'no_project_file', reason: 'This project has no project file to repeat.' });
     const [earlier, files] = await Promise.all([earlierOf(store, projectId, request.log), store.listCsvFiles(projectId)]);
     const { report } = matchToSurvey(earlier, outline);

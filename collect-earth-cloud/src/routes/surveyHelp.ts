@@ -28,7 +28,7 @@ import {
   translateSystem,
   translateTurn,
 } from '../ai/surveyHelp.js';
-import { readCep } from '../cep.js';
+import { CepError, readCep, type CepFiles } from '../cep.js';
 import type { Config } from '../config.js';
 import { requireProjectMembership } from '../plugins/projectAuth.js';
 import type { Store } from '../store/store.js';
@@ -83,7 +83,13 @@ export async function registerSurveyHelpRoutes(app: FastifyInstance, store: Stor
     if (!language) return reply.code(400).send(bad(`language must be one of ${AI_LANGUAGES.join(', ')}`));
     const cep = await store.getCep(projectId);
     if (!cep) return reply.code(404).send({ error: 'no_project_file', reason: 'Upload the project file first.' });
-    const files = readCep(cep);
+    let files: CepFiles;
+    try {
+      files = readCep(cep);
+    } catch (err) {
+      if (err instanceof CepError) return reply.code(409).send({ error: 'survey_unreadable', reason: 'The survey of the project file cannot be read.' });
+      throw err;
+    }
     const survey = Buffer.from(files.entries.get(files.surveyPath)!);
     let design: SurveyDesign;
     try {

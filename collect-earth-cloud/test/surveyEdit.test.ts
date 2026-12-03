@@ -172,6 +172,9 @@ describe('POST /v1/projects/:pid/survey/design and the versions', () => {
     expect((await post({ revision: first.revision, operations: [op] }, p.projectToken)).statusCode).toBe(403);
     // Nothing was written
     expect((await get()).revision).toBe(first.revision);
+    // A stored project file that is no zip: refused as unreadable, not a server error
+    await ctx.store.putCep(p.projectId, Buffer.from('nope'), (await ctx.store.getRoundInfo(p.projectId))!, null);
+    expect((await post({ revision: first.revision, operations: [op] })).json()).toMatchObject({ error: 'unreadable' });
   });
 
   it('a new upload forgets the versions of the file before', async () => {

@@ -422,7 +422,7 @@ export async function registerSurveyDesignRoutes(app: FastifyInstance, store: St
       files = readCep(served);
       edit = new SurveyEdit(surveyOf(files));
     } catch (err) {
-      if (err instanceof XmlTreeError || err instanceof SurveyEditError) {
+      if (err instanceof XmlTreeError || err instanceof SurveyEditError || err instanceof CepError) {
         return reply.code(409).send({ error: 'unreadable', reason: 'the survey of the project file cannot be read' });
       }
       throw err;

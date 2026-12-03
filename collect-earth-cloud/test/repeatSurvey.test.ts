@@ -424,6 +424,11 @@ describe('repeating a survey in the dashboard', () => {
     expect(res.statusCode, res.body).toBe(201);
     expect((await ctx.store.getPlotPeriodAnswers(res.json().projectId, '2'))[0].answers).not.toHaveProperty(FOREST);
     expect((await call('POST', '/repeat/preview', owner.token, { projectFile: Buffer.from('nope').toString('base64') })).json()).toMatchObject({ error: 'cep_unreadable' });
+    // the stored project file unreadable: refused, not a server error
+    await ctx.store.putCep(pid, Buffer.from('nope'), (await ctx.store.getRoundInfo(pid))!, null);
+    const broken = await call('POST', '/repeat/preview', owner.token, {});
+    expect(broken.statusCode).toBe(409);
+    expect(broken.json()).toMatchObject({ error: 'unreadable' });
   });
 
   it('compares a question between the two periods: the counts, the matrix, the plots, and a file of them', async () => {
