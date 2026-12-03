@@ -196,7 +196,12 @@ describe('reviewers (Decision 10) and decisions on plots that are not there (M-2
     // A draft is not a submitted check: still no page.
     await send('rita', 2, [3], () => 'F', false);
     expect((await call('GET', '/plots/3', people.rita.token)).statusCode).toBe(404);
+    // Nor in the queue, whose differences would show the others' answers before the check is made
+    const drafted = await settled('/quality/queue', people.rita.token);
+    expect((drafted.items as { plot: string }[]).map((i) => i.plot)).toEqual(['4']);
     await send('rita', 2, [3], () => 'F', true);
+    const checked = await settled('/quality/queue', people.rita.token, (b) => (b.items as { plot: string }[]).length === 2);
+    expect((checked.items as { plot: string }[]).map((i) => i.plot).sort()).toEqual(['3', '4']);
     const page = await call('GET', '/plots/3', people.rita.token);
     expect(page.statusCode).toBe(200);
     expect(page.json().ownPlot).toBe(true);

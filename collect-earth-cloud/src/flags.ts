@@ -363,15 +363,15 @@ export function plotOperators(f: FlagTable, plot: string): Set<string> {
 /**
  * The plots a person assessed (a saved record: first assessment or check, drafts too), as the
  * figures hold them: plotOperators' rule the other way round. A reviewer's review queue leaves
- * them out (someone else decides them, Decision 3).
+ * them out (someone else decides them, Decision 3). `submittedOnly`: drafts left out.
  */
-export function plotsOf(f: FlagTable, username: string): Set<string> {
+export function plotsOf(f: FlagTable, username: string, submittedOnly = false): Set<string> {
   const out = new Set<string>();
   const o = f.saved.operators.indexOf(username);
   if (o < 0) return out;
   for (let g = 0; g < f.saved.groups.length; g++) {
     for (let i = f.saved.start[g]; i < f.saved.start[g + 1]; i++) {
-      if (f.saved.operator[i] === o) {
+      if (f.saved.operator[i] === o && (!submittedOnly || f.saved.submitted[i] === 1)) {
         out.add(f.saved.groups[g]);
         break;
       }

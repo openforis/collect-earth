@@ -408,8 +408,9 @@ export async function registerQualityRoutes(
     const copies = askerName !== null ? await copiesHeld(store, projectId, userId!) : new Set<string>();
     const assessed = askerName !== null ? plotsOf(figures.flags, askerName) : new Set<string>();
     const own = new Set([...assessed, ...copies]);
-    // A reviewer's copy not checked yet stays out, as its page does: the check is to be made blind (Decision 10)
-    const unchecked = reviewerName !== null ? [...copies].filter((plot) => !assessed.has(plot)) : [];
+    // A reviewer's copy not checked yet stays out, as its page does: the check is to be made blind (Decision 10), a draft is no check
+    const checked = reviewerName !== null ? plotsOf(figures.flags, reviewerName, true) : new Set<string>();
+    const unchecked = reviewerName !== null ? [...copies].filter((plot) => !checked.has(plot)) : [];
     // Nor is a copy of theirs or a reference plot named as another flag's previous or first plot.
     const unnamed = reviewerName !== null ? new Set([...copies, ...figures.reference.byPlot.map((p) => p.plot)]) : null;
     const hidden = new Set([...figures.reference.byPlot.map((p) => p.plot), ...unchecked]);
