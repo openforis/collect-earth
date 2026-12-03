@@ -23,7 +23,7 @@ export interface ApiOptions {
 /**
  * Runs `fn` when `deps` change; exposes status and a retry. Aborts stale runs.
  * While reloading, the previous `data` is kept (so consumers can keep showing it)
- * and any previous `error` is cleared. See `ApiOptions.enabled` to pause it.
+ * and any previous `error` is cleared; a failed request drops it. See `ApiOptions.enabled` to pause it.
  */
 export function useApi<T>(
   fn: (signal: AbortSignal) => Promise<T>,
@@ -52,7 +52,8 @@ export function useApi<T>(
     setState((s) => ({ status: "loading", data: s.data }));
     fn(c.signal).then(
       (data) => !c.signal.aborted && setState({ status: "done", data }),
-      (error) => !c.signal.aborted && setState((s) => ({ status: "error", data: s.data, error })),
+      // The old data answered other inputs (another year or sensor): kept, the map would show the wrong imagery.
+      (error) => !c.signal.aborted && setState({ status: "error", error }),
     );
     return () => c.abort();
   }, [...deps, tick, enabled]);

@@ -38,6 +38,15 @@ describe("useApi", () => {
     expect(result.current.data).toEqual({ v: 2 });
   });
 
+  it("drops the previous data when the next request fails", async () => {
+    const fn = vi.fn().mockResolvedValueOnce({ v: 1 }).mockRejectedValueOnce(new Error("boom"));
+    const { result, rerender } = renderHook(({ key }) => useApi(fn, [key]), { initialProps: { key: "a" } });
+    await waitFor(() => expect(result.current.status).toBe("done"));
+    rerender({ key: "b" });
+    await waitFor(() => expect(result.current.status).toBe("error"));
+    expect(result.current.data).toBeUndefined();
+  });
+
   it("ignores a stale result when deps change while a request is in flight", async () => {
     const slow = deferred<{ v: string }>();
     const fast = deferred<{ v: string }>();
