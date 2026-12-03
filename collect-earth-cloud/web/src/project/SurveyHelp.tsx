@@ -206,7 +206,7 @@ export function TranslateDialog({ w, message, onClose, onApply }: {
           )}
           {call.error !== null && <ErrorAlert error={call.error} />}
           {to.map((l) => (
-            <TextField key={l} label={names(l)} value={texts[l] ?? ""} multiline onChange={(e) => setTexts({ ...texts, [l]: e.target.value })} slotProps={{ htmlInput: { lang: l } }} />
+            <TextField key={l} label={names(l)} value={texts[l] ?? ""} multiline disabled={call.busy} onChange={(e) => setTexts({ ...texts, [l]: e.target.value })} slotProps={{ htmlInput: { lang: l } }} />
           ))}
           {submit.problem}
         </Stack>

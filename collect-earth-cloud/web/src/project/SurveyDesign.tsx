@@ -888,6 +888,7 @@ export function SurveyDesignCards({ projectId }: { projectId: string }) {
           }
           bar={
               <ChangeBar
+                drafts={draftsOpen}
                 design={w.design}
                 added={added}
                 saving={saving}
@@ -1736,7 +1737,9 @@ function StaleAlert({ onReadAgain, change = false, dialog = false }: { onReadAga
  * The bar under the survey while it is edited: the changes not saved, Discard (asked first) or Done, Save, and how
  * the last save went. It follows the texts typed itself, so typing re-renders it and the field only.
  */
-function ChangeBar({ design, added, saving, saved, onSave, onDiscard, children }: {
+function ChangeBar({ drafts, design, added, saving, saved, onSave, onDiscard, children }: {
+  /** Items typed in an add form but not added yet: Done would lose them too */
+  drafts: number;
   design: SurveyDesign;
   added: readonly string[];
   saving: boolean;
@@ -1783,8 +1786,8 @@ function ChangeBar({ design, added, saving, saved, onSave, onDiscard, children }
         {t("survey.designer.howSaved")}
       </Typography>
       </Box>
-      <Button size="small" onClick={() => (count > 0 ? setAsking(true) : onDiscard())} disabled={saving} sx={{ minWidth: 0 }}>
-        {count > 0 ? t("survey.edit.discard") : t("survey.designer.close")}
+      <Button size="small" onClick={() => (count + drafts > 0 ? setAsking(true) : onDiscard())} disabled={saving} sx={{ minWidth: 0 }}>
+        {count + drafts > 0 ? t("survey.edit.discard") : t("survey.designer.close")}
       </Button>
       <Button size="small" variant="contained" onClick={onSave} disabled={saving || count === 0 || tooLong > 0 || nameless > 0}>
         {t("survey.edit.save")}
@@ -1803,7 +1806,7 @@ function ChangeBar({ design, added, saving, saved, onSave, onDiscard, children }
       <Dialog open={asking} onClose={() => setAsking(false)} aria-labelledby="survey-discard-title" maxWidth="xs" fullWidth>
         <DialogTitle id="survey-discard-title">{t("survey.edit.discardTitle")}</DialogTitle>
         <DialogContent>
-          <DialogContentText>{t("survey.edit.discardText", { count })}</DialogContentText>
+          <DialogContentText>{t("survey.edit.discardText", { count: count + drafts })}</DialogContentText>
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setAsking(false)} autoFocus>{t("common.cancel")}</Button>
