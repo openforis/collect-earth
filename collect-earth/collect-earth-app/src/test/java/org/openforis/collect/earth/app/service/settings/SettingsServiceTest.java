@@ -158,6 +158,19 @@ public class SettingsServiceTest {
 	}
 
 	@Test
+	public void aSettingSavedBlankWhileHiddenIsWrittenAsShownWhenShownAgain() throws Exception {
+		stored.put("number_of_sampling_points_in_plot", "1");
+		stored.put("distance_between_sample_points", "");
+		Map<String, String> changes = new HashMap<>();
+		changes.put("number_of_sampling_points_in_plot", "25");
+		service.save(changes);
+		ArgumentCaptor<Map<String, String>> written = ArgumentCaptor.forClass(Map.class);
+		verify(properties).setValues(written.capture());
+		// The page sends no change of the default it shows, which the plots would otherwise draw 0 m apart
+		assertEquals(String.valueOf(PlotGeometry.DEFAULT_DISTANCE_BETWEEN_POINTS), written.getValue().get("distance_between_sample_points"));
+	}
+
+	@Test
 	public void aHiddenSettingKeepsItsValue() throws Exception {
 		stored.put("distance_to_buffers", "50");
 		stored.put("buffer_shape", "SQUARE");

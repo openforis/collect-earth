@@ -210,11 +210,17 @@ public class SettingsService {
 			}
 			String value;
 			if (setting.isVisible(merged)) {
-				// a password sent as null is left as it is
-				if (!changes.containsKey(key) || setting.getType() == Type.PASSWORD && changes.get(key) == null) {
-					continue;
+				if (!changes.containsKey(key)) {
+					// shown again after it was saved blank while hidden: the plots must use the value the page shows
+					if (!setting.isBlankWhenHidden() || StringUtils.isNotBlank(stored(setting.getProperty()))) {
+						continue;
+					}
+					value = StringUtils.trimToEmpty(merged.get(key));
+				} else if (setting.getType() == Type.PASSWORD && changes.get(key) == null) {
+					continue; // a password sent as null is left as it is
+				} else {
+					value = setting.getType() == Type.PASSWORD ? changes.get(key) : StringUtils.trimToEmpty(changes.get(key));
 				}
-				value = setting.getType() == Type.PASSWORD ? changes.get(key) : StringUtils.trimToEmpty(changes.get(key));
 			} else if (setting.isBlankWhenHidden()) {
 				value = "";
 			} else {
