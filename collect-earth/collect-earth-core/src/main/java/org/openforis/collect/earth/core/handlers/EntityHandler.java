@@ -1,14 +1,11 @@
 package org.openforis.collect.earth.core.handlers;
 
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import org.openforis.collect.earth.core.utils.CollectSurveyUtils;
-import org.openforis.collect.model.EntityAddChange;
-import org.openforis.collect.model.NodeChange;
 import org.openforis.collect.model.NodeChangeMap;
 import org.openforis.collect.model.NodeChangeSet;
 import org.openforis.idm.metamodel.CodeAttributeDefinition;
@@ -22,7 +19,8 @@ import org.openforis.idm.model.Entity;
  */
 public class EntityHandler extends AbstractAttributeHandler<Entity> {
 
-	private static final Pattern PARAMETER_NAME_PATTERN = Pattern.compile("(\\w+)(\\[([\\w|-]+)\\])?\\.(\\w+)");
+	// the key is any code of the list ("1.5", "open forest") but one with a "]" in it
+	private static final Pattern PARAMETER_NAME_PATTERN = Pattern.compile("(\\w+)(\\[([^\\]]+)\\])?\\.(\\w+)");
 	
 	// Expected : colllect_entity_topography[house].code_coverage=XX
 	private static final String PREFIX = "entity_";
@@ -36,6 +34,11 @@ public class EntityHandler extends AbstractAttributeHandler<Entity> {
 	
 	@Override
 	public NodeChangeSet addOrUpdate(String parameterName, String parameterValue, Entity parentEntity, int childParameterIndex) {
+		return addOrUpdate(parameterName, parameterValue, parentEntity, null);
+	}
+
+	/** @param invalidValues as for {@link BalloonInputFieldsUtils#saveToEntity(Map, Entity, boolean, Map)}, by the row's attribute name */
+	NodeChangeSet addOrUpdate(String parameterName, String parameterValue, Entity parentEntity, Map<String, String> invalidValues) {
 		NodeChangeMap result = new NodeChangeMap();
 		
 		// Expected parameter name:
@@ -45,7 +48,7 @@ public class EntityHandler extends AbstractAttributeHandler<Entity> {
 		String childAttributeParameter = extractNestedAttributeParameterName(parameterName);
 		parameters.put(childAttributeParameter, parameterValue);
 
-		NodeChangeSet otherChangeSet = balloonInputFieldUtils.saveToEntity(parameters, childEntity);
+		NodeChangeSet otherChangeSet = balloonInputFieldUtils.saveToEntity(parameters, childEntity, false, invalidValues);
 		result.addMergeChanges(otherChangeSet);
 		return result;
 	}
@@ -64,16 +67,13 @@ public class EntityHandler extends AbstractAttributeHandler<Entity> {
 			CodeAttributeDefinition keyCodeAttribute = childEntityDef.getEnumeratingKeyCodeAttribute();
 			if (keyCodeAttribute == null) {
 				int childIndex = Integer.parseInt(keyValueOrIndex) - 1;
-				childEntity = parentEntity.getChild(childEntityName, childIndex);
-				if (childEntity == null && createIfMissing) {
-					NodeChangeSet changeSet = recordUpdater.addEntity(parentEntity, childEntityName);
-					List<NodeChange<?>> changes = changeSet.getChanges();
-					for (NodeChange<?> nodeChange : changes) {
-						if (nodeChange instanceof EntityAddChange) {
-							childEntity = (Entity) nodeChange.getNode(); 
-						}
+				if (createIfMissing) {
+					// every row up to the one asked for: an answer lands in its own row whatever the order of the parameters
+					for (int count = parentEntity.getCount(childEntityName); count <= childIndex; count++) {
+						recordUpdater.addEntity(parentEntity, childEntityName);
 					}
 				}
+				childEntity = parentEntity.getChild(childEntityName, childIndex);
 			} else {
 				childEntity = CollectSurveyUtils.getChildEntity(parentEntity, childEntityName, keyValueOrIndex);
 				if (childEntity == null) {
