@@ -257,7 +257,13 @@ public abstract class AbstractEarthSurveyService implements DisposableBean {
 		wr.lastChangeAtMs = System.currentTimeMillis();
 		if (saveNow || !isDeferredSaveEnabled()) {
 			// the request reports a failed save: a submit must not look saved
-			save(wr);
+			try {
+				save(wr);
+			} finally {
+				if (wr.dirty) {
+					scheduleBackgroundFlusher(); // tried again, not left for the eviction or the shutdown
+				}
+			}
 		} else {
 			scheduleBackgroundFlusher();
 		}
