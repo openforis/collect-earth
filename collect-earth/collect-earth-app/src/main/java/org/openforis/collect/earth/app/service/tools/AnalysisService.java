@@ -96,12 +96,14 @@ public class AnalysisService {
 	public Job ipccOutputs(IpccAnswers answers) throws InvalidToolRequestException {
 		needSurvey();
 		IpccForm form = form();
-		form.apply(answers);
+		form.check(answers);
 		if (StringUtils.isBlank(answers.path)) {
 			throw new InvalidToolRequestException("export.path", Messages.getString("DataPage.export.noPath"));
 		}
 		File zip = new File(answers.path.trim());
 		return context -> {
+			// only once the job runs: a request refused, or refused as a second IPCC job, must not change what a running export reads
+			form.apply(answers);
 			ipcc.setUserCancelledOperation(false);
 			ipcc.produceOutputs(answers.country, answers.regionAttribute, zip, new JobProgress(context));
 			return Collections.singletonMap("path", zip.getAbsolutePath());

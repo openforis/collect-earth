@@ -23,6 +23,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.openforis.collect.earth.app.service.EarthSurveyService;
 import org.openforis.collect.earth.app.service.ExportType;
 import org.openforis.collect.earth.app.service.IPCCGeneratorService;
+import org.openforis.collect.earth.app.service.jobs.Job;
 import org.openforis.collect.earth.app.service.jobs.RecordingContext;
 import org.openforis.collect.earth.app.service.tools.IpccAnswers.Subdivision;
 import org.openforis.collect.earth.app.service.tools.ToolsService.InvalidToolRequestException;
@@ -167,9 +168,10 @@ public class AnalysisServiceTest {
 		wrongType.subdivisions.get(0).managementType = "UNMANAGED";
 		wrongType.subdivisions.get(0).type = "LARCH";
 		assertEquals("ipcc.subdivision", assertThrows(InvalidToolRequestException.class, () -> service.ipccOutputs(wrongType)).getCode());
-		// Refused whole: the forest, answered before the wrong wetland, keeps what the answers of the path's check gave it
-		assertEquals(ManagementTypeEnum.MANAGED, forest.getManagementType());
-		assertEquals(ForestTypeEnum.PINUS, forest.getForestType());
+		// A refused request sets nothing: a running export reads the subdivisions (the path's refusal set them all before)
+		assertNull(forest.getManagementType());
+		assertNull(forest.getForestType());
+		assertEquals(ManagementTypeEnum.MANAGED, wetland.getManagementType());
 		IpccAnswers noForestType = answers("ES", "province", "x.zip");
 		noForestType.subdivisions.get(0).type = null;
 		assertEquals("ipcc.subdivision", assertThrows(InvalidToolRequestException.class, () -> service.ipccOutputs(noForestType)).getCode());
@@ -177,7 +179,10 @@ public class AnalysisServiceTest {
 		// A cropland without a perennial type takes all of them, as the wizard's combo started on ALL
 		IpccAnswers noCropType = answers("ES", "province", "x.zip");
 		noCropType.subdivisions.get(1).type = null;
-		service.ipccOutputs(noCropType);
+		Job job = service.ipccOutputs(noCropType);
+		// Set only when the job runs, once it holds the place of the IPCC job
+		assertNull(cropland.getManagementType());
+		job.run(new RecordingContext());
 		assertEquals(PerennialCropTypesEnum.ALL, cropland.getPerennialCropType());
 		// Without province, country or district, the first attribute
 		assertEquals("id", IpccForm.defaultAttribute(Arrays.asList("id", "land_use")));
