@@ -173,6 +173,12 @@ export function yearRange(entry: LayerEntry, end: string): [number, number] {
   return (entry.params.years as [number, number] | undefined) ?? [catalogue.layers[entry.type].params.year.min!, new Date(end).getUTCFullYear()];
 }
 
+/** Whether the plot's period ends before the entry's first year (Sentinel-1 on a plot ending in 2012): it has no image to show. */
+export function noYears(entry: LayerEntry, end: string): boolean {
+  const [min, max] = yearRange(entry, end);
+  return entry.params.start === undefined && max < min;
+}
+
 function resolveHalf(kind: Kind, list: unknown, maxYear: number, notices: string[]): Entry[] {
   const standard = () => catalogue.standard[kind].map((e) => resolveEntry(kind, e, maxYear) as Entry);
   if (list === undefined) return standard();

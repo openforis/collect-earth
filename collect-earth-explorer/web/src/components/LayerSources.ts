@@ -1,6 +1,6 @@
 import { useApi, type ApiOptions } from "../hooks/useApi";
 import { postApi, type PlotBody, type TileResponse } from "../lib/api";
-import { nonDefault, type LayerEntry } from "../lib/config";
+import { nonDefault, noYears, type LayerEntry } from "../lib/config";
 import { t } from "../lib/i18n";
 import { usePlot, type LayerId, type PlotState, type Scene, type Side, type Year } from "../state/PlotContext";
 
@@ -34,11 +34,12 @@ export function layerRequest(entry: LayerEntry, year: Year | undefined, p: PlotB
 export type TileSide = { path: string } & Record<string, unknown>;
 
 /** What decides the two sides' images. */
-type Sides = Pick<PlotState, "layers" | "yearOf" | "rightYearOf" | "bandsOf" | "activeLayer" | "compareLayer" | "scene" | "compareScene">;
+type Sides = Pick<PlotState, "layers" | "yearOf" | "rightYearOf" | "bandsOf" | "activeLayer" | "compareLayer" | "scene" | "compareScene" | "end">;
 
 /**
  * The tile request of one side: its layer (an entry, with that side's year and the row's bands, or that side's
- * scene); undefined for the basemap, and for the scene layer while that side has no scene.
+ * scene); undefined for the basemap, for the scene layer while that side has no scene, and for an entry with no
+ * year in the plot's period (`noYears`).
  */
 export function tileSide(p: Sides, side: Side): TileSide | undefined {
   const layer = side === "left" ? p.activeLayer : p.compareLayer;
@@ -47,6 +48,7 @@ export function tileSide(p: Sides, side: Side): TileSide | undefined {
     const scene = side === "left" ? p.scene : p.compareScene;
     return scene && { path: "tiles/scene", sensor: scene.sensor, timeStart: scene.timeStart };
   }
+  if (noYears(p.layers[layer], p.end)) return undefined;
   // The row's band selector overrides the entry's bands.
   const entry = { ...p.layers[layer], params: { ...p.layers[layer].params, bands: p.bandsOf(layer) } };
   return layerSide(entry, (side === "left" ? p.yearOf : p.rightYearOf)(layer));
@@ -84,6 +86,8 @@ export function differenceBlocked(p: Sides): string | undefined {
   const radar = (l: LayerId) => typeof l === "number" && p.layers[l].type === "sentinel1";
   if (radar(p.activeLayer) || radar(p.compareLayer)) return t("layers.blockedRadar");
   if (p.activeLayer === "base" || p.compareLayer === "base") return t("layers.blockedBase");
+  const empty = (l: LayerId) => typeof l === "number" && noYears(p.layers[l], p.end);
+  if (empty(p.activeLayer) || empty(p.compareLayer)) return t("layers.noYears");
   if (!tileSide(p, "left") || !tileSide(p, "right")) return t("err.noScene");
   if (sameImage(p)) return t("layers.blockedSame");
   // Sentinel-2 and Landsat NDVI differ systematically, so a cross-sensor difference shows a false change everywhere.

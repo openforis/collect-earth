@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { LAST_12_MONTHS, usePlot, type LayerId, type PlotState, type Side, type Year } from "../state/PlotContext";
-import { layerChoices, yearRange, type LayerEntry } from "../lib/config";
+import { layerChoices, noYears, yearRange, type LayerEntry } from "../lib/config";
 import { differenceBlocked } from "./LayerSources";
 import { t } from "../lib/i18n";
 import { usePref } from "../lib/prefs";
@@ -92,11 +92,14 @@ function useDraftYear(committed: Year | undefined, commit: (y: Year) => void): [
 }
 
 /**
- * An entry's year slider at `year`, none without a year or with a single stop. A Sentinel-2 slider has one stop past
+ * An entry's year slider at `year`, none without a year or with a single stop, a note when the plot's period has none of
+ * the entry's years. A Sentinel-2 slider has one stop past
  * its last year for the last 12 months.
  */
 function YearSlider({ entry, year, label, onChange }: { entry: LayerEntry; year: Year | undefined; label: string; onChange: (y: Year) => void }) {
-  const [min, max] = yearRange(entry, usePlot().end);
+  const { end } = usePlot();
+  if (noYears(entry, end)) return <p className="layer-note">{t("layers.noYears")}</p>;
+  const [min, max] = yearRange(entry, end);
   const lastStop = entry.type === "sentinel2" ? max + 1 : max;
   if (year === undefined || min >= lastStop) return null;
   return (

@@ -67,8 +67,12 @@ function Viewer() {
   // comparing a different image, so a plain page load costs one tile request, not two.
   const rightOwn = useLayerTiles("right", { enabled: compare && !sameLayer && !showDifference });
   const right = sameLayer ? tiles : rightOwn;
-  // A side without imagery says why: the basemap alone, or the scene layer waiting for a chart click.
-  const none = (side: Side) => (tileSide(p, side) ? undefined : t((side === "left" ? p.activeLayer : p.compareLayer) === "base" ? "layers.base" : "layers.sceneNone"));
+  // A side without imagery says why: the basemap alone, the scene layer waiting for a chart click, or no year in the plot's period.
+  const none = (side: Side) => {
+    if (tileSide(p, side)) return undefined;
+    const layer = side === "left" ? p.activeLayer : p.compareLayer;
+    return t(layer === "base" ? "layers.base" : layer === "scene" ? "layers.sceneNone" : "layers.noYears");
+  };
   // The single map, once loaded: Redraw polygon is offered there only, not while comparing.
   const [map, setMap] = useState<MlMap | null>(null);
   // Read once per page load: counting the session is a side effect render must not repeat.

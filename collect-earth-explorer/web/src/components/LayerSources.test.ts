@@ -21,6 +21,7 @@ const state = (left: LayerId, right: LayerId, rightYears: Record<number, Year | 
   compareLayer: right,
   scene,
   compareScene,
+  end: "2026-01-01",
 });
 
 describe("tileSide", () => {
@@ -40,6 +41,15 @@ describe("tileSide", () => {
   it("the basemap: no request on either side", () => {
     expect(tileSide(state("base", 1), "left")).toBeUndefined();
     expect(tileSide(state(1, "base"), "right")).toBeUndefined();
+  });
+
+  it("no request for an entry whose first year is after the plot's end; the fixed window still asks", () => {
+    const old = (left: LayerId, right: LayerId) => ({ ...state(left, right), end: "2012-12-31" });
+    expect(tileSide(old(3, 0), "left")).toBeUndefined(); // Sentinel-1 from 2015
+    expect(tileSide(old(3, 0), "right")).toBeUndefined(); // Sentinel-2 from 2016
+    expect(tileSide(old(1, 2), "left")).toMatchObject({ path: "tiles/landsat" });
+    expect(tileSide(old(1, 2), "right")).toMatchObject({ path: "tiles/sentinel2" });
+    expect(differenceBlocked(old(1, 0))).toBe("No images in this plot's period");
   });
 });
 

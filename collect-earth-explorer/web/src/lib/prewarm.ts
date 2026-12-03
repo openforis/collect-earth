@@ -1,6 +1,6 @@
 // Warms the server's store for the next plot Collect Earth will open, so its charts and imagery come from the store.
 import { postApi, type PlotBody, type TileResponse } from "./api";
-import { chartRequest, type LayerEntry, type resolveConfig } from "./config";
+import { chartRequest, noYears, type LayerEntry, type resolveConfig } from "./config";
 import { chartOpen } from "./folds";
 import { polygonBounds, type PlotParams, type Polygon } from "./urlParams";
 import { differenceBlocked, layerRequest, sameImage, tileSide } from "../components/LayerSources";
@@ -19,12 +19,13 @@ function viewRequests(layers: LayerEntry[], view: View, p: PlotBody) {
     compareLayer: view.compareLayer,
     scene: undefined,
     compareScene: undefined,
+    end: p.end,
   };
   if (view.compare && view.difference && !differenceBlocked(state))
     return [{ path: "tiles/difference", body: { ...p, left: tileSide(state, "left"), right: tileSide(state, "right") } }];
-  // A side showing only the basemap asks for nothing.
+  // A side showing only the basemap, or an entry with no year in the plot's period, asks for nothing.
   const side = (l: View["active"], years = view.years) =>
-    l === "base" ? [] : [layerRequest({ ...layers[l], params: { ...layers[l].params, bands: view.bands[l] } }, years[l], p)];
+    l === "base" || noYears(layers[l], p.end) ? [] : [layerRequest({ ...layers[l], params: { ...layers[l].params, bands: view.bands[l] } }, years[l], p)];
   return view.compare && !sameImage(state) ? [...side(view.active), ...side(view.compareLayer, view.rightYears ?? view.years)] : side(view.active);
 }
 
