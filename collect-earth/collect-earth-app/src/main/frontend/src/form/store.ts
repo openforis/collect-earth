@@ -246,6 +246,10 @@ export class FormStore {
   private dirty = new Set<string>();
   /** in the save in flight */
   private sending = new Set<string>();
+  /** the save in flight is a submit */
+  private sendingSubmit = false;
+  /** answers given so far, which tell a submit whether one came while it was on its way */
+  private edits = 0;
   private timer: ReturnType<typeof setTimeout> | null = null;
   private inFlight: Promise<void> | null = null;
   /** the retry of a failed save, waiting */
@@ -399,6 +403,7 @@ export class FormStore {
       return;
     }
     this.dirty.add(name);
+    this.edits++;
     const patch: Partial<FormState> = { pending: { ...this.state.pending, [name]: value }, saveState: "unsaved" };
     // clear the parent's dependants right away, and theirs (a land use's subdivision's subdivision): their items no
     // longer apply
@@ -453,8 +458,8 @@ export class FormStore {
       this.timer = null;
     }
     this.cancelRetry();
-    // a submit in flight is not sent again as a plain save, which would undo it
-    const names = new Set([...this.dirty, ...(this.state.submitting ? [] : this.sending)]);
+    // a submit in flight is not sent again as a plain save, which would undo it; the check before it is
+    const names = new Set([...this.dirty, ...(this.sendingSubmit ? [] : this.sending)]);
     if (!names.size) return;
     const values: Record<string, string> = { ...this.plotValues };
     for (const name of names) values[name] = this.state.pending[name] ?? this.state.infos[name]?.value ?? "";
@@ -472,6 +477,7 @@ export class FormStore {
     const sending = [...this.dirty];
     this.dirty.clear();
     this.sending = new Set(sending);
+    this.sendingSubmit = activelySaved;
     const values: Record<string, string> = { ...this.plotValues };
     for (const name of sending) values[name] = this.state.pending[name] ?? "";
     values[ACTIVELY_SAVED] = String(activelySaved);
@@ -491,6 +497,7 @@ export class FormStore {
     await request;
     this.inFlight = null;
     this.sending = new Set();
+    this.sendingSubmit = false;
     const response = result as LoadResult | null;
     if (!response || !response.success) {
       sending.forEach((n) => this.dirty.add(n));
@@ -619,16 +626,26 @@ export class FormStore {
       this.set({ submitting: false });
       return false;
     }
+    // the check is a save that is not a submit: a plot submitted before is not anymore, on the map too, whatever comes next
+    if (wasSubmitted) {
+      this.post("ce:dirty", { unsubmitted: wasComplete });
+      this.set({ submitted: false });
+    }
     const left = errorList(this.state.model, this.state.infos);
     if (left.length) {
-      // the check is a save that is not a submit: a plot submitted before is not anymore, on the map too
-      if (wasSubmitted) this.post("ce:dirty", { unsubmitted: wasComplete });
-      this.set({ submitting: false, submitted: false, submitErrors: left, tab: left[0].tab });
+      this.set({ submitting: false, submitErrors: left, tab: left[0].tab });
       return false;
     }
+    // an answer given while the submit is on its way is saved after it, as not submitted: the plot is not
+    const edits = this.edits;
     const result = await this.save(true);
     this.set({ submitting: false });
     if (!result || !result.success) return false;
+    if (result.activelySaved && edits !== this.edits) {
+      this.set({ submitted: false, unsubmitted: true });
+      this.post("ce:dirty", { unsubmitted: true });
+      return false;
+    }
     // The server only keeps actively_saved when the whole record is valid (AbstractEarthSurveyService)
     if (result.activelySaved) {
       this.set({ submitted: true, unsubmitted: false, submitErrors: null });
@@ -711,8 +728,12 @@ export class FormStore {
     this.set({ entityBusy: entity, entityFailure: null });
     const body = saveBody(this.state.placemarkId, { ...this.plotValues }, this.state.tab, true);
     body.append("entityName", entity);
+    // in the queue of the saves: one waiting goes after it, and their answers are taken in order
+    const request = postForm(path, body);
+    const gate = request.then(() => undefined, () => undefined);
+    this.inFlight = gate;
     try {
-      const result = await postForm(path, body);
+      const result = await request;
       if (result.success) {
         const wasSubmitted = this.state.submitted;
         this.set({ infos: mergeInfos(this.state.infos, result, false), serverDown: false, submitted: false,
@@ -727,6 +748,7 @@ export class FormStore {
       const server = e instanceof ServerError;
       this.set({ saveState: "error", serverDown: !server, entityFailure: { entity, action, message: server ? e.message : "" } });
     } finally {
+      if (this.inFlight === gate) this.inFlight = null;
       this.set({ entityBusy: null });
     }
   }

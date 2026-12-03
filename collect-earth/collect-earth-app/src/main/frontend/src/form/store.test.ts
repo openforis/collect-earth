@@ -365,6 +365,93 @@ describe("same as previous plot", () => {
   });
 });
 
+describe("a submit on its way", () => {
+  /** The requests to Collect Earth that save, held until answered: where each went, and what it carried */
+  let held: { path: string; values: (name: string) => string | null; answer: (r: { success: boolean; activelySaved?: boolean }) => void }[];
+  let beacons: string[];
+
+  async function openedHeld(activelySaved: boolean): Promise<FormStore> {
+    held = [];
+    beacons = [];
+    vi.stubGlobal("navigator", { sendBeacon: (_: string, body: URLSearchParams) => { beacons.push(body.toString()); return true; } });
+    vi.stubGlobal("fetch", vi.fn((url: string, init?: RequestInit) => {
+      const path = url.replace("http://localhost:8028/earth/", "");
+      const now = (json: unknown) => Promise.resolve({ ok: true, json: async () => json });
+      if (path === "surveyForm") return now(model);
+      if (path.startsWith("surveyForm/plot")) return now({ values: {} });
+      if (path.startsWith("placemark-info-expanded")) return now({ success: true, activelySaved, inputFieldInfoByParameterName: answered });
+      const body = new URLSearchParams(String(init?.body));
+      return new Promise((resolve) => held.push({ path, values: (name) => body.get(`values[${name}]`),
+        answer: (r) => resolve({ ok: r.success, status: r.success ? 200 : 500,
+          json: async () => ({ ...r, message: r.success ? undefined : "locked", inputFieldInfoByParameterName: answered }) }) }));
+    }));
+    const store = new FormStore("p1");
+    await store.load();
+    return store;
+  }
+  const settle = () => vi.advanceTimersByTimeAsync(0);
+  const submitted = (h: (typeof held)[number]) => h.values("collect_boolean_actively_saved");
+
+  it("an answer given meanwhile, saved after it: the plot is shown not submitted, the plots map too", async () => {
+    const store = await openedHeld(false);
+    const submitting = store.submit();
+    await settle();
+    held[0].answer({ success: true, activelySaved: false });
+    await settle();
+    expect(submitted(held[1])).toBe("true");
+    store.setValue("collect_boolean_trees", "false");
+    await vi.advanceTimersByTimeAsync(CLICK_DELAY);
+    held[1].answer({ success: true, activelySaved: true });
+    expect(await submitting).toBe(false);
+    expect(store.getState()).toMatchObject({ submitted: false, unsubmitted: true });
+    expect(posted.filter((m) => m.type === "ce:saved")).toEqual([]);
+    expect(dirty().at(-1)).toEqual({ type: "ce:dirty", plotId: "p1", unsubmitted: true });
+    await settle();
+    expect([submitted(held[2]), held[2].values("collect_boolean_trees")]).toEqual(["false", "false"]);
+  });
+
+  it("a plot submitted before is shown not submitted once the check took it back, also when the submit then fails", async () => {
+    const store = await openedHeld(true);
+    const submitting = store.submit();
+    await settle();
+    held[0].answer({ success: true, activelySaved: false });
+    await settle();
+    held[1].answer({ success: false });
+    expect(await submitting).toBe(false);
+    expect(store.getState().submitted).toBe(false);
+    expect(dirty()).toEqual([{ type: "ce:dirty", plotId: "p1", unsubmitted: true }]);
+  });
+
+  it("the page left during the check sends what the check carried; during the submit, nothing", async () => {
+    const store = await openedHeld(false);
+    store.setValue("collect_code_lu", "C");
+    const submitting = store.submit();
+    await settle();
+    store.saveOnLeave();
+    expect(beacons.map((b) => new URLSearchParams(b).get("values[collect_code_lu]"))).toEqual(["C"]);
+    held[0].answer({ success: true, activelySaved: false });
+    await settle();
+    store.saveOnLeave();
+    expect(beacons).toHaveLength(1);
+    held[1].answer({ success: true, activelySaved: true });
+    await submitting;
+  });
+
+  it("an answer given while a row is added is saved once the row's answer is in", async () => {
+    const store = await openedHeld(false);
+    const adding = store.addEntity("tree");
+    await settle();
+    expect(held.map((h) => h.path)).toEqual(["create-entity"]);
+    store.setValue("collect_code_lu", "C");
+    await vi.advanceTimersByTimeAsync(CLICK_DELAY);
+    expect(held).toHaveLength(1);
+    held[0].answer({ success: true });
+    await adding;
+    await settle();
+    expect(held.map((h) => h.path)).toEqual(["create-entity", "save-data-expanded"]);
+  });
+});
+
 describe("a number box holding no number", () => {
   it("refuses Submit, listing it, without a request", async () => {
     const store = await opened(false, { collect_code_lu: { value: "F" }, collect_boolean_trees: { value: "true" } });
