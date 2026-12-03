@@ -608,7 +608,7 @@ export function MapTab({ projectId, coordinator }: { projectId: string; coordina
 
   // A selection needs each plot's plot file, which the server gives coordinators only.
   const canSelect = coordinator && !local && data !== null && data.file !== null && data.total > 0;
-  const selected = useMemo(() => (canSelect && data && areas.length > 0 ? selectInAreas(data, shownIndexes(data, shown), areas) : null), [canSelect, data, shown, areas]);
+  const selected = useMemo(() => (canSelect && data && areas.length > 0 ? selectInAreas(data, paintedIndexes ?? shownIndexes(data, shown), areas) : null), [canSelect, data, shown, areas, paintedIndexes]);
   const summary = useMemo(() => (data && selected ? summarizeSelection(data, selected) : null), [data, selected]);
   // Esc leaves "Select plots" (unless a dialog or menu is open: Esc closes that first).
   useEffect(() => {
