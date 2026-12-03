@@ -43,7 +43,7 @@ export function ceoProjectIdOf(text: string): string | null {
 export function ceoFileKind(text: string): "project" | "plots" | "answers" {
   const start = text.replace(/^﻿/, "").trimStart();
   if (start.startsWith("[")) return "plots";
-  if (start.startsWith("plotid")) return "answers";
+  if (/^"?plotid/.test(start)) return "answers";
   return "project";
 }
 
@@ -234,8 +234,11 @@ export function CeoImportDialog({ onClose }: { onClose: () => void }) {
                     value={perPoint ? "point" : "plot"}
                     onChange={(e) => {
                       const asked = e.target.value === "point";
-                      setPerPoint(asked);
-                      void working(() => show(files, asked));
+                      // The choice holds only once its preview is shown, so Create makes what the report shows
+                      void working(async () => {
+                        await show(files, asked);
+                        setPerPoint(asked);
+                      });
                     }}
                   >
                     <FormControlLabel value="plot" control={<Radio size="small" />} label={t("ceoImport.perPlot")} />

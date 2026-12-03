@@ -7,6 +7,7 @@ describe("CEO's files, told apart by their shape", () => {
     expect(ceoFileKind(' [{"center": "..."}]')).toBe("plots");
     expect(ceoFileKind("﻿plotid,sampleid,sample_internal_id")).toBe("answers");
     expect(ceoFileKind("plotid,sampleid")).toBe("answers");
+    expect(ceoFileKind('"plotid","sampleid"')).toBe("answers");
   });
 
   it("links to CEO's download of the answers", () => {
