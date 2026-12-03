@@ -6,6 +6,7 @@ import java.util.List;
 import org.apache.commons.lang3.StringUtils;
 import org.locationtech.jts.geom.Coordinate;
 import org.locationtech.jts.geom.Geometry;
+import org.locationtech.jts.geom.Polygon;
 import org.locationtech.jts.io.kml.KMLWriter;
 import org.openforis.collect.earth.sampler.model.SimpleCoordinate;
 import org.openforis.collect.earth.sampler.model.SimplePlacemarkObject;
@@ -56,15 +57,10 @@ public abstract class PolygonGeometryGenerator extends AbstractPolygonGeometryKm
 
 		final List<List<SimpleCoordinate>> polygons = new ArrayList<>();
 
-		final int numGeometries = geometry.getNumGeometries();
-
-		if (numGeometries == 1) {
-			polygons.add(getPolygonVertices(geometry));
-		} else {
-			for (int i = 0; i < numGeometries; i++) {
-				final Geometry geo = geometry.getGeometryN(i);
-				polygons.add(getPolygonVertices(geo));
-			}
+		// shortcut: the outer ring only, holes are not drawn; carry them in multiShape if they are needed
+		for (int i = 0; i < geometry.getNumGeometries(); i++) {
+			final Geometry geo = geometry.getGeometryN(i);
+			polygons.add(getPolygonVertices(geo instanceof Polygon ? ((Polygon) geo).getExteriorRing() : geo));
 		}
 
 		return polygons;
