@@ -675,7 +675,9 @@ public abstract class AbstractEarthSurveyService implements DisposableBean {
 
 	private void setPlacemarkSavedActively(CollectRecord record, boolean value) {
 		BooleanAttribute attr = record.findNodeByPath(ROOT_ENTITY_NAME + "/" + ACTIVELY_SAVED_ATTRIBUTE_NAME);
-		recordUpdater.updateAttribute(attr, new BooleanValue(value));
+		if (attr != null) {
+			recordUpdater.updateAttribute(attr, new BooleanValue(value));
+		}
 	}
 
 	private void setPlacemarkSavedOn(Map<String, String> parameters) {

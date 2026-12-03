@@ -202,6 +202,26 @@ class UntouchedPlotTest {
 	}
 
 	@Test
+	void aRowAddedOrTakenOffASubmittedPlotIsToSubmitAgain() {
+		open();
+		save("collect_code_land_use", "F");
+		save("collect_boolean_actively_saved", "true");
+
+		PlacemarkLoadResult added = service.updatePlacemarkAddNewEntity(PLOT, "trees", plotValues(), SESSION);
+		assertTrue(added.isSuccess());
+		assertEquals(PlotStatus.IN_PROGRESS, AbstractEarthSurveyService.getPlotStatus(lastSaved()), "stored as the form shows it");
+
+		save("collect_boolean_actively_saved", "true");
+		assertEquals(PlotStatus.SUBMITTED, AbstractEarthSurveyService.getPlotStatus(lastSaved()));
+		assertTrue(service.updatePlacemarkDeleteEntity(PLOT, "trees", plotValues(), SESSION).isSuccess());
+		assertEquals(PlotStatus.IN_PROGRESS, AbstractEarthSurveyService.getPlotStatus(lastSaved()));
+	}
+
+	private CollectRecord lastSaved() {
+		return recordManager.saved.get(recordManager.saved.size() - 1);
+	}
+
+	@Test
 	public void aDefaultClearedComesBackAsItDoesOnAStoredRecord() {
 		// Collect applies the default again to an empty attribute that has one: cleared as the first answer, nothing is
 		// stored, and the form gets the default back
