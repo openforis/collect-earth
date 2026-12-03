@@ -203,8 +203,8 @@ public final class ImageryTab {
 				if (Boolean.TRUE.equals(poll(body))) {
 					return true;
 				}
-			} catch (PageScriptException e) {
-				// the document is being replaced: poll again
+			} catch (PageScriptException | ImageryBrowser.BusyException e) {
+				// the document is being replaced, or the browser busy with other tabs: poll again
 			}
 			try {
 				Thread.sleep(POLL.toMillis());
@@ -218,10 +218,10 @@ public final class ImageryTab {
 
 	/** Runs a poll of {@link #waitUntil}: see {@link #POLL_SCRIPT_TIMEOUT}. */
 	private Object poll(String body) {
-		if (source == ImagerySource.GOOGLE_EARTH_WEB) {
-			return evaluate(body);
-		}
-		String json = browser.call(source, (d, tab) -> d.evaluate(tab, expression(body), POLL_SCRIPT_TIMEOUT));
+		// Only the tab as it is: a closed one ends the wait, rather than a blank tab opened anew passing for loaded
+		String json = browser.callIfOpen(source, (d, tab) -> source == ImagerySource.GOOGLE_EARTH_WEB
+				? d.evaluate(tab, expression(body))
+				: d.evaluate(tab, expression(body), POLL_SCRIPT_TIMEOUT));
 		return JSON.toType(json, Object.class);
 	}
 
