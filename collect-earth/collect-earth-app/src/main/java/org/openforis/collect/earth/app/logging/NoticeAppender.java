@@ -119,13 +119,16 @@ public class NoticeAppender extends AbstractAppender {
 
 	/** One notice after the other: the errors counted meanwhile become one more, until none were logged */
 	private void answered() {
-		int more = errorsWhilePending.getAndSet(0);
-		if (more > 0) {
-			post(MessageFormat.format(Messages.getString("NoticesPage.error.more"), more));
-		} else {
-			synchronized (lock) {
+		int more;
+		// Under the lock of append: an error counted between the read and the reset was left with no notice
+		synchronized (lock) {
+			more = errorsWhilePending.getAndSet(0);
+			if (more == 0) {
 				noticePending = false;
 			}
+		}
+		if (more > 0) {
+			post(MessageFormat.format(Messages.getString("NoticesPage.error.more"), more));
 		}
 	}
 }
