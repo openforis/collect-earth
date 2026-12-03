@@ -1,0 +1,38 @@
+# Collect Earth Cloud — one copy of the database (monthly-backups.sh deploys it and Cloud Scheduler starts it).
+# Each attempt writes a file of its own (Cloud SQL never overwrites one); the connector waits for the export, and the
+# execution fails, visibly in Workflows, when the last of the attempts fails.
+main:
+  steps:
+    - export:
+        try:
+          steps:
+            - name:
+                assign:
+                  - stamp: ${text.replace_all(text.substring(time.format(sys.now()), 0, 19), ":", "")}
+                  - uri: ${"gs://" + sys.get_env("BUCKET") + "/" + sys.get_env("INSTANCE") + "-" + stamp + ".sql.gz"}
+            - run:
+                call: googleapis.sqladmin.v1.instances.export
+                args:
+                  project: ${sys.get_env("GOOGLE_CLOUD_PROJECT_ID")}
+                  instance: ${sys.get_env("INSTANCE")}
+                  body:
+                    exportContext:
+                      fileType: SQL
+                      uri: ${uri}
+                      databases:
+                        - ${sys.get_env("DB")}
+                  connector_params:
+                    timeout: 14400
+        retry:
+          predicate: ${retry_always}
+          max_retries: 3
+          backoff:
+            initial_delay: 600
+            max_delay: 3600
+            multiplier: 2
+
+retry_always:
+  params: [e]
+  steps:
+    - again:
+        return: true

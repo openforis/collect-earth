@@ -827,11 +827,23 @@ what you need from each project's Data tab, as the restore replaces everything s
 
 **Monthly copies, kept a year.** Seven days is short when a mistake is noticed a month later.
 `deploy/gcp/monthly-backups.sh --project <PROJECT> --schedule` (in Cloud Shell) creates a private Cloud Storage
-bucket `<PROJECT>-ce-backups`, makes a first copy, and asks Cloud Scheduler for one on the 1st of every month; each
-copy is kept 12 months (`--keep-months`). A copy is restored into a new server with
-`gcloud sql import sql <NEW-INSTANCE> gs://<PROJECT>-ce-backups/ce-cloud-db-monthly.sql.gz --database=collect_earth_cloud`
-(choose the month with `gcloud storage ls --all-versions`). The script was written without access to Google Cloud:
-check its first run in the console, and include one monthly copy in the yearly drill.
+bucket `<PROJECT>-ce-backups` in the database's region, makes a first copy, and asks Cloud Scheduler for one on the
+1st of every month; each copy is a file of its own, `ce-cloud-db-<date>T<time>.sql.gz` (UTC), deleted once it is 12
+months old (`--keep-months`). Scheduler starts a Cloud Workflows workflow (`deploy/gcp/monthly-backup.workflow.yaml`,
+the script enables the Workflows API), which waits for the export and tries again up to 3 times, 10 minutes to an
+hour apart. A copy is restored into a new server with
+`gcloud sql import sql <NEW-INSTANCE> gs://<PROJECT>-ce-backups/<FILE> --database=collect_earth_cloud`
+(choose the month with `gcloud storage ls gs://<PROJECT>-ce-backups`).
+
+*A copy that failed* shows only as a failed execution of `ce-monthly-backup` (*Workflows* in the console). To be
+emailed about it: *Monitoring* → *Alerting* → *Create policy*, metric *Workflow* → *Finished execution count*,
+filter `status = FAILED`, a threshold above 0, and your email as the notification channel. Without that alert, a
+stopped job loses every copy a year later, as each is deleted by age.
+
+The script was written without access to Google Cloud. Try it once: run it with `--schedule`, then start the
+monthly job now with `gcloud scheduler jobs run ce-monthly-backup --location=<REGION> --project=<PROJECT>`; after a few
+minutes *Workflows* → `ce-monthly-backup` → *Executions* should show it succeeded and `gcloud storage ls` a second
+file. Include one monthly copy in the yearly drill.
 
 **Where the copies are:** in the same project and region as the database. A copy outside Google Cloud (a
 coordinator's Collect Earth backup from the Data tab, kept by the institution) protects against losing the Google
