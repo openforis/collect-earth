@@ -32,6 +32,13 @@ describe('keys and passwords in a project file', () => {
     expect(propertiesWithoutSecrets(Buffer.from('sample_shape=SQUARE\nplanet_maps_key=\n'))).toBeNull();
   });
 
+  it('are found with blanks as the separator too, as a properties file allows', () => {
+    const { cep, removed } = withoutSecrets(cepWithSettings('db_password hunter2\nplanet_maps_key\tPLAK-secret\ndb_username = '));
+    expect(removed.sort()).toEqual(['db_password', 'planet_maps_key']);
+    expect(settingsOf(cep)).not.toMatch(/hunter2|PLAK-secret/);
+    expect(propertiesWithoutSecrets(Buffer.from('db_password hunter2\n'))?.toString()).toBe('db_password \n');
+  });
+
   it('knows a web address that carries a key', () => {
     expect(hasKeyParameter('https://x.org/map?lat=LATITUDE&lon=LONGITUDE')).toBe(false);
     expect(hasKeyParameter('https://x.org/map?token=abcdef123&lat=LATITUDE')).toBe(true);

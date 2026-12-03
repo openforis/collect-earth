@@ -34,13 +34,23 @@ export interface WithoutSecrets {
   keyInExtraMap: boolean;
 }
 
+/** The secret settings with a value, each line read as rewriteProperties reads it: `=`, `:` or only blanks after the key. */
+function secretsIn(text: string): string[] {
+  const present = new Set<string>();
+  for (const line of text.split(/\r?\n/)) {
+    const m = /^[ \t\f]*((?:[^\\=: \t\f]|\\.)+)[ \t\f]*[=:]?[ \t\f]*(.*)$/.exec(line);
+    if (m && m[2] !== '') present.add(m[1]);
+  }
+  return SECRET_SETTINGS.filter((key) => present.has(key));
+}
+
 /**
  * The settings file (project_definition.properties) with its keys and passwords blank, or null when it has none: for
  * the project file a collector downloads, which may have been stored before uploads were cleaned.
  */
 export function propertiesWithoutSecrets(data: Buffer): Buffer | null {
   const text = data.toString('latin1');
-  const present = SECRET_SETTINGS.filter((key) => new RegExp(`^[ \\t\\f]*${key}[ \\t\\f]*[=:][ \\t\\f]*\\S`, 'm').test(text));
+  const present = secretsIn(text);
   return present.length === 0 ? null : rewriteProperties(data, Object.fromEntries(present.map((key) => [key, ''])));
 }
 
@@ -67,7 +77,7 @@ export function withoutSecrets(cep: Buffer): WithoutSecrets {
   const data = Buffer.from(entry.read());
   const text = data.toString('latin1');
   const keyInExtraMap = keyInAnAddress(text);
-  const removed = SECRET_SETTINGS.filter((key) => new RegExp(`^[ \\t\\f]*${key}[ \\t\\f]*[=:][ \\t\\f]*\\S`, 'm').test(text));
+  const removed = secretsIn(text);
   if (removed.length === 0) return { cep, removed: [], keyInExtraMap };
   const clean = rewriteProperties(data, Object.fromEntries(removed.map((key) => [key, ''])));
   const packed: PackedZipEntry[] = list.map((e) =>
