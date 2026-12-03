@@ -12,5 +12,6 @@ export function downloadText(filename: string, text: string) {
   a.href = URL.createObjectURL(new Blob([text], { type: "text/csv" }));
   a.download = filename;
   a.click();
-  URL.revokeObjectURL(a.href);
+  // Revoked once the click has been handled: at once, older Safari and some WebViews cancel the download.
+  setTimeout(() => URL.revokeObjectURL(a.href));
 }

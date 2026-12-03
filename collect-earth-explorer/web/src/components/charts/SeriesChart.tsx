@@ -388,8 +388,8 @@ function seasonText(profile: ReturnType<typeof monthlyProfile>): string {
 
 function trendText(fit: ReturnType<typeof trend>): string {
   if (!fit) return t("chart.trendFew");
-  if (fit.p >= 0.05) return t("chart.trendNone");
-  return t(fit.slope >= 0 ? "chart.trendUp" : "chart.trendDown");
+  if (fit.p >= 0.05 || fit.slope === 0) return t("chart.trendNone");
+  return t(fit.slope > 0 ? "chart.trendUp" : "chart.trendDown");
 }
 
 const trendNumbers = (fit: NonNullable<ReturnType<typeof trend>>) =>

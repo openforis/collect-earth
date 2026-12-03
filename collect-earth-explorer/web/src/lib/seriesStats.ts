@@ -151,7 +151,7 @@ export function summarize(points: Point[]): Summary {
   const fit = trend(yearly);
   const change = changePoint(yearly);
   return {
-    trend: !fit ? "too-few" : fit.p >= 0.05 ? "none" : fit.slope >= 0 ? "increase" : "decrease",
+    trend: !fit ? "too-few" : fit.p >= 0.05 || fit.slope === 0 ? "none" : fit.slope > 0 ? "increase" : "decrease",
     change: change && change.p < 0.05 ? change.year : undefined,
     last: points.length ? Math.max(...points.map((p) => p.date)) : undefined,
   };
