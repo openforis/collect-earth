@@ -91,18 +91,18 @@ export async function registerOfferRoutes(app: FastifyInstance, store: Store, li
   // Accepting makes them a member with the role they were added with (a member already keeps theirs).
   app.post('/v1/me/offers/:id/accept', { preHandler: requireSession(store) }, async (request: FastifyRequest, reply: FastifyReply) => {
     const userId = request.userId!;
-    const taken = await store.takeOffer(userId, (request.params as { id: string }).id);
-    if (!taken) return reply.code(404).send({ error: 'not_found' });
-    const project = await store.getProject(taken.projectId);
-    if (!project) return reply.code(404).send({ error: 'not_found' });
-    const member = await store.getMembership(taken.projectId, userId);
-    if (!member) {
-      await store.addMembership(taken.projectId, userId, taken.role);
-      // The coordinators are told as for a join with a link (those who want it)
-      accountMail.memberJoined?.(request, taken.projectId, userId, taken.role);
-    }
-    await store.appendAudit(taken.projectId, { actorUserId: userId, action: 'offer.accepted', details: { userId, role: member ? member.role : taken.role } }).catch((err: unknown) => request.log.error({ err }, 'audit log write failed'));
-    return reply.send({ projectId: taken.projectId, projectName: project.name, role: member ? member.role : taken.role } satisfies JoinedProject);
+    const id = (request.params as { id: string }).id;
+    const offer = (await store.listUserOffers(userId)).find((o) => o.id === id);
+    if (!offer) return reply.code(404).send({ error: 'not_found' });
+    // A member first, the offer taken after: a failure in between leaves the offer to accept again, never neither
+    const member = await store.getMembership(offer.projectId, userId);
+    if (!member) await store.addMembership(offer.projectId, userId, offer.role);
+    // (taken meanwhile: a second click, which the first one answers)
+    if (!(await store.takeOffer(userId, id))) return reply.code(404).send({ error: 'not_found' });
+    // The coordinators are told as for a join with a link (those who want it)
+    if (!member) accountMail.memberJoined?.(request, offer.projectId, userId, offer.role);
+    await store.appendAudit(offer.projectId, { actorUserId: userId, action: 'offer.accepted', details: { userId, role: member ? member.role : offer.role } }).catch((err: unknown) => request.log.error({ err }, 'audit log write failed'));
+    return reply.send({ projectId: offer.projectId, projectName: offer.projectName, role: member ? member.role : offer.role } satisfies JoinedProject);
   });
 
   app.post('/v1/me/offers/:id/decline', { preHandler: requireSession(store) }, async (request: FastifyRequest, reply: FastifyReply) => {

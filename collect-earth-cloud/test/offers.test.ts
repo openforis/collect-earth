@@ -64,6 +64,19 @@ describe('adding people by username or email', () => {
     expect(log.map((e) => e.action)).toEqual(expect.arrayContaining(['offer.created', 'offer.accepted']));
   });
 
+  it('an accepting that fails halfway leaves the offer to accept again', async () => {
+    const ana = await account('ana');
+    const { offer } = (await add('ana', 'reviewer')).json();
+    const addMembership = ctx.store.addMembership.bind(ctx.store);
+    ctx.store.addMembership = async () => {
+      throw new Error('connection lost');
+    };
+    expect((await answer(ana.token, offer.id, 'accept')).statusCode).toBe(500);
+    ctx.store.addMembership = addMembership;
+    expect((await answer(ana.token, offer.id, 'accept')).statusCode).toBe(200);
+    expect(await ctx.store.getMembership(projectId, ana.userId)).toEqual({ projectId, role: 'reviewer' });
+  });
+
   it('finds an account by its confirmed email only, and asks for a username when two accounts share one', async () => {
     const bruno = await account('bruno', 'Bruno@Example.org');
     await account('carla', 'carla@example.org', false);
