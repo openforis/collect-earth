@@ -11,6 +11,12 @@ describe('renaming an operator', () => {
     expect(renameOperatorInXml(null, 'a', 'b')).toBeNull();
   });
 
+  it('finds a name with & however the XML spells it, and writes the new name as XML text', () => {
+    expect(renameOperatorInXml('<operator><value>R&amp;D-team</value></operator>', 'R&D-team', 'former-member-1')).toBe('<operator><value>former-member-1</value></operator>');
+    expect(renameOperatorInXml('<operator><value>R&#38;D-team</value></operator>', 'R&D-team', 'x')).toBe('<operator><value>x</value></operator>');
+    expect(renameOperatorInXml('<operator><value>ana</value></operator>', 'ana', 'R&D')).toBe('<operator><value>R&amp;D</value></operator>');
+  });
+
   it("renames the summary's operator, and numbers the pseudonyms per project", () => {
     expect(renameOperatorInSummary({ collect_text_operator: 'ana', x: 'ana' }, 'ana', 'former-member-2')).toEqual({ collect_text_operator: 'former-member-2', x: 'ana' });
     expect(renameOperatorInSummary({ collect_text_operator: 'bo' }, 'ana', 'z')).toEqual({ collect_text_operator: 'bo' });

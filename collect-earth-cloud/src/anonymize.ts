@@ -29,15 +29,23 @@ export function nextPseudonym(operators: Iterable<string>): string {
 
 const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
+// Every spelling XML allows for its special characters: `R&D` is also found as `R&amp;D` or `R&#38;D`
+const XML_SPELLINGS: Record<string, string> = { '&': 'amp|#38|#x26', '<': 'lt|#60|#x3[cC]', '>': 'gt|#62|#x3[eE]', '"': 'quot|#34|#x22', "'": 'apos|#39|#x27' };
+const xmlTextPattern = (text: string) =>
+  [...text].map((ch) => (XML_SPELLINGS[ch] ? `(?:${escapeRegExp(ch)}|&(?:${XML_SPELLINGS[ch]});)` : escapeRegExp(ch))).join('');
+
+/** A text as XML element content. */
+export const xmlText = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
 /** The pattern of the operator's value in a record's XML (for JavaScript, and for PostgreSQL's regexp_replace). */
 export function operatorXmlPattern(username: string): string {
-  return `(<operator>\\s*<value>)${escapeRegExp(username)}(</value>)`;
+  return `(<operator>\\s*<value>)${xmlTextPattern(username)}(</value>)`;
 }
 
 /** A record's XML with the operator's value renamed (nothing else in it: an answer that happens to equal the name stays). */
 export function renameOperatorInXml(xml: string | null, from: string, to: string): string | null {
   if (xml === null) return null;
-  return xml.replace(new RegExp(operatorXmlPattern(from), 'g'), (_m, open: string, close: string) => `${open}${to}${close}`);
+  return xml.replace(new RegExp(operatorXmlPattern(from), 'g'), (_m, open: string, close: string) => `${open}${xmlText(to)}${close}`);
 }
 
 /** A summary with the operator renamed, when it has the operator's key with that value. */

@@ -1,4 +1,4 @@
-import { OPERATOR_SUMMARY_KEY, operatorXmlPattern } from '../anonymize.js';
+import { OPERATOR_SUMMARY_KEY, operatorXmlPattern, xmlText } from '../anonymize.js';
 import pg from 'pg';
 import type { UploadInfo } from '../uploads.js';
 import type { SurveyGuide } from '../surveyGuide.js';
@@ -2124,18 +2124,20 @@ export class PostgresStore implements Store {
 
   async anonymizeOperator(projectId: string, from: string, to: string, userId: string | null = null): Promise<number> {
     const pattern = operatorXmlPattern(from);
+    // The new name as XML text, its backslashes doubled so regexp_replace does not read them as \1
+    const xmlTo = xmlText(to).replace(/\\/g, '\\\\');
     // The summary's operator, only where it is this one; the XML's <operator><value>, nothing else in it
     const summary = (column: string) => `CASE WHEN ${column} ->> '${OPERATOR_SUMMARY_KEY}' = $2 THEN jsonb_set(${column}, '{${OPERATOR_SUMMARY_KEY}}', to_jsonb($3::text)) ELSE ${column} END`;
     return this.withProject(projectId, async (client) => {
       const records = await client.query(
-        `UPDATE records SET operator = $3, summary = ${summary('summary')}, xml = CASE WHEN xml IS NULL THEN NULL ELSE regexp_replace(xml, $4, '\\1' || $3 || '\\2', 'g') END
+        `UPDATE records SET operator = $3, summary = ${summary('summary')}, xml = CASE WHEN xml IS NULL THEN NULL ELSE regexp_replace(xml, $4, '\\1' || $5 || '\\2', 'g') END
           WHERE project_id = $1 AND operator = $2`,
-        [projectId, from, to, pattern],
+        [projectId, from, to, pattern, xmlTo],
       );
       await client.query(
-        `UPDATE training_records SET operator = $3, summary = ${summary('summary')}, xml = CASE WHEN xml IS NULL THEN NULL ELSE regexp_replace(xml, $4, '\\1' || $3 || '\\2', 'g') END
+        `UPDATE training_records SET operator = $3, summary = ${summary('summary')}, xml = CASE WHEN xml IS NULL THEN NULL ELSE regexp_replace(xml, $4, '\\1' || $5 || '\\2', 'g') END
           WHERE project_id = $1 AND operator = $2`,
-        [projectId, from, to, pattern],
+        [projectId, from, to, pattern, xmlTo],
       );
       await client.query(`UPDATE record_events SET operator = $3, summary = CASE WHEN summary IS NULL THEN NULL ELSE ${summary('summary')} END WHERE project_id = $1 AND operator = $2`, [projectId, from, to]);
       // The earlier periods' answers of a repeated survey (copied from the project repeated) go by it too
@@ -2159,20 +2161,22 @@ export class PostgresStore implements Store {
   async giveOperatorRecords(projectId: string, from: string, to: string): Promise<{ moved: number; kept: number }> {
     if (from === to) return { moved: 0, kept: 0 };
     const pattern = operatorXmlPattern(from);
+    // The new name as XML text, its backslashes doubled so regexp_replace does not read them as \1
+    const xmlTo = xmlText(to).replace(/\\/g, '\\\\');
     const summary = (column: string) => `CASE WHEN ${column} ->> '${OPERATOR_SUMMARY_KEY}' = $2 THEN jsonb_set(${column}, '{${OPERATOR_SUMMARY_KEY}}', to_jsonb($3::text)) ELSE ${column} END`;
     // Only the plots the account has no record of: those it has keep both (the typed name's left as it is)
     const free = (table: string) => `NOT EXISTS (SELECT 1 FROM ${table} o WHERE o.project_id = $1 AND o.record_key = ${table}.record_key AND o.operator = $3)`;
     return this.withProject(projectId, async (client) => {
       const moved = await client.query<{ record_key: string }>(
-        `UPDATE records SET operator = $3, summary = ${summary('summary')}, xml = CASE WHEN xml IS NULL THEN NULL ELSE regexp_replace(xml, $4, '\\1' || $3 || '\\2', 'g') END
+        `UPDATE records SET operator = $3, summary = ${summary('summary')}, xml = CASE WHEN xml IS NULL THEN NULL ELSE regexp_replace(xml, $4, '\\1' || $5 || '\\2', 'g') END
           WHERE project_id = $1 AND operator = $2 AND ${free('records')} RETURNING record_key`,
-        [projectId, from, to, pattern],
+        [projectId, from, to, pattern, xmlTo],
       );
       const kept = await client.query<{ n: number }>('SELECT COUNT(*)::int AS n FROM records WHERE project_id = $1 AND operator = $2', [projectId, from]);
       await client.query(
-        `UPDATE training_records SET operator = $3, summary = ${summary('summary')}, xml = CASE WHEN xml IS NULL THEN NULL ELSE regexp_replace(xml, $4, '\\1' || $3 || '\\2', 'g') END
+        `UPDATE training_records SET operator = $3, summary = ${summary('summary')}, xml = CASE WHEN xml IS NULL THEN NULL ELSE regexp_replace(xml, $4, '\\1' || $5 || '\\2', 'g') END
           WHERE project_id = $1 AND operator = $2 AND ${free('training_records')}`,
-        [projectId, from, to, pattern],
+        [projectId, from, to, pattern, xmlTo],
       );
       const keys = moved.rows.map((r) => r.record_key);
       await client.query(
