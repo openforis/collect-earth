@@ -78,19 +78,25 @@ export class AnalysisEngine {
     const perspectiveReady = startPerspective();
     const worker = new Worker(await analysisAssets.duckdbWorker());
     const db = new duckdb.AsyncDuckDB(new duckdb.VoidLogger(), worker);
-    await db.instantiate(await analysisAssets.duckdbWasm());
-    const conn = await db.connect();
-    onStep("tables");
-    for (const t of data.tables) {
-      if (t.name === "_lists") continue;
-      const file = `${t.name}.csv`;
-      await db.registerFileText(file, t.csv);
-      await conn.query(readCsvSql(t.name, file, t.columns));
-      await db.dropFile(file);
+    try {
+      await db.instantiate(await analysisAssets.duckdbWasm());
+      const conn = await db.connect();
+      onStep("tables");
+      for (const t of data.tables) {
+        if (t.name === "_lists") continue;
+        const file = `${t.name}.csv`;
+        await db.registerFileText(file, t.csv);
+        await conn.query(readCsvSql(t.name, file, t.columns));
+        await db.dropFile(file);
+      }
+      const engine = new AnalysisEngine(db, conn, (await perspectiveReady).client);
+      await engine.setLanguage(data, language);
+      return engine;
+    } catch (e) {
+      // the page gets no engine to close: each retry would leave a worker running
+      await db.terminate().catch(() => {});
+      throw e;
     }
-    const engine = new AnalysisEngine(db, conn, (await perspectiveReady).client);
-    await engine.setLanguage(data, language);
-    return engine;
   }
 
   /** The code tables' labels in another language. */
@@ -115,11 +121,17 @@ export class AnalysisEngine {
     const rows = tableFromIPC(bytes);
     const name = `${cube.table}_${++this.shown}`;
     const table = await this.client.table(toBuffer(bytes), { name });
-    if (!this.viewers.has(viewer)) {
-      await viewer.load(this.client);
-      this.viewers.add(viewer);
+    try {
+      if (!this.viewers.has(viewer)) {
+        await viewer.load(this.client);
+        this.viewers.add(viewer);
+      }
+      await viewer.restore({ ...config, table: name, title });
+    } catch (e) {
+      // a table is freed only when deleted; lazily, as restore may already have a view on it
+      await table.delete({ lazy: true }).catch(() => {});
+      throw e;
     }
-    await viewer.restore({ ...config, table: name, title });
     const previous = this.table;
     this.table = table;
     if (previous) await previous.delete().catch(() => {});
