@@ -529,7 +529,8 @@ export function ghgiXml(survey: IpccSurvey, plots: readonly IpccPlot[], options:
     const add = (rows: { code: string; p: IpccPlot }[], idStart: number, dedupe: boolean) => {
       const seen = new Set<string>();
       for (const { code, p } of rows) {
-        const key = [code, p.answers.climate, p.answers.soil, category === 'F' ? p.answers.gez : ''].join('\u0000');
+        // by the class's values: every unknown code is the one NO_DATA class, as the land units look it up
+        const key = [code, refOf(climates, p.answers.climate, noData.climate).value, refOf(soils, p.answers.soil, noData.soil).value, category === 'F' ? refOf(ecozones, p.answers.gez, noData.gez).value : ''].join('\u0000');
         if (seen.has(key)) continue;
         const rowNum = seen.size;
         seen.add(key);
@@ -609,7 +610,7 @@ export function ghgiXml(survey: IpccSurvey, plots: readonly IpccPlot[], options:
   const plotKey = (region: string | null, category: string, subdivision: string, climate: string, soil: string) => JSON.stringify([region, category, subdivision, climate, soil]);
   const byLandUse = new Map<string, IpccPlot[]>();
   for (const p of plots) {
-    const key = plotKey(options.regionOf(p), current(p), p.answers.subdivision, p.answers.climate, p.answers.soil);
+    const key = plotKey(options.regionOf(p), current(p), p.answers.subdivision, refOf(climates, p.answers.climate, noData.climate).value, refOf(soils, p.answers.soil, noData.soil).value);
     const list = byLandUse.get(key);
     if (list) list.push(p);
     else byLandUse.set(key, [p]);
@@ -618,7 +619,7 @@ export function ghgiXml(survey: IpccSurvey, plots: readonly IpccPlot[], options:
     const groups = new Map<string, { a: IpccAnswers; area: number }>();
     for (const p of byLandUse.get(plotKey(region, c.category, c.subdivision.code, c.climate.value, c.soil.value)) ?? []) {
       const a = p.answers;
-      if (c.ecozone && a.gez !== c.ecozone.value) continue;
+      if (c.ecozone && refOf(ecozones, a.gez, noData.gez).value !== c.ecozone.value) continue;
       const key = [a.subcategory, a.changeYear, a.subdivision, a.subdivisionYear, a.initialSubdivision, a.secondSubdivision, a.secondConversion, a.secondYear].map(dbValue).join('\u0000');
       const group = groups.get(key) ?? { a, area: 0 };
       group.area += p.area ?? 0;

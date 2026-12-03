@@ -142,11 +142,31 @@ describe("the desktop's exporters on the same plots", () => {
     expect(numbered(timeSeriesXml(chosen, plots))).toBe(numbered(desktop('LU_Timeseries.xml')));
   });
 
-  it('give the same file for the IPCC Inventory Software', () => {
+  /** Each region's area and its land units ("unitCode area"). */
+  const regionsOf = (xml: string) =>
+    xml.split('<lrtRegion>').slice(1).map((r) => ({
+      name: /<name>([^<]*)</.exec(r)![1],
+      area: Number(/<area>([^<]*)</.exec(r)![1]),
+      units: [...r.matchAll(/<unitCode>([^<]*)<[\s\S]*?isSource="true">([^<]*)</g)].map((m) => `${m[1]} ${m[2]}`),
+    }));
+
+  it('give the same file for the IPCC Inventory Software, with the land units the desktop leaves out', () => {
     // the harness's soil descriptions; the regions are the plots' provinces
     const soilRemarks = new Map([...survey.labels.soil].map(([code, label]) => [code, `${label} description`]));
     const xml = ghgiXml(chosen, plots, { country: 'ALG', regionOf: (p) => p.summary.collect_text_province || null, soilRemarks });
-    expect(numbered(xml)).toBe(numbered(desktop('GHGi_tool_data.xml')));
+    const withoutUnits = (x: string) => numbered(x.replace(/<landCategories>[\s\S]*?<\/landCategories>/g, '<landCategories/>'));
+    expect(withoutUnits(xml)).toBe(withoutUnits(desktop('GHGi_tool_data.xml')));
+    // the desktop leaves out the plots of an unknown climate, soil or ecological zone (O'Brien's, part of Madrid's): every
+    // land unit it writes is here, and here each region's land units add up to its area
+    const regions = regionsOf(xml);
+    for (const r of regionsOf(desktop('GHGi_tool_data.xml'))) expect(regions.find((x) => x.name === r.name)!.units).toEqual(expect.arrayContaining(r.units));
+    for (const r of regions) expect(r.units.reduce((sum, u) => sum + Number(u.split(' ')[1]), 0), r.name).toBeCloseTo(r.area);
+  });
+
+  it('put the plots of an unknown climate, soil or ecological zone in the one NO_DATA land class, with their area', () => {
+    const unknown = (id: string, climate: string, area: number): IpccPlot => ({ ...plots[0], id, area, answers: { ...plots[0].answers, climate, soil: 'zz', gez: '' } });
+    const xml = ghgiXml(chosen, [unknown('a', '', 7), unknown('b', 'zz', 11)], { country: 'ALG', regionOf: () => 'X', soilRemarks: new Map() });
+    expect(xml.match(/isSource="true">[^<]*</g)).toEqual(['isSource="true">18.0<']);
   });
 });
 
