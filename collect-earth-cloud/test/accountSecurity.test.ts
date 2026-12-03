@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { TestMailer } from '../src/mail.js';
-import { hashPassword } from '../src/password.js';
+import { hashPassword, verifyPassword } from '../src/password.js';
 import { RESET_MAILS_PER_ACCOUNT_HOUR, FORGOT_PER_IP_HOUR } from '../src/routes/mail.js';
 import { emailChangedMail, maskEmail, passwordChangedMail, resetLinkMail, SECURITY_WORDS, SELF_RESET_TTL_MS } from '../src/securityMail.js';
 import { MAIL_LANGUAGES } from '../src/types.js';
@@ -360,5 +360,12 @@ describe('the security mails', () => {
       expect(Object.keys(SECURITY_WORDS[language]).sort()).toEqual(Object.keys(SECURITY_WORDS.en).sort());
     }
     expect(Object.values(SECURITY_WORDS.fr).join('\n')).not.toMatch(/e-mail/i);
+  });
+});
+
+describe('a damaged password hash', () => {
+  it('matches no password', async () => {
+    expect(await verifyPassword('anything', 'scrypt$16384$8$1$00112233445566778899aabbccddeeff$')).toBe(false);
+    expect(await verifyPassword('anything', 'scrypt$16384$8$1$00112233445566778899aabbccddeeff$zz')).toBe(false);
   });
 });

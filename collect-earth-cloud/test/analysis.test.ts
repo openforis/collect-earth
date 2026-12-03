@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { analysisModel, analysisTables, areaOf, csvTextOf, expansionFactors, parseCsv, type AnalysisRecord } from '../src/analysis.js';
+import { analysisModel, analysisTables, areaOf, cell, csvTextOf, expansionFactors, parseCsv, type AnalysisColumn, type AnalysisRecord } from '../src/analysis.js';
 import { projectFactors, STANDALONE_DATA, STANDALONE_FILE } from '../src/routes/analysis.js';
 import type { Store } from '../src/store/store.js';
 import { readCep, zipCep } from '../src/cep.js';
@@ -119,6 +119,11 @@ describe('the tables, from the records\' summaries', () => {
     expect(rowsOf(tables[1].csv).map((r) => [r._record, r.element, r.coverage, r.percentage])).toEqual([['1,1', 'trees', '13', '24'], ['1,1', 'water_body', '', '4']]);
     const lists = rowsOf(tables[3].csv);
     expect(lists.find((r) => r.list === 'land_uses' && r.code === 'F')).toMatchObject({ parent: '', level: '0', label_en: 'Forest', label_es: 'Tierras forestales' });
+  });
+
+  it('writes a decimal number only in a real column (not a 0x10 DuckDB cannot read)', () => {
+    const real = { type: 'real', multiple: false } as AnalysisColumn;
+    expect(['1.5', ' -2e3 ', '.5', '0x10', '1,5', 'Infinity'].map((v) => cell(real, v))).toEqual(['1.5', '-2e3', '.5', '', '', '']);
   });
 
   it("writes a key that is no code as answered, not as the entity's number in the summary", () => {

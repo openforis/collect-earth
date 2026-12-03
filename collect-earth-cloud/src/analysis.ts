@@ -239,7 +239,8 @@ export function cell(c: AnalysisColumn, raw: string | undefined): string {
     case 'integer':
       return /^-?\d+$/.test(raw.trim()) ? raw.trim() : '';
     case 'real':
-      return Number.isFinite(Number(raw)) && raw.trim() !== '' ? raw.trim() : '';
+      // decimal only: a 0x10 that Number() reads would fail the whole table in DuckDB
+      return /^[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$/.test(raw.trim()) ? raw.trim() : '';
     case 'date': {
       // Collect Earth writes MM/dd/yyyy in summaries (DateAttributeHandler); ISO dates kept as they are. A day that
       // does not exist is empty: one such value in a DATE column failed the whole table in the browser

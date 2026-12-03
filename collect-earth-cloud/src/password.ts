@@ -44,6 +44,10 @@ export async function verifyPassword(password: string, stored: string): Promise<
   const p = Number(parts[3]);
   const salt = Buffer.from(parts[4], 'hex');
   const expected = Buffer.from(parts[5], 'hex');
+  // a damaged hash (empty, not hex) would compare a few bytes or none: it matches no password
+  if (expected.length < KEYLEN) {
+    return false;
+  }
   const derived = (await scrypt(password, salt, expected.length, { N: n, r, p })) as Buffer;
   return derived.length === expected.length && timingSafeEqual(derived, expected);
 }

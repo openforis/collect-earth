@@ -16,6 +16,7 @@ describe('secrets in the request log (Task 18 review)', () => {
     expect(redactUrl('/v1/unsubscribe/payload.sig')).toBe('/v1/unsubscribe/<redacted>');
     expect(redactUrl('/unsubscribe/payload.sig')).toBe('/unsubscribe/<redacted>');
     expect(redactUrl('/confirm-email/payload.sig')).toBe('/confirm-email/<redacted>');
+    expect(redactUrl('/local-sign-in/tok123')).toBe('/local-sign-in/<redacted>');
     expect(redactUrl('/v1/auth/reset?token=abc&x=1')).toBe('/v1/auth/reset?token=<redacted>&x=1');
     expect(redactUrl('/x?inviteToken=abc')).toBe('/x?inviteToken=<redacted>');
     // Other paths stay as they are.
