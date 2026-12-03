@@ -11,6 +11,7 @@ import java.nio.file.Path;
 import java.text.MessageFormat;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -104,6 +105,8 @@ public class LocalDashboardService implements ApplicationListener<ContextRefresh
 	private static final long CEP_MAX_FILE_BYTES = 10L * 1024 * 1024;
 	private static final long CEP_MAX_TOTAL_BYTES = 60L * 1024 * 1024;
 	private static final int CEP_MAX_ENTRIES = 1500;
+	/** What the server takes (32 MiB), less room for the zip's central directory: a bigger project file was refused */
+	private static final long CEP_MAX_ZIP_BYTES = 30L * 1024 * 1024;
 	private static final ContentType ZIP = ContentType.create("application/zip"); //$NON-NLS-1$
 	private static final ContentType CSV = ContentType.create("text/csv"); //$NON-NLS-1$
 
@@ -136,6 +139,8 @@ public class LocalDashboardService implements ApplicationListener<ContextRefresh
 	private volatile int generation;
 	private int restartsLeft;
 	private String startedSignature;
+	/** Records were written around the form (an import): the dashboard starts again and is fed everything */
+	private volatile boolean recordsImported;
 	private volatile boolean stopping;
 	private volatile long lastFeedMillis = -1;
 	private volatile int lastFeedRecords;
@@ -214,6 +219,11 @@ public class LocalDashboardService implements ApplicationListener<ContextRefresh
 		synchronized (savedKeys) {
 			savedKeys.add(recordKey);
 		}
+	}
+
+	/** Records were written around the form, by an import: the running dashboard is started again with all of them. */
+	public void recordsImported() {
+		recordsImported = true;
 	}
 
 	public State getState() {
@@ -336,6 +346,7 @@ public class LocalDashboardService implements ApplicationListener<ContextRefresh
 		destination = null;
 		int gen = ++generation;
 		startedSignature = source.signature();
+		recordsImported = false; // the feed of this start reads every record
 		endLeftover();
 		LocalDashboardProcess started = new LocalDashboardProcess(launcher, node,
 				new File(dashboardFolder, SERVER_SCRIPT), new File(dashboardFolder, WEB_FOLDER), logFile(),
@@ -425,10 +436,10 @@ public class LocalDashboardService implements ApplicationListener<ContextRefresh
 				return;
 			}
 			String now = source.signature();
-			if (now.equals(startedSignature)) {
+			if (now.equals(startedSignature) && !recordsImported) {
 				return;
 			}
-			logger.info("The project or its plot file changed: starting the dashboard again"); //$NON-NLS-1$
+			logger.info("The project, its plot file or its records changed: starting the dashboard again"); //$NON-NLS-1$
 			generation++;
 			LocalDashboardProcess old = process;
 			if (old != null) {
@@ -462,6 +473,7 @@ public class LocalDashboardService implements ApplicationListener<ContextRefresh
 					return;
 				}
 				List<RecordEnvelope> envelopes = new ArrayList<>();
+				List<String> failed = new ArrayList<>();
 				for (String key : keys) {
 					try {
 						RecordEnvelope envelope = source.loadByKey(key);
@@ -469,10 +481,16 @@ public class LocalDashboardService implements ApplicationListener<ContextRefresh
 							envelopes.add(envelope.withOperator(answer.getUsername()));
 						}
 					} catch (IOException | RuntimeException e) {
+						failed.add(key);
 						logger.debug("Record {} not sent to the dashboard: {}", key, e.getMessage()); //$NON-NLS-1$
 					}
 				}
+				// tried again at the next run, not in this loop, which would spin on a record that always fails
+				requeue(failed);
 				if (envelopes.isEmpty()) {
+					if (!failed.isEmpty()) {
+						return;
+					}
 					continue;
 				}
 				try {
@@ -481,6 +499,9 @@ public class LocalDashboardService implements ApplicationListener<ContextRefresh
 					// the server ended (it is then started again and fed everything) or is busy: next run
 					logger.debug("Saved records not sent to the dashboard yet: {}", e.getMessage()); //$NON-NLS-1$
 					requeue(keys);
+					return;
+				}
+				if (!failed.isEmpty()) {
 					return;
 				}
 			}
@@ -552,7 +573,10 @@ public class LocalDashboardService implements ApplicationListener<ContextRefresh
 	static byte[] zipProjectFolder(Path folder) throws IOException {
 		List<Path> files;
 		try (Stream<Path> walk = Files.walk(folder)) {
-			files = walk.filter(Files::isRegularFile).sorted().collect(Collectors.toList());
+			// the smallest first: the survey and the settings are never left out for a large picture
+			files = walk.filter(Files::isRegularFile)
+					.sorted(Comparator.comparingLong((Path file) -> file.toFile().length()).thenComparing(Comparator.naturalOrder()))
+					.collect(Collectors.toList());
 		}
 		ByteArrayOutputStream bytes = new ByteArrayOutputStream();
 		long total = 0;
@@ -560,7 +584,9 @@ public class LocalDashboardService implements ApplicationListener<ContextRefresh
 		try (ZipOutputStream zip = new ZipOutputStream(bytes)) {
 			for (Path file : files) {
 				long size = Files.size(file);
-				if (size > CEP_MAX_FILE_BYTES || total + size > CEP_MAX_TOTAL_BYTES || entries >= CEP_MAX_ENTRIES) {
+				// what is zipped so far, and the file as if it did not compress (a picture does not)
+				if (size > CEP_MAX_FILE_BYTES || total + size > CEP_MAX_TOTAL_BYTES || entries >= CEP_MAX_ENTRIES
+						|| bytes.size() + size > CEP_MAX_ZIP_BYTES) {
 					continue;
 				}
 				String name = folder.relativize(file).toString().replace(File.separatorChar, '/');

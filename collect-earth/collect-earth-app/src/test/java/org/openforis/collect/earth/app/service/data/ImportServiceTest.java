@@ -30,6 +30,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.openforis.collect.earth.app.service.DataImportExportService;
 import org.openforis.collect.earth.app.service.EarthSurveyService;
+import org.openforis.collect.earth.app.service.dashboard.LocalDashboardService;
 import org.openforis.collect.earth.app.service.data.ImportService.ExpiredImportException;
 import org.openforis.collect.earth.app.service.jobs.RecordingContext;
 import org.openforis.collect.io.ReferenceDataImportStatus;
@@ -168,6 +169,7 @@ public class ImportServiceTest {
 		Map<String, Object> summaries = (Map<String, Object>) service.summaries(Collections.singletonList(zip.getPath()), false).run(new RecordingContext());
 		String token = (String) summaries.get("token");
 		RecordingContext context = new RecordingContext();
+		service.dashboard = mock(LocalDashboardService.class);
 		List<DataImportSummaryItem> conflicts = process.getSummary().getConflictingRecords();
 		Map<String, Object> result = (Map<String, Object>) service.importPrepared(token, Collections.singletonList(zip.getAbsolutePath())).run(context);
 		// the edits kept in memory are saved before, and forgotten after, so an open plot is read again from the import
@@ -178,6 +180,7 @@ public class ImportServiceTest {
 		assertEquals(3, result.get("imported"));
 		assertEquals(1, result.get("overwritten"));
 		assertEquals(1, reloads.get());
+		verify(service.dashboard).recordsImported(); // the records reach the local dashboard
 		verify(process).close();
 		assertEquals(0, service.preparedCount());
 		assertTrue(context.messages.get(0).startsWith("data.zip: "));

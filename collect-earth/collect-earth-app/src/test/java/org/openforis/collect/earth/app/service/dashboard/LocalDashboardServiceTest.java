@@ -216,6 +216,52 @@ public class LocalDashboardServiceTest {
 	}
 
 	@Test
+	public void aSaveThatCouldNotBeReadIsSentAtALaterRun() throws Exception {
+		service(5000, 60_000).start();
+		waitFor(() -> service.getState() == State.READY, "ready");
+		source.failingOnce.add("8");
+		service.recordSaved("8");
+		waitFor(() -> source.loadedByKey.stream().filter("8"::equals).count() == 2, "the save read again");
+		@SuppressWarnings("unchecked")
+		ArgumentCaptor<List<RecordEnvelope>> batch = ArgumentCaptor.forClass(List.class);
+		verify(api, org.mockito.Mockito.timeout(5000).times(2)).uploadRecordsBatch(any(Destination.class), batch.capture());
+		assertEquals("8", batch.getAllValues().get(1).get(0).getRecordKey());
+	}
+
+	@Test
+	public void anImportStartsItAgainAndFeedsItAgain() throws Exception {
+		service(5000, 200).start();
+		waitFor(() -> service.getState() == State.READY, "ready");
+		service.recordsImported();
+		waitFor(() -> launcher.launches.size() == 2 && service.getState() == State.READY, "started again");
+		Thread.sleep(500);
+		assertEquals(2, launcher.launches.size(), "once");
+	}
+
+	@Test
+	public void theProjectFileStaysWithinWhatTheServerTakes() throws Exception {
+		File project = new File(folder, "pictures");
+		project.mkdirs();
+		java.util.Random random = new java.util.Random(1);
+		for (String name : new String[] { "a.jpg", "b.jpg", "c.jpg", "d.jpg" }) {
+			byte[] picture = new byte[9 * 1024 * 1024]; // a picture does not compress
+			random.nextBytes(picture);
+			Files.write(new File(project, name).toPath(), picture);
+		}
+		Files.write(new File(project, "placemark.idm.xml").toPath(), "<survey/>".getBytes(StandardCharsets.UTF_8));
+		byte[] zipped = LocalDashboardService.zipProjectFolder(project.toPath());
+		assertTrue(zipped.length <= 32 * 1024 * 1024, zipped.length + " bytes");
+		List<String> names = new ArrayList<>();
+		try (ZipInputStream zip = new ZipInputStream(new ByteArrayInputStream(zipped))) {
+			ZipEntry entry;
+			while ((entry = zip.getNextEntry()) != null) {
+				names.add(entry.getName());
+			}
+		}
+		assertEquals(Arrays.asList("placemark.idm.xml", "a.jpg", "b.jpg", "c.jpg"), names);
+	}
+
+	@Test
 	public void aNewPlotFileStartsItAgainAndFeedsItAgain() throws Exception {
 		service(5000, 200).start();
 		waitFor(() -> service.getState() == State.READY, "ready");
@@ -380,6 +426,7 @@ public class LocalDashboardServiceTest {
 		private final File plots;
 		private final List<String> keys;
 		final List<String> loadedByKey = new CopyOnWriteArrayList<>();
+		final java.util.Set<String> failingOnce = java.util.concurrent.ConcurrentHashMap.newKeySet();
 		volatile String plotsVersion = "1";
 
 		TestSource(File project, File plots, List<String> keys) {
@@ -430,6 +477,9 @@ public class LocalDashboardServiceTest {
 		@Override
 		public RecordEnvelope loadByKey(String recordKey) {
 			loadedByKey.add(recordKey);
+			if (failingOnce.remove(recordKey)) {
+				throw new IllegalStateException("database is locked");
+			}
 			return envelope(recordKey);
 		}
 
