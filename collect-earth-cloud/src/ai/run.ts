@@ -378,12 +378,13 @@ function findingOf(v: unknown, known: KnownNames): AiFinding | null {
  * findings list). Texts are cut to their limits; a finding is dropped when it names a
  * question, person or plot it may not, names neither a question nor a plot, or gives a
  * number the tools did not; unknown recheck plots and survey changes to unknown questions
- * are dropped.
+ * are dropped, as is a survey change giving such a number. A summary giving one is no report.
  */
 export function validateReport(v: unknown, known: KnownNames): AiReport | null {
   if (!isObject(v) || !Array.isArray(v.findings)) return null;
   const summary = textOf(v.summary, REPORT_LIMITS.summary);
   if (!summary) return null;
+  if (known.numbers && !numbersKnown(summary, known.numbers)) return null;
   const findings = v.findings.map((f) => findingOf(f, known)).filter((f): f is AiFinding => f !== null);
   const recheck = someStrings(v.recheckPlots, plotKey).filter((p) => known.plots.has(p));
   const changes = Array.isArray(v.surveyChanges) ? v.surveyChanges : [];
@@ -391,7 +392,7 @@ export function validateReport(v: unknown, known: KnownNames): AiReport | null {
   for (const c of changes) {
     if (!isObject(c) || typeof c.question !== 'string' || !known.questions.has(c.question)) continue;
     const suggestion = textOf(c.suggestion, REPORT_LIMITS.suggestion);
-    if (suggestion) surveyChanges.push({ question: c.question, suggestion: labelled(suggestion, known) });
+    if (suggestion && (!known.numbers || numbersKnown(suggestion, known.numbers))) surveyChanges.push({ question: c.question, suggestion: labelled(suggestion, known) });
   }
   return {
     summary: labelled(summary, known),

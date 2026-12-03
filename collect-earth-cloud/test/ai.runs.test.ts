@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { AiClient, AiRequest, AiResponse } from '../src/ai/client.js';
 import { createFakeClient } from '../src/ai/fake.js';
 import { OFF_TOPIC_MESSAGE } from '../src/ai/prompts.js';
+import { validateReport } from '../src/ai/run.js';
 import { limitWindows, RUN_STALE_MS } from '../src/ai/service.js';
 import { loadConfig } from '../src/config.js';
 import { buildServer } from '../src/server.js';
@@ -629,5 +630,18 @@ describe('AI_FAKE', () => {
     } finally {
       await ctx.app.close();
     }
+  });
+});
+
+describe('the report checked', () => {
+  const known = { questions: new Set(['q']), persons: new Set<string>(), plots: new Set<string>(), numbers: [25, 0.32] };
+  const report = (summary: string, suggestion = 'Say what counts as empty.') => validateReport({
+    summary, findings: [], surveyChanges: [{ question: 'q', suggestion }],
+  }, known);
+
+  it('is no report when its summary gives a number the tools did not, and drops a survey change that does', () => {
+    expect(report('32 % of the 25 plots leave it empty.')?.surveyChanges).toHaveLength(1);
+    expect(report('48 % of the 25 plots leave it empty.')).toBeNull();
+    expect(report('A third leave it empty.', 'Ask it of the 70 plots.')?.surveyChanges).toEqual([]);
   });
 });
