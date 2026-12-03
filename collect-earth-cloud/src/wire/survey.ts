@@ -479,6 +479,12 @@ export type SurveyHelpInput =
   | { task: 'suggest'; language: string; surveyLanguage: string }
   /** A text of the survey (a rule's message) in other languages of the survey */
   | { task: 'translate'; text: string; from: string; to: string[]; language: string }
+  /**
+   * Several texts of the survey (labels, descriptions, messages) from one of its languages into another, which may be
+   * one added and not saved yet: at most MAX_TEXTS_PER_CALL of them, MAX_TEXTS_CHARS characters in all; `id` is the
+   * dashboard's own name for each, given back with its translation
+   */
+  | { task: 'translateTexts'; texts: Array<{ id: string; text: string }>; from: string; to: string; language: string }
   /** A question's advanced condition (shown when, required when), rule or formula, in plain words */
   | { task: 'explain'; question: number; which: 'shownWhen' | 'required' | 'rule' | 'formula'; index?: number; language: string };
 
@@ -498,6 +504,8 @@ export type SurveyHelpAnswer =
   | { task: 'describe'; rule: NewRule | null; why: string; flagged: number; checked: number }
   | { task: 'suggest'; suggestions: SuggestedRule[] }
   | { task: 'translate'; translations: Record<string, string> }
+  /** By the id of each text; one the model left out or gave back empty is absent */
+  | { task: 'translateTexts'; translations: Record<string, string> }
   | { task: 'explain'; text: string };
 
 /** The surveys a new project can start from: Collect's Collect Earth templates, or a blank one */

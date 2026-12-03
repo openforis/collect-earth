@@ -144,14 +144,13 @@ import {
   tableWords,
   textIn,
   TYPE_KEYS,
-  untranslated,
   usersOfQuestion,
   usersOfTable,
   words,
   type Words,
 } from "./surveyDesignView";
 import { ConditionDialog, ExpressionCheckContext, FormulasDialog, RequiredControl, RuleDialog } from "./SurveyLogic";
-import { decodeTexts, importTexts, textsCsv } from "./surveyTextsView";
+import { decodeTexts, importTexts, missingTexts, textsCsv, translationBatches, type MissingText } from "./surveyTextsView";
 import { csvBlob } from "../csv";
 import { ExplainButton, HelpContext, SuggestRulesDialog, TranslateDialog, type SurveyHelp } from "./SurveyHelp";
 import { DraftContext, useDraft, useSubmit, type AddResult } from "./surveyDialogs";
@@ -846,6 +845,13 @@ export function SurveyDesignCards({ projectId }: { projectId: string }) {
                       {t("survey.help.suggest")}
                     </Button>
                   )}
+                </Stack>
+              </Alert>
+          }
+          ai={help ? "on" : ai.data?.available ? "off" : "unavailable"}
+          spreadsheet={
+            <>
+              <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: "wrap" }}>
                   <Button size="small" variant="outlined" startIcon={<Download />} onClick={() => design && downloadTexts(design)}>
                     {t("survey.texts.download")}
                   </Button>
@@ -862,7 +868,7 @@ export function SurveyDesignCards({ projectId }: { projectId: string }) {
                       }}
                     />
                   </Button>
-                </Stack>
+              </Stack>
                 {textsRead && "unreadable" in textsRead ? (
                   <Alert severity="error" sx={{ mt: 1 }} onClose={() => setTextsRead(null)}>
                     {t("survey.texts.unreadable")}
@@ -884,7 +890,7 @@ export function SurveyDesignCards({ projectId }: { projectId: string }) {
                     {textsRead.unknown > 0 && <Box>{t("survey.texts.unknown", { count: textsRead.unknown })}</Box>}
                   </Alert>
                 ) : null}
-              </Alert>
+            </>
           }
           bar={
               <ChangeBar
@@ -1061,7 +1067,10 @@ export function SurveyDesignCards({ projectId }: { projectId: string }) {
 // Survey Designer lays a survey out), on a page of its own over the dashboard.
 
 /** What the designer's panel is about */
-type Selected = { kind: "survey" } | { kind: "page"; name: string } | { kind: "node"; id: number } | { kind: "list"; name: string };
+type Selected = { kind: "survey" } | { kind: "translations" } | { kind: "page"; name: string } | { kind: "node"; id: number } | { kind: "list"; name: string };
+
+/** Whether the AI assistant can translate: on for the project, switched off for it, or not set up on the server */
+type AiState = "on" | "off" | "unavailable";
 
 /** Collect's terms, each said in a tip with examples (`survey.term.*`), under its name (`survey.termName.*`) */
 type Term = "tab" | "attribute" | "entity" | "codeList" | "item" | "check" | "relevant" | "required" | "type" | "name" | "label" | "description" | "calculated" | "key";
@@ -1212,7 +1221,13 @@ function marksOf(w: Words, q: DesignQuestion): ReactNode {
 const isHiddenTab = (page: { empty?: boolean; deletable?: boolean }) => page.empty === true && page.deletable !== true;
 
 /** The survey as a tree: its tabs with their attributes and entities, its code lists, and what is hidden from the form */
-const Outline = memo(function Outline({ w, selected, onSelect }: { w: Words; selected: Selected; onSelect: (to: Selected) => void }) {
+const Outline = memo(function Outline({ w, selected, onSelect, missing }: {
+  w: Words;
+  selected: Selected;
+  onSelect: (to: Selected) => void;
+  /** Texts not translated into the language chosen */
+  missing: number;
+}) {
   const { design, language, t } = w;
   const edit = useContext(EditContext);
   const pages = shownPages(design, true);
@@ -1259,6 +1274,17 @@ const Outline = memo(function Outline({ w, selected, onSelect }: { w: Words; sel
     <Box component="nav" aria-label={t("survey.designer.outline")} sx={{ pb: 2 }}>
       <Box sx={{ px: 0.5, pt: 1 }}>
         <OutlineRow chosen={selected.kind === "survey"} onChoose={() => onSelect({ kind: "survey" })} icon={<ArticleOutlined />} label={text(design.title, t("survey.noLabel"))} lang={language} name={t("survey.designer.survey")} />
+        <OutlineRow
+          chosen={selected.kind === "translations"}
+          onChoose={() => onSelect({ kind: "translations" })}
+          icon={<Translate />}
+          label={t("survey.translations.title")}
+          marks={missing > 0 && (
+            <Mark title={t("survey.untranslated", { count: missing })}>
+              <Box component="span" sx={{ typography: "caption", fontWeight: 600, color: "warning.dark" }}>{missing}</Box>
+            </Mark>
+          )}
+        />
       </Box>
       <OutlineHeading
         action={
@@ -1519,9 +1545,10 @@ function TablePanel({ w: survey, table, siblings, page, onSelect }: { w: Words; 
 }
 
 /** The settings of what the outline has chosen */
-function DesignerPanel({ w, selected, onSelect, intro }: { w: Words; selected: Selected; onSelect: (to: Selected) => void; intro: ReactNode }) {
+function DesignerPanel({ w, selected, onSelect, intro, translations }: { w: Words; selected: Selected; onSelect: (to: Selected) => void; intro: ReactNode; translations: ReactNode }) {
   const { design, language, t } = w;
   const text = (label: Record<string, string>, fallback: string) => textIn(label, language, design.languages) || fallback;
+  if (selected.kind === "translations") return <>{translations}</>;
   if (selected.kind === "page") {
     const pages = shownPages(design, true);
     const page = pages.find((p) => p.name === selected.name);
@@ -1580,15 +1607,183 @@ function DesignerPanel({ w, selected, onSelect, intro }: { w: Words; selected: S
   );
 }
 
+/** How many texts the Translations panel shows at first, and adds on request (each is a field) */
+const TRANSLATIONS_SHOWN = 40;
+
+/**
+ * The survey's translations in one place: its languages with what each lacks, the texts left to translate into the
+ * language chosen (each a field under its original), the AI assistant's drafts of them all at once, and the texts as
+ * a spreadsheet. A draft is a text typed: it waits for Save, to be read first.
+ */
+function TranslationsPanel({ w, rows, ai, onLanguage, addLanguage, spreadsheet }: {
+  w: Words;
+  /** What is left to translate into the language chosen */
+  rows: MissingText[];
+  ai: AiState;
+  onLanguage: (language: string) => void;
+  addLanguage: () => void;
+  spreadsheet: ReactNode;
+}) {
+  const { design, language, t } = w;
+  const edit = useContext(EditContext);
+  const store = useContext(PendingContext);
+  const help = useContext(HelpContext);
+  const { language: uiLanguage } = useApp();
+  const names = useMemo(() => languageNames(uiLanguage), [uiLanguage]);
+  const [shown, setShown] = useState(TRANSLATIONS_SHOWN);
+  const [run, setRun] = useState<{ running: boolean; done: number; total: number; written: number | null; error: unknown }>({ running: false, done: 0, total: 0, written: null, error: null });
+  const stop = useRef(false);
+  // Another language chosen: its own list from the top, and what was said of the last run goes
+  const [listed, setListed] = useState(language);
+  if (listed !== language && !run.running) {
+    setListed(language);
+    setShown(TRANSLATIONS_SHOWN);
+    setRun({ running: false, done: 0, total: 0, written: null, error: null });
+  }
+  const perLanguage = useMemo(() => design.languages.map((l) => ({ language: l, missing: l === language ? rows.length : missingTexts(design, l, t).length })), [design, language, rows, t]);
+  if (!edit) return null;
+
+  /** The assistant's draft of every text left, in turns; each is put in its field as if typed, and waits for Save */
+  const translateAll = async () => {
+    if (!help || run.running) return;
+    // The fields write in the language chosen now, whatever is chosen while this runs
+    const set = edit.set;
+    // What was already typed stays as typed
+    const todo = rows.filter((r) => !(store?.get(editKey(r.target, r.part, language))?.text ?? "").trim());
+    stop.current = false;
+    let done = 0;
+    let written = 0;
+    let error: unknown = null;
+    setRun({ running: true, done, total: todo.length, written: null, error: null });
+    for (const batch of translationBatches(todo)) {
+      if (stop.current) break;
+      try {
+        const answer = await help.ask({ task: "translateTexts", language: help.language, from: batch[0].from, to: language, texts: batch.map((r) => ({ id: r.key, text: r.source })) });
+        if (answer.task === "translateTexts") {
+          for (const r of batch) {
+            const text = answer.translations[r.key];
+            if (text) {
+              set(r.target, r.part, text, r.texts[language] ?? "", r.anchor);
+              written += 1;
+            }
+          }
+        }
+      } catch (err) {
+        error = err;
+        break;
+      }
+      done += batch.length;
+      setRun({ running: true, done, total: todo.length, written: null, error: null });
+    }
+    setRun({ running: false, done, total: todo.length, written, error });
+  };
+
+  return (
+    <Stack spacing={2.5} data-focus-home>
+      <PanelTitle kind={t("survey.designer.survey")} label={t("survey.translations.title")} />
+      <Group title={t("survey.translations.languages")}>
+        <Typography variant="body2" color="text.secondary">
+          {t("survey.translations.intro", { first: names(design.languages[0]) })}
+        </Typography>
+        <Box>
+          {perLanguage.map((l) => (
+            <Box key={l.language} sx={{ display: "flex", alignItems: "center", gap: 1.5, py: 0.5, borderTop: 1, borderColor: "divider", flexWrap: "wrap" }}>
+              <Typography sx={{ flex: "1 1 140px", fontWeight: l.language === language ? 600 : 400 }} lang={l.language}>
+                {names(l.language)}
+              </Typography>
+              <Typography variant="body2" color={l.missing > 0 ? "warning.dark" : "text.secondary"} sx={{ flex: "1 1 140px" }}>
+                {l.missing > 0 ? t("survey.translations.missing", { count: l.missing }) : t("survey.translations.complete")}
+              </Typography>
+              <Box sx={{ flex: "0 0 auto", minWidth: 150, textAlign: "right" }}>
+                {l.language === language ? (
+                  <Chip size="small" color="primary" variant="outlined" label={t("survey.translations.current")} />
+                ) : (
+                  <Button size="small" disabled={run.running} onClick={() => onLanguage(l.language)}>
+                    {t("survey.translations.choose")}
+                  </Button>
+                )}
+              </Box>
+            </Box>
+          ))}
+        </Box>
+        <Box>
+          <Button size="small" variant="outlined" startIcon={<Translate />} disabled={run.running} onClick={addLanguage}>
+            {t("survey.edit.addLanguage")}
+          </Button>
+        </Box>
+      </Group>
+      <Group title={rows.length > 0 ? t("survey.translations.left", { language: names(language), count: rows.length }) : t("survey.translations.none", { language: names(language) })}>
+        {rows.length > 0 && (
+          <>
+            {ai === "on" ? (
+              <Box>
+                <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+                  {t("survey.translations.autoHelp")}
+                </Typography>
+                <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: "wrap", alignItems: "center" }}>
+                  <Button variant="contained" startIcon={run.running ? <CircularProgress size={16} color="inherit" /> : <AutoAwesome />} disabled={run.running || edit.busy} onClick={() => void translateAll()}>
+                    {t("survey.translations.auto")}
+                  </Button>
+                  {run.running && (
+                    <>
+                      <Typography variant="body2" role="status">
+                        {t("survey.translations.running", { done: run.done, total: run.total })}
+                      </Typography>
+                      <Button size="small" onClick={() => (stop.current = true)}>
+                        {t("survey.translations.stop")}
+                      </Button>
+                    </>
+                  )}
+                </Stack>
+              </Box>
+            ) : (
+              <Alert severity="info">{t(ai === "off" ? "ai.switchedOff" : "ai.unavailable")} {t("survey.translations.autoNeeds")}</Alert>
+            )}
+            {!run.running && run.written !== null && (
+              <Alert severity={run.written > 0 ? "success" : "info"} role="status" onClose={() => setRun((r) => ({ ...r, written: null }))}>
+                {run.written > 0 ? t("survey.translations.written", { count: run.written }) : t("survey.translations.writtenNone")}
+              </Alert>
+            )}
+            {run.error !== null && <ErrorAlert error={run.error} />}
+            <Stack spacing={1.5} lang={language} sx={{ pt: 1 }}>
+              {rows.slice(0, shown).map((r) => (
+                <Words key={r.key} target={r.target} part={r.part} value={r.texts} label={r.what} multiline={r.part !== "label" || r.source.length > 70} anchor={r.anchor} source={{ languageName: names(r.from), text: r.source }}>
+                  {null}
+                </Words>
+              ))}
+            </Stack>
+            {rows.length > shown && (
+              <Box>
+                <Button size="small" onClick={() => setShown((n) => n + TRANSLATIONS_SHOWN * 2)}>
+                  {t("survey.translations.more", { count: rows.length - shown })}
+                </Button>
+              </Box>
+            )}
+          </>
+        )}
+      </Group>
+      <Group title={t("survey.translations.spreadsheet")}>
+        <Typography variant="body2" color="text.secondary">
+          {t("survey.translations.spreadsheetHelp")}
+        </Typography>
+        {spreadsheet}
+      </Group>
+    </Stack>
+  );
+}
+
 /**
  * The designer, on a page of its own over the dashboard (which is put out of reach meanwhile): the outline on the
  * left, the settings of what is chosen on the right, the languages and the preview above, what is saved below.
  */
-function Designer({ w, onLanguage, addLanguage, onPreview, intro, bar }: {
+function Designer({ w, onLanguage, addLanguage, onPreview, intro, bar, ai, spreadsheet }: {
   w: Words;
   onLanguage: (language: string) => void;
   addLanguage: () => void;
   onPreview: () => void;
+  ai: AiState;
+  /** The texts as a spreadsheet, down and up: shown with the translations */
+  spreadsheet: ReactNode;
   /** How changing the survey works, and the texts' spreadsheet: shown with the survey's own settings */
   intro: ReactNode;
   /** What is saved and what is not, with Save and Done */
@@ -1597,7 +1792,9 @@ function Designer({ w, onLanguage, addLanguage, onPreview, intro, bar }: {
   const { design, language, t } = w;
   const { language: uiLanguage } = useApp();
   const names = useMemo(() => languageNames(uiLanguage), [uiLanguage]);
-  const missing = useMemo(() => untranslated(design, language), [design, language]);
+  // What is left to translate into the language chosen, as the Translations panel lists it
+  const toTranslate = useMemo(() => missingTexts(design, language, t), [design, language, t]);
+  const missing = toTranslate.length;
   const [selected, setSelected] = useState<Selected>({ kind: "survey" });
   // On a narrow screen, one at a time: the outline, then the settings of what was chosen in it
   const narrow = useMediaQuery((theme: Theme) => theme.breakpoints.down("md"));
@@ -1647,6 +1844,7 @@ function Designer({ w, onLanguage, addLanguage, onPreview, intro, bar }: {
   if (found) lastTab.current = found.page ?? (found.table ? (design.pages.find((p) => p.items.includes(found.table))?.name ?? null) : null);
   const there =
     selected.kind === "survey" ||
+    selected.kind === "translations" ||
     (selected.kind === "page" && design.pageOrder.includes(selected.name)) ||
     (selected.kind === "list" && design.lists.some((l) => l.name === selected.name)) ||
     found !== null;
@@ -1688,7 +1886,7 @@ function Designer({ w, onLanguage, addLanguage, onPreview, intro, bar }: {
       <Box sx={{ flex: 1, minHeight: 0, display: "flex" }}>
         {(!narrow || !showPanel) && (
           <Box sx={{ width: { xs: "100%", md: 360 }, flex: "none", overflowY: "auto", borderRight: { md: 1 }, borderColor: { md: "divider" }, bgcolor: "background.paper" }}>
-            <Outline w={w} selected={selected} onSelect={select} />
+            <Outline w={w} selected={selected} onSelect={select} missing={missing} />
           </Box>
         )}
         {(!narrow || showPanel) && (
@@ -1700,10 +1898,23 @@ function Designer({ w, onLanguage, addLanguage, onPreview, intro, bar }: {
                 </Button>
               )}
               {/* What is left to translate in the language chosen (nothing said once everything is) */}
-              <Typography variant="body2" color="text.secondary" role="status" sx={{ mb: missing > 0 ? 2 : 0 }}>
-                {missing > 0 ? t("survey.untranslated", { count: missing }) : ""}
+              <Typography variant="body2" color="text.secondary" role="status" sx={{ mb: missing > 0 && selected.kind !== "translations" ? 2 : 0 }}>
+                {missing > 0 && selected.kind !== "translations" && (
+                  <>
+                    {t("survey.untranslated", { count: missing })}{" "}
+                    <Button size="small" startIcon={<Translate />} onClick={() => select({ kind: "translations" })} sx={{ verticalAlign: "baseline" }}>
+                      {t("survey.translations.title")}
+                    </Button>
+                  </>
+                )}
               </Typography>
-              <DesignerPanel w={w} selected={selected} onSelect={select} intro={intro} />
+              <DesignerPanel
+                w={w}
+                selected={selected}
+                onSelect={select}
+                intro={intro}
+                translations={<TranslationsPanel w={w} rows={toTranslate} ai={ai} onLanguage={onLanguage} addLanguage={addLanguage} spreadsheet={spreadsheet} />}
+              />
             </Box>
           </Box>
         )}
@@ -1825,7 +2036,7 @@ const EMPTY: ReadonlyMap<string, PendingText> = new Map();
  * A text of the survey: as it reads, or, while the words are changed, a field with it in the language chosen (the
  * survey's first language's under it when this is another)
  */
-function Words({ target, part, value, label, multiline = false, anchor, keepOne = false, children }: {
+function Words({ target, part, value, label, multiline = false, anchor, keepOne = false, source, children }: {
   target: WordTarget;
   part: WordPart;
   /** The text in each language */
@@ -1836,6 +2047,8 @@ function Words({ target, part, value, label, multiline = false, anchor, keepOne 
   anchor?: string;
   /** A page's name: it keeps one in at least one language */
   keepOne?: boolean;
+  /** The text it is translated from, shown under it, when that is not the survey's first language's (the Translations panel) */
+  source?: { languageName: string; text: string };
   children: ReactNode;
 }) {
   const edit = useContext(EditContext);
@@ -1865,7 +2078,9 @@ function Words({ target, part, value, label, multiline = false, anchor, keepOne 
           ? t("survey.edit.textTooLong", { count: text.trim().length.toLocaleString(), max: MAX_TEXT.toLocaleString() })
           : first
             ? t("survey.edit.inFirst", { language: edit.firstLanguageName, text: first })
-            : undefined
+            : source
+              ? t("survey.edit.inFirst", { language: source.languageName, text: source.text })
+              : undefined
       }
       slotProps={{ htmlInput: { lang: edit.language }, formHelperText: { sx: { whiteSpace: "pre-line" } } }}
       sx={{ my: 0.5 }}
@@ -1877,7 +2092,8 @@ function Words({ target, part, value, label, multiline = false, anchor, keepOne 
 const DesignView = memo(function DesignView({ w, onLanguage, addLanguage }: { w: Words; onLanguage: (language: string) => void; addLanguage?: () => void }) {
   const { design, language, t } = w;
   const { language: uiLanguage } = useApp();
-  const missing = useMemo(() => untranslated(design, language), [design, language]);
+  // What people read in the form and is not written in this language (as the designer's Translations lists it)
+  const missing = useMemo(() => missingTexts(design, language).length, [design, language]);
   const names = useMemo(() => languageNames(uiLanguage), [uiLanguage]);
   const edit = useContext(EditContext);
   const [addingPage, setAddingPage] = useState(false);

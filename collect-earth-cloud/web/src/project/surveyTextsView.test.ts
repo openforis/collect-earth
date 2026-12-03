@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { surveyDesign } from "../../../src/survey/design";
 import type { DesignQuestion } from "../api";
 import { translator } from "../i18n";
-import { decodeTexts, importTexts, parseCsv, textRows, textsCsv } from "./surveyTextsView";
+import { decodeTexts, importTexts, missingTexts, parseCsv, textRows, textsCsv, translationBatches } from "./surveyTextsView";
 
 const basic = surveyDesign(readFileSync(new URL("../../../templates/collect_earth.idm.xml", import.meta.url)));
 
@@ -97,5 +97,32 @@ describe("a spreadsheet saved by Excel (review 3)", () => {
     q.help = {};
     expect(textRows(design).some((r) => r.key === `node:${q.id}:help`)).toBe(false);
     expect(importTexts(design, `key,what,en\r\nnode:${q.id}:help,x,Some help\r\n`)).toMatchObject({ changes: [{ part: "help", text: "Some help" }], unknown: 0 });
+  });
+});
+
+describe("what is left to translate", () => {
+  it("lists the texts another language has and the one chosen lacks, with the text to translate", () => {
+    // What the template lacks in a language of its own is written in another of them
+    for (const r of missingTexts(basic, "es")) expect([r.texts.es ?? "", r.from === "es", r.source === ""]).toEqual(["", false, false]);
+    // A language just added has none of them: every text written in some language, from the survey's first when it has it
+    const added = { ...basic, languages: [...basic.languages, "it"] };
+    const italian = missingTexts(added, "it");
+    expect(italian.length).toBe(textRows(basic).filter((r) => Object.values(r.texts).some((v) => v.trim() !== "")).length);
+    expect(italian[0]).toMatchObject({ key: "title:label", from: "en", source: basic.title.en });
+    expect(italian.every((r) => r.source !== "" && r.source === r.texts[r.from].trim())).toBe(true);
+    expect(italian.filter((r) => (r.texts.en ?? "").trim() !== "").every((r) => r.from === "en")).toBe(true);
+    // A text written only in Spanish is translated from Spanish; one written nowhere is not missing
+    const partial = { ...basic, title: { es: "Encuesta" }, pages: basic.pages.map((p, i) => (i === 0 ? { ...p, label: {} } : p)) };
+    const english = missingTexts(partial, "en");
+    expect(english).toEqual([expect.objectContaining({ key: "title:label", from: "es", source: "Encuesta" })]);
+  });
+
+  it("sends them in turns of one source language, within the server's limits", () => {
+    const row = (source: string, from = "en") => ({ source, from });
+    expect(translationBatches([row("a"), row("b"), row("c")], 2, 100).map((b) => b.map((r) => r.source))).toEqual([["a", "b"], ["c"]]);
+    expect(translationBatches([row("aaaa"), row("bbbb"), row("cc")], 10, 6).map((b) => b.map((r) => r.source))).toEqual([["aaaa"], ["bbbb", "cc"]]);
+    // Another source language starts a turn; a text longer than a whole turn is left to be translated by hand
+    expect(translationBatches([row("a"), row("b", "es"), row("x".repeat(20)), row("c", "es")], 10, 10).map((b) => b.map((r) => r.source))).toEqual([["a"], ["b", "c"]]);
+    expect(translationBatches([])).toEqual([]);
   });
 });
