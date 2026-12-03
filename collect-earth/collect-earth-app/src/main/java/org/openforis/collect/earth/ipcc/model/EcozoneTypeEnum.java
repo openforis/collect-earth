@@ -3,7 +3,7 @@ package org.openforis.collect.earth.ipcc.model;
 public enum EcozoneTypeEnum {
 	TAr("Tropical rain forest", 2, "wet: ≤ 3 months dry, during winter"),
 	TAwa("Tropical moist deciduous forest", 4, "mainly wet: 3-5 months dry, during winter"),
-	TAWb("Tropical dry forest", 5, "mainly dry: 5-8 months dry, during winter"),
+	TAwb("Tropical dry forest", 5, "mainly dry: 5-8 months dry, during winter"),
 	TBSh("Tropical shrubland", 6, "semi-arid: evaporation > precipitation"),
 	TBWh("Tropical desert", 7, "arid: all months dry"),
 	TM("Tropical mountain systems", 8, "altitudes approximately >1000 m, with local variations"),
