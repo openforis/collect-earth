@@ -120,6 +120,8 @@ export function PlotSidebar({ controller, state, onHide }: { controller: MapCont
             // from what is typed, not the search 120 ms behind it: a plot id pasted then Enter opened the first plot of the list
             if (e.key !== "Enter") return;
             const first = visibleIds(order, statuses, filter, text, labels, period)[0];
+            // the search committed first: the form opening unmounts the list, which drops the debounced one
+            controller.setQuery(text);
             if (first) controller.selectPlot(first);
           }}
           slotProps={{
