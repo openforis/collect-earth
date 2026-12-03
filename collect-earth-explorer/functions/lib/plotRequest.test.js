@@ -44,6 +44,10 @@ test("rejects impossible dates", () => {
   assert.throws(() => parsePlotRequest({ ...polyBody, start: "2000-13-01" }), { ...bad, message: /invalid date/ });
 });
 
+test("a year before 100 is that year, clamped to the first date, not 1900-1999", () => {
+  assert.equal(parsePlotRequest({ ...polyBody, start: "0099-12-31" }).start, "1984-01-01");
+});
+
 test("garbage date falls back to the default", () => {
   const r = parsePlotRequest({ ...polyBody, start: "hello", end: "hello" }, new Date("2026-11-01T12:00:00Z"));
   assert.equal(r.start, "1984-01-01");

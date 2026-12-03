@@ -88,7 +88,8 @@ function clampDate(value, fallback, min, max) {
   let d;
   if (m) {
     const [y, mo, day] = m.slice(1).map(Number);
-    d = new Date(Date.UTC(y, mo - 1, day));
+    d = new Date(0);
+    d.setUTCFullYear(y, mo - 1, day); // not Date.UTC, which reads years 0-99 as 1900-1999
     if (mo < 1 || mo > 12 || d.getUTCMonth() !== mo - 1 || d.getUTCDate() !== day) {
       throw new BadRequest(`invalid date ${value}`);
     }
