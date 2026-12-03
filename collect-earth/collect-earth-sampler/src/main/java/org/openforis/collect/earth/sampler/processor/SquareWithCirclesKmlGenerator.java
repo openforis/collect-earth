@@ -26,9 +26,6 @@ public class SquareWithCirclesKmlGenerator extends SquareKmlGenerator {
 
 		final List<SimplePlacemarkObject> pointsInPlacemark = new ArrayList<>();
 
-		// Get the inner boundaries of the squares
-		final List<SimpleCoordinate> coords = new ArrayList<>();
-
 		for (int col = 1; col < getNumOfRows(); col++) {
 			final double offsetLong = col * distanceBetweenSamplePoints; // GO
 			// EAST
@@ -37,6 +34,8 @@ public class SquareWithCirclesKmlGenerator extends SquareKmlGenerator {
 				// SOUTH
 
 				final double[] centerCircle = getPointWithOffset(topLeftCoord, offsetLong, offsetLat);
+				// Each point its own ring: one list shared by all of them drew every point as one polygon through all the circles
+				final List<SimpleCoordinate> coords = new ArrayList<>();
 
 				final float arc = 360f / NUMBER_OF_EXTERNAL_POINTS;
 
@@ -50,10 +49,7 @@ public class SquareWithCirclesKmlGenerator extends SquareKmlGenerator {
 				}
 
 				// CLOSE
-				final double cosLength = Math.round(getPointSide() * Math.cos(0));
-				final double sinLength = Math.round(getPointSide() * Math.sin(0));
-				final double[] circunferencePosition = getPointWithOffset(placemark.getCoord().getCoordinates(), cosLength, sinLength);
-				coords.add(new SimpleCoordinate(circunferencePosition));
+				coords.add(coords.get(0));
 
 				final SimplePlacemarkObject insidePlacemark = new SimplePlacemarkObject(centerCircle, placemark.getPlacemarkId());
 

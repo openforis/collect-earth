@@ -21,9 +21,8 @@ public class SimpleCoordinate {
 	private static final DecimalFormat DF;
 	
 	static {
-		DecimalFormatSymbols symbols = new DecimalFormatSymbols( Locale.getDefault() );
-		symbols.setDecimalSeparator('.');
-		DF = new DecimalFormat("#.######", symbols);
+		// Locale.ROOT: the machine's locale can give other digits or minus sign, which no coordinate reader takes
+		DF = new DecimalFormat("#.######", DecimalFormatSymbols.getInstance( Locale.ROOT ));
 	}
 
 

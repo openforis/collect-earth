@@ -6,7 +6,6 @@ import java.util.List;
 
 import org.apache.commons.lang3.StringUtils;
 import org.openforis.collect.earth.sampler.model.SimplePlacemarkObject;
-import org.openforis.collect.earth.sampler.model.SimpleRegion;
 import org.openforis.collect.earth.sampler.utils.KmlGenerationException;
 import org.geotools.api.referencing.operation.TransformException;
 
@@ -43,15 +42,11 @@ public class NfmaKmlGenerator extends PolygonKmlGenerator {
 	@Override
 	public void fillExternalLine(SimplePlacemarkObject placemark) throws TransformException, KmlGenerationException {
 		// No need to do anything, the polygon is already defined within the placemark.kmlPolygon attribute
-		double[] tractCoord = placemark.getCoord().getCoordinates();
-		double[] top = getPointWithOffset(tractCoord, 0, -1000);
-		double[] bottom = getPointWithOffset(tractCoord, 1000, 0);
-		placemark.setRegion(new SimpleRegion( Double.toString( top[1] ), Double.toString( top[0] ), Double.toString( bottom[1] ), Double.toString( bottom[0] ) ));
-
 		String kml = getKmlForTract(placemark);
 
 		placemark.setKmlPolygon(kml);
 		placemark.setMultiShape( getPolygonsInMultiGeometry( kml ) );
+		placemark.setRegion( regionOf( placemark.getMultiShape() ) );
 	}
 
 	@Override
@@ -167,10 +162,10 @@ public class NfmaKmlGenerator extends PolygonKmlGenerator {
 	private String createLine(double[] point1, double[] point2) {
 		int lon = 0;
 		int lat = 1;
-		return "<LineString><coordinates>" + StringUtils.join(new double[] {
-				point1[lat], point1[lon], 0.,
-				point2[lat], point2[lon], 0.
-			}, ',')
+		// KML tuples are separated by whitespace: joined with commas the two points were one tuple of six numbers
+		return "<LineString><coordinates>"
+			+ point1[lat] + "," + point1[lon] + ",0 "
+			+ point2[lat] + "," + point2[lon] + ",0"
 			+ "</coordinates></LineString>";
 	}
 

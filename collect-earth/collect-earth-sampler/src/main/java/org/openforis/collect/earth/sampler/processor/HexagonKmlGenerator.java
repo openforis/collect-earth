@@ -13,6 +13,15 @@ public class HexagonKmlGenerator extends CircleKmlGenerator{
 
 	}
 
+	/** Inside the hexagon of the radius, vertices east and west: the circle's points beyond its flat north and south edges were outside the plot */
+	@Override
+	protected boolean isInsidePlot(double offsetLong, double offsetLat) {
+		final double x = Math.abs(offsetLong);
+		final double y = Math.abs(offsetLat);
+		final double r = getRadiusOfCircle();
+		return y <= r * Math.sqrt(3) / 2 && y <= Math.sqrt(3) * (r - x);
+	}
+
 	@Override
 	protected int getNumberOfExternalPoints() {
 		return NUMBER_OF_VERTICES_IN_HEXAGON;

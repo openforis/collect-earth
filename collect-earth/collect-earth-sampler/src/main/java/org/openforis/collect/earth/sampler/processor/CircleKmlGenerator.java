@@ -87,7 +87,7 @@ public class CircleKmlGenerator extends AbstractPolygonKmlGenerator {
 		final double[] top = getPointWithOffset(centerCircleCoord, 0, radius);
 		final double[] bottom = getPointWithOffset(centerCircleCoord, 0, -1 * radius);
 
-		placemark.setRegion(new SimpleRegion( Double.toString( top[1] ), Double.toString(left[0] ), Double.toString(bottom[1] ), Double.toString(right[0] )));
+		placemark.setRegion(new SimpleRegion( Double.toString( top[0] ), Double.toString( left[1] ), Double.toString( bottom[0] ), Double.toString( right[1] )));
 	}
 
 	@Override
@@ -124,11 +124,14 @@ public class CircleKmlGenerator extends AbstractPolygonKmlGenerator {
 
 		// http://www.anderswallin.net/2009/05/uniform-random-points-in-a-circle-using-polar-coordinates
 
-		final double randomAngle = 2d * Math.PI * random.nextDouble();
-		final double randomRadius = orginalRadius * Math.sqrt( random.nextDouble() );
-
-		final double offsetLong = randomRadius * Math.cos(randomAngle);
-		final double offsetLat = randomRadius * Math.sin(randomAngle);
+		double offsetLong;
+		double offsetLat;
+		do {
+			final double randomAngle = 2d * Math.PI * random.nextDouble();
+			final double randomRadius = orginalRadius * Math.sqrt( random.nextDouble() );
+			offsetLong = randomRadius * Math.cos(randomAngle);
+			offsetLat = randomRadius * Math.sin(randomAngle);
+		} while ( !isInsidePlot(offsetLong, offsetLat) );
 
 		final double[] randomCenterPosition = getPointWithOffset(centerCoordinates, offsetLong, offsetLat);
 		final SimplePlacemarkObject insidePlacemark = new SimplePlacemarkObject(randomCenterPosition, currentPlaceMarkId);
@@ -138,6 +141,11 @@ public class CircleKmlGenerator extends AbstractPolygonKmlGenerator {
 		insidePlacemark.setShape(samplePointBoundaries);
 
 		return insidePlacemark;
+	}
+
+	/** Whether a random point at these offsets from the centre (metres, within the radius) is inside the plot drawn */
+	protected boolean isInsidePlot(double offsetLong, double offsetLat) {
+		return true;
 	}
 
 	protected int getNumberOfExternalPoints() {
