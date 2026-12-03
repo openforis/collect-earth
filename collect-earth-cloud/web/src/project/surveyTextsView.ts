@@ -22,9 +22,9 @@ export interface TextRow {
 
 /**
  * Every text people read in the form: the title, pages, questions, tables, rules' messages, answers of lists in use.
- * `t` writes the "what" column (read back by nothing: a row is found by its key).
+ * `t` writes the "what" column (read back by nothing: a row is found by its key). `allHelp`: the empty help texts too.
  */
-export function textRows(design: SurveyDesign, t: Translate = translator("en")): TextRow[] {
+export function textRows(design: SurveyDesign, t: Translate = translator("en"), allHelp = false): TextRow[] {
   const rows: TextRow[] = [];
   const add = (key: string, what: string, target: WordTarget, part: WordPart, texts: Localized, anchor?: string) =>
     rows.push({ key, what, target, part, texts, ...(anchor !== undefined ? { anchor } : {}) });
@@ -64,7 +64,14 @@ export function textRows(design: SurveyDesign, t: Translate = translator("en")):
     items(list.items);
   }
   // A help text that is empty in every language is left out: nobody would write one from the spreadsheet
-  return rows.filter((r) => r.part !== "help" || Object.values(r.texts).some((v) => v.trim() !== ""));
+  return allHelp ? rows : rows.filter((r) => r.part !== "help" || Object.values(r.texts).some((v) => v.trim() !== ""));
+}
+
+/** A rule's anchor, short for the file's "rule" column (FNV-1a); the leading letter keeps a spreadsheet from reading it as a number */
+function ruleTag(anchor: string): string {
+  let h = 2166136261;
+  for (let i = 0; i < anchor.length; i++) h = Math.imul(h ^ anchor.charCodeAt(i), 16777619);
+  return `r${(h >>> 0).toString(36)}`;
 }
 
 /**
@@ -75,8 +82,9 @@ export function textRows(design: SurveyDesign, t: Translate = translator("en")):
 export function textsCsv(design: SurveyDesign, t: Translate = translator("en"), languages: readonly string[] = design.languages): string {
   const line = (cells: readonly string[]) => cells.map((c) => csvCell(c)).join(",");
   // "key" stays as it is in every language: the file is read back by it
-  const out = [line(["key", t("survey.texts.what"), ...languages])];
-  for (const r of textRows(design, t)) out.push(line([r.key, r.what, ...languages.map((l) => r.texts[l] ?? "")]));
+  // "rule": which rule a message was for, as rules are keyed by their place, which changes when one is removed or moved
+  const out = [line(["key", t("survey.texts.what"), ...languages, "rule"])];
+  for (const r of textRows(design, t)) out.push(line([r.key, r.what, ...languages.map((l) => r.texts[l] ?? ""), r.anchor !== undefined ? ruleTag(r.anchor) : ""]));
   return `${out.join("\r\n")}\r\n`;
 }
 
@@ -136,7 +144,8 @@ export function importTexts(design: SurveyDesign, csv: string): TextsImport {
   if (!header || header[0]?.trim() !== "key") return { changes: [], newLanguages: [], unknown: 0 };
   const columns = header.map((h) => h.trim());
   const languages = columns.map((c, i) => (i >= 2 && LANGUAGE.test(c) ? c : null));
-  const rows = new Map(textRows(design).map((r) => [r.key, r]));
+  const rows = new Map(textRows(design, undefined, true).map((r) => [r.key, r]));
+  const ruleColumn = columns.indexOf("rule");
   // The texts a survey has but the spreadsheet's rows leave out (an empty help) are found by key too
   const changes: PendingText[] = [];
   const newLanguages = new Set<string>();
@@ -144,7 +153,8 @@ export function importTexts(design: SurveyDesign, csv: string): TextsImport {
   for (const cells of lines) {
     const key = cells[0]?.trim() ?? "";
     const row = rows.get(key);
-    if (!row) {
+    // A file without the column (made before it) finds a rule's message by its place alone
+    if (!row || (row.anchor !== undefined && ruleColumn >= 0 && (cells[ruleColumn] ?? "").trim() !== ruleTag(row.anchor))) {
       if (key !== "") unknown++;
       continue;
     }

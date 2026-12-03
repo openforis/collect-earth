@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { surveyDesign } from "../../../src/survey/design";
+import type { DesignQuestion } from "../api";
 import { translator } from "../i18n";
 import { decodeTexts, importTexts, parseCsv, textRows, textsCsv } from "./surveyTextsView";
 
@@ -14,7 +15,7 @@ describe("the survey's texts as a spreadsheet", () => {
     // Not the hidden fields, nor the calculated values
     expect(rows.some((r) => r.what.includes("operator") || r.what.includes("calculated_"))).toBe(false);
     const csv = textsCsv(basic);
-    expect(csv.split("\r\n")[0]).toBe("key,what,en,es,fr,pt");
+    expect(csv.split("\r\n")[0]).toBe("key,what,en,es,fr,pt,rule");
     expect(parseCsv(csv).length).toBe(rows.length + 1);
   });
 
@@ -49,7 +50,7 @@ describe("the survey's texts as a spreadsheet", () => {
 describe("the texts' spreadsheet in the dashboard's language", () => {
   it("says what each text is in it, and is read back by its keys alone", () => {
     const csv = textsCsv(basic, translator("es"));
-    expect(csv.split("\r\n")[0]).toBe("key,qué es,en,es,fr,pt");
+    expect(csv.split("\r\n")[0]).toBe("key,qué es,en,es,fr,pt,rule");
     expect(textRows(basic, translator("es"))[0].what).toBe("Título de la encuesta");
     expect(importTexts(basic, csv).changes).toEqual([]);
     const changed = csv.replace(/^("?title:label"?,[^,]*,)[^,\r\n]*/m, "$1New title");
@@ -73,5 +74,28 @@ describe("a spreadsheet saved by Excel (review 3)", () => {
     expect(row.anchor).toBeDefined();
     const csv = `key,what,en\r\n${row.key},x,New message\r\n`;
     expect(importTexts(basic, csv).changes[0].anchor).toBe(row.anchor);
+  });
+
+  it("puts a message on no other rule when the rules moved since the file was made", () => {
+    const q = basic.pages[0].items.find((i) => i.kind === "question" && i.rules.length > 0)! as DesignQuestion;
+    const key = `rule:${q.id}:0:message`;
+    const line = textsCsv(basic).split("\r\n").find((l) => l.startsWith(key))!;
+    const tag = parseCsv(line)[0].at(-1)!;
+    expect(tag).toMatch(/^r[0-9a-z]+$/);
+    const csv = `key,what,en,rule\r\n${key},x,New message,${tag}\r\n`;
+    expect(importTexts(basic, csv).changes).toHaveLength(1);
+    // Another rule now first in its place: the message is not written on it
+    const moved = structuredClone(basic);
+    const first = moved.pages[0].items.find((i) => i.id === q.id)! as DesignQuestion;
+    first.rules = [{ ...first.rules[0], flag: first.rules[0].flag === "error" ? "warning" : "error" }, ...first.rules.slice(1)];
+    expect(importTexts(moved, csv)).toMatchObject({ changes: [], unknown: 1 });
+  });
+
+  it("reads a help text the file has though the survey's is empty in every language", () => {
+    const design = structuredClone(basic);
+    const q = design.pages.flatMap((p) => p.items).find((i) => i.kind === "question" && !i.hidden && !i.formulas && !i.fixed)!;
+    q.help = {};
+    expect(textRows(design).some((r) => r.key === `node:${q.id}:help`)).toBe(false);
+    expect(importTexts(design, `key,what,en\r\nnode:${q.id}:help,x,Some help\r\n`)).toMatchObject({ changes: [{ part: "help", text: "Some help" }], unknown: 0 });
   });
 });
