@@ -729,7 +729,9 @@ export async function registerAdminRoutes(
       if (user.disabledAt) {
         return reply.code(409).send({ error: 'account_disabled', reason: 'enable the account first' });
       }
-      if (await options.accountMail?.mailResetLink?.(request, user.id)) {
+      const sent = await options.accountMail?.mailResetLink?.(request, user.id);
+      if (sent === 'failed') return reply.code(502).send({ error: 'mail_failed', reason: 'the reset mail could not be sent: try again later' });
+      if (sent === 'mailed') {
         await logServerAction(store, request, { action: 'account.reset_mailed', targetUserId: user.id, targetName: user.username });
         return reply.code(202).send({ mailed: true } satisfies ResetLinkAnswer);
       }

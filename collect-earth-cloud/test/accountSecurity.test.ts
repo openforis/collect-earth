@@ -267,6 +267,15 @@ describe('account security: "Forgot your password?", sessions after a change, se
       }
       expect(mails('account.reset')).toEqual([]);
     });
+
+    it('a reset mail that cannot be sent is an error, never a link shown to the administrator', async () => {
+      const coord = await account('coord', 'coord@example.org');
+      mailer.fail = () => true;
+      const res = await issue(coord.userId);
+      expect(res.statusCode).toBe(502);
+      expect(res.json().error).toBe('mail_failed');
+      expect(res.body).not.toContain('/reset/');
+    });
   });
 
   describe('the email address changed or removed', () => {

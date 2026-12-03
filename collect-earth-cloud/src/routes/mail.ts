@@ -61,10 +61,10 @@ export interface AccountMailHooks {
    */
   passwordChanged?: (request: FastifyRequest, userId: string, how: 'changed' | 'reset', language?: unknown) => void;
   /**
-   * A reset link the server administrator asked for, mailed to the account's confirmed address: true when
-   * it went. The administrator is shown a link only for an account that cannot get one by mail.
+   * A reset link the server administrator asked for, mailed to the account's confirmed address. The administrator is
+   * shown a link only for an account mail cannot reach ('unreachable'), never when sending failed.
    */
-  mailResetLink?: (request: FastifyRequest, userId: string) => Promise<boolean>;
+  mailResetLink?: (request: FastifyRequest, userId: string) => Promise<'mailed' | 'unreachable' | 'failed'>;
   /**
    * A new account made by a server administrator: the link to choose its password, mailed to the address given (not
    * confirmed yet: the account has nothing to protect until the link is used). True when it went.
@@ -290,21 +290,21 @@ export async function registerMailRoutes(app: FastifyInstance, store: Store, con
   };
   if (deps.accountMail) deps.accountMail.passwordChanged = passwordChanged;
 
-  const mailResetLink = async (request: FastifyRequest, userId: string): Promise<boolean> => {
-    if (!deps.mailer.delivers) return false;
+  const mailResetLink = async (request: FastifyRequest, userId: string): Promise<'mailed' | 'unreachable' | 'failed'> => {
+    if (!deps.mailer.delivers) return 'unreachable';
     const mail = await confirmedAddress(userId);
-    if (!mail) return false;
+    if (!mail) return 'unreachable';
     const token = await store.createPasswordReset(userId, Date.now() + SELF_RESET_TTL_MS);
     const ctx = token === null ? null : await securityContext(userId, undefined, mail);
-    if (token === null || !ctx) return false;
+    if (token === null || !ctx) return 'unreachable';
     try {
       await deps.mailer.send(resetLinkMail(ctx, `${baseUrl}/reset/${token}`, mail.email));
     } catch (err) {
       request.log.warn({ err: errorSummary(err), userId }, 'admin reset: the reset mail could not be sent');
-      return false;
+      return 'failed';
     }
     request.log.info({ action: 'account.reset.mailed', actorUserId: request.userId, userId }, 'platform admin had a reset link mailed');
-    return true;
+    return 'mailed';
   };
   if (deps.accountMail) deps.accountMail.mailResetLink = mailResetLink;
 
