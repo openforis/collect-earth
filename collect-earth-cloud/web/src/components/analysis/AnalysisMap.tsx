@@ -48,6 +48,8 @@ export function AnalysisMap({
   const [places, setPlaces] = useState<MapPlots | null>(null);
   const [rows, setRows] = useState<{ plot: string; value: string | null }[] | null>(null);
   const [error, setError] = useState<unknown>(null);
+  // the view's query has its own error, cleared at each new query, so a success does not hide a failure of the map
+  const [queryError, setQueryError] = useState<unknown>(null);
   const [ready, setReady] = useState(false);
   const filtersKey = JSON.stringify(filters);
   const tiles = info.mapTiles;
@@ -66,12 +68,13 @@ export function AnalysisMap({
 
   // the plots of the view
   useEffect(() => {
+    setQueryError(null);
     const sql = mapPlotsSql(cube, colour, filters);
     if (!sql) return;
     let live = true;
     query(sql).then(
       (r) => live && setRows(r.map((x) => ({ plot: String(x.plot), value: x.value === null || x.value === undefined ? null : String(x.value) }))),
-      (e: unknown) => live && setError(e),
+      (e: unknown) => live && setQueryError(e),
     );
     return () => {
       live = false;
@@ -175,10 +178,10 @@ export function AnalysisMap({
   return (
     <Box sx={{ position: "relative", height: "100%", minHeight: 320 }}>
       <Box ref={element} sx={{ position: "absolute", inset: 0 }} aria-label={t("analysis.map.label")} role="region" />
-      {(!places || !rows) && !error && <LinearProgress sx={{ position: "absolute", top: 0, left: 0, right: 0, zIndex: 1000 }} />}
-      {error ? (
+      {(!places || !rows) && !(error ?? queryError) && <LinearProgress sx={{ position: "absolute", top: 0, left: 0, right: 0, zIndex: 1000 }} />}
+      {(error ?? queryError) ? (
         <Box sx={{ position: "absolute", inset: 0, p: 2, zIndex: 1000, bgcolor: "background.paper" }}>
-          <ErrorAlert error={error} />
+          <ErrorAlert error={error ?? queryError} />
         </Box>
       ) : null}
       {places && rows && (

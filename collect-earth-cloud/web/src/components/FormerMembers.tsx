@@ -76,9 +76,15 @@ export function FormerMembers({ projectId }: { projectId: string }) {
       const values = { name: f.operator, person: r.username, records: count(r.moved), kept: count(r.kept) };
       return t(r.kept > 0 ? "typed.doneKept" : "typed.done", values);
     });
+  // a failure is shown in the dialog that is open, a past one not
   const openGive = (f: FormerMember) => {
+    setError(null);
     setGiving(f);
     setPerson(giveCandidates(members.data ?? [], f.operator)[0]?.username ?? "");
+  };
+  const openAsk = (f: FormerMember) => {
+    setError(null);
+    setAsking(f);
   };
   const records = (f: FormerMember) => t(f.records === 1 ? "former.recordsOne" : "former.records", { count: formatNumber(f.records, language) });
   const doneAlert = done && (
@@ -105,7 +111,7 @@ export function FormerMembers({ projectId }: { projectId: string }) {
                   <Button variant="contained" onClick={() => openGive(f)} aria-label={t("typed.giveLabel", { name: f.operator })}>
                     {t("typed.give")}
                   </Button>
-                  <Button onClick={() => setAsking(f)} aria-label={t("former.anonymizeLabel", { name: f.operator })}>
+                  <Button onClick={() => openAsk(f)} aria-label={t("former.anonymizeLabel", { name: f.operator })}>
                     {t("former.anonymize")}
                   </Button>
                 </Stack>
@@ -127,7 +133,7 @@ export function FormerMembers({ projectId }: { projectId: string }) {
               {left.map((f) => (
                 <ListItem key={f.operator} divider sx={{ px: 0, gap: 2, flexWrap: "wrap" }}>
                   <ListItemText primary={f.operator} secondary={records(f)} sx={{ flex: "1 1 200px" }} />
-                  <Button variant="outlined" onClick={() => setAsking(f)} aria-label={t("former.anonymizeLabel", { name: f.operator })}>
+                  <Button variant="outlined" onClick={() => openAsk(f)} aria-label={t("former.anonymizeLabel", { name: f.operator })}>
                     {t("former.anonymize")}
                   </Button>
                 </ListItem>
@@ -164,6 +170,7 @@ export function FormerMembers({ projectId }: { projectId: string }) {
             </>
           )}
           <ErrorAlert error={members.error} onRetry={members.reload} />
+          <ErrorAlert error={error} />
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setGiving(null)} disabled={busy}>
@@ -178,6 +185,7 @@ export function FormerMembers({ projectId }: { projectId: string }) {
         <DialogTitle>{t("former.confirmTitle", { name: asking?.operator ?? "" })}</DialogTitle>
         <DialogContent>
           <DialogContentText>{t("former.confirmText", { name: asking?.operator ?? "", count: formatNumber(asking?.records ?? 0, language) })}</DialogContentText>
+          <ErrorAlert error={error} />
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setAsking(null)} disabled={busy}>

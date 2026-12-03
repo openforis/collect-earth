@@ -52,6 +52,7 @@ export function OffersCard({ onJoined }: { onJoined: () => void }) {
     }
   };
 
+  if (offers.error && !offers.data) return <ErrorAlert error={offers.error} onRetry={offers.reload} />;
   const list = offers.data ?? [];
   if (list.length === 0 && !joined && !error) return null;
   return (

@@ -35,6 +35,7 @@ export function PlotSearchBox({ projectId }: { projectId: string }) {
 
   useEffect(() => {
     const call = ++latest.current;
+    setError(null);
     if (query === "") return;
     const timer = window.setTimeout(() => {
       searchPlots(projectId, query).then(

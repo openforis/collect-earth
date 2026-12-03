@@ -35,7 +35,7 @@ function BellRow({ projectId, entry, onRead, onClose }: { projectId: string; ent
         {!entry.read && <Chip size="small" color="primary" label={t("bell.new")} />}
       </Stack>
       {text.map((s, i) => (
-        <Typography key={s} variant="body2" color="text.secondary">
+        <Typography key={i} variant="body2" color="text.secondary">
           {s}
           {more && i === text.length - 1 && <MoreInfo text={more} />}
         </Typography>
