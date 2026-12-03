@@ -1,7 +1,7 @@
 import { strFromU8, unzipSync } from 'fflate';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { geojsonOf, kmlOf, plotGeometry, rowGeometries, shapefileOf } from '../src/mapExport.js';
-import { dbfFieldNames, signedArea2, writeShp, type Geometry } from '../src/shapefile.js';
+import { dbfFieldNames, readDbf, readShpPolygons, signedArea2, writeDbf, writeShp, type Geometry } from '../src/shapefile.js';
 import { demoCep, idOnlyCep } from './fixtures/cep.js';
 import { batchRequest, bearer, createProject, envelope, makeContext, type TestContext } from './helpers.js';
 
@@ -249,5 +249,33 @@ describe('map files of a survey whose key holds the round', () => {
     // The Quality tab's places, by the file's own names, are as they were
     const quality = await ctx.app.inject({ method: 'POST', url: `/v1/projects/${pid}/quality/places`, headers: bearer(admin), payload: { plots: ['1,1', '2'] } });
     expect(quality.json().places.map((p: { plot: string }) => p.plot)).toEqual(['1,1', '2']);
+  });
+});
+
+describe('shapefile reader', () => {
+  it('refuses a record shorter than a null shape, which would never move on', () => {
+    const shp = Buffer.alloc(112);
+    shp.writeInt32BE(9994, 0);
+    shp.writeInt32LE(5, 32);
+    shp.writeInt32BE(1, 100);
+    shp.writeInt32BE(-4, 104);
+    expect(() => readShpPolygons(shp)).toThrow(/damaged/);
+  });
+
+  it('refuses a table whose fields do not fit its records, which would read billions of them', () => {
+    const header = (recordLength: number, widths: number[]) => {
+      const dbf = Buffer.alloc(32 + 32 * widths.length + 1);
+      dbf.writeUInt32LE(0xffffffff, 4);
+      dbf.writeUInt16LE(dbf.length, 8);
+      dbf.writeUInt16LE(recordLength, 10);
+      widths.forEach((w, i) => (dbf[32 + 32 * i + 16] = w));
+      dbf[dbf.length - 1] = 0x0d;
+      return dbf;
+    };
+    expect(() => readDbf(header(0, []))).toThrow(/damaged/);
+    expect(() => readDbf(header(1, [0, 0, 0]))).toThrow(/damaged/);
+    expect(() => readDbf(header(3, [4]))).toThrow(/damaged/);
+    // a table as written still reads
+    expect(readDbf(writeDbf(['a', 'b'], [['1', 'x'], ['22', 'yy']], new Date(0)))).toEqual({ fields: ['a', 'b'], records: [['1', 'x'], ['22', 'yy']] });
   });
 });

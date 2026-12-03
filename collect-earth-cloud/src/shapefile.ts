@@ -96,7 +96,10 @@ export function readShpPolygons(shp: Buffer): ([number, number][][] | null)[] {
   const out: ([number, number][][] | null)[] = [];
   let at = 100;
   while (at + 12 <= shp.length) {
-    const end = at + 8 + shp.readInt32BE(at + 4) * 2;
+    // a null shape is the shortest record, 2 words: anything shorter would never move on
+    const words = shp.readInt32BE(at + 4);
+    if (words < 2) throw new Error('the shapefile (.shp) is damaged');
+    const end = at + 8 + words * 2;
     if (end > shp.length) throw new Error('the shapefile (.shp) is cut short');
     const c = at + 8;
     const shapeType = shp.readInt32LE(c);
@@ -131,6 +134,10 @@ export function readDbf(dbf: Buffer): { fields: string[]; records: string[][] } 
   const fields: { name: string; length: number }[] = [];
   for (let at = 32; at + 32 <= headerLength && dbf[at] !== 0x0d; at += 32) {
     fields.push({ name: dbf.subarray(at, at + 11).toString('latin1').replace(/\0.*$/s, '').trim(), length: dbf[at + 16] });
+  }
+  // every field at least a byte, all within the record: records times fields then stays within the file's size
+  if (fields.some((f) => !(f.length >= 1)) || fields.reduce((n, f) => n + f.length, 1) > recordLength) {
+    throw new Error('the attribute table (.dbf) is damaged');
   }
   if (headerLength + count * recordLength > dbf.length) throw new Error('the attribute table (.dbf) is cut short');
   const utf8 = new TextDecoder('utf-8', { fatal: true });
