@@ -282,7 +282,7 @@ class DesignReader {
       message: this.localized(c, 'message'),
       when: this.condition(attrValue(this.doc, c, 'if'), scope, plot),
     };
-    if (c.name === 'compare') {
+    if (c.name === 'compare' && attrValue(this.doc, c, 'eq') === undefined) {
       const bound = (name: string): { bound: RuleBound; inclusive: boolean } | null => {
         for (const [attr, inclusive] of [[`${name}e`, true], [name, false]] as const) {
           const v = attrValue(this.doc, c, attr)?.trim();

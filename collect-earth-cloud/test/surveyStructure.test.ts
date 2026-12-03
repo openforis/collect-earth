@@ -122,6 +122,11 @@ describe("the designer's operations on pages, questions and lists", () => {
     );
     expect(surveyDesign(out).lists.find((l) => l.name === 'demo_codelist')!.items.map((i) => i.code)).toEqual(['Z', 'C', 'B']);
     expect(() => apply(basic, { op: 'deleteItem', list: 'demo_codelist', code: 'B' })).toThrow(/demo_date/);
+    // A compare's eq is an expression too; the designer shows such a rule as written, not as a range without its eq
+    const eq = (value: string) => Buffer.from(basic.toString('utf8').replace('<compare flag="error" lt="20" gt="5">', `<compare flag="error" eq="${value}" gte="0">`), 'utf8');
+    expect(() => apply(eq("if(code_demo = 'A', 7, 8)"), { op: 'deleteItem', list: 'demo_codelist', code: 'A' })).toThrow(/integer_demo/);
+    const integer = surveyDesign(eq('5')).pages[0].items.find((q) => q.name === 'integer_demo') as DesignQuestion;
+    expect(integer.rules[0]).toMatchObject({ kind: 'advanced', text: 'compare eq=5, compare gte=0' });
     expect(() => apply(basic, { op: 'addItem', list: 'demo_codelist', item: { code: 'A', label: { en: 'Again' } } })).toThrow(/already/);
     expect(() => apply(basic, { op: 'deleteList', name: 'demo_codelist' })).toThrow(/code_demo/);
     const spare: SurveyOperation = { op: 'addList', label: { en: 'Spare' }, items: [{ code: 'x', label: { en: 'X' } }] };

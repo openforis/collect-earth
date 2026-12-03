@@ -5,7 +5,7 @@
 import { attrValue, descendants, type XmlDocument, type XmlElement } from './xmlTree.js';
 
 /** The attributes that hold an expression or a value of one */
-const EXPRESSION_ATTRIBUTES = new Set(['relevant', 'requiredIf', 'expr', 'if', 'value', 'lt', 'lte', 'gt', 'gte']);
+const EXPRESSION_ATTRIBUTES = new Set(['relevant', 'requiredIf', 'expr', 'if', 'value', 'lt', 'lte', 'gt', 'gte', 'eq']);
 const NODE_TAGS = new Set(['entity', 'text', 'number', 'code', 'boolean', 'date', 'time', 'coordinate', 'taxon', 'range', 'file']);
 const QUOTED = /'([^']*)'|"([^"]*)"/g;
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

@@ -47,7 +47,7 @@ const LIST_ORDER = ['label', 'description', 'codingScheme', 'hierarchy', 'items'
 const ITEM_ORDER = ['code', 'label', 'description', 'item'];
 const CHECK_TAGS = ['check', 'compare', 'distance', 'pattern', 'unique'];
 /** The attributes that hold an expression (a default's value and a sub-list's parent name a code and a question) */
-const EXPRESSION_ATTRS = ['relevant', 'requiredIf', 'expr', 'if', 'lt', 'lte', 'gt', 'gte', 'min', 'max', 'from', 'to', 'minCount', 'maxCount'];
+const EXPRESSION_ATTRS = ['relevant', 'requiredIf', 'expr', 'if', 'lt', 'lte', 'gt', 'gte', 'eq', 'min', 'max', 'from', 'to', 'minCount', 'maxCount'];
 /** A language as Collect writes it: ISO 639 (en), with a country when needed (pt_BR) */
 const LANGUAGE_CODE = /^[a-z]{2,3}(_[A-Z]{2})?$/;
 /** The operations that leave the schema's nodes as they are (their place, names and kinds) */
