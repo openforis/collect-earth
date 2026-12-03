@@ -144,7 +144,8 @@ export class MapController {
     this.loadingPlots = true;
     try {
       const index = await fetchPlots();
-      if (index.plots !== this.plotsVersion) {
+      const fileChanged = index.plots !== this.plotsVersion;
+      if (fileChanged) {
         // Another plot file: the statuses of its plots are asked for from the start, a poll under way left out
         this.plotsVersion = index.plots;
         this.lastStatusPoll = null;
@@ -164,13 +165,18 @@ export class MapController {
       const { order, plots, labels } = indexPlots(entries, (entry): Plot => ({ center: entry.center }));
       this.plots = plots;
       const statuses = byId<PlotStatus>();
-      // Those known already are kept: the polls ask only for the changes since the last one
-      for (const id of order) statuses[id] = this.state.statuses[id] ?? "empty";
-      // The plot open, if it is gone, is closed: nothing could be done with it
-      const activeGone = this.state.activeId !== null && !(this.state.activeId in plots);
+      // Those known already are kept: the polls ask only for the changes since the last one. Another file's are not
+      // its plots' (the same ids, a correction's plots): the poll from the start (lastStatusPoll null) tells them
+      for (const id of order) statuses[id] = (fileChanged ? undefined : this.state.statuses[id]) ?? "empty";
+      const training = index.training ?? null;
+      const corrections = index.corrections === true;
+      // The plot open is closed if it is gone, nothing could be done with it, or if its form was opened for the other
+      // mode (training=1, a correction): the same id may be in both files
+      const activeGone = this.state.activeId !== null
+        && (!(this.state.activeId in plots) || training !== this.state.training || corrections !== this.state.corrections);
       // nothing to go back to
       if (this.changedAfterSubmit != null && !(this.changedAfterSubmit in plots)) this.changedAfterSubmit = null;
-      this.set({ order, labels, statuses, statusesVersion: this.state.statusesVersion + 1, loaded: true, training: index.training ?? null, corrections: index.corrections === true, ...(activeGone ? { activeId: null, formUrl: null } : {}) });
+      this.set({ order, labels, statuses, statusesVersion: this.state.statusesVersion + 1, loaded: true, training, corrections, ...(activeGone ? { activeId: null, formUrl: null } : {}) });
       this.startStatusPolling();
     } catch {
       window.setTimeout(() => this.loadPlots(), 5000);

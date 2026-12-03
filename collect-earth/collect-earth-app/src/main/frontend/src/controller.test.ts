@@ -78,6 +78,24 @@ describe("the plot list", () => {
     expect(controller.getSnapshot()).toMatchObject({ order: ["1"], training: null });
   });
 
+  it("starts another plot file with none of the old statuses, and closes a form opened for the other mode", async () => {
+    vi.mocked(fetchPlots).mockResolvedValueOnce(index(["1", "2"], "all.csv@1"));
+    vi.mocked(fetchStatuses).mockResolvedValue({ now: 100, statuses: { 1: "saved" }, plots: "all.csv@1" });
+    vi.mocked(formUrl).mockImplementation((f) => "form?id=" + f.properties.id);
+    vi.mocked(fetchPlotDetail).mockRejectedValue(new Error("not now"));
+    const controller = new MapController();
+    await controller.start();
+    await vi.advanceTimersByTimeAsync(0);
+    controller.selectPlot("2");
+    expect(controller.getSnapshot()).toMatchObject({ activeId: "2", statuses: { 1: "saved" } });
+
+    // A training file with the project's own ids: the full poll (not yet answered here) tells its statuses
+    vi.mocked(fetchPlots).mockResolvedValueOnce({ ...index(["1", "2"], "day1.csv@2"), training: "Day 1" });
+    vi.mocked(fetchStatuses).mockResolvedValue({ now: 200, statuses: {}, plots: "day1.csv@2" });
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(controller.getSnapshot()).toMatchObject({ training: "Day 1", activeId: null, formUrl: null, statuses: { 1: "empty", 2: "empty" } });
+  });
+
   it("names a plot by the label the index gives, by its place when every key is hidden", async () => {
     vi.mocked(fetchPlots).mockResolvedValueOnce({ ids: ["105,2", "7,1", "9"], labels: ["105", "", null], latitudes: [1, 1, 1], longitudes: [2, 2, 2], plots: "p.csv@1" });
     vi.mocked(fetchStatuses).mockResolvedValue({ now: 100, statuses: {}, plots: "p.csv@1" });
