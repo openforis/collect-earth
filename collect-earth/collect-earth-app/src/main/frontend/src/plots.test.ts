@@ -219,6 +219,13 @@ describe("surveyView", () => {
   it("is never closer than 5 km, for a single plot", () => {
     expect(surveyView([[1, 2]]).heightMeters).toBe(5000);
   });
+  it("looks across the antimeridian at plots on both sides of it, not at the other side of the globe", () => {
+    const view = surveyView([[-17, 179], [-17, -179]]);
+    expect(view.center[0]).toBeCloseTo(-17);
+    expect(Math.abs(view.center[1])).toBeCloseTo(180);
+    expect(view.heightMeters).toBe(Math.round(2 * 111320 * Math.cos((17 * Math.PI) / 180) * 1.5));
+    expect(surveyView([])).toEqual({ center: [0, 0], heightMeters: 5000 });
+  });
   it("is never higher than the server accepts, for plots spread over continents", () => {
     const view = surveyView([[-40, -70], [60, 140]]);
     expect(view.heightMeters).toBe(MAX_VIEW_HEIGHT);

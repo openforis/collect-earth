@@ -212,14 +212,18 @@ export const MAX_VIEW_HEIGHT = 2.0e7;
  * higher than {@link MAX_VIEW_HEIGHT}, which plots spread over continents would ask for.
  */
 export function surveyView(centers: LatLng[]): GroundView {
-  let minLat = 90, maxLat = -90, minLng = 180, maxLng = -180;
-  for (const [lat, lng] of centers) {
-    minLat = Math.min(minLat, lat); maxLat = Math.max(maxLat, lat);
-    minLng = Math.min(minLng, lng); maxLng = Math.max(maxLng, lng);
+  let minLat = 90, maxLat = -90;
+  for (const [lat] of centers) { minLat = Math.min(minLat, lat); maxLat = Math.max(maxLat, lat); }
+  // the narrowest longitudes holding every plot: the circle less its widest gap, which may be across the antimeridian
+  const lngs = centers.map(([, lng]) => lng).sort((a, b) => a - b);
+  let west = lngs[0] ?? 0, east = lngs[lngs.length - 1] ?? 0, gap = 360 - (east - west);
+  for (let i = 1; i < lngs.length; i++) {
+    if (lngs[i] - lngs[i - 1] > gap) { gap = lngs[i] - lngs[i - 1]; west = lngs[i]; east = lngs[i - 1] + 360; }
   }
-  const center: LatLng = [(minLat + maxLat) / 2, (minLng + maxLng) / 2];
+  const lng = (west + east) / 2;
+  const center: LatLng = [(minLat + maxLat) / 2, lng > 180 ? lng - 360 : lng];
   const metresPerDegree = 111320;
   const span = Math.max((maxLat - minLat) * metresPerDegree,
-    (maxLng - minLng) * metresPerDegree * Math.cos((center[0] * Math.PI) / 180));
+    (east - west) * metresPerDegree * Math.cos((center[0] * Math.PI) / 180));
   return { center, heightMeters: Math.min(MAX_VIEW_HEIGHT, Math.max(5000, Math.round(span * 1.5))) };
 }
