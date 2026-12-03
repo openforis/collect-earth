@@ -252,8 +252,17 @@ public class LeafletMapController {
 			write(response, "{\"plots\":\"\",\"type\":\"FeatureCollection\",\"features\":[],\"warning\":\"No survey plot file loaded\"}");
 			return;
 		}
+		PlotFileIndex.PlotIndex index;
 		try {
-			PlotFileIndex.PlotIndex index = plotFileIndex.indexOf(csvFile);
+			index = plotFileIndex.indexOf(csvFile);
+		} catch (Exception e) {
+			// Apart from the writing below: a plot file that cannot be read is not a browser gone, nor an empty answer
+			logger.error("Error reading the plot file {}", csvFile, e);
+			response.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
+			write(response, json.writeValueAsString(Collections.singletonMap("error", String.valueOf(e.getMessage()))));
+			return;
+		}
+		try {
 			KmlGenerator generator = index.generator;
 			List<Integer> wanted = new java.util.ArrayList<>();
 			if (ids == null) {
