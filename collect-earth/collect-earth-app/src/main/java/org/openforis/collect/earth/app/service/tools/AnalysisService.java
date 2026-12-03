@@ -106,7 +106,8 @@ public class AnalysisService {
 			form.apply(answers);
 			ipcc.setUserCancelledOperation(false);
 			ipcc.produceOutputs(answers.country, answers.regionAttribute, zip, new JobProgress(context));
-			return Collections.singletonMap("path", zip.getAbsolutePath());
+			// Cancelled, produceOutputs returned before writing the ZIP: no path for the page to open
+			return context.isCancelled() ? null : Collections.singletonMap("path", zip.getAbsolutePath());
 		};
 	}
 }

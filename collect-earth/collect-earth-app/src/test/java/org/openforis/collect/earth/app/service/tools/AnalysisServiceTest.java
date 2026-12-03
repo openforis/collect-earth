@@ -156,6 +156,13 @@ public class AnalysisServiceTest {
 	}
 
 	@Test
+	public void aCancelledExportGivesNoPathOfAZipNeverWritten() throws Exception {
+		RecordingContext cancelled = new RecordingContext();
+		cancelled.cancelled = true;
+		assertNull(service.ipccOutputs(answers("KE", "province", new File(folder, "x.zip").getPath())).run(cancelled));
+	}
+
+	@Test
 	public void theAnswersAreCheckedBeforeTheJob() throws Exception {
 		assertEquals("ipcc.country", assertThrows(InvalidToolRequestException.class, () -> service.ipccOutputs(answers("XX", "province", "x.zip"))).getCode());
 		assertEquals("ipcc.region", assertThrows(InvalidToolRequestException.class, () -> service.ipccOutputs(answers("ES", "region", "x.zip"))).getCode());
