@@ -88,6 +88,13 @@ describe("the designer's operations on pages, questions and lists", () => {
     expect(pageNames(moved)).toEqual([['short_text_demo', 'code_demo', 'yes_no_demo', 'memo_text_demo'], ['demo_date', 'integer_demo']]);
   });
 
+  it('moves a question changed in the same save with the comments inside it', () => {
+    const commented = Buffer.from(basic.toString('utf8').replace('name="integer_demo" required="true" ui:tab="plot_tab" type="integer">', '$&<!-- keep me -->'), 'utf8');
+    const out = apply(commented, { op: 'setRequired', id: id('integer_demo'), required: false }, { op: 'moveQuestion', id: id('integer_demo'), before: id('code_demo') });
+    expect(pageNames(out)[0]).toEqual(['short_text_demo', 'integer_demo', 'code_demo', 'yes_no_demo', 'memo_text_demo']);
+    expect(out.toString('utf8')).toContain('<!-- keep me -->');
+  });
+
   it("deletes a question nothing uses, and refuses one something uses, or one of Collect Earth's fields", () => {
     expect(() => apply(basic, { op: 'deleteQuestion', id: id('yes_no_demo') })).toThrow(/memo_text_demo/);
     expect(() => apply(basic, { op: 'deleteQuestion', id: id('operator') })).toThrow(SurveyEditError);

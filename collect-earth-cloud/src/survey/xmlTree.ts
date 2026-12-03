@@ -398,11 +398,11 @@ function layOut(doc: XmlDocument, e: XmlElement, indent: string): void {
  * Puts a new element into parent, before `before` (one of parent's elements), else after its last element, on a
  * line of its own with the indentation of its siblings.
  */
-export function insertElement(doc: XmlDocument, parent: XmlElement, e: XmlElement, before?: XmlElement): void {
+export function insertElement(doc: XmlDocument, parent: XmlElement, e: XmlElement, before?: XmlElement, relayout = true): void {
   if (e.parent) throw new XmlTreeError('The element is in the tree already.');
   const indent = childIndentOf(doc, parent);
   e.parent = parent;
-  layOut(doc, e, indent);
+  if (relayout) layOut(doc, e, indent);
   openUp(parent);
   const kids = parent.children;
   if (before) {
@@ -447,8 +447,6 @@ export function moveElement(doc: XmlDocument, e: XmlElement, before?: XmlElement
   if (!parent) throw new XmlTreeError('The root element cannot be moved.');
   if (before && before.parent !== parent) throw new XmlTreeError('Elements move within their parent.');
   removeElement(e);
-  const source = e.source;
-  insertElement(doc, parent, e, before);
-  // insertElement only re-lays out new elements: one that moved keeps its own text
-  e.source = source;
+  // One that moved keeps its own text, even changed (a re-layout would drop its comments)
+  insertElement(doc, parent, e, before, false);
 }
