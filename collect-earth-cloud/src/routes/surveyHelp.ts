@@ -18,6 +18,8 @@ import {
   MAX_EXPLAIN,
   MAX_REQUEST,
   MAX_SUGGESTIONS,
+  MAX_TEXTS_CHARS,
+  MAX_TEXTS_PER_CALL,
   MAX_WHY_TEXT,
   plain,
   ruleOfModel,
@@ -25,8 +27,12 @@ import {
   suggestSystem,
   suggestTurn,
   TRANSLATE_SCHEMA,
+  TRANSLATE_TEXTS_SCHEMA,
   translateSystem,
+  translateTextsSystem,
+  translateTextsTurn,
   translateTurn,
+  translationsOfModel,
 } from '../ai/surveyHelp.js';
 import { readCep } from '../cep.js';
 import type { Config } from '../config.js';
@@ -34,7 +40,7 @@ import { requireProjectMembership } from '../plugins/projectAuth.js';
 import type { Store } from '../store/store.js';
 import { checkSurvey, newProblems } from '../survey/check.js';
 import { surveyDesign } from '../survey/design.js';
-import { SurveyEdit, SurveyEditError } from '../survey/edit.js';
+import { MAX_TEXT, SurveyEdit, SurveyEditError } from '../survey/edit.js';
 import { surveyImpact, type ImpactRecord } from '../survey/impact.js';
 import type { DesignQuestion, NewRule, SuggestedRule, SurveyDesign, SurveyHelpAnswer } from '../wire/survey.js';
 import { NOT_ENABLED, SESSION_REQUIRED, sendOneCallRefusal, UNAVAILABLE } from './ai.js';
@@ -157,6 +163,27 @@ export async function registerSurveyHelpRoutes(app: FastifyInstance, store: Stor
         }
         return reply.header('cache-control', 'no-store').send({ task: 'translate', translations } satisfies SurveyHelpAnswer);
       }
+      case 'translateTexts': {
+        // Into a language of the survey, or one being added to it (its texts are translated before it is saved)
+        const from = typeof body.from === 'string' && design.languages.includes(body.from) ? body.from : null;
+        const to = typeof body.to === 'string' && LANGUAGE.test(body.to) && body.to !== from ? body.to : null;
+        const texts: Array<{ id: string; text: string }> = [];
+        let characters = 0;
+        for (const raw of Array.isArray(body.texts) ? body.texts.slice(0, MAX_TEXTS_PER_CALL + 1) : []) {
+          const t = (raw ?? {}) as { id?: unknown; text?: unknown };
+          if (!isString(t.id, 200) || !isString(t.text, MAX_TEXT)) return reply.code(400).send(bad(`each text has an id and a text of at most ${MAX_TEXT} characters`));
+          texts.push({ id: t.id, text: t.text.trim() });
+          characters += t.text.length;
+        }
+        if (!from || !to || texts.length === 0 || texts.length > MAX_TEXTS_PER_CALL || characters > MAX_TEXTS_CHARS) {
+          return reply.code(400).send(bad(`from must be a language of the survey, to another language, texts at most ${MAX_TEXTS_PER_CALL} of at most ${MAX_TEXTS_CHARS} characters in all`));
+        }
+        const out = await call(translateTextsSystem(), translateTextsTurn(texts.map((t) => t.text), from, to), TRANSLATE_TEXTS_SCHEMA, 8192);
+        if (!out.ok) return sendOneCallRefusal(reply, out, settings);
+        const translations: Record<string, string> = {};
+        for (const [i, text] of translationsOfModel(out.json, texts.length, MAX_TEXT)) translations[texts[i].id] = text;
+        return reply.header('cache-control', 'no-store').send({ task: 'translateTexts', translations } satisfies SurveyHelpAnswer);
+      }
       case 'explain': {
         const q = Number.isInteger(body.question) ? byId.get(body.question as number) : undefined;
         const index = body.index === undefined ? 0 : body.index;
@@ -181,7 +208,7 @@ export async function registerSurveyHelpRoutes(app: FastifyInstance, store: Stor
         return reply.header('cache-control', 'no-store').send({ task: 'explain', text: plain((out.json as { text?: unknown }).text, MAX_EXPLAIN) } satisfies SurveyHelpAnswer);
       }
       default:
-        return reply.code(400).send(bad('task must be describe, suggest, translate or explain'));
+        return reply.code(400).send(bad('task must be describe, suggest, translate, translateTexts or explain'));
     }
   });
 }

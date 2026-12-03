@@ -11,7 +11,7 @@ import type { AiCall, AiClient, AiRequest, AiResponse } from './client.js';
 import { ANSWER_CHECK_SYSTEM, TOPIC_CHECK_SYSTEM } from './prompts.js';
 import { ANSWER_SCHEMA, REPORT_SCHEMA } from './run.js';
 import { VIEWS_SCHEMA, type AnalysisStructure } from './analysisViews.js';
-import { DESCRIBE_SCHEMA, EXPLAIN_SCHEMA, SUGGEST_SCHEMA, TRANSLATE_SCHEMA, type HelpStructure } from './surveyHelp.js';
+import { DESCRIBE_SCHEMA, EXPLAIN_SCHEMA, SUGGEST_SCHEMA, TRANSLATE_SCHEMA, TRANSLATE_TEXTS_SCHEMA, type HelpStructure } from './surveyHelp.js';
 
 export interface FakeClientOptions {
   /** Waited before each answer, so the panel's progress can be seen (0 in tests). */
@@ -72,6 +72,7 @@ function respond(req: AiRequest): { text: string | null; calls: AiCall[] } {
   if (req.responseSchema === DESCRIBE_SCHEMA) return json(describeRule(req));
   if (req.responseSchema === SUGGEST_SCHEMA) return json(suggestRules(req));
   if (req.responseSchema === TRANSLATE_SCHEMA) return json(translate(req));
+  if (req.responseSchema === TRANSLATE_TEXTS_SCHEMA) return json(translateTexts(req));
   if (req.responseSchema === EXPLAIN_SCHEMA) return json(explain(req));
   // The tool loop: call the tools once, then say it is done.
   if (req.turns.some((t) => t.role === 'tool')) return { text: 'I have read what I need.', calls: [] };
@@ -165,6 +166,14 @@ function translate(req: AiRequest): unknown {
   const to = [...(lines[0] ?? '').replace(/^.*into each of: /, '').matchAll(/"([^"]+)"/g)].map((m) => m[1]);
   const text = (JSON.parse(lines[1] ?? '{"text":""}') as { text: string }).text;
   return { translations: to.map((language) => ({ language, text: `[${language}] ${text}` })) };
+}
+
+/** Each text with its target language before it ("[es] Land use"), so a test or a try-out sees what was translated */
+function translateTexts(req: AiRequest): unknown {
+  const lines = firstText(req).split('\n');
+  const to = /into the language "([^"]+)"/.exec(lines[0] ?? '')?.[1] ?? '';
+  const texts = (JSON.parse(lines[1] ?? '{"texts":[]}') as { texts: Array<{ n: number; text: string }> }).texts;
+  return { translations: texts.map((t) => ({ n: t.n, text: `[${to}] ${t.text}` })) };
 }
 
 function explain(req: AiRequest): unknown {

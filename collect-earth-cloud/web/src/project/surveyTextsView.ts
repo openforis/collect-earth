@@ -176,3 +176,52 @@ export function decodeTexts(bytes: Uint8Array): { text: string; encoding: "utf-8
   }
   return text.includes("\uFFFD") ? null : { text, encoding };
 }
+
+// --- what is left to translate ----------------------------------------------------------------------------------
+
+/** A text written in another language of the survey and not in the one chosen: where it is read from */
+export interface MissingText extends TextRow {
+  /** The text to translate, and its language: the survey's first language when it has it, else the first that does */
+  source: string;
+  from: string;
+}
+
+/**
+ * The texts people read that are not written in `language` yet though another language has them, in the form's order:
+ * what the Translations panel lists, and what automatic translation is asked for.
+ */
+export function missingTexts(design: SurveyDesign, language: string, t: Translate = translator("en")): MissingText[] {
+  const out: MissingText[] = [];
+  for (const row of textRows(design, t)) {
+    if ((row.texts[language] ?? "").trim() !== "") continue;
+    const from = design.languages.find((l) => l !== language && (row.texts[l] ?? "").trim() !== "");
+    if (from !== undefined) out.push({ ...row, source: row.texts[from].trim(), from });
+  }
+  return out;
+}
+
+/** The most texts the server translates in one call, and the most characters they have together (its own limits) */
+export const TEXTS_PER_CALL = 80;
+export const CHARS_PER_CALL = 8000;
+
+/**
+ * The texts in turns for the server, each turn of one source language, at most `maxTexts` texts and `maxChars`
+ * characters; a text longer than a whole turn is left out (it is translated by hand).
+ */
+export function translationBatches<T extends { source: string; from: string }>(rows: readonly T[], maxTexts = TEXTS_PER_CALL, maxChars = CHARS_PER_CALL): T[][] {
+  const batches: T[][] = [];
+  let batch: T[] = [];
+  let size = 0;
+  for (const row of rows) {
+    if (row.source.length > maxChars) continue;
+    if (batch.length > 0 && (batch.length >= maxTexts || size + row.source.length > maxChars || batch[0].from !== row.from)) {
+      batches.push(batch);
+      batch = [];
+      size = 0;
+    }
+    batch.push(row);
+    size += row.source.length;
+  }
+  if (batch.length > 0) batches.push(batch);
+  return batches;
+}
