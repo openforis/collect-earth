@@ -28,6 +28,12 @@ describe("the dropped files", () => {
     for (const kind of ["plots", "kml", "cep"] as const) expect(droppedRefusal(kind, false)).toBeNull();
     expect(droppedRefusal("plots", undefined)).toBeNull();
   });
+
+  it("cannot replace the plots of the Collect Earth this one is a client of, but can import a project", () => {
+    expect(droppedRefusal("kml", false, true)).toBe("ProjectPage.drop.client");
+    expect(droppedRefusal("plots", false, true)).toBe("ProjectPage.drop.client");
+    expect(droppedRefusal("cep", false, true)).toBeNull();
+  });
 });
 
 describe("the invitation link", () => {

@@ -113,12 +113,17 @@ export function AppBar({ info, texts, reload, onSettings, tips, onIntro }: Props
   // A file dropped on the page, once the server has it: a project to import, a KML to load, a plots file to use
   const [dropped, setDropped] = useState<{ kind: "cep" | "kml" | "plots"; path: string } | null>(null);
   const [restarting, setRestarting] = useState(false);
+  // Read when the upload ends, after the drop's render: a dialog opened meanwhile (an export job, maybe) must stay
+  const busy = useRef(false);
+  busy.current = dialog !== null || dropped !== null;
   useDroppedFiles((file) => {
+    if (busy.current) return;
     const kind = droppedKind(file.name);
     if (!kind) { setActionError(s("ProjectPage.drop.unknown")); return; }
-    const refusal = droppedRefusal(kind, info.cloud);
+    const refusal = droppedRefusal(kind, info.cloud, info.client);
     if (refusal) { setActionError(s(refusal)); return; }
     uploadFile(file).then((r) => {
+      if (busy.current) return;
       setDropped({ kind, path: r.path });
       setDialog(kind === "cep" ? "importCep" : kind === "kml" ? "loadKml" : null);
     }, (e) => setActionError(errorText(e, t("appBar.unreachable"))));
