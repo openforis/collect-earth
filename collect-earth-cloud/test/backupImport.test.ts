@@ -51,6 +51,13 @@ describe('reading a Collect Earth backup', () => {
     expect(third).toMatchObject({ plotId: 'P3', location: null, step: 2, columns: { elevation: '2428', slope: '-0.5' } });
   });
 
+  it('places no record whose location has no latitude (not at latitude 0)', () => {
+    const { survey, records } = openBackup(sampleBackupZip());
+    const first = records[0];
+    const noY = { ...first, read: () => new TextEncoder().encode(new TextDecoder().decode(first.read()).replace(/<y>[^<]*<\/y>/, '')) };
+    expect(recordReader(survey)(noY).location).toBeNull();
+  });
+
   it('summarizes a record as the import into a project does (collectImport.ts, checked against Collect Earth in CeoRecordsXmlTest)', () => {
     const read = backupReader(SAMPLE_SURVEY, null);
     const [first, second] = ['1/101.xml', '1/102.xml'].map((name) => {

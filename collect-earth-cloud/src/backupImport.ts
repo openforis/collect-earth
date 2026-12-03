@@ -136,7 +136,7 @@ export function recordReader(survey: BackupSurvey): (entry: ZipEntryReader) => B
       const x = Number(field(node, 'x'));
       const y = Number(field(node, 'y'));
       const srs = field(node, 'srs');
-      if ((srs === '' || /^EPSG:4326$/i.test(srs)) && field(node, 'x') !== '' && Number.isFinite(x) && Number.isFinite(y) && Math.abs(y) <= 90 && Math.abs(x) <= 180) {
+      if ((srs === '' || /^EPSG:4326$/i.test(srs)) && field(node, 'x') !== '' && field(node, 'y') !== '' && Number.isFinite(x) && Number.isFinite(y) && Math.abs(y) <= 90 && Math.abs(x) <= 180) {
         location = { lat: y, lon: x };
       }
     }
