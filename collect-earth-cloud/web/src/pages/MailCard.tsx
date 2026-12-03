@@ -121,7 +121,7 @@ export function EmailCard() {
     });
 
   return (
-    <FormCard title={t("mail.emailLabel")} onSubmit={() => void saveAddress(false)} level={2}>
+    <FormCard title={t("mail.emailLabel")} onSubmit={() => void saveAddress(removing && !changed)} level={2}>
       <TextField
         label={t("mail.emailLabel")}
         type="email"
@@ -150,7 +150,7 @@ export function EmailCard() {
         </Alert>
       )}
       <Stack direction="row" sx={{ gap: 1, flexWrap: "wrap" }}>
-        <Button type="submit" variant="outlined" aria-disabled={busy || typed.trim() === (n.email ?? "")}>
+        <Button type="submit" variant="outlined" aria-disabled={busy || (!changed && !removing)}>
           {t("mail.save")}
         </Button>
         {n.email !== null && n.emailValid && !n.emailConfirmed && (

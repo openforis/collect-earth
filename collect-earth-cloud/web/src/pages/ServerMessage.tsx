@@ -118,15 +118,15 @@ export function MessageDialog({ open, onClose }: { open: boolean; onClose: () =>
         ) : (
           <Stack spacing={2}>
             <DialogContentText>{t("message.intro")}</DialogContentText>
-            <FormControl>
+            <FormControl disabled={busy}>
               <FormLabel id="server-message-audience">{t("message.audience")}</FormLabel>
               <RadioGroup row aria-labelledby="server-message-audience" value={audience} onChange={(e) => setAudience(e.target.value as MessageAudience)}>
                 <FormControlLabel value="coordinators" control={<Radio />} label={t("message.audience.coordinators")} />
                 <FormControlLabel value="everyone" control={<Radio />} label={t("message.audience.everyone")} />
               </RadioGroup>
             </FormControl>
-            <TextField label={t("message.subject")} value={subject} onChange={(e) => setSubject(e.target.value)} required slotProps={{ htmlInput: { maxLength: MAX_SUBJECT } }} />
-            <TextField label={t("message.text")} value={text} onChange={(e) => setText(e.target.value)} required multiline minRows={6}
+            <TextField label={t("message.subject")} value={subject} disabled={busy} onChange={(e) => setSubject(e.target.value)} required slotProps={{ htmlInput: { maxLength: MAX_SUBJECT } }} />
+            <TextField label={t("message.text")} value={text} disabled={busy} onChange={(e) => setText(e.target.value)} required multiline minRows={6}
               helperText={`${t("message.textHelp")} ${n(text.length)} / ${n(MAX_TEXT)}`} slotProps={{ htmlInput: { maxLength: MAX_TEXT } }} />
           </Stack>
         )}
