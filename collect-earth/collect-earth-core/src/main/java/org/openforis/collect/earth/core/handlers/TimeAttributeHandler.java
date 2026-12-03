@@ -1,8 +1,6 @@
 package org.openforis.collect.earth.core.handlers;
 
-import java.text.SimpleDateFormat;
-import java.util.Calendar;
-import java.util.Date;
+import java.util.Locale;
 
 import org.openforis.idm.metamodel.NodeDefinition;
 import org.openforis.idm.metamodel.TimeAttributeDefinition;
@@ -18,24 +16,17 @@ public class TimeAttributeHandler extends AbstractAttributeHandler<Time> {
 
 	private static final String PREFIX = "time_";
 
-	public final SimpleDateFormat TIME_ATTRIBUTE_FORMAT = new SimpleDateFormat("HH:mm");
-
 	public TimeAttributeHandler() {
 		super(PREFIX);
 	}
 
 	@Override
 	public String getParameterValue(Time value) {
-		if (value == null) {
+		// no shared SimpleDateFormat: the saves, the cloud sync and the dashboard feed format times at once
+		if (value == null || value.getHour() == null || value.getMinute() == null) {
 			return null;
 		}
-		try {
-			Calendar calendar = value.toCalendar();
-			Date javaDate = calendar.getTime();
-			return TIME_ATTRIBUTE_FORMAT.format(javaDate);
-		} catch(Exception e) {
-			return null;
-		}
+		return String.format(Locale.ROOT, "%02d:%02d", value.getHour(), value.getMinute());
 	}
 
 	@Override
