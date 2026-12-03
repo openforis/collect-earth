@@ -463,7 +463,7 @@ describe('the data download\'s choices: the labels, the records changed since th
     const geojson = (await get('/export.geojson?lang=fr&labels=include')).json();
     expect(geojson.features[0].properties).toMatchObject({ collect_code_land_use_category: 'F', collect_code_land_use_category_label: 'Terres forestières' });
     const [logged] = await ctx.store.listAudit(pid, { limit: 1, action: 'export.downloaded' });
-    expect(logged.details).toEqual({ records: 3, format: 'geojson', labels: true });
+    expect(logged.details).toEqual({ records: 3, format: 'geojson', labels: true, readFrom: expect.any(Number) });
   });
 
   it('keeps the records with an answer: a code among its codes, any other answer exactly', async () => {
@@ -471,7 +471,7 @@ describe('the data download\'s choices: the labels, the records changed since th
     expect(keysOf(await lines('/export.csv?lang=es&question=collect_text_province&value=Sofala'))).toEqual(['1,1']);
     // the question is noted, never the answer
     const [logged] = await ctx.store.listAudit(pid, { limit: 1, action: 'export.downloaded' });
-    expect(logged.details).toEqual({ records: 1, question: 'collect_text_province' });
+    expect(logged.details).toEqual({ records: 1, question: 'collect_text_province', readFrom: expect.any(Number) });
     const missing = await get('/export.csv?question=collect_text_province');
     expect(missing.statusCode).toBe(400);
   });
@@ -479,16 +479,29 @@ describe('the data download\'s choices: the labels, the records changed since th
   it('keeps the records changed since the person\'s last download of the data; before the first, every record', async () => {
     const lastDownload = async () => (await get('/export/choices')).json().lastDownload;
     expect(await lastDownload()).toBeNull();
-    expect(keysOf(await lines('/export.csv?lang=es&since=last'))).toEqual(['1,1', '2,1', '3,1']);
-    const [first] = await ctx.store.listAudit(pid, { limit: 1, action: 'export.downloaded' });
-    expect(first.details).toEqual({ records: 3, since: null, sinceLast: true });
-    // another download (the people table) is not a download of the data
-    expect((await get('/exports/people')).statusCode).toBe(200);
-    expect(await lastDownload()).toBe(first.at);
-    // saved offline before that download, sent after it: still new to the person
-    await batchRequest(ctx.app, pid, ana, [envelope({ recordKey: '2,1', operator: 'ana', modifiedOn: first.at - 60_000, summary: { collect_code_land_use_category: 'G' } })]);
-    expect(keysOf(await lines('/export.csv?lang=es&since=last'))).toEqual(['2,1']);
-    const [second] = await ctx.store.listAudit(pid, { limit: 1, action: 'export.downloaded' });
-    expect(second.details).toEqual({ records: 1, since: first.at, sinceLast: true });
+    // Two minutes on, the clock ticking at every reading: the first records well before the margin of the next download
+    let clock = Date.now() + 120_000;
+    vi.spyOn(Date, 'now').mockImplementation(() => clock++);
+    try {
+      expect(keysOf(await lines('/export.csv?lang=es&since=last'))).toEqual(['1,1', '2,1', '3,1']);
+      const [first] = await ctx.store.listAudit(pid, { limit: 1, action: 'export.downloaded' });
+      expect(first.details).toEqual({ records: 3, since: null, sinceLast: true, readFrom: expect.any(Number) });
+      const readFrom = first.details.readFrom as number;
+      expect(readFrom).toBeLessThan(first.at);
+      // another download (the people table) is not a download of the data
+      expect((await get('/exports/people')).statusCode).toBe(200);
+      expect(await lastDownload()).toBe(readFrom);
+      // saved offline before that download, sent after it: still new to the person
+      await batchRequest(ctx.app, pid, ana, [envelope({ recordKey: '2,1', operator: 'ana', modifiedOn: first.at - 60_000, summary: { collect_code_land_use_category: 'G' } })]);
+      // received while the first file was being made (after its records were read): in the next one
+      clock = readFrom;
+      await batchRequest(ctx.app, pid, ana, [envelope({ recordKey: '4,1', operator: 'ana', summary: { collect_code_land_use_category: 'G' } })]);
+      clock = first.at + 1_000;
+      expect(keysOf(await lines('/export.csv?lang=es&since=last')).sort()).toEqual(['2,1', '4,1']);
+      const [second] = await ctx.store.listAudit(pid, { limit: 1, action: 'export.downloaded' });
+      expect(second.details).toEqual({ records: 2, since: readFrom, sinceLast: true, readFrom: expect.any(Number) });
+    } finally {
+      vi.restoreAllMocks();
+    }
   });
 });

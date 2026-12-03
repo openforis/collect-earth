@@ -318,6 +318,8 @@ export async function registerProjectRoutes(
       // The plots of every plot file, read as the division reads them, so a record gets
       // the same plot and round here as in the division and the plot files served; and
       // the coordinator's decisions, by plot unit as the quality figures pair records.
+      // The next "since my last download" starts here, not when this file is done: what arrives meanwhile is not in it
+      const readFrom = Date.now();
       const [all, context, decisions, members, parsed] = await Promise.all([
         store.listRecordSummaries(projectId, { firstSubmissions: true }),
         loadPlotContext(store, projectId, request.log),
@@ -394,7 +396,7 @@ export async function registerProjectRoutes(
           : zipCep(shapefileOf(table, geometries, 'plots', new Date()), new Date());
       }
       const count = keep ? exported.filter(keep).length : records.length;
-      await audit(store, request, 'export.downloaded', { records: count, ...(format === 'csv' ? {} : { format }), ...(noPositions ? { coordinates: false } : {}), ...(labels ? { labels: true } : {}), ...(answersOnly ? { answersOnly: true } : {}), ...choice.details });
+      await audit(store, request, 'export.downloaded', { records: count, ...(format === 'csv' ? {} : { format }), ...(noPositions ? { coordinates: false } : {}), ...(labels ? { labels: true } : {}), ...(answersOnly ? { answersOnly: true } : {}), ...choice.details, readFrom });
       return reply
         .header('content-type', type)
         .header('content-disposition', attachment(`${project.name}-${file}`, `export-${file}`))
@@ -427,7 +429,7 @@ async function lastDataDownload(store: Store, projectId: string, userId: string 
   for (let before: EventCursor | undefined; ; ) {
     const page = await store.listAudit(projectId, { limit, actor: userId, action: 'export.downloaded', before });
     const found = page.find((e) => e.details.kind === undefined);
-    if (found) return found.at;
+    if (found) return typeof found.details.readFrom === 'number' ? found.details.readFrom : found.at;
     if (page.length < limit) return null;
     before = { at: page[limit - 1].at, id: page[limit - 1].id };
   }
@@ -452,7 +454,8 @@ async function recordsChoice(store: Store, request: FastifyRequest, model: Analy
     details.since = since;
     if (last) details.sinceLast = true;
     // since the last download: what reached the server since (a plot saved offline before it and sent after is not missed)
-    if (since !== null) tests.push(last ? (r) => r.receivedAt >= since : (r) => r.modifiedOn >= since);
+    // (less a minute: receivedAt is set before a batch's write commits, so a record may appear in two downloads, never in none)
+    if (since !== null) tests.push(last ? (r) => r.receivedAt >= since - 60_000 : (r) => r.modifiedOn >= since);
   }
   if (q.question !== undefined) {
     const question = model.tables[0].columns.find((c) => c.key === q.question);

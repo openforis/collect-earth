@@ -229,7 +229,7 @@ describe('activity data written by the routes', () => {
         ['settings.changed', { setting: 'quality' }],
         ['settings.changed', { setting: 'ai', enabled: false }],
         ['settings.changed', { setting: 'name', name: 'Renamed' }],
-        ['export.downloaded', { records: 0 }],
+        ['export.downloaded', { records: 0, readFrom: expect.any(Number) }],
         ['member.removed', { userId: jose.userId }],
         ['survey.replaced', { bytes: 1 }],
       ]);

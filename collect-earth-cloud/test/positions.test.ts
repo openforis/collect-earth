@@ -50,6 +50,6 @@ describe('downloading without the plots\' locations', () => {
     for (const c of ['collect_coord_location', 'collect_real_latitude', 'collect_real_longitude']) expect(without.columns).not.toContain(c);
     expect(without.text).not.toContain('34.25');
     const log = await ctx.store.listAudit(pid, { limit: 10 });
-    expect(log.map((e) => e.details)).toEqual(expect.arrayContaining([{ records: 1 }, { records: 1, coordinates: false }]));
+    expect(log.map((e) => e.details)).toEqual(expect.arrayContaining([{ records: 1, readFrom: expect.any(Number) }, { records: 1, coordinates: false, readFrom: expect.any(Number) }]));
   });
 });
