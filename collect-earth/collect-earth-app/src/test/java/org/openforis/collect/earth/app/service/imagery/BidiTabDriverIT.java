@@ -111,6 +111,32 @@ public class BidiTabDriverIT {
 		}
 	}
 
+	/** The tabs a page opens are found by the marker of their blank page, which the browser must report as their URL. */
+	@Test
+	public void theTabsOpenedFromAPageAreFoundByTheirMarker() throws Exception {
+		imagery.openTabs(EnumSet.of(ImagerySource.PLANET));
+		BidiTabDriver driver = started.get(0);
+		driver.navigate(driver.initialTab(), page("opener"));
+		waitFor(() -> "complete".equals(readyState(driver, driver.initialTab())));
+		String first = driver.createTab(driver.initialTab());
+		String second = driver.createTab(driver.initialTab());
+		List<BrowsingContextInfo> contexts = topLevel(driver);
+		assertEquals(3, contexts.size(), "no stray tab: " + contexts.stream().map(BrowsingContextInfo::getUrl).toList());
+		for (String opened : new String[] { first, second }) {
+			String url = contexts.stream().filter(context -> context.getId().equals(opened)).findFirst()
+					.orElseThrow(() -> new AssertionError(opened + " is not listed")).getUrl();
+			assertTrue(url.matches("about:blank#collectEarthTab\\d+"), "opened from the page, not by the fallback: " + url);
+		}
+	}
+
+	private static String readyState(BidiTabDriver driver, String tab) {
+		try {
+			return driver.evaluate(tab, "document.readyState").replace("\"", "");
+		} catch (RuntimeException e) {
+			return null;
+		}
+	}
+
 	@Test
 	public void theTabTheBrowserOpenedWithIsABidiContext() {
 		imagery.openTabs(EnumSet.of(ImagerySource.PLANET));
