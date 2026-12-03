@@ -56,6 +56,9 @@ describe("a project's survey guide: kept apart from the project file, which carr
     expect(again.json().guide.filename).toBe('survey_guide.pdf');
     // it counts towards the project's space
     expect((await ctx.store.getProjectStorage(pid)).guideBytes).toBe(PDF.length + 4);
+    // the project deleted, its address no longer gives the PDF
+    await ctx.store.deleteProject(pid);
+    expect((await ctx.app.inject({ method: 'GET', url: pathOf(guide.url) })).statusCode).toBe(404);
   });
 
   it('a link to a guide kept elsewhere; removed, the project file says so', async () => {

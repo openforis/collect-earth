@@ -679,6 +679,10 @@ export class InMemoryStore implements Store {
         this.shareLinks.delete(hash);
       }
     }
+    // as Postgres's ON DELETE CASCADE: the guide's public address stops answering
+    this.guides.delete(projectId);
+    for (const k of this.excludedMembers.keys()) if (k.startsWith(`${projectId} `)) this.excludedMembers.delete(k);
+    for (const [k, q] of this.joinMailQueue) if (q.projectId === projectId) this.joinMailQueue.delete(k);
   }
 
   async getProjectStorage(projectId: string): Promise<ProjectStorage> {
@@ -1661,6 +1665,7 @@ export class InMemoryStore implements Store {
   }
 
   async setSurveyGuide(projectId: string, input: { kind: 'link'; url: string } | { kind: 'file'; filename: string; data: Buffer; urlOf: (token: string) => string }, _by: string | null): Promise<SurveyGuide> {
+    this.requireProject(projectId);
     const token = this.guides.get(projectId)?.token ?? generateToken();
     this.guides.set(
       projectId,
