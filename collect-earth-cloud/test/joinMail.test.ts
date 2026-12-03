@@ -167,6 +167,16 @@ describe('a group joining at once', () => {
       clock += 2 * 60 * 60_000;
       await register('fay');
       expect(single().map((m) => m.subject).at(-1)).toContain('fay joined');
+
+      // a grouped mail that cannot be sent is tried again with the next one: nobody's join is lost
+      await register('gus');
+      mailer.fail = () => true;
+      clock += 61 * 60_000;
+      expect(await ctx.app.flushJoinMails!()).toBe(0);
+      mailer.fail = null;
+      clock += 61 * 60_000;
+      expect(await ctx.app.flushJoinMails!()).toBe(1);
+      expect(grouped().at(-1)!.text).toContain('gus, as a collector');
     } finally {
       await ctx.app.close();
     }

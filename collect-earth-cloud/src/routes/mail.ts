@@ -46,6 +46,8 @@ export const MAX_MESSAGE_SUBJECT = 150;
 export const MAX_MESSAGE_TEXT = 5000;
 /** The mails "someone joined": the first at once, then at most one (grouped) per coordinator and project in this long. */
 export const JOIN_MAIL_WINDOW_MS = HOUR_MS;
+/** How long a join whose grouped mail could not be sent is tried again. */
+const JOIN_MAIL_KEPT_MS = 7 * 24 * HOUR_MS;
 /** How often the grouped join mails due are looked for. */
 export const JOIN_MAIL_CHECK_MS = 60_000;
 
@@ -369,9 +371,10 @@ export async function registerMailRoutes(app: FastifyInstance, store: Store, con
   /** The grouped join mails due: each coordinator's joins of the past hour about one project, in one mail. */
   const flushJoinMails = async (log: FastifyRequest['log']): Promise<number> => {
     if (!deps.mailer.delivers) return 0;
+    // (read before the joins are taken: a failure here loses none)
+    const settings = await store.getSettings();
     const due = await store.takeDueJoinMails(deps.now(), JOIN_MAIL_WINDOW_MS);
     if (due.length === 0) return 0;
-    const settings = await store.getSettings();
     let sent = 0;
     for (const d of due) {
       try {
@@ -393,6 +396,11 @@ export async function registerMailRoutes(app: FastifyInstance, store: Store, con
         sent += 1;
       } catch (err) {
         log.warn({ err: errorSummary(err), projectId: d.projectId }, 'the grouped mail "people joined" could not be sent to a coordinator');
+        // Back in the queue for the next grouped mail (joins of over a week ago are let go: an address that never takes it)
+        const now = deps.now();
+        for (const j of d.joins.filter((j) => j.at > now - JOIN_MAIL_KEPT_MS)) {
+          await store.noteJoinForMail(d.coordinatorId, d.projectId, j, now, JOIN_MAIL_WINDOW_MS).catch(() => undefined);
+        }
       }
     }
     return sent;
