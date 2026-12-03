@@ -57,7 +57,7 @@ function utf8Within(text: string, max: number): Buffer {
 /** A dBASE III table of character fields (UTF-8, said by the .cpg), `names` from dbfFieldNames. */
 export function writeDbf(names: readonly string[], rows: readonly (readonly string[])[], date: Date): Buffer {
   const values = rows.map((row) => names.map((_, i) => utf8Within(row[i] ?? '', MAX_FIELD_BYTES)));
-  const lengths = names.map((_, i) => Math.max(1, ...values.map((v) => v[i].length)));
+  const lengths = names.map((_, i) => values.reduce((m, v) => Math.max(m, v[i].length), 1));
   const headerLength = 32 + 32 * names.length + 1;
   const recordLength = 1 + lengths.reduce((a, b) => a + b, 0);
   const out = Buffer.alloc(headerLength + recordLength * rows.length + 1, 0x20);

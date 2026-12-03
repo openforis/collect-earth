@@ -88,6 +88,11 @@ describe('reading the area of interest', () => {
     expect(() => areaFromShapefileZip(points)).toThrow(/type 1, not polygons/);
     expect(() => areaFromShapefileZip(Buffer.from('nope'))).toThrow(/not a zip/);
   });
+
+  it('the .dbf of a very large export is written (no row is an argument on the stack)', () => {
+    const rows = Array.from({ length: 500_000 }, (_, i) => [String(i)]);
+    expect(readDbf(writeDbf(['id'], rows, new Date())).records).toHaveLength(500_000);
+  });
 });
 
 describe('laying out plots', () => {
