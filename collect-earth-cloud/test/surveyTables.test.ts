@@ -87,6 +87,31 @@ describe('tables', () => {
     expect(refused(withCondition, { op: 'deleteTable', id: t.id })).toBe('made');
     expect(refused(basic, { op: 'deleteTable', id: question(basic, 'code_demo').id })).toBe('Not a table.');
   });
+
+  it("keeps a column's parent()/x as written when the table has an x of its own: rows would name the table's", () => {
+    const withTable = apply(basic, landUses, { op: 'addTable', label: { en: 'Cover' }, page: 'plot_tab', rows: 'land_uses' });
+    const t = table(withTable, 'cover');
+    const built = apply(
+      withTable,
+      { op: 'addQuestion', type: 'integer', label: { en: 'Share' }, table: t.id },
+      { op: 'addQuestion', type: 'integer', label: { en: 'Trees' }, page: 'plot_tab' },
+      { op: 'addQuestion', type: 'yesNo', label: { en: 'Burnt' }, table: t.id },
+    );
+    const when = { kind: 'all' as const, parts: [{ question: 'trees', test: 'gt' as const, value: 5 }] };
+    const below = { bound: { question: 'trees' }, inclusive: false };
+    const shown = apply(
+      built,
+      { op: 'setShownWhen', id: question(built, 'burnt').id, when },
+      { op: 'addRule', id: question(built, 'share').id, rule: { flag: 'error', message: {}, when: null, kind: 'range', min: null, max: below } },
+    );
+    // as the builder writes them (parent()/trees, the table has no trees): rows, a question
+    expect(question(shown, 'burnt').shownWhen).toEqual(when);
+    expect(question(shown, 'share').rules[0]).toMatchObject({ max: below });
+    // the table's share renamed trees: parent()/trees is the plot's, trees the table's
+    const shadowed = Buffer.from(shown.toString('latin1').replace('name="share"', 'name="trees"'), 'latin1');
+    expect(question(shadowed, 'burnt').shownWhen).toEqual({ kind: 'advanced', text: 'parent()/trees > 5' });
+    expect(question(shadowed, 'trees').rules[0]).toMatchObject({ max: { bound: { expression: 'parent()/trees' }, inclusive: false } });
+  });
 });
 
 describe('sub-lists', () => {

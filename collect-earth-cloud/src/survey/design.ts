@@ -218,8 +218,14 @@ class DesignReader {
     };
   }
 
+  /** Whether parent()/name in a table means another question than name: the table has a name of its own (rows and bounds cannot say which) */
+  private shadowed(scope: XmlElement, plot: XmlElement, name: string): boolean {
+    return scope !== plot && childElements(scope).some((c) => ATTRIBUTE_TAGS.has(c.name) && attrValue(this.doc, c, 'name') === name);
+  }
+
   private condition(text: string | undefined, scope: XmlElement, plot: XmlElement): DesignCondition | null {
     if (text === undefined || text.trim() === '' || text.trim() === 'true()') return null;
+    if ([...text.matchAll(/parent\(\)\/([a-z][a-z0-9_]*)/g)].some((m) => this.shadowed(scope, plot, m[1]))) return { kind: 'advanced', text: text.trim() };
     return readCondition(text, this.lookup(scope, plot));
   }
 
@@ -288,7 +294,8 @@ class DesignReader {
           const v = attrValue(this.doc, c, attr)?.trim();
           if (v === undefined || v === '') continue;
           if (/^-?\d+(\.\d+)?$/.test(v)) return { bound: { number: Number(v) }, inclusive };
-          if (this.lookup(scope, plot)(v.replace(/^parent\(\)\//, ''))) return { bound: { question: v.replace(/^parent\(\)\//, '') }, inclusive };
+          const named = v.replace(/^parent\(\)\//, '');
+          if (!(named !== v && this.shadowed(scope, plot, named)) && this.lookup(scope, plot)(named)) return { bound: { question: named }, inclusive };
           return { bound: { expression: v }, inclusive };
         }
         return null;
