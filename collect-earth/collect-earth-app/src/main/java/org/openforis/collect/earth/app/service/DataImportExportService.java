@@ -1,15 +1,19 @@
 package org.openforis.collect.earth.app.service;
 
 import java.io.File;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 
+import org.apache.commons.lang3.StringUtils;
 import org.openforis.collect.earth.app.EarthConstants;
 import org.openforis.collect.earth.app.service.LocalPropertiesService.EarthProperty;
+import org.openforis.collect.earth.app.view.Messages;
 import org.openforis.collect.io.data.CSVDataExportProcess;
 import org.openforis.collect.io.data.CSVDataImportProcess;
 import org.openforis.collect.io.data.DataExportStatus;
+import org.openforis.collect.io.data.DataImportState;
 import org.openforis.collect.io.data.DataImportSummaryItem;
 import org.openforis.collect.io.data.XMLDataExportProcess;
 import org.openforis.collect.io.data.XMLDataImportProcess;
@@ -225,6 +229,11 @@ public class DataImportExportService {
 		dataImportProcess.setEntryIdsToImport(entryIdsToImport);
 		dataImportProcess.prepareToStartImport();
 		dataImportProcess.call();
+		// The process keeps its failure in its state rather than throwing it
+		DataImportState ended = dataImportProcess.getState();
+		if (ended != null && ended.isError()) {
+			throw new IOException(StringUtils.defaultIfBlank(ended.getErrorMessage(), Messages.getString("DataPage.processFailed"))); //$NON-NLS-1$
+		}
 
 		int conflictingRecordsAdded = 0;
 		if (listConflictingRecords != null) {

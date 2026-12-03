@@ -22,7 +22,6 @@ import java.util.Collections;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
-import java.util.Observer;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 
@@ -79,15 +78,14 @@ public class ImportServiceTest {
 		}
 		summary.setConflictingRecords(conflicts);
 		when(process.getSummary()).thenReturn(summary);
-		org.mockito.Mockito.doAnswer(call -> {
-			Observer observer = call.getArgument(0);
+		// as Collect's: the observers of the state hear of each record read
+		when(process.call()).thenAnswer(call -> {
 			state.setTotal(4);
 			for (int i = 0; i < 4; i++) {
 				state.incrementCount();
-				observer.update(state, null);
 			}
 			return null;
-		}).when(process).callAndObserve(any());
+		});
 		return process;
 	}
 
@@ -186,6 +184,44 @@ public class ImportServiceTest {
 		// The token is gone
 		assertThrows(ExpiredImportException.class, () -> service.importPrepared(token, Collections.emptyList()));
 		assertThrows(ExpiredImportException.class, () -> service.importPrepared(null, Collections.emptyList()));
+	}
+
+	@Test
+	@SuppressWarnings("unchecked")
+	public void aCancelledImportCountsOnlyWhatItWroteAndStops() throws Exception {
+		File other = new File(folder, "other.zip");
+		Files.write(other.toPath(), "x".getBytes(StandardCharsets.UTF_8));
+		XMLDataImportProcess process = summaryProcess(3, 0);
+		XMLDataImportProcess otherProcess = summaryProcess(2, 0);
+		when(data.getImportSummary(zip, false)).thenReturn(process);
+		when(data.getImportSummary(other, false)).thenReturn(otherProcess);
+		String token = (String) ((Map<String, Object>) service.summaries(Arrays.asList(zip.getPath(), other.getPath()), false).run(new RecordingContext())).get("token");
+		org.mockito.Mockito.doAnswer(call -> {
+			DataImportState state = process.getState();
+			state.resetCount();
+			state.incrementCount(); // one record written, then cancelled
+			state.setCancelled(true);
+			return null;
+		}).when(data).importRecordsFrom(eq(zip), eq(process), any());
+		Map<String, Object> result = (Map<String, Object>) service.importPrepared(token, Collections.emptyList()).run(new RecordingContext());
+		assertEquals(1, result.get("imported"));
+		verify(data, never()).importRecordsFrom(eq(other), any(), any());
+		assertEquals(1, reloads.get());
+	}
+
+	@Test
+	@SuppressWarnings("unchecked")
+	public void theRecordsThatCouldNotBeReadAreReported() throws Exception {
+		XMLDataImportProcess process = summaryProcess(2, 0);
+		when(data.getImportSummary(zip, false)).thenReturn(process);
+		String token = (String) ((Map<String, Object>) service.summaries(Collections.singletonList(zip.getPath()), false).run(new RecordingContext())).get("token");
+		org.mockito.Mockito.doAnswer(call -> {
+			process.getState().addError("data/1/1.xml", "not a record");
+			return null;
+		}).when(data).importRecordsFrom(eq(zip), eq(process), any());
+		RecordingContext context = new RecordingContext();
+		service.importPrepared(token, Collections.emptyList()).run(context);
+		assertTrue(context.messages.contains("data.zip - data/1/1.xml: not a record"), context.messages.toString());
 	}
 
 	@Test

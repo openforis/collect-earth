@@ -170,8 +170,13 @@ public class ImportService {
 		file.file = isCollectDataExport(file.original) ? transformCollectDataFile(file.original) : file.original;
 		XMLDataImportProcess process = data.getImportSummary(file.file, includeNonFinished);
 		file.process = process;
-		process.callAndObserve(observer(process, context, Messages.getString("ImportDialogProcessMonitor.2")));
+		// observed before the call: Collect's callAndObserve adds the observer only once the summary is made
 		DataImportState state = process.getState();
+		if (state != null) {
+			state.addObserver(observer(process, context, Messages.getString("ImportDialogProcessMonitor.2")));
+		}
+		process.call();
+		state = process.getState();
 		if (state != null && state.isCancelled()) {
 			return;
 		}
@@ -260,9 +265,19 @@ public class ImportService {
 						state.addObserver(observer(file.process, context, Messages.getString("ImportDialogProcessMonitor.2")));
 					}
 					data.importRecordsFrom(file.file, file.process, conflicts);
+					DataImportState ended = file.process.getState();
+					if (ended != null && ended.isCancelled()) {
+						imported += ended.getCount(); // the records written before the cancel, so the plots are reloaded
+						break;
+					}
 					imported += total;
 					overwritten += conflicts.size();
 					context.message(file.original.getName() + ": " + Messages.getString("ImportDialogProcessMonitor.5") + " " + total);
+					if (ended != null && ended.getErrors() != null) {
+						for (Map.Entry<String, String> error : ended.getErrors().entrySet()) {
+							context.message(file.original.getName() + " - " + error.getKey() + ": " + error.getValue());
+						}
+					}
 				}
 			} finally {
 				close(batch);
