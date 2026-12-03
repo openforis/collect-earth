@@ -164,11 +164,15 @@ export function recordsTable(
   return { columns: [...fixedColumns, ...answerColumns, ...(weights ? WEIGHT_COLUMNS : [])], rows };
 }
 
-export function csvField(raw: string, separator = ','): string {
-  // = + - @ start a formula in Excel and LibreOffice; tab and CR can hide one.
+/** A text a spreadsheet will not run as a formula: = + - @ start one in Excel and LibreOffice; tab and CR can hide one. */
+export function defused(raw: string): string {
   // Plain numbers stay as they are, with either decimal mark: negative coordinates are common.
   const formula = /^[=+\-@\t\r]/.test(raw) && !/^[-+]?\d+([.,]\d+)?([eE][-+]?\d+)?$/.test(raw);
-  const value = formula ? `'${raw}` : raw;
+  return formula ? `'${raw}` : raw;
+}
+
+export function csvField(raw: string, separator = ','): string {
+  const value = defused(raw);
   return /["\r\n]/.test(value) || value.includes(separator) ? `"${value.replace(/"/g, '""')}"` : value;
 }
 

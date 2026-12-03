@@ -8,6 +8,7 @@
 import { randomUUID } from 'node:crypto';
 import { cell, type AnalysisColumn, type AnalysisModel } from './analysis.js';
 import { attr, childrenOf, elements, parseSurvey, textOf } from './cep.js';
+import { defused } from './export.js';
 import type { XlsxCell, XlsxSheet } from './xlsx.js';
 
 /** IPCCGenerator's START_YEAR and END_YEAR: the same years as the desktop's files. */
@@ -345,7 +346,7 @@ function javaDouble(n: number): string {
 /** An area as the database answers it (a sum of the plots', SQLite's text of a REAL): null without. */
 const areaText = (area: number | null) => (area === null ? null : javaDouble(area));
 /** A CSV as opencsv's CSVWriter writes it (AbstractIPCCDataExportCSV): every value quoted, null empty, "\n" after each line. */
-const csvOf = (rows: readonly (readonly (string | null)[])[]) => rows.map((r) => `${r.map((v) => (v === null ? '' : `"${v.replace(/"/g, '""')}"`)).join(',')}\n`).join('');
+const csvOf = (rows: readonly (readonly (string | null)[])[]) => rows.map((r) => `${r.map((v) => (v === null ? '' : `"${defused(v).replace(/"/g, '""')}"`)).join(',')}\n`).join('');
 const YEAR_COLUMNS = YEARS.flatMap((y) => [`ipcc_${y}_category`, `ipcc_${y}_subdivision`]);
 const STRATA_COLUMNS = ['climate_zones_label', 'soil_types_label', 'ecological_zones_label'];
 /** The labels of a plot's climate, soil and ecological zone, then its category and subdivision codes of each year ("-1" for none, as the database's). */

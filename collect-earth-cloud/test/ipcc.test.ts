@@ -138,6 +138,10 @@ describe("the desktop's exporters on the same plots", () => {
     expect(landUnitsCsv(chosen, plots)).toBe(trimmedHeader(desktop('LU_Timeseries_grouped.csv')));
   });
 
+  it('write a plot id a spreadsheet would run as a formula as text', () => {
+    expect(perPlotCsv(chosen, [{ ...plots[0], id: '=1+1' }]).split('\n')[1]).toMatch(/^"'=1\+1",/);
+  });
+
   it('give the same time series', () => {
     expect(numbered(timeSeriesXml(chosen, plots))).toBe(numbered(desktop('LU_Timeseries.xml')));
   });
