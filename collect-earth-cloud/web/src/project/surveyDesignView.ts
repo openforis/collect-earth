@@ -97,10 +97,59 @@ function boundWords(w: Words, bound: RuleBound): string {
   return bound.expression;
 }
 
-/** A rule in words: "The answer must be more than 5 and less than 20, when…" */
-export function ruleWords(w: Words, rule: DesignRule): string {
+/** The items a check of a code attribute allows, or does not: what the rule dialog's ticks make and read back */
+export interface ItemsCheck {
+  /** true: only these items are allowed; false: these items are not */
+  allowed: boolean;
+  codes: string[];
+}
+
+const ITEM_TEST = /^\s*\$this\s*(!=|=)\s*(?:'([^']*)'|"([^"]*)")\s*/;
+
+/**
+ * A check's expression read as items allowed or not: `$this != 'a' and $this != 'b'` (not these) or
+ * `$this = 'a' or $this = 'b'` (only these); null for anything else, which stays an expression.
+ */
+export function itemsOfExpression(text: string): ItemsCheck | null {
+  let rest = text;
+  let test: string | undefined;
+  const codes: string[] = [];
+  for (;;) {
+    const part = ITEM_TEST.exec(rest);
+    if (!part || (test !== undefined && part[1] !== test)) return null;
+    test = part[1];
+    codes.push(part[2] ?? part[3]);
+    rest = rest.slice(part[0].length);
+    if (rest === "") return { allowed: test === "=", codes };
+    const joined = (test === "=" ? /^or\s+/ : /^and\s+/).exec(rest);
+    if (!joined) return null;
+    rest = rest.slice(joined[0].length);
+  }
+}
+
+/** A code as an expression names it: in quotes; null for a code holding both kinds of quote */
+const quoted = (code: string) => (!code.includes("'") ? `'${code}'` : !code.includes('"') ? `"${code}"` : null);
+
+/** The expression of a check of items; null when there is none to write (no item, or a code no quotes hold) */
+export function itemsExpression(check: ItemsCheck): string | null {
+  const names = check.codes.map(quoted);
+  if (names.length === 0 || names.some((n) => n === null)) return null;
+  return names.map((n) => `$this ${check.allowed ? "=" : "!="} ${n}`).join(check.allowed ? " or " : " and ");
+}
+
+/**
+ * A rule in words: "The answer must be more than 5 and less than 20, when…". With the attribute it belongs to, a
+ * check of a code attribute's items names them by their labels.
+ */
+export function ruleWords(w: Words, rule: DesignRule, q?: Pick<DesignQuestion, "type" | "list">): string {
   let text: string;
-  if (rule.kind === "range") {
+  const items = rule.kind === "advanced" && rule.expression && q?.type === "choice" && q.list ? itemsOfExpression(rule.text) : null;
+  if (items && q?.list) {
+    const list = w.lists.get(q.list)?.items ?? [];
+    const names = items.codes.map((code) => `“${local(w, findItem(list, code)?.label ?? {}) || code}”`).join(", ");
+    const warning = rule.flag === "warning";
+    text = w.t(items.allowed ? (warning ? "survey.rule.itemsOnlyShould" : "survey.rule.itemsOnly") : warning ? "survey.rule.itemsNotShould" : "survey.rule.itemsNot", { items: names });
+  } else if (rule.kind === "range") {
     const limits: string[] = [];
     if (rule.min) limits.push(w.t(rule.min.inclusive ? "survey.rule.gte" : "survey.rule.gt", { value: boundWords(w, rule.min.bound) }));
     if (rule.max) limits.push(w.t(rule.max.inclusive ? "survey.rule.lte" : "survey.rule.lt", { value: boundWords(w, rule.max.bound) }));
@@ -272,6 +321,7 @@ export function checkWords(t: Translate, code: SurveyCheckCode, values: Readonly
 
 const REFUSALS: readonly SurveyRefusalCode[] = [
   "gone", "inUse", "nameTaken", "noLanguage", "cycle", "formulaCode", "formulaNumber", "formulaYesNo", "expression", "lastAnswer", "emptyList", "pageName", "subListLevel", "tooMany", "fixedField",
+  "sameName", "hasRules", "typeStays",
 ];
 const GONE = ["question", "page", "list", "answer", "rule"];
 const TAKEN = ["question", "page", "list", "answer"];

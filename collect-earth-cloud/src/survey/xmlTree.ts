@@ -260,6 +260,15 @@ function touch(e: XmlElement): void {
   for (let x: XmlElement | null = e; x; x = x.parent) x.source = undefined;
 }
 
+/** Changes an element's tag (a question's type): its start and end tags are written anew, its attributes kept. */
+export function renameElement(e: XmlElement, name: string): void {
+  if (e.name === name) return;
+  e.name = name;
+  e.startTag = undefined;
+  e.endTag = undefined;
+  touch(e);
+}
+
 /** Sets an attribute (added last when it is new), or removes it with undefined. */
 export function setAttr(e: XmlElement, name: string, value: string | undefined): void {
   const i = e.attrs.findIndex((a) => a.name === name);

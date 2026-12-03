@@ -10,7 +10,9 @@ import Dialog from "@mui/material/Dialog";
 import DialogActions from "@mui/material/DialogActions";
 import DialogContent from "@mui/material/DialogContent";
 import DialogTitle from "@mui/material/DialogTitle";
+import FormControl from "@mui/material/FormControl";
 import FormControlLabel from "@mui/material/FormControlLabel";
+import FormGroup from "@mui/material/FormGroup";
 import IconButton from "@mui/material/IconButton";
 import MenuItem from "@mui/material/MenuItem";
 import Radio from "@mui/material/Radio";
@@ -35,6 +37,7 @@ import { DescribeRule } from "./SurveyHelp";
 import {
   draftOf,
   expressionExample,
+  itemChoices,
   listOptions,
   needsValue,
   newRow,
@@ -335,6 +338,7 @@ const KIND_KEYS: Record<RuleKind, MessageKey> = {
   range: "survey.logic.kind.range",
   length: "survey.logic.kind.length",
   total: "survey.logic.kind.total",
+  items: "survey.logic.kind.items",
   expression: "survey.logic.kind.expression",
 };
 const TOTAL_KEYS: Record<TotalTest, MessageKey> = { atLeast: "survey.logic.total.atLeast", atMost: "survey.logic.total.atMost", exactly: "survey.logic.total.exactly" };
@@ -363,14 +367,17 @@ export function RuleDialog({ w, q, rule, kinds, candidates, onClose, onApply }: 
   const set = (patch: Partial<RuleDraft>) => setDraft((d) => ({ ...d, ...patch }));
   const questions = useMemo(() => byName(candidates), [candidates]);
   const made = ruleOf(draft, questions);
-  const words = made ? ruleWords(w, made as DesignRule) : null;
+  // As the page will say it once saved: an expression rule comes back as Collect's check
+  const asSaved = (rule: NewRule): DesignRule => (rule.kind === "expression" ? ({ ...rule, kind: "advanced", expression: true } as unknown as DesignRule) : (rule as DesignRule));
+  const words = made ? ruleWords(w, asSaved(made), q) : null;
+  const choices = itemChoices(q, w.lists);
   const numbers = numberQuestions(candidates).filter((c) => c.name !== q.name);
   const label = textIn(q.label, w.language, w.design.languages) || q.name;
   const { language: uiLanguage } = useApp();
   const names = useMemo(() => languageNames(uiLanguage), [uiLanguage]);
   // The message saved when none is typed: the rule in words, in the survey's language when the dashboard has it
   const surveyT = useMemo(() => surveyTranslator(w.language), [w.language]);
-  const generated = made && surveyT ? ruleWords({ ...w, t: surveyT }, { ...made, flag: "error" } as DesignRule) : null;
+  const generated = made && surveyT ? ruleWords({ ...w, t: surveyT }, asSaved({ ...made, flag: "error" }), q) : null;
   const apply = () => {
     if (!made || !words) return;
     // The message a person collecting reads: the rule in words, without saying it is a warning (the form shows that),
@@ -420,6 +427,24 @@ export function RuleDialog({ w, q, rule, kinds, candidates, onClose, onApply }: 
               <TextField label={t("survey.logic.number")} value={draft.total} onChange={(e) => set({ total: e.target.value })} slotProps={{ htmlInput: { inputMode: "decimal" } }} />
             </Stack>
           )}
+          {draft.kind === "items" && (
+            <FormControl component="fieldset">
+              <RadioGroup row value={draft.itemsAllowed ? "only" : "not"} onChange={(e) => set({ itemsAllowed: e.target.value === "only" })} aria-label={t("survey.logic.kind.items")}>
+                <FormControlLabel value="not" control={<Radio size="small" />} label={t("survey.logic.itemsNot")} />
+                <FormControlLabel value="only" control={<Radio size="small" />} label={t("survey.logic.itemsOnly")} />
+              </RadioGroup>
+              <FormGroup sx={{ maxHeight: 260, overflowY: "auto", flexWrap: "nowrap", border: 1, borderColor: "divider", borderRadius: 1, px: 1.5, py: 0.5 }}>
+                {choices.map((i) => (
+                  <FormControlLabel key={i.code} label={`${textIn(i.label, w.language, w.design.languages) || i.code} (${i.code})`}
+                    control={<Checkbox size="small" checked={draft.items.includes(i.code)} onChange={(e) => set({ items: e.target.checked ? [...draft.items, i.code] : draft.items.filter((c) => c !== i.code) })} />} />
+                ))}
+                {/* An item named by the check and no longer in the list: shown so that it can be unticked */}
+                {draft.items.filter((c) => !choices.some((i) => i.code === c)).map((c) => (
+                  <FormControlLabel key={c} label={c} control={<Checkbox size="small" checked onChange={() => set({ items: draft.items.filter((x) => x !== c) })} />} />
+                ))}
+              </FormGroup>
+            </FormControl>
+          )}
           {draft.kind === "expression" && (
             <>
               <ExpressionField w={w} node={q.id} kind="boolean" label={t("survey.logic.expression")} value={draft.expressionText} onChange={(expressionText) => set({ expressionText })}
@@ -446,9 +471,11 @@ export function RuleDialog({ w, q, rule, kinds, candidates, onClose, onApply }: 
             <Typography variant="body2" color="text.secondary">
               {draft.kind === "expression"
                 ? t("survey.logic.expressionIncomplete")
-                : draft.onlyWhen
-                  ? t("survey.logic.incomplete")
-                  : draft.kind === "total"
+                : draft.kind === "items" && draft.items.length === 0
+                  ? t("survey.logic.itemsIncomplete")
+                  : draft.onlyWhen
+                    ? t("survey.logic.incomplete")
+                    : draft.kind === "total"
                     ? t("survey.logic.totalIncomplete")
                     : t("survey.logic.ruleIncomplete")}
             </Typography>

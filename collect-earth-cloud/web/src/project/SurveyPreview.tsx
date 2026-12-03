@@ -226,7 +226,7 @@ function PreviewField({ w, q, place, answers, typeOf, compact, onChange }: {
       )}
       {broken.map((r, i) => (
         <Alert key={i} severity={r.flag === "warning" ? "warning" : "error"} sx={{ mt: 0.5, py: 0 }}>
-          {textIn(r.message, w.language, design.languages) || ruleWords(w, r)}
+          {textIn(r.message, w.language, design.languages) || ruleWords(w, r, q)}
         </Alert>
       ))}
     </Box>

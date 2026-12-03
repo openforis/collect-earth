@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
-import type { DesignQuestion, DesignTable, SurveyDesign } from "../api";
+import type { DesignList, DesignListItem, DesignQuestion, DesignTable, SurveyDesign } from "../api";
 import { translator } from "../i18n";
-import { builderRule, conditionQuestions, draftOf, expressionExample, listOptions, newRow, parseNumber, partOf, ruleDraftOf, ruleKinds, ruleOf, rowsOf, testsFor, surveyTranslator } from "./surveyLogicView";
+import { itemsExpression, itemsOfExpression, ruleWords, words } from "./surveyDesignView";
+import { builderRule, conditionQuestions, draftOf, expressionExample, itemChoices, listOptions, newRow, parseNumber, partOf, ruleDraftOf, ruleKinds, ruleOf, rowsOf, testsFor, surveyTranslator } from "./surveyLogicView";
 
 const question = (name: string, type: DesignQuestion["type"], more: Partial<DesignQuestion> = {}): DesignQuestion => ({
   kind: "question",
@@ -167,5 +168,57 @@ describe("an expression's example in the question's terms (review 3)", () => {
     expect(expressionExample(q, lists, "en", ["en"])).toEqual({ kind: "list", code: "F", label: "Forest" });
     expect(expressionExample({ ...q, type: "text", list: null } as DesignQuestion, lists, "en", ["en"])).toEqual({ kind: "text" });
     expect(expressionExample({ ...q, type: "integer", list: null } as DesignQuestion, lists, "en", ["en"])).toBeNull();
+  });
+});
+
+describe("a check of a code attribute's items", () => {
+  const item = (code: string, label: string): DesignListItem => ({ code, label: { en: label }, help: {}, usedBy: [], items: [] });
+  const colours: DesignList = { id: 7, name: "colours", label: { en: "Colours" }, usedBy: ["colour"], external: false, items: [item("R", "Red"), item("G", "Green"), item("B", "Blue")] };
+  const lists = new Map([["colours", colours]]);
+  const w = words({ ...design, lists: [colours] }, "en", translator("en"));
+
+  it("is offered first for a single choice whose list has items, not for a sub-list or a list kept outside", () => {
+    expect(ruleKinds(colour, null, lists)).toEqual(["items", "expression"]);
+    expect(ruleKinds(question("shade", "choice", { parentQuestion: "colour" }), null, lists)).toEqual(["expression"]);
+    expect(ruleKinds(question("many", "choices"), null, lists)).toEqual(["expression"]);
+    expect(itemChoices(colour, new Map([["colours", { ...colours, external: true }]]))).toEqual([]);
+  });
+
+  it("writes the expression Collect checks, and reads it back into the ticks", () => {
+    expect(itemsExpression({ allowed: false, codes: ["R", "G"] })).toBe("$this != 'R' and $this != 'G'");
+    expect(itemsExpression({ allowed: true, codes: ["R", "it's"] })).toBe(`$this = 'R' or $this = "it's"`);
+    expect(itemsExpression({ allowed: true, codes: [] })).toBeNull();
+    expect(itemsExpression({ allowed: true, codes: [`a'b"c`] })).toBeNull();
+    expect(itemsOfExpression("$this != 'R' and $this != 'G'")).toEqual({ allowed: false, codes: ["R", "G"] });
+    expect(itemsOfExpression(`$this="R"  or  $this = 'B'`)).toEqual({ allowed: true, codes: ["R", "B"] });
+    expect(itemsOfExpression("$this != 'R'")).toEqual({ allowed: false, codes: ["R"] });
+    // Anything else stays an expression
+    expect(itemsOfExpression("$this != 'R' or $this != 'G'")).toBeNull();
+    expect(itemsOfExpression("$this != 'R' and $this = 'G'")).toBeNull();
+    expect(itemsOfExpression("$this != 'R' and trees > 2")).toBeNull();
+    expect(itemsOfExpression("$this != 13")).toBeNull();
+  });
+
+  it("makes the rule from the ticks, and opens it again as ticks; another expression as text", () => {
+    const draft = ruleDraftOf(null, ["items", "expression"], "");
+    expect(draft.kind).toBe("items");
+    expect(ruleOf(draft, byName)).toBeNull();
+    const made = ruleOf({ ...draft, items: ["R", "B"], itemsAllowed: true }, byName);
+    expect(made).toEqual({ flag: "error", when: null, message: {}, kind: "expression", text: "$this = 'R' or $this = 'B'" });
+    const saved = { flag: "error" as const, message: {}, when: null, kind: "advanced" as const, text: "$this = 'R' or $this = 'B'", expression: true };
+    expect(ruleDraftOf(saved, ["items", "expression"], "")).toMatchObject({ kind: "items", items: ["R", "B"], itemsAllowed: true });
+    expect(ruleDraftOf({ ...saved, text: "$this != parent()/other" }, ["items", "expression"], "")).toMatchObject({ kind: "expression", expressionText: "$this != parent()/other" });
+    // A condition the rows cannot say: kept as text
+    expect(ruleDraftOf({ ...saved, when: { kind: "advanced", text: "x > 1" } }, ["items", "expression"], "")).toMatchObject({ kind: "expression", whenText: "x > 1" });
+    // Where the ticks are not offered (a number): as text
+    expect(ruleDraftOf(saved, ["range", "expression"], "").kind).toBe("expression");
+  });
+
+  it("says it in words with the items' labels, once the attribute is known", () => {
+    const rule = { flag: "error" as const, message: {}, when: null, kind: "advanced" as const, text: "$this != 'R' and $this != 'G'", expression: true };
+    expect(ruleWords(w, rule, colour)).toBe("The answer cannot be “Red”, “Green”");
+    expect(ruleWords(w, { ...rule, flag: "warning", text: "$this = 'B' or $this = 'gone'" }, colour)).toBe("The answer should be one of “Blue”, “gone” (a warning)");
+    expect(ruleWords(w, rule)).toBe("Check: $this != 'R' and $this != 'G'");
+    expect(ruleWords(w, rule, trees)).toBe("Check: $this != 'R' and $this != 'G'");
   });
 });

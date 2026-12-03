@@ -15,6 +15,7 @@ import {
   newElement,
   readXml,
   removeElement,
+  renameElement,
   setAttr,
   setText,
   textValue,
@@ -22,7 +23,7 @@ import {
   type XmlDocument,
   type XmlElement,
 } from './xmlTree.js';
-import type { ConditionRows, NewRule, SurveyOperation } from '../wire/survey.js';
+import type { ConditionRows, NewQuestionType, NewRule, SurveyOperation } from '../wire/survey.js';
 import { isFixed } from './design.js';
 import { codeUsers } from './codeUses.js';
 import { SurveyEditError } from './errors.js';
@@ -325,6 +326,10 @@ export class SurveyEdit {
         return void this.copyQuestion(op.id, op.before);
       case 'deleteQuestion':
         return this.deleteQuestion(op.id);
+      case 'renameQuestion':
+        return this.renameQuestion(op.id, op.name);
+      case 'setType':
+        return this.setQuestionType(op.id, op.type, op.list);
       case 'setRequired':
         return this.setQuestionRequired(op.id, op.required);
       case 'setShownWhen':
@@ -664,6 +669,119 @@ export class SurveyEdit {
     this.keepInPlace(node);
     if (node.name === 'entity') throw new SurveyEditError('A table is deleted with its own button.');
     this.removeQuestion(node);
+  }
+
+  /**
+   * A question's name changed, and with it the conditions, rules, formulas and sub-lists that name it. Refused for a
+   * table, a key, a field Collect Earth fills and a value of the plot file (read by their names), and when another
+   * question has the same name while expressions name it: they could mean either.
+   */
+  renameQuestion(id: number, name: string): void {
+    const node = this.nodeById(id);
+    if (node.name === 'entity') throw new SurveyEditError('A table keeps its name: its questions are renamed one by one.');
+    this.keepInPlace(node);
+    const old = attrValue(this.doc, node, 'name') ?? '';
+    if (old === name) return;
+    checkName(name);
+    if (this.schemaNames().has(name)) throw new SurveyEditError(`There is a question ${name} already.`, 'nameTaken', { what: 'question', name });
+    const users = this.referencesTo(old);
+    const namesakes = [...descendants(this.schema())].filter((e) => isNode(e) && attrValue(this.doc, e, 'name') === old).length;
+    if (namesakes > 1 && users.length > 0) {
+      throw new SurveyEditError(`Another question is named ${old} too: the conditions and formulas naming it could mean either, so it keeps its name.`, 'sameName', { name: old });
+    }
+    // The name where an expression names a question: not inside quotes, nor as part of a longer name or a function's
+    const word = new RegExp(`'[^']*'|"[^"]*"|(?<![\\w$])${old}(?![\\w(])`, 'g');
+    for (const e of users) {
+      for (const a of [...e.attrs]) {
+        const value = attrValue(this.doc, e, a.name)!;
+        if (a.name === 'parent') {
+          if (value === old) setAttr(e, a.name, name);
+        } else if (EXPRESSION_ATTRS.includes(a.name) || (a.name === 'value' && e.name !== 'default')) {
+          const renamed = value.replace(word, (m) => (/^['"]/.test(m) ? m : name));
+          if (renamed !== value) setAttr(e, a.name, renamed);
+        }
+      }
+    }
+    setAttr(node, 'name', name);
+  }
+
+  /** The kind of answer of a question the designer can give another kind; null for Collect's other kinds */
+  private kindOf(node: XmlElement): NewQuestionType | null {
+    const type = attrValue(this.doc, node, 'type');
+    switch (node.name) {
+      case 'code':
+        return attrValue(this.doc, node, 'multiple') === 'true' ? 'choices' : 'choice';
+      case 'boolean':
+        return 'yesNo';
+      case 'number':
+        return type === 'integer' ? 'integer' : 'decimal';
+      case 'text':
+        return type === 'memo' ? 'memo' : 'text';
+      case 'date':
+        return 'date';
+      default:
+        return null;
+    }
+  }
+
+  /**
+   * A question's kind of answer changed, or a choice's list. The same question between a whole and a decimal number,
+   * a short and a long text, one and several answers; any other change makes its answers another thing, so it is
+   * refused while another question's condition, rule or formula names it, or while it has rules of its own.
+   */
+  setQuestionType(id: number, type: NewQuestionType, list?: string): void {
+    const node = this.nodeById(id);
+    if (node.name === 'entity') throw new SurveyEditError('A table has no kind of answer: its questions have.');
+    this.keepInPlace(node);
+    const name = attrValue(this.doc, node, 'name') ?? '';
+    if (firstChild(node, 'default') || attrValue(this.doc, node, 'calculated') === 'true') {
+      throw new SurveyEditError(`${name} is a calculated value: its kind stays.`, 'typeStays', { name });
+    }
+    const tags: Record<NewQuestionType, [string, string | undefined]> = {
+      choice: ['code', undefined],
+      choices: ['code', undefined],
+      yesNo: ['boolean', undefined],
+      integer: ['number', 'integer'],
+      decimal: ['number', 'real'],
+      text: ['text', 'short'],
+      memo: ['text', 'memo'],
+      date: ['date', undefined],
+    };
+    const to = tags[type];
+    if (!to) throw new SurveyEditError(`The designer gives no question the type ${type}.`);
+    const isCode = to[0] === 'code';
+    const listNow = node.name === 'code' ? attrValue(this.doc, node, 'list') : undefined;
+    const listNext = isCode ? (list ?? listNow) : undefined;
+    if (isCode) {
+      if (!listNext) throw new SurveyEditError('A choice needs its answer list.');
+      this.list(listNext);
+    }
+    if (this.kindOf(node) === type && listNext === listNow) return;
+    // A sub-list follows another question's answer, and others may follow this one's: the lists and kinds go together
+    const followers = [...descendants(this.schema())].filter((e) => e.name === 'code' && attrValue(this.doc, e, 'parent') === name && e.parent === node.parent);
+    if (attrValue(this.doc, node, 'parent') || followers.length > 0) {
+      throw new SurveyEditError(`${name} is part of a sub-list: its kind and list stay.`, 'typeStays', { name });
+    }
+    if (node.name !== to[0] || listNext !== listNow) {
+      const users = this.referencesTo(name).filter((e) => !isInside(e, node));
+      if (users.length > 0) {
+        const names = [...new Set(users.map((u) => attrValue(this.doc, nodeOf(u), 'name')))].join(', ');
+        throw new SurveyEditError(`${name} is used by ${names}.`, 'inUse', { name, users: names });
+      }
+      if (this.rulesOf(node).length > 0) throw new SurveyEditError(`${name} has rules written for its kind of answer: delete them first.`, 'hasRules', { name });
+    }
+    if (node.name !== to[0]) {
+      // What only its old kind has: how a choice is laid out, a number's unit and precisions
+      for (const a of [...node.attrs]) {
+        const local = a.name.includes(':') ? a.name.slice(a.name.indexOf(':') + 1) : a.name;
+        if (['list', 'multiple', 'type', 'layoutType', 'layoutDirection', 'showCode', 'strict', 'allowValuesSorting'].includes(local)) setAttr(node, a.name, undefined);
+      }
+      for (const c of childElements(node)) if (c.name === 'precision') removeElement(c);
+      renameElement(node, to[0]);
+    }
+    setAttr(node, 'type', to[1]);
+    setAttr(node, 'multiple', type === 'choices' ? 'true' : undefined);
+    if (isCode) setAttr(node, 'list', listNext);
   }
 
   /** The prefix the survey gives Collect's own namespace (collect:enumerate), declared when it has none */
@@ -1334,6 +1452,8 @@ export function operationFor(op: SurveyOperation, from: SurveyEdit, to: SurveyEd
       return { ...op, before: before ?? undefined };
     }
     case 'deleteQuestion':
+    case 'renameQuestion':
+    case 'setType':
     case 'setRequired':
     case 'setShownWhen':
     case 'addRule':

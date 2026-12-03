@@ -138,6 +138,7 @@ import {
   firstLanguage,
   languageNames,
   questionUsers,
+  questionLabel,
   refusalWords,
   requiredWords,
   ruleWords,
@@ -2411,11 +2412,13 @@ function QuestionView({ w, q, inTable, table, siblings, page, panel = false, onL
   const edit = useContext(EditContext);
   // While editing, the Required choice of the tools says it already
   const requiredBox = edit !== null && siblings !== undefined && canRequire(q);
-  const kinds = edit && siblings ? ruleKinds(q, table ?? null) : [];
+  const kinds = edit && siblings ? ruleKinds(q, table ?? null, w.lists) : [];
   /** The rule dialog: a new rule, or the rule changed (found again by what it is when it is applied) */
   const [ruleOpen, setRuleOpen] = useState<{ index: number | null; anchor?: string } | null>(null);
   const [translating, setTranslating] = useState<{ index: number; anchor: string } | null>(null);
   const [editingFormulas, setEditingFormulas] = useState(false);
+  /** The dialog changing its name, or its type and code list */
+  const [retyping, setRetyping] = useState<"name" | "type" | null>(null);
   const assistant = useContext(HelpContext);
   const candidates = useMemo(() => (ruleOpen ? conditionQuestions(w.design, table ?? null, null) : []), [ruleOpen, w.design, table]);
   const label = textIn(q.label, w.language, w.design.languages) || q.name;
@@ -2483,21 +2486,21 @@ function QuestionView({ w, q, inTable, table, siblings, page, panel = false, onL
         {q.rules.map((r, i) => (
           <Box key={i}>
             <Detail tone={r.flag === "warning" ? "warning" : undefined}>
-              {ruleWords(w, r)}
+              {ruleWords(w, r, q)}
               {edit && siblings && kinds.length + q.rules.length > 0 && (
                 <Box component="span" sx={panel ? { display: "flex", flexWrap: "wrap", gap: 1, my: 0.75 } : undefined}>
                   {builderRule(r) && kinds.length > 0 && (
-                    <ToolButton title={t("survey.logic.editRule")} label={`${t("survey.logic.editRule")}: ${ruleWords(w, r)}`} disabled={edit.busy} onClick={() => setRuleOpen({ index: i, anchor: ruleAnchor(r) })}>
+                    <ToolButton title={t("survey.logic.editRule")} label={`${t("survey.logic.editRule")}: ${ruleWords(w, r, q)}`} disabled={edit.busy} onClick={() => setRuleOpen({ index: i, anchor: ruleAnchor(r) })}>
                       <EditOutlined fontSize="small" />
                     </ToolButton>
                   )}
                   {assistant && w.design.languages.length > 1 && Object.values(r.message).some((m) => m) && (
-                    <ToolButton title={t("survey.help.translate")} label={`${t("survey.help.translate")}: ${ruleWords(w, r)}`} disabled={edit.busy} onClick={() => setTranslating({ index: i, anchor: ruleAnchor(r) })}>
+                    <ToolButton title={t("survey.help.translate")} label={`${t("survey.help.translate")}: ${ruleWords(w, r, q)}`} disabled={edit.busy} onClick={() => setTranslating({ index: i, anchor: ruleAnchor(r) })}>
                       <Translate fontSize="small" />
                     </ToolButton>
                   )}
-                  <ToolButton title={t("survey.logic.deleteRule")} label={`${t("survey.logic.deleteRule")}: ${ruleWords(w, r)}`} color="error" disabled={edit.busy}
-                    onClick={() => edit.change([{ op: "deleteRule", id: q.id, index: i }], t("survey.logic.ruleWhat", { rule: `“${ruleWords(w, r)}”` }))}>
+                  <ToolButton title={t("survey.logic.deleteRule")} label={`${t("survey.logic.deleteRule")}: ${ruleWords(w, r, q)}`} color="error" disabled={edit.busy}
+                    onClick={() => edit.change([{ op: "deleteRule", id: q.id, index: i }], t("survey.logic.ruleWhat", { rule: `“${ruleWords(w, r, q)}”` }))}>
                     <DeleteOutline fontSize="small" />
                   </ToolButton>
                 </Box>
@@ -2605,14 +2608,30 @@ function QuestionView({ w, q, inTable, table, siblings, page, panel = false, onL
             {chipsPart}
             {sublistPart}
             {answersPart}
-            {list && onList && (
-              <Box>
-                <Button size="small" startIcon={<EditOutlined />} onClick={() => onList(list.name)}>
+            {namePart}
+            <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: "wrap" }}>
+              {edit && canRetype(q) && (
+                <Button size="small" variant="outlined" startIcon={<EditOutlined />} disabled={edit.busy} onClick={() => setRetyping("type")}>
+                  {t(list ? "survey.retype.typeOrList" : "survey.retype.type")}
+                </Button>
+              )}
+              {edit && canRename(q) && (
+                <Button size="small" variant="outlined" startIcon={<EditOutlined />} disabled={edit.busy} onClick={() => setRetyping("name")}>
+                  {t("survey.retype.name")}
+                </Button>
+              )}
+              {list && onList && (
+                <Button size="small" startIcon={<ListAltOutlined />} onClick={() => onList(list.name)}>
                   {t("survey.designer.openList")}
                 </Button>
-              </Box>
+              )}
+            </Stack>
+            {edit && retyping === "name" && (
+              <RenameDialog w={w} q={q} onClose={() => setRetyping(null)} onDone={(name) => edit.submit([{ op: "renameQuestion", id: q.id, name }])} />
             )}
-            {namePart}
+            {edit && retyping === "type" && (
+              <TypeDialog w={w} q={q} onClose={() => setRetyping(null)} onDone={(type, listName) => edit.submit([{ op: "setType", id: q.id, type, ...(listName !== undefined ? { list: listName } : {}) }])} />
+            )}
           </Group>
           {(siblings || q.shownWhen || q.rules.length > 0 || q.required !== "never") && (
             <Group title={t("survey.designer.group.logic")} tips={["relevant", "required", "check"]}>
@@ -2714,7 +2733,7 @@ const ListView = memo(function ListView({ w, list, plain = false }: { w: Words; 
       <Detail>
         {[
           t("survey.list.count", { count: list.items.length }),
-          list.usedBy.length > 0 ? t("survey.list.usedBy", { names: users.join(", ") }) + (more > 0 ? ` ${t("survey.designer.usedByMore", { count: more })}` : "") : t("survey.list.unused"),
+          list.usedBy.length > 0 ? t("survey.list.usedBy", { names: users.map((n) => questionLabel(w, n)).join(", ") }) + (more > 0 ? ` ${t("survey.designer.usedByMore", { count: more })}` : "") : t("survey.list.unused"),
           ...(list.external ? [t("survey.list.external")] : []),
         ].join(" · ")}
         {more > 0 && (
@@ -2762,7 +2781,7 @@ function ItemTree({ w, list, items, codes, parent }: { w: Words; list: string; i
         const name = `${textIn(i.label, w.language, w.design.languages) || i.code} (${i.code})`;
         const why =
           i.usedBy.length > 0
-            ? w.t("survey.edit.usedBy", { names: i.usedBy.join(", ") })
+            ? w.t("survey.edit.usedBy", { names: i.usedBy.map((n) => questionLabel(w, n)).join(", ") })
             : i.items.length > 0
               ? w.t("survey.list.hasUnder")
               : codes === undefined && items.length === 1
@@ -3293,6 +3312,102 @@ const NEW_LIST = "new:";
 /** The value of "the answers under the answer to…" in the list choice: no list name has a colon */
 const SUB_LIST = "sub:";
 
+/** Whether the designer changes a question's name: not a key, a field Collect Earth fills, nor a value of the plot file */
+const canRename = (q: DesignQuestion) => !q.fixed && !q.key && !q.fromPlotFile;
+/** Whether it changes its type: one of the kinds the designer makes, not calculated, nor part of a hierarchical list */
+const canRetype = (q: DesignQuestion) => canRename(q) && !q.formulas && !q.parentQuestion && (NEW_TYPES as QuestionType[]).includes(q.type);
+
+/** A name as Collect and Collect Earth take it */
+const NAME = /^[a-z][a-z0-9_]{0,62}$/;
+
+/** An attribute's name changed: the expressions naming it follow; what it does to the plots collected is asked next */
+function RenameDialog({ w, q, onClose, onDone }: { w: Words; q: DesignQuestion; onClose: () => void; onDone: (name: string) => Promise<AddResult> }) {
+  const { t } = w;
+  const titleId = useId();
+  const [name, setName] = useState(q.name);
+  const submit = useSubmit(onClose);
+  useDraft(name !== q.name);
+  const bad = name !== "" && !NAME.test(name);
+  const ready = NAME.test(name) && name !== q.name && !submit.busy;
+  const done = () => {
+    if (ready) void submit.run(onDone(name));
+  };
+  return (
+    <Dialog open onClose={submit.busy ? undefined : onClose} aria-labelledby={titleId} maxWidth="xs" fullWidth>
+      <DialogTitle id={titleId}>{t("survey.retype.nameTitle", { question: textIn(q.label, w.language, w.design.languages) || q.name })}</DialogTitle>
+      <DialogContent>
+        <Stack spacing={2} sx={{ mt: 1 }}>
+          <TextField autoFocus fullWidth label={t("survey.termName.name")} value={name} onChange={(e) => setName(e.target.value.trim())} error={bad}
+            helperText={t(bad ? "survey.retype.nameBad" : "survey.retype.nameHelp")} slotProps={{ htmlInput: { spellCheck: false, autoCapitalize: "none" } }}
+            onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); done(); } }} />
+          {submit.problem}
+        </Stack>
+      </DialogContent>
+      <DialogActions>
+        <Button onClick={onClose} disabled={submit.busy}>{t("common.cancel")}</Button>
+        <Button variant="contained" disabled={!ready} onClick={done}>
+          {t("survey.logic.apply")}
+        </Button>
+      </DialogActions>
+    </Dialog>
+  );
+}
+
+/** An attribute's type changed, or a code attribute's list: what it does to the plots collected is asked next */
+function TypeDialog({ w, q, onClose, onDone }: { w: Words; q: DesignQuestion; onClose: () => void; onDone: (type: NewQuestionType, list?: string) => Promise<AddResult> }) {
+  const { t } = w;
+  const titleId = useId();
+  const [type, setType] = useState<NewQuestionType>(q.type as NewQuestionType);
+  const lists = w.design.lists.filter((l) => !l.external);
+  const [list, setList] = useState(q.list ?? lists[0]?.name ?? "");
+  const submit = useSubmit(onClose);
+  const isCode = type === "choice" || type === "choices";
+  const changed = type !== q.type || (isCode && list !== (q.list ?? ""));
+  useDraft(changed);
+  const ready = changed && (!isCode || list !== "") && !submit.busy;
+  return (
+    <Dialog open onClose={submit.busy ? undefined : onClose} aria-labelledby={titleId} maxWidth="xs" fullWidth>
+      <DialogTitle id={titleId}>{t("survey.retype.typeTitle", { question: textIn(q.label, w.language, w.design.languages) || q.name })}</DialogTitle>
+      <DialogContent>
+        <Stack spacing={2} sx={{ mt: 1 }}>
+          <TextField select fullWidth label={t("survey.add.type")} value={type} onChange={(e) => setType(e.target.value as NewQuestionType)}>
+            {NEW_TYPES.map((k) => {
+              const Icon = TYPE_ICONS[k];
+              return (
+                <MenuItem key={k} value={k}>
+                  <ListItemIcon sx={{ minWidth: 36, verticalAlign: "middle" }}>
+                    <Icon fontSize="small" />
+                  </ListItemIcon>
+                  {t(TYPE_KEYS[k])}
+                </MenuItem>
+              );
+            })}
+          </TextField>
+          {isCode && (
+            <TextField select fullWidth label={t("survey.add.list")} value={list} onChange={(e) => setList(e.target.value)} helperText={lists.length === 0 ? t("survey.retype.noList") : undefined}>
+              {lists.map((l) => (
+                <MenuItem key={l.name} value={l.name}>
+                  {textIn(l.label, w.language, w.design.languages) || l.name} ({l.items.length})
+                </MenuItem>
+              ))}
+            </TextField>
+          )}
+          <Typography variant="body2" color="text.secondary">
+            {t("survey.retype.typeHelp")}
+          </Typography>
+          {submit.problem}
+        </Stack>
+      </DialogContent>
+      <DialogActions>
+        <Button onClick={onClose} disabled={submit.busy}>{t("common.cancel")}</Button>
+        <Button variant="contained" disabled={!ready} onClick={() => ready && void submit.run(onDone(type, isCode ? list : undefined))}>
+          {t("survey.logic.apply")}
+        </Button>
+      </DialogActions>
+    </Dialog>
+  );
+}
+
 /**
  * A question added to a page, or a column to a table: its text, its kind of answer, its list, required or not. Made
  * anew each time it opens; it closes once the question is saved, and keeps what was typed when it is not (the
@@ -3579,6 +3694,12 @@ function ConfirmChangeDialog({ w, pending, busy, onCancel, onConfirm }: {
         return t("survey.confirm.newQuestions");
       case "questionDeleted":
         return t("survey.confirm.questionDeleted", { question: questionLabel(e.question), count: e.answered });
+      case "answersLeft":
+        return e.name !== undefined
+          ? t("survey.confirm.renamed", { question: questionLabel(e.question), name: e.name, count: e.answered })
+          : t("survey.confirm.typeChanged", { question: questionLabel(e.question), count: e.answered });
+      case "codesUnmatched":
+        return t("survey.confirm.codesUnmatched", { question: questionLabel(e.question), list: listLabel(e.list), count: e.chosen });
       case "tableDeleted":
         return t("survey.confirm.tableDeleted", { table: tableLabel(e.table), count: e.answered });
       case "itemDeleted":

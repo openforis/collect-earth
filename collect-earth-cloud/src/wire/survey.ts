@@ -309,6 +309,18 @@ export type SurveyOperation =
   | { op: 'copyQuestion'; id: number; before?: number }
   /** A question nothing else uses (no condition, rule or formula names it) */
   | { op: 'deleteQuestion'; id: number }
+  /**
+   * A question's name changed, in the conditions, rules and formulas that name it too. Not a key, a field Collect
+   * Earth fills, a value of the plot file, nor a table. The answers collected stay under the old name.
+   */
+  | { op: 'renameQuestion'; id: number; name: string }
+  /**
+   * A question's kind of answer changed, or a choice's list (`list`, needed for a choice; the same kind with another
+   * list changes the list alone). Between a whole and a decimal number, a short and a long text, one and several
+   * answers, it is the same question; any other change is refused while a condition, rule or formula of another
+   * question names it, or it has rules of its own. Not a key, a calculated value, nor a sub-list.
+   */
+  | { op: 'setType'; id: number; type: NewQuestionType; list?: string }
   /** Required always (true), never (false), or when the rows hold */
   | { op: 'setRequired'; id: number; required: boolean | ConditionRows }
   /** When a question or table is shown: null, always */
@@ -344,6 +356,15 @@ export type SurveyEffect =
   | { kind: 'newQuestions'; count: number }
   /** A question deleted: its answers leave the form, the exports and the analysis, and Collect Earth drops them from a plot the next time it is saved */
   | { kind: 'questionDeleted'; question: string; answered: number }
+  /**
+   * A question renamed (`name`: its new name), or its kind of answer changed so that its answers are kept under another
+   * key (`name` absent): the plots with an answer, which stays in their records under the old name and leaves the
+   * exports and the analysis. Always said for a rename, also with no answer yet: what names the question outside the
+   * survey (quality margins, saved analysis views) is not renamed.
+   */
+  | { kind: 'answersLeft'; question: string; name?: string; answered: number }
+  /** A choice given another list: the plots whose answer has a code the new list lacks */
+  | { kind: 'codesUnmatched'; question: string; list: string; chosen: number }
   /** A table deleted: the plots with an answer in one of its rows */
   | { kind: 'tableDeleted'; table: string; answered: number }
   /** An answer deleted: the plots that chose it keep a code that matches nothing */
@@ -405,7 +426,13 @@ export type SurveyRefusalCode =
   | 'pageName'
   | 'subListLevel'
   | 'tooMany'
-  | 'fixedField';
+  | 'fixedField'
+  /** Another question has the same name: the expressions naming it cannot be told apart (values: name) */
+  | 'sameName'
+  /** Its rules were written for its kind of answer: deleted first (values: name) */
+  | 'hasRules'
+  /** A calculated value, or a sub-list: its kind stays (values: name) */
+  | 'typeStays';
 
 /** Why a change was refused (400): the operation, or what the survey check found */
 export interface SurveyChangeRefusal {

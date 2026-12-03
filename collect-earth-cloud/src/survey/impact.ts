@@ -10,7 +10,7 @@ import { QUALIFIER_SEPARATOR, SUMMARY_VALUES_SEPARATOR } from '../surveyOutline.
 import type { ConditionPart, ConditionRows, DesignCondition, NewRule, SurveyEffect, SurveyImpactAnswer, SurveyOperation } from '../wire/survey.js';
 import { readCondition } from './condition.js';
 import { ATTRIBUTE_TAGS, questionType } from './logic.js';
-import { attrValue, childElements, descendants, readXml, type XmlDocument, type XmlElement } from './xmlTree.js';
+import { attrValue, childElements, descendants, readXml, textValue, type XmlDocument, type XmlElement } from './xmlTree.js';
 
 const NODE_TAGS = new Set(['entity', ...ATTRIBUTE_TAGS]);
 /** The plots a rule's effect names */
@@ -66,6 +66,20 @@ class Survey {
 
   name(e: XmlElement): string {
     return attrValue(this.doc, e, 'name') ?? '';
+  }
+
+  /** The codes of a list, at every level */
+  codesOfList(name: string): Set<string> {
+    const codes = new Set<string>();
+    for (const list of descendants(this.doc.root)) {
+      if (list.name !== 'list' || attrValue(this.doc, list, 'name') !== name) continue;
+      for (const item of descendants(list)) {
+        if (item.name !== 'item') continue;
+        const code = childElements(item).find((c) => c.name === 'code');
+        if (code) codes.add(textValue(this.doc, code).trim());
+      }
+    }
+    return codes;
   }
 
   /** The table (or group) a question is in; null on the plot */
@@ -291,6 +305,28 @@ export function surveyImpact(
       if (!node || node.name === 'entity') continue;
       const answered = count(before.keyPattern(node), (v) => !isBlankAnswer(v));
       if (answered > 0) effects.push({ kind: 'questionDeleted', question: before.name(node), answered });
+    } else if (op.op === 'renameQuestion') {
+      const node = before.byId.get(op.id);
+      if (!node || node.name === 'entity' || before.name(node) === op.name) continue;
+      // Said also with no answer yet: what names the question outside the survey is not renamed
+      effects.push({ kind: 'answersLeft', question: before.name(node), name: op.name, answered: count(before.keyPattern(node), (v) => !isBlankAnswer(v)) });
+    } else if (op.op === 'setType') {
+      const node = before.byId.get(op.id);
+      const now = next.byId.get(op.id);
+      if (!node || !now || node.name === 'entity') continue;
+      const pattern = before.keyPattern(node);
+      if (pattern.source !== next.keyPattern(now).source) {
+        // Its answers are kept under a key of its old kind (collect_integer_x, then collect_real_x)
+        const answered = count(pattern, (v) => !isBlankAnswer(v));
+        if (answered > 0) effects.push({ kind: 'answersLeft', question: before.name(node), answered });
+      } else if (now.name === 'code') {
+        const list = attrValue(next.doc, now, 'list') ?? '';
+        if (list !== (attrValue(before.doc, node, 'list') ?? '')) {
+          const codes = next.codesOfList(list);
+          const chosen = count(pattern, (v) => codesOf(v).some((c) => !codes.has(c)));
+          if (chosen > 0) effects.push({ kind: 'codesUnmatched', question: before.name(node), list, chosen });
+        }
+      }
     } else if (op.op === 'deleteTable') {
       const table = before.byId.get(op.id);
       if (!table || table.name !== 'entity') continue;

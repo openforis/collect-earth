@@ -297,6 +297,10 @@ describe("a change made again after the survey was read again (review 3)", () =>
     expect(rebaseChange([{ op: "movePage", name: "plot_tab" }], basic, basic)).toBeNull();
     expect(rebaseChange([{ op: "moveItem", list: "demo_codelist", code: "A" }], basic, basic)).toBeNull();
     expect(rebaseChange([{ op: "deleteQuestion", id: 99999 }], basic, basic)).toBeNull();
+    expect(rebaseChange([{ op: "renameQuestion", id: 99999, name: "x" }], basic, basic)).toBeNull();
+    expect(rebaseChange([{ op: "renameQuestion", id: integer.id, name: "x" }], basic, basic)).toEqual([{ op: "renameQuestion", id: integer.id, name: "x" }]);
+    expect(rebaseChange([{ op: "setType", id: integer.id, type: "choice", list: "nope" }], basic, basic)).toBeNull();
+    expect(rebaseChange([{ op: "setType", id: integer.id, type: "choice", list: "demo_codelist" }], basic, basic)).toHaveLength(1);
     expect(rebaseChange([{ op: "deleteItem", list: "demo_codelist", code: "nope" }], basic, basic)).toBeNull();
     expect(rebaseChange([{ op: "moveQuestion", id: integer.id, page: "tab_1312" }], basic, basic)).toEqual([{ op: "moveQuestion", id: integer.id, page: "tab_1312" }]);
     expect(rebaseChange([{ op: "setRequired", id: integer.id, required: true }], basic, basic)).toEqual([{ op: "setRequired", id: integer.id, required: true }]);

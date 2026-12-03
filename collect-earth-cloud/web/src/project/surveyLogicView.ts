@@ -19,7 +19,7 @@ import type {
   TotalTest,
 } from "../api";
 import { isLanguage, translator, type Translate } from "../i18n";
-import { allQuestions, textIn } from "./surveyDesignView";
+import { allQuestions, itemsExpression, itemsOfExpression, textIn } from "./surveyDesignView";
 
 export type ConditionTest = ConditionPart["test"];
 
@@ -133,11 +133,22 @@ export function expressionExample(
   return null;
 }
 
-export type RuleKind = "range" | "length" | "total" | "expression";
+export type RuleKind = "range" | "length" | "total" | "items" | "expression";
 
-/** The rules the builder makes for a question: a number's range (and a table's total), a text's length */
-export function ruleKinds(q: DesignQuestion, table: DesignTable | null): RuleKind[] {
+/** The items a check of the attribute can name: its code list's, at the level it chooses from; none for a sub-list */
+export function itemChoices(q: DesignQuestion, lists: ReadonlyMap<string, DesignList> | undefined): DesignListItem[] {
+  if (q.type !== "choice" || !q.list || q.parentQuestion) return [];
+  const list = lists?.get(q.list);
+  return list && !list.external ? list.items : [];
+}
+
+/**
+ * The rules the builder makes for a question: a number's range (and a table's total), a text's length, the items of
+ * a code list allowed or not (with the lists given)
+ */
+export function ruleKinds(q: DesignQuestion, table: DesignTable | null, lists?: ReadonlyMap<string, DesignList>): RuleKind[] {
   if (q.fixed || q.formulas || q.hidden || q.fromPlotFile) return [];
+  if (itemChoices(q, lists).length > 0) return ["items", "expression"];
   // Any question's rule can be written as an expression (stage 7)
   if (q.type === "integer" || q.type === "decimal") return table && table.layout !== "group" ? ["range", "total", "expression"] : ["range", "expression"];
   if (q.type === "text" || q.type === "memo") return ["length", "expression"];
@@ -171,6 +182,9 @@ export interface RuleDraft {
   maxChars: string;
   totalTest: TotalTest;
   total: string;
+  /** The items ticked, and whether they are the only ones allowed or the ones that are not */
+  items: string[];
+  itemsAllowed: boolean;
   /** A rule written as an expression: the expression the answer must make true, and its condition written so */
   expressionText: string;
   whenText: string;
@@ -200,6 +214,8 @@ export function ruleDraftOf(rule: DesignRule | null, kinds: readonly RuleKind[],
     maxChars: "",
     totalTest: "atMost",
     total: "",
+    items: [],
+    itemsAllowed: false,
     expressionText: "",
     whenText: "",
   };
@@ -211,7 +227,10 @@ export function ruleDraftOf(rule: DesignRule | null, kinds: readonly RuleKind[],
       return { ...base, kind: "length", minChars: rule.min === null ? "" : String(rule.min), maxChars: rule.max === null ? "" : String(rule.max) };
     case "total":
       return { ...base, kind: "total", totalTest: rule.test, total: String(rule.total) };
-    case "advanced":
+    case "advanced": {
+      // Items allowed or not, as the ticks wrote them: read back into the ticks (its condition as rows, or none)
+      const items = kinds.includes("items") && rule.expression && (!rule.when || draftOf(rule.when) !== null) ? itemsOfExpression(rule.text) : null;
+      if (items) return { ...base, kind: "items", items: items.codes, itemsAllowed: items.allowed };
       return {
         ...base,
         kind: "expression",
@@ -219,6 +238,7 @@ export function ruleDraftOf(rule: DesignRule | null, kinds: readonly RuleKind[],
         // a "never" condition is read from `false()`, which the rows cannot say
         whenText: rule.when?.kind === "advanced" ? rule.when.text : rule.when?.kind === "never" ? "false()" : "",
       };
+    }
     default:
       return base;
   }
@@ -259,6 +279,11 @@ export function ruleOf(draft: RuleDraft, questions: ReadonlyMap<string, DesignQu
   }
   const base = { flag: draft.flag, when, message: {} };
   switch (draft.kind) {
+    case "items": {
+      // Written as the expression Collect checks: the dialog reads it back into the ticks
+      const text = itemsExpression({ allowed: draft.itemsAllowed, codes: draft.items });
+      return text === null ? null : { ...base, kind: "expression", text };
+    }
     case "range": {
       const min = limitOf(draft.min);
       const max = limitOf(draft.max);

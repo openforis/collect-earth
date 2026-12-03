@@ -516,6 +516,12 @@ export function rebaseChange(ops: readonly SurveyOperation[], before: SurveyDesi
         }
         break;
       }
+      case "setType":
+        if (!nodes.has(op.id) || (op.list !== undefined && !lists.has(op.list))) return null;
+        out.push(op);
+        break;
+      // A name taken meanwhile is the server's to refuse
+      case "renameQuestion":
       case "deleteQuestion":
       case "deleteTable":
       case "setRequired":

@@ -223,6 +223,12 @@ function readOperation(raw: unknown): SurveyOperation | null {
       return Number.isInteger(o.id) && optionalId(o.before) ? { op: 'copyQuestion', id: o.id as number, ...(o.before !== undefined ? { before: o.before } : {}) } : null;
     case 'deleteQuestion':
       return Number.isInteger(o.id) ? { op: 'deleteQuestion', id: o.id as number } : null;
+    case 'renameQuestion':
+      return Number.isInteger(o.id) && typeof o.name === 'string' && o.name.length > 0 && o.name.length <= 63 ? { op: 'renameQuestion', id: o.id as number, name: o.name } : null;
+    case 'setType':
+      return Number.isInteger(o.id) && NEW_TYPES.has(o.type as string) && optionalString(o.list)
+        ? { op: 'setType', id: o.id as number, type: o.type as Extract<SurveyOperation, { op: 'setType' }>['type'], ...(o.list !== undefined ? { list: o.list } : {}) }
+        : null;
     case 'setRequired': {
       const required = typeof o.required === 'boolean' ? o.required : readRows(o.required);
       return Number.isInteger(o.id) && required !== null ? { op: 'setRequired', id: o.id as number, required } : null;
