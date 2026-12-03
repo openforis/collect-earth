@@ -1599,8 +1599,8 @@ export class InMemoryStore implements Store {
   }
 
   async createFirstPlatformAdmin(input: { username: string; passwordHash: string }): Promise<User | null> {
-    // Single-threaded: the check and the insert cannot interleave with another setup.
-    if (await this.hasPlatformAdmin()) {
+    // No await before the insert: another setup cannot come in between.
+    if ([...this.users.values()].some((u) => u.isPlatformAdmin)) {
       return null;
     }
     return this.insertUser({ ...input, email: null, termsAcceptedAt: null, isPlatformAdmin: true });
@@ -2680,7 +2680,8 @@ export class InMemoryStore implements Store {
   async startAiRun(projectId: string, start: AiRunStart, w: AiRunWindow): Promise<AiRunStartResult> {
     const entry = this.requireProject(projectId);
     this.requireUserOrNull(start.startedBy);
-    // One thread: nothing runs between the checks and the insert, as the lock does in Postgres.
+    const coordinated = start.startedBy ? await this.countCoordinatedProjects(start.startedBy) : 0;
+    // From here to the push nothing awaits, so no other start can come between the checks and the insert (the lock in Postgres).
     this.failStale(entry, w.staleBefore, AI_INTERRUPTED.code, AI_INTERRUPTED.message, w.now);
     const runs = entry.aiRuns;
     const limit = aiLimitReached(
@@ -2699,7 +2700,7 @@ export class InMemoryStore implements Store {
     // The person's month across projects, deleted ones included (ai_token_ledger, migration 034)
     if (start.startedBy) {
       const used = this.aiTokenLedger.get(`${start.startedBy} ${monthOf(w.monthStart)}`) ?? 0;
-      if (personOverMonth(used, await this.countCoordinatedProjects(start.startedBy), w)) {
+      if (personOverMonth(used, coordinated, w)) {
         return { ok: false, limit: 'monthly' };
       }
     }

@@ -38,4 +38,18 @@ describe('AI runs in the store', () => {
     expect(await store.finishAiRun(a, run.run.id, { status: 'done', result: null, error: null, errorCode: null, finishedAt: NOW, inputTokens: 500, outputTokens: 100, toolCalls: [] })).toBe(false);
     expect((await store.startAiRun(b, { kind: 'report', startedBy: ana.id, model: 'm' }, window({ monthlyTokens: 1100 }))).ok).toBe(true);
   });
+
+  it('two starts at the same moment: one runs, the other is refused (one running run per project)', async () => {
+    const store = new InMemoryStore();
+    const { projectId } = await store.createProject({ name: 'p' });
+    const ana = await store.createUser({ username: 'ana', passwordHash: 'x', email: null });
+    const both = await Promise.all([1, 2].map(() => store.startAiRun(projectId, { kind: 'report', startedBy: ana.id, model: 'm' }, window())));
+    expect(both.map((r) => r.ok).sort()).toEqual([false, true]);
+  });
+
+  it('two first-admin setups at the same moment make one platform admin', async () => {
+    const store = new InMemoryStore();
+    const made = await Promise.all(['a', 'b'].map((username) => store.createFirstPlatformAdmin({ username, passwordHash: 'x' })));
+    expect(made.filter((u) => u !== null)).toHaveLength(1);
+  });
 });
