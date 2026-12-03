@@ -15,9 +15,10 @@ function fakeCache(canned) {
   const calls = [];
   return {
     calls,
-    async withCache(endpoint, parsed, extras, ttlSeconds, compute) {
+    async withCache(endpoint, parsed, extras, ttlSeconds, compute, beforeCompute) {
       calls.push({ endpoint, parsed, extras, ttlSeconds });
       if (canned) return { ...canned, cached: true };
+      if (beforeCompute) beforeCompute();
       return compute();
     },
   };

@@ -47,10 +47,9 @@ function plotRoute(endpoint, ttlSeconds, extrasOf, compute, validate, cache = de
     const keyed = ignore === "dates" ? { ...parsed, start: null, end: null }
       : ignore === "start" ? { ...parsed, start: null, end: extras.end ? null : parsed.end } : parsed;
     const result = await cache.withCache(endpoint, keyed, extras, ttlSeconds, async () => {
-      rateLimit.take(clientAddress(req));
       await eeAuth();
       return compute(parsed, ee.Geometry(parsed.plot), extras);
-    });
+    }, () => rateLimit.take(clientAddress(req)));
     res.json(result);
   });
 }

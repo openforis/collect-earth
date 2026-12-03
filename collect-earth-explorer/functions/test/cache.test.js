@@ -149,6 +149,24 @@ test("two concurrent identical requests share one compute, and the next one afte
   assert.equal(computed, 3, "a settled compute, failed or not, is not reused");
 });
 
+test("a beforeCompute failure (the rate limit) stays with the caller that starts the compute; one that joins is not charged", async () => {
+  const { db } = fakeDb();
+  const { withCache } = createCache(db);
+  let release;
+  let charged = 0;
+  const compute = () => new Promise((r) => { release = r; });
+  const over = withCache("ccdc", parsed, {}, 60, compute, () => { throw new Error("rate limited"); });
+  const a = withCache("ccdc", parsed, {}, 60, compute, () => { charged += 1; });
+  await assert.rejects(over, /rate limited/);
+  await settle();
+  const b = withCache("ccdc", parsed, {}, 60, compute, () => { throw new Error("rate limited"); });
+  await assert.rejects(withCache("ccdc", { ...parsed, start: "2019-01-01" }, {}, 60, compute, () => { throw new Error("rate limited"); }), /rate limited/);
+  release({ ok: 1 });
+  assert.deepEqual(await a, { ok: 1 });
+  assert.deepEqual(await b, { ok: 1 });
+  assert.equal(charged, 1);
+});
+
 test("a NotFound is cached for an hour and thrown again on a hit without computing", async () => {
   const { db, docs } = fakeDb();
   const now = 1_700_000_000_000;

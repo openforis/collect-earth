@@ -58,9 +58,10 @@ function createCache(db, { now = Date.now, warn = (...args) => console.warn(...a
 
   /**
    * Returns the cached value (with `cached: true`) for this endpoint/plot/dates/extras, or runs
-   * `compute` and stores its result for `ttlSeconds`. A cached NotFound is thrown again.
+   * `compute` and stores its result for `ttlSeconds`. A cached NotFound is thrown again. `beforeCompute` (the rate
+   * limit) runs only for the caller that starts a computation, so its error never reaches one that joins it.
    */
-  async function withCache(endpoint, parsed, extras, ttlSeconds, compute) {
+  async function withCache(endpoint, parsed, extras, ttlSeconds, compute, beforeCompute) {
     const key = cacheKey(endpoint, parsed, extras);
     const ref = db.collection(COLLECTION).doc(key);
     const hit = await read(ref);
@@ -69,6 +70,7 @@ function createCache(db, { now = Date.now, warn = (...args) => console.warn(...a
       return { ...hit, cached: true };
     }
     if (!inFlight.has(key)) {
+      if (beforeCompute) beforeCompute(); // synchronous: nobody can join between the check and the set
       inFlight.set(key, computeAndStore(ref, endpoint, ttlSeconds, compute).finally(() => inFlight.delete(key)));
     }
     return inFlight.get(key);
