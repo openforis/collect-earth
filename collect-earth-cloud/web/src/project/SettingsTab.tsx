@@ -63,7 +63,7 @@ export function RenameCard({ projectId, name }: { projectId: string; name: strin
       await renameProject(projectId, next);
       projectChanged(projectId, { name: next });
       setDone(true);
-      void refreshMe();
+      void refreshMe().catch(() => undefined);
     } catch (err) {
       setError(err);
     } finally {
@@ -343,7 +343,7 @@ export function StatusCard({ projectId, status }: { projectId: string; status: P
     setBusy(true);
     try {
       projectChanged(projectId, { status: await setProjectStatus(projectId, to) });
-      void refreshMe();
+      void refreshMe().catch(() => undefined);
     } catch (err) {
       setError(err);
     } finally {
@@ -407,7 +407,8 @@ export function CopyCard({ projectId, name }: { projectId: string; name: string 
     setBusy(true);
     try {
       const copy = await copyProject(projectId, value.trim(), members);
-      await refreshMe();
+      // done on the server: a failed refresh must not offer to do it again
+      await refreshMe().catch(() => undefined);
       navigate(pathFor({ name: "project", projectId: copy.projectId, tab: "setup" }));
     } catch (err) {
       setError(err);
@@ -456,7 +457,8 @@ export function DeleteCard({ projectId, name }: { projectId: string; name: strin
     setBusy(true);
     try {
       await deleteProject(projectId, typed.trim());
-      await refreshMe();
+      // done on the server: a failed refresh must not offer to do it again
+      await refreshMe().catch(() => undefined);
       navigate("/", { replace: true });
     } catch (err) {
       setError(err);

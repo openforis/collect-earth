@@ -149,7 +149,8 @@ function RepeatDialog({ projectId, name, onClose }: { projectId: string; name: s
         plots,
         projectFile: projectFile?.base64 ?? null,
       });
-      await refreshMe();
+      // the project exists: a failed refresh must not offer to make it again
+      await refreshMe().catch(() => undefined);
       navigate(pathFor({ name: "project", projectId: made.projectId, tab: "setup" }));
     } catch (err) {
       setError(err);
