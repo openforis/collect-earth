@@ -93,7 +93,7 @@ export const FUNCTION_PATHS: Record<string, string[]> = { 'idm:position/0': ['.'
 /** Whether Collect knows a function (ExpressionFactory.isValidFunction) */
 export function isCollectFunction(prefix: string | null, name: string): boolean {
   if (!prefix) return COLLECT_CORE_NAMES.has(name);
-  return !!COLLECT_FUNCTIONS[prefix] && name in COLLECT_FUNCTIONS[prefix];
+  return Object.hasOwn(COLLECT_FUNCTIONS, prefix) && Object.hasOwn(COLLECT_FUNCTIONS[prefix], name);
 }
 
 // ---------------------------------------------------------------------------------------------------------------

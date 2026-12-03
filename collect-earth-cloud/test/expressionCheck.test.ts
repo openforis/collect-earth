@@ -222,4 +222,11 @@ describe('the survey check', () => {
     expect(problems[3]).toMatchObject({ code: 'unknownFunction', values: { name: 'tru' }, beyondCollect: false });
     expect(problems[3].expression).toBe('yes_no_demo = tru()');
   });
+
+  it('refuses the names every object has (toString, constructor) as unknown functions, without failing', () => {
+    const root = schemaOf(readXml(readFileSync(`${REPO}collect-earth-cloud/templates/collect_earth.idm.xml`)));
+    for (const text of ['idm:toString()', 'idm:constructor()', '__proto__:toString()']) {
+      expect(checkExpression(nodeAt(root, 'plot/memo_text_demo')!, 'boolean', text), text).toMatchObject({ ok: false });
+    }
+  });
 });
