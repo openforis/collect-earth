@@ -113,7 +113,8 @@ const BOUNDS_MARGIN = 0.05;
 /**
  * The plot list saved from CEO (get-project-plots?projectId=…), checked against the project: its plots are
  * kept with CEO's plot id (the one its collectors saw; its internal one when those repeat). Throws CeoImportError
- * for a file that is no plot list, or one whose plots are not in the project's area (another project's).
+ * for a file that is no plot list, one whose plots are not in the project's area (another project's), or one whose
+ * plot ids repeat when it comes with CEO's answers.
  */
 export function readCeoPlots(json: string, project: CeoProject, report: Report, withAnswers = false): CeoPlots {
   let raw: unknown;
@@ -156,6 +157,12 @@ export function readCeoPlots(json: string, project: CeoProject, report: Report, 
   let ids: CeoPlots['ids'] = 'visible';
   if (!unique(read.map((p) => p.visible))) {
     if (!unique(read.map((p) => p.internal))) throw new CeoImportError('The plots of the plots file have no ids that tell them apart.');
+    // CEO's sample data names each plot by its visible id only, so answers could not be told apart, or would land on the wrong plot
+    if (withAnswers) {
+      throw new CeoImportError(
+        "CEO's plot ids repeat or are missing, so the answers cannot be told apart by plot. Import the plots without the answers, or give the plots unique ids in CEO.",
+      );
+    }
     ids = 'internal';
     report.add('plots', 'Plot ids', 'changed', "CEO's plot ids repeat or are missing, so each plot takes CEO's internal number as its id.");
   }

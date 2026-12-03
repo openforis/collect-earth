@@ -303,6 +303,10 @@ describe('the plots (B3)', () => {
     expect(s.plots!.ids).toBe('internal');
     expect(s.plots!.plots.map((p) => p.id)).toEqual(['501', '502']);
     expect(plotEntries(s).find((e) => e.subject === 'Plot ids')?.outcome).toBe('changed');
+    // CEO's answers name the plot by the id that repeats: refused, rather than lost or put on another plot
+    const repeated = (JSON.parse(readFileSync(`${FIXTURES}project-37-plots.json`, 'utf8')) as { id: unknown }[]).map((p, i) => (i === 1 ? { ...p, id: 1 } : p));
+    expect(() => ceoSurvey(fixture(37), { plots: JSON.stringify(repeated), answers: readFileSync(`${FIXTURES}project-37-samples.csv`, 'utf8') }))
+      .toThrow(/answers cannot be told apart/);
   });
 });
 
