@@ -63,7 +63,9 @@ export class PlotIndexCache {
   async get(projectId: string, log: Log & FastifyRequest['log']): Promise<{ index: PlotIndex; info: RoundInfo | null; partial: boolean }> {
     const [info, files, facts] = await Promise.all([this.store.getRoundInfo(projectId), this.store.listCsvFiles(projectId), this.places.surveyFacts(projectId, log)]);
     const keyCount = fileKeyCount(info);
-    const version = sha256(JSON.stringify([keyCount, facts.hidden, files.map((f) => [f.id, f.checksum, f.filename])]));
+    const shape = keyShape(info);
+    const ownRound = info?.state === 'own' && shape.roundIndex !== null ? shape : null;
+    const version = sha256(JSON.stringify([keyCount, ownRound, facts.hidden, files.map((f) => [f.id, f.checksum, f.filename])]));
     const hit = this.entries.get(projectId);
     if (hit && hit.version === version && (hit.failedAt === null || this.now() - hit.failedAt < this.retryMs)) {
       remember(this.entries, projectId, hit, MAX_CACHED_INDEXES);
@@ -87,8 +89,6 @@ export class PlotIndexCache {
         }
       }
       this.built += 1;
-      const shape = keyShape(info);
-      const ownRound = info?.state === 'own' && shape.roundIndex !== null ? shape : null;
       return { version, index: buildPlotIndex(read, facts.hidden, ownRound), failedAt: failed ? this.now() : null };
     })();
     this.building.set(projectId, { version, promise });

@@ -223,6 +223,18 @@ describe('plot search: GET /plots/search, GET /plots/:plot', () => {
     expect(cache.built).toBe(2);
   });
 
+  it('a survey whose round key moves (the same number of keys) builds the index again', async () => {
+    const cache = new PlotIndexCache(ctx.store, new PlotPlaceReader(ctx.store));
+    const log = { warn() {}, error() {} } as never;
+    const info = (await ctx.store.getRoundInfo(pid))!;
+    let roundIndex = 1;
+    ctx.store.getRoundInfo = async () => ({ ...info, state: 'own', keyCount: 2, roundIndex });
+    await cache.get(pid, log);
+    roundIndex = 0;
+    await cache.get(pid, log);
+    expect(cache.built).toBe(2);
+  });
+
   it('collectors and project tokens get 403 on both routes; another project\'s coordinator 404', async () => {
     for (const token of [maria.token, ben.token, projectToken]) {
       expect((await call('GET', '/plots/search?q=1', token)).statusCode).toBe(403);
