@@ -412,3 +412,92 @@ export function surveyImpact(
   }
   return { plots, effects };
 }
+
+
+/**
+ * What bringing back an earlier survey does to the plots collected (the designer's Undo): the two surveys compared,
+ * not the changes between them, which are not kept. An attribute or entity it does not have, or has under another
+ * key (another name or type), leaves the answers given to it; an item its code list does not have leaves the plots
+ * that chose it; a code attribute given another list, the codes that list lacks. Counted as the other effects are.
+ */
+export function restoreImpact(current: Uint8Array, restored: Uint8Array, records: readonly ImpactRecord[]): SurveyImpactAnswer {
+  const now = new Survey(current);
+  const then = new Survey(restored);
+  const plots = new Set(records.map((r) => r.recordKey)).size;
+  const count = (pattern: RegExp, test: (value: string) => boolean) => {
+    const found = new Set<string>();
+    for (const r of records) {
+      for (const [key, value] of Object.entries(r.summary)) {
+        if (pattern.test(key) && test(value)) {
+          found.add(r.recordKey);
+          break;
+        }
+      }
+    }
+    return found.size;
+  };
+  const answered = (v: string) => !isBlankAnswer(v);
+  const effects: SurveyEffect[] = [];
+  const tablesGone = new Set<XmlElement>();
+  for (const [id, node] of now.byId) {
+    if (node.name !== 'entity' || node === now.plot) continue;
+    const was = then.byId.get(id);
+    if (was && was.name === 'entity' && then.name(was) === now.name(node)) continue;
+    tablesGone.add(node);
+    const rows = new RegExp(`^collect_entity_${escape(now.name(node))}(\\[[^\\]]*\\])?\\.`);
+    // The row's key comes with the row: an answer is another column's
+    const keys = new Set(childElements(node).filter((c) => attrValue(now.doc, c, 'key') === 'true').map((c) => `${prefixOf(now.doc, c)}${now.name(c)}`));
+    const found = new Set<string>();
+    for (const r of records) {
+      if (Object.entries(r.summary).some(([k, v]) => rows.test(k) && !keys.has(k.slice(k.lastIndexOf('.') + 1)) && answered(v))) found.add(r.recordKey);
+    }
+    if (found.size > 0) effects.push({ kind: 'tableDeleted', table: now.name(node), answered: found.size });
+  }
+  for (const [id, node] of now.byId) {
+    if (node.name === 'entity') continue;
+    const table = now.tableOf(node);
+    if (table && tablesGone.has(table)) continue;
+    const was = then.byId.get(id);
+    const pattern = now.keyPattern(node);
+    if (!was || was.name === 'entity') {
+      const n = count(pattern, answered);
+      if (n > 0) effects.push({ kind: 'questionDeleted', question: now.name(node), answered: n });
+      continue;
+    }
+    if (pattern.source !== then.keyPattern(was).source) {
+      const n = count(pattern, answered);
+      const renamed = then.name(was) !== now.name(node);
+      if (n > 0) effects.push({ kind: 'answersLeft', question: now.name(node), ...(renamed ? { name: then.name(was) } : {}), answered: n });
+      continue;
+    }
+    if (node.name !== 'code') continue;
+    const list = attrValue(now.doc, node, 'list') ?? '';
+    const listThen = attrValue(then.doc, was, 'list') ?? '';
+    if (list !== listThen) {
+      const codes = then.codesOfList(listThen);
+      const chosen = count(pattern, (v) => codesOf(v).some((c) => !codes.has(c)));
+      if (chosen > 0) effects.push({ kind: 'codesUnmatched', question: now.name(node), list: listThen, chosen });
+    }
+  }
+  // The items a list loses, counted over the attributes that keep that list
+  const listsNow = new Set<string>();
+  for (const e of descendants(now.doc.root)) if (e.name === 'list') listsNow.add(attrValue(now.doc, e, 'name') ?? '');
+  for (const list of listsNow) {
+    const codesThen = then.codesOfList(list);
+    const lost = [...now.codesOfList(list)].filter((c) => !codesThen.has(c));
+    if (lost.length === 0) continue;
+    const users = [...now.byId.entries()].filter(([id, n]) => {
+      const was = then.byId.get(id);
+      return n.name === 'code' && attrValue(now.doc, n, 'list') === list && was && attrValue(then.doc, was, 'list') === list;
+    });
+    for (const code of lost) {
+      const found = new Set<string>();
+      for (const [, n] of users) {
+        const pattern = now.keyPattern(n);
+        for (const r of records) if (Object.entries(r.summary).some(([k, v]) => pattern.test(k) && codesOf(v).includes(code))) found.add(r.recordKey);
+      }
+      if (found.size > 0) effects.push({ kind: 'itemDeleted', list, code, chosen: found.size });
+    }
+  }
+  return { plots, effects };
+}

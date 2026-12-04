@@ -17,7 +17,7 @@ import type { Store } from '../store/store.js';
 import { checkSurvey, newProblems } from '../survey/check.js';
 import { surveyDesign } from '../survey/design.js';
 import { operationFor, SurveyEdit, SurveyEditError } from '../survey/edit.js';
-import { surveyImpact } from '../survey/impact.js';
+import { restoreImpact, surveyImpact } from '../survey/impact.js';
 import { olderSurveyPlots } from '../survey/olderPlots.js';
 import { newProjectFile, TEMPLATES_WITH_YEARS } from '../survey/templates.js';
 import { acceptCep } from './platform.js';
@@ -39,6 +39,7 @@ import type {
   SurveyRestoreInput,
   SurveyRevisionAnswer,
   SurveyTemplate,
+  SurveyUndoAnswer,
   SurveyVersionsAnswer,
   TotalTest,
   WordTarget,
@@ -660,6 +661,34 @@ export async function registerSurveyDesignRoutes(app: FastifyInstance, store: St
         restore: v.restoredFrom !== null,
       })),
     } satisfies SurveyVersionsAnswer;
+  });
+
+  // The designer's Undo: the version kept before the last change, while that change is still the one the survey is at,
+  // and what bringing it back does to the plots collected. Undone with the restore below (which checks the revision).
+  app.get('/v1/projects/:pid/survey/undo', admin, async (request, reply) => {
+    const projectId = request.membership!.projectId;
+    const [served, versions] = await Promise.all([store.getCep(projectId), store.listSurveyVersions(projectId)]);
+    if (!served) return reply.code(404).send({ error: 'not_found' });
+    let survey: Buffer;
+    try {
+      survey = surveyOf(readCep(served));
+    } catch (err) {
+      if (err instanceof CepError) return reply.code(409).send(UNREADABLE);
+      throw err;
+    }
+    const revision = revisionOf(survey);
+    const none = { version: null, revision, restore: false, plots: 0, effects: [] } satisfies SurveyUndoAnswer;
+    const last = versions[0];
+    if (!last || last.revisionAfter !== revision) return none;
+    const kept = await store.getSurveyVersionData(projectId, last.id);
+    if (!kept) return none;
+    try {
+      const impact = restoreImpact(survey, kept.survey, await store.listRecordSummaries(projectId));
+      return { version: last.id, revision, restore: last.restoredFrom !== null, ...impact } satisfies SurveyUndoAnswer;
+    } catch (err) {
+      if (err instanceof XmlTreeError) return reply.code(409).send({ error: 'unreadable', reason: 'the survey of the project file cannot be read' });
+      throw err;
+    }
   });
 
   // Brings a kept version back; the survey of the moment is kept in its turn, so the restore can be undone too

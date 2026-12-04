@@ -12,17 +12,20 @@ import DialogContent from "@mui/material/DialogContent";
 import DialogTitle from "@mui/material/DialogTitle";
 import FormControlLabel from "@mui/material/FormControlLabel";
 import FormGroup from "@mui/material/FormGroup";
+import IconButton from "@mui/material/IconButton";
 import MenuItem from "@mui/material/MenuItem";
 import Stack from "@mui/material/Stack";
 import Tab from "@mui/material/Tab";
 import Tabs from "@mui/material/Tabs";
 import TextField from "@mui/material/TextField";
+import Tooltip from "@mui/material/Tooltip";
 import ToggleButton from "@mui/material/ToggleButton";
 import ToggleButtonGroup from "@mui/material/ToggleButtonGroup";
 import Typography from "@mui/material/Typography";
 import useMediaQuery from "@mui/material/useMediaQuery";
 import type { Theme } from "@mui/material/styles";
-import { useId, useMemo, useState } from "react";
+import EditOutlined from "@mui/icons-material/EditOutlined";
+import { useId, useMemo, useState, type ReactNode } from "react";
 import type { DesignQuestion, DesignTable } from "../api";
 import { ruleWords, textIn, type Words } from "./surveyDesignView";
 import { answerOf, brokenRules, columnTotal, isRequired, isShown, noAnswers, optionsOf, typesOf, type Answer, type Answers, type Place } from "./surveyPreviewView";
@@ -30,7 +33,33 @@ import { answerOf, brokenRules, columnTotal, isRequired, isShown, noAnswers, opt
 /** At most so many answers of a list as buttons; more in a list to pick from */
 const MAX_BUTTONS = 8;
 
-export function SurveyPreview({ w, onClose }: { w: Words; onClose: () => void }) {
+/**
+ * A label of the preview, with a pencil that opens its attribute or entity in the designer (when it can be opened);
+ * the label itself opens it on a click too
+ */
+function Opens({ label, onOpen, t, children }: { label: string; onOpen?: () => void; t: Words["t"]; children: ReactNode }) {
+  if (!onOpen) return <>{children}</>;
+  const title = t("survey.preview.edit", { label });
+  return (
+    <Box sx={{ display: "flex", alignItems: "center", gap: 0.5, minWidth: 0 }}>
+      <Box onClick={onOpen} sx={{ minWidth: 0, cursor: "pointer", "&:hover": { textDecoration: "underline" } }}>
+        {children}
+      </Box>
+      <Tooltip title={title}>
+        <IconButton size="small" onClick={onOpen} aria-label={title} sx={{ p: 0.25, color: "text.secondary" }}>
+          <EditOutlined sx={{ fontSize: 16 }} />
+        </IconButton>
+      </Tooltip>
+    </Box>
+  );
+}
+
+export function SurveyPreview({ w, onClose, onOpen }: {
+  w: Words;
+  onClose: () => void;
+  /** An attribute or entity opened in the designer (by its id): the preview closes */
+  onOpen?: (id: number) => void;
+}) {
   const { t, design } = w;
   const titleId = useId();
   const phone = useMediaQuery((theme: Theme) => theme.breakpoints.down("sm"));
@@ -47,7 +76,7 @@ export function SurveyPreview({ w, onClose }: { w: Words; onClose: () => void })
       return { ...before, plot: { ...before.plot, [q.name]: value } };
     });
   const field = (q: DesignQuestion, place: Place, compact = false) => (
-    <PreviewField key={q.name} w={w} q={q} place={place} answers={answers} typeOf={typeOf} compact={compact} onChange={(v) => set(q, place, v)} />
+    <PreviewField key={q.name} w={w} q={q} place={place} answers={answers} typeOf={typeOf} compact={compact} onChange={(v) => set(q, place, v)} onOpen={onOpen && (() => onOpen(q.id))} />
   );
   return (
     <Dialog open onClose={onClose} aria-labelledby={titleId} maxWidth="md" fullWidth fullScreen={phone}>
@@ -55,6 +84,7 @@ export function SurveyPreview({ w, onClose }: { w: Words; onClose: () => void })
       <DialogContent>
         <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
           {t("survey.preview.note")}
+          {onOpen && ` ${t("survey.preview.editHint")}`}
         </Typography>
         {design.pages.length > 1 && (
           <Tabs value={Math.min(tab, design.pages.length - 1)} onChange={(_, v: number) => setTab(v)} variant="scrollable" allowScrollButtonsMobile sx={{ mb: 2, borderBottom: 1, borderColor: "divider" }}>
@@ -67,7 +97,7 @@ export function SurveyPreview({ w, onClose }: { w: Words; onClose: () => void })
           <Stack spacing={2.5}>
             {page.items.map((item) =>
               !isShown(item, answers, {}, typeOf) ? null : item.kind === "table" ? (
-                <PreviewTable key={item.name} w={w} table={item} answers={answers} field={field} />
+                <PreviewTable key={item.name} w={w} table={item} answers={answers} field={field} onOpen={onOpen && (() => onOpen(item.id))} />
               ) : (
                 field(item, {})
               ),
@@ -86,11 +116,12 @@ export function SurveyPreview({ w, onClose }: { w: Words; onClose: () => void })
 }
 
 /** A table: one row per answer of its list, its columns' fields in each, the totals under them */
-function PreviewTable({ w, table, answers, field }: {
+function PreviewTable({ w, table, answers, field, onOpen }: {
   w: Words;
   table: DesignTable;
   answers: Answers;
   field: (q: DesignQuestion, place: Place, compact?: boolean) => React.ReactNode;
+  onOpen?: () => void;
 }) {
   const { t, design } = w;
   const rows = table.rowsList ? (w.lists.get(table.rowsList)?.items ?? []) : [];
@@ -98,7 +129,9 @@ function PreviewTable({ w, table, answers, field }: {
   const totals = columns.filter((c) => c.rules.some((r) => r.kind === "total"));
   return (
     <Box>
-      <Typography sx={{ fontWeight: 600 }}>{textIn(table.label, w.language, design.languages) || table.name}</Typography>
+      <Opens t={t} label={textIn(table.label, w.language, design.languages) || table.name} onOpen={onOpen}>
+        <Typography sx={{ fontWeight: 600 }}>{textIn(table.label, w.language, design.languages) || table.name}</Typography>
+      </Opens>
       {table.layout === "group" || rows.length === 0 ? (
         <Stack spacing={1.5} sx={{ mt: 1 }}>{columns.map((c) => field(c, { table, row: "" }, true))}</Stack>
       ) : (
@@ -125,7 +158,7 @@ function PreviewTable({ w, table, answers, field }: {
 }
 
 /** One question: its label (marked when required now), its help, its field, and what it breaks */
-function PreviewField({ w, q, place, answers, typeOf, compact, onChange }: {
+function PreviewField({ w, q, place, answers, typeOf, compact, onChange, onOpen }: {
   w: Words;
   q: DesignQuestion;
   place: Place;
@@ -133,6 +166,7 @@ function PreviewField({ w, q, place, answers, typeOf, compact, onChange }: {
   typeOf: (name: string) => DesignQuestion["type"] | undefined;
   compact: boolean;
   onChange: (value: Answer) => void;
+  onOpen?: () => void;
 }) {
   const { t, design } = w;
   if (q.hidden || q.formulas || q.key) return null;
@@ -210,9 +244,13 @@ function PreviewField({ w, q, place, answers, typeOf, compact, onChange }: {
   }
   return (
     <Box>
-      <Typography variant={compact ? "body2" : "body1"} sx={{ fontWeight: compact ? 400 : 600, mb: 0.5 }}>
-        {shownLabel}
-      </Typography>
+      <Box sx={{ mb: 0.5 }}>
+        <Opens t={t} label={label} onOpen={onOpen}>
+          <Typography variant={compact ? "body2" : "body1"} sx={{ fontWeight: compact ? 400 : 600 }}>
+            {shownLabel}
+          </Typography>
+        </Opens>
+      </Box>
       {help && !compact && (
         <Typography variant="body2" color="text.secondary" sx={{ mb: 0.5, whiteSpace: "pre-line" }}>
           {help}
