@@ -14,6 +14,9 @@ import type {
   DesignPlan,
   DistributionSummary,
   DivisionBody,
+  GridAreas,
+  GridColumns,
+  GridOutline,
   ListedCsvFile,
   MoveUnfinishedAnswer,
   PlotDesign,
@@ -116,6 +119,22 @@ export async function generateSigrid(projectId: string, choice: SigridChoice): P
   const response = await send("POST", sigridPath(projectId), { json: { ...choice, generate: true } });
   return response.text();
 }
+
+export type { GridAreas, GridColumns, GridOutline } from "../../../src/wire/plotFiles";
+
+// The Explorer's areas by name and columns from Earth Engine, through this server (src/routes/grid.ts). A busy Explorer
+// is an ApiError whose details say `retryable: true`.
+const gridPath = (projectId: string, what: string) => `${p(projectId)}/grid/${what}`;
+
+/** GAUL countries (level 0), the provinces of a country (1) or the districts of a province (2), by the parent's code. */
+export const gridAreas = (projectId: string, level: 0 | 1 | 2, parent?: number) =>
+  request<GridAreas>("POST", gridPath(projectId, "areas"), { json: parent === undefined ? { level } : { level, parent } });
+
+export const gridOutline = (projectId: string, level: 0 | 1 | 2, code: number) => request<GridOutline>("POST", gridPath(projectId, "outline"), { json: { level, code } });
+
+/** The values of `columns` at up to 2,000 [latitude, longitude] points, one row per point in the order sent. */
+export const gridColumns = (projectId: string, points: [number, number][], columns: string[]) =>
+  request<GridColumns>("POST", gridPath(projectId, "columns"), { json: { points, columns } });
 
 export type { ReplaceImpact } from "../../../src/wire/plotFiles";
 
