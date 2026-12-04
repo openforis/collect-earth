@@ -14,8 +14,6 @@ dashboard never does. Design: `docs/plans/2026-12-04-grid-generator-design.md`.
 Fastify, TypeScript, vitest (cloud server); React (dashboard).
 
 **Stages:** 1 is the Explorer's server (built), 2 the cloud server, 3 the dashboard and its documents.
-end; their tasks are written after stage 1, because its timings decide whether the fill runs inside the request or
-as a background job.
 
 ---
 
