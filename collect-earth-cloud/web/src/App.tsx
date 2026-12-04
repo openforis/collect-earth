@@ -112,18 +112,6 @@ export function App() {
     document.documentElement.lang = language;
   }, [language]);
 
-  // The title names each page; a new page gets the focus on its heading. A progress link's page
-  // names its project in the title itself; a person, a plot or a plot file has a heading of its own
-  // under the project's.
-  const announce = usePageFocus(path, {
-    serverName: info?.localMode ? t("app.titleLocal") : (info?.serverName ?? t("app.title")),
-    language,
-    ownTitle: route.name === "publicProgress",
-    ownHeading: route.name === "person" || route.name === "plot" || route.name === "plotFile" || route.name === "trainingSet",
-    // What the address says, for a page that shows no heading of its own (a plot one may not see, a wrong address).
-    fallback: route.name === "plot" ? t("quality.plot", { plot: route.plot }) : route.name === "notFound" ? t("notFound.title") : null,
-  });
-
   // Each sign-in or sign-out starts a new session here: a profile asked for in an earlier one is dropped when it comes.
   const session = useRef(0);
   const loadMe = useCallback(async () => {
@@ -222,6 +210,8 @@ export function App() {
   );
 
   let content;
+  // Which page shows: the log-in page shown a moment at an address (before the session is read) does not name it
+  let page: string = "start";
   if (checking) {
     content = <Loading />;
   } else if (startError !== null || !state) {
@@ -243,6 +233,7 @@ export function App() {
     // The local mode has one project: home is its Progress tab.
     const localProjectId = state.info.localMode ? (me?.memberships[0]?.projectId ?? null) : null;
     const choice = choosePage(route, state.info, me !== null, localProjectId, !!me && me.twoFactor.required && !me.twoFactor.enabled);
+    page = choice.kind;
     switch (choice.kind) {
       case "setup":
         content = <SetupPage />;
@@ -261,6 +252,19 @@ export function App() {
         content = <RoutePage route={choice.route} />;
     }
   }
+
+  // The title names each page; a new page gets the focus on its heading. A progress link's page
+  // names its project in the title itself; a person, a plot or a plot file has a heading of its own
+  // under the project's.
+  const announce = usePageFocus(path, {
+    serverName: info?.localMode ? t("app.titleLocal") : (info?.serverName ?? t("app.title")),
+    page,
+    language,
+    ownTitle: route.name === "publicProgress",
+    ownHeading: route.name === "person" || route.name === "plot" || route.name === "plotFile" || route.name === "trainingSet",
+    // What the address says, for a page that shows no heading of its own (a plot one may not see, a wrong address).
+    fallback: route.name === "plot" ? t("quality.plot", { plot: route.plot }) : route.name === "notFound" ? t("notFound.title") : null,
+  });
 
   return (
     <ThemeProvider theme={theme}>

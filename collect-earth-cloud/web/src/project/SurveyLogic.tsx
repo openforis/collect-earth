@@ -377,7 +377,7 @@ export function RuleDialog({ w, q, rule, kinds, candidates, onClose, onApply }: 
   const names = useMemo(() => languageNames(uiLanguage), [uiLanguage]);
   // The message saved when none is typed: the rule in words, in the survey's language when the dashboard has it
   const surveyT = useMemo(() => surveyTranslator(w.language), [w.language]);
-  const generated = made && surveyT ? ruleWords({ ...w, t: surveyT }, asSaved({ ...made, flag: "error" }), q) : null;
+  const generated = made && surveyT ? ruleWords({ ...w, t: surveyT }, asSaved(made), q, true) : null;
   const apply = () => {
     if (!made || !words) return;
     // The message a person collecting reads: the rule in words, without saying it is a warning (the form shows that),

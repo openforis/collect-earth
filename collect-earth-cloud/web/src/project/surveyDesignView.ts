@@ -149,33 +149,35 @@ export function itemsExpression(check: ItemsCheck): string | null {
 
 /**
  * A rule in words: "The answer must be more than 5 and less than 20, when…". With the attribute it belongs to, a
- * check of a code attribute's items names them by their labels.
+ * check of a code attribute's items names them by their labels. As the `message` a person collecting reads, a warning
+ * is not said to be one (the form shows that).
  */
-export function ruleWords(w: Words, rule: DesignRule, q?: Pick<DesignQuestion, "type" | "list">): string {
+export function ruleWords(w: Words, rule: DesignRule, q?: Pick<DesignQuestion, "type" | "list">, message = false): string {
   let text: string;
+  const warning = rule.flag === "warning";
   const items = rule.kind === "advanced" && rule.expression && q?.type === "choice" && q.list ? itemsOfExpression(rule.text) : null;
   if (items && q?.list) {
     const list = w.lists.get(q.list)?.items ?? [];
     const names = items.codes.map((code) => `“${local(w, findItem(list, code)?.label ?? {}) || code}”`).join(", ");
-    const warning = rule.flag === "warning";
     text = w.t(items.allowed ? (warning ? "survey.rule.itemsOnlyShould" : "survey.rule.itemsOnly") : warning ? "survey.rule.itemsNotShould" : "survey.rule.itemsNot", { items: names });
   } else if (rule.kind === "range") {
     const limits: string[] = [];
     if (rule.min) limits.push(w.t(rule.min.inclusive ? "survey.rule.gte" : "survey.rule.gt", { value: boundWords(w, rule.min.bound) }));
     if (rule.max) limits.push(w.t(rule.max.inclusive ? "survey.rule.lte" : "survey.rule.lt", { value: boundWords(w, rule.max.bound) }));
-    text = w.t(rule.flag === "warning" ? "survey.rule.should" : "survey.rule.must", { limits: limits.join(w.t("survey.and")) });
+    text = w.t(warning ? "survey.rule.should" : "survey.rule.must", { limits: limits.join(w.t("survey.and")) });
   } else if (rule.kind === "length") {
     const limits: string[] = [];
     if (rule.min !== null) limits.push(w.t("survey.rule.gte", { value: w.t("survey.rule.chars", { value: rule.min }) }));
     if (rule.max !== null) limits.push(w.t("survey.rule.lte", { value: w.t("survey.rule.chars", { value: rule.max }) }));
-    text = w.t(rule.flag === "warning" ? "survey.rule.lengthShould" : "survey.rule.length", { limits: limits.join(w.t("survey.and")) });
+    text = w.t(warning ? "survey.rule.lengthShould" : "survey.rule.length", { limits: limits.join(w.t("survey.and")) });
   } else if (rule.kind === "total") {
     const value = String(rule.total);
     const total = w.t(rule.test === "atLeast" ? "survey.rule.gte" : rule.test === "atMost" ? "survey.rule.lte" : "survey.rule.exactly", { value });
-    text = w.t(rule.flag === "warning" ? "survey.rule.totalShould" : "survey.rule.total", { total });
+    text = w.t(warning ? "survey.rule.totalShould" : "survey.rule.total", { total });
   } else {
     text = w.t("survey.rule.advanced", { text: rule.text });
   }
+  if (warning && !message && (items || rule.kind !== "advanced")) text = w.t("survey.rule.warning", { rule: text });
   return rule.when ? w.t("survey.rule.when", { rule: text, condition: conditionWords(w, rule.when) }) : text;
 }
 

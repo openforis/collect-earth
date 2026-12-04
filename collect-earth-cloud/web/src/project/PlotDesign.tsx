@@ -44,6 +44,7 @@ export function PlotDesign({ projectId, busy, onFile, defaultOpen = true }: { pr
   const [picked, setPicked] = useState<{ name: string; simplifiedM: number | null; failed: boolean } | null>(null);
   const [source, setSource] = useState<"area" | "sigrid">("area");
   const design = area ? designOf(form, area.facts.max) : null;
+  const spacingBad = form.method === "grid" && form.spacing.trim() !== "" && !design;
 
   /** The area `sentOf` gives taken as the area of interest; `fileName` names the plot file. */
   const take = async (name: string, fileName: string, sentOf: () => Promise<DesignArea>, doing: "reading" | "outline") => {
@@ -164,9 +165,10 @@ export function PlotDesign({ projectId, busy, onFile, defaultOpen = true }: { pr
         {area && picked?.simplifiedM && <Alert severity="info">{t("grid.simplified", { name: picked.name, metres: formatNumber(picked.simplifiedM, language) })}</Alert>}
         {area && (
           <>
-            <Typography>{t("design.area", { name: area.name, features: formatNumber(area.facts.features, language), area: km2(area.facts.areaKm2, language) })}</Typography>
+            <Typography>{t(area.facts.features === 1 ? "design.areaOne" : "design.area", { name: area.name, features: formatNumber(area.facts.features, language), area: km2(area.facts.areaKm2, language) })}</Typography>
             <Stack direction={{ xs: "column", sm: "row" }} spacing={2} useFlexGap sx={{ flexWrap: "wrap" }}>
-              <TextField select size="small" label={t("design.method")} value={form.method} onChange={(e) => set({ method: e.target.value as DesignForm["method"] })} sx={{ minWidth: 240 }}>
+              <TextField select size="small" label={t("design.method")} value={form.method} onChange={(e) => set({ method: e.target.value as DesignForm["method"] })} sx={{ minWidth: 240 }}
+                helperText={area.facts.fields.length === 0 ? t("design.stratifiedNeedsField") : undefined}>
                 <MenuItem value="random">{t("design.random")}</MenuItem>
                 <MenuItem value="grid">{t("design.grid")}</MenuItem>
                 <MenuItem value="stratified" disabled={area.facts.fields.length === 0}>
@@ -189,7 +191,9 @@ export function PlotDesign({ projectId, busy, onFile, defaultOpen = true }: { pr
                 </>
               )}
               {form.method === "grid" ? (
-                <TextField size="small" type="number" label={t("design.spacing")} value={form.spacing} onChange={(e) => set({ spacing: e.target.value })} slotProps={{ htmlInput: { min: 1 } }} />
+                <TextField size="small" type="number" label={t("design.spacing")} value={form.spacing} onChange={(e) => set({ spacing: e.target.value })} slotProps={{ htmlInput: { min: 1, max: 1_000_000 } }}
+                  // A distance out of range is never counted (the server takes none): the field says why
+                  error={spacingBad} helperText={spacingBad ? t("design.spacingBad", { max: formatNumber(1_000_000, language) }) : undefined} />
               ) : (
                 <TextField
                   size="small"
