@@ -10,7 +10,7 @@ import ToggleButton from "@mui/material/ToggleButton";
 import ToggleButtonGroup from "@mui/material/ToggleButtonGroup";
 import Typography from "@mui/material/Typography";
 import { useEffect, useState } from "react";
-import { generatePlotDesign, getAreas, gridOutline, planPlotDesign, readDesignArea, saveAreas, type DesignArea, type DesignFacts, type DesignPlan } from "../api";
+import { ApiError, generatePlotDesign, getAreas, gridOutline, planPlotDesign, readDesignArea, saveAreas, type DesignArea, type DesignFacts, type DesignPlan } from "../api";
 import { designAreas } from "../areasView";
 import { useApp } from "../appContext";
 import { ErrorAlert } from "../components/ErrorAlert";
@@ -58,7 +58,8 @@ export function PlotDesign({ projectId, busy, onFile, defaultOpen = true }: { pr
       setFilename(plotFileName(fileName));
       setForm((f) => ({ ...f, field: facts.fields[0] ?? "" }));
     } catch (err) {
-      setError(err);
+      // An outline the Explorer refuses (too detailed) is nothing the person typed wrong: the notice below says what to do.
+      if (!(doing === "outline" && err instanceof ApiError && err.status === 400)) setError(err);
       if (doing === "outline") setPicked((p) => p && { ...p, failed: true });
     } finally {
       setWorking(null);
