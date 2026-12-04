@@ -193,7 +193,9 @@ Then update `collect-earth-explorer/CLAUDE.md` (the endpoints list and one short
   (now answered as busy, to be retried).
 - The names by a join take about 10 s a batch; from a rasterised code 28 to 42 s. The join is kept.
 - Outlines from the full boundaries: Spain 2 s (100 m), Norway 16 s, Russia 31 s, Indonesia 73 s (all 1,600 m),
-  Canada never. Countries now start from Earth Engine's ready-simplified 500 m boundaries.
+  Canada never. Countries now start from Earth Engine's ready-simplified 500 m boundaries (Russia 12 s, Indonesia
+  13 s, Norway 6 s, Spain 2 s); Canada and Nunavut still never answer, so a step that is 60 s late is given up and
+  they end in "upload its boundary instead".
 - All four `users/...` images are readable by the Explorer's account.
 
 So: the fill cannot run inside one request. It runs in the dashboard, batch by batch (design, "How the fill runs").

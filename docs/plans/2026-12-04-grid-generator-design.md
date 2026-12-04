@@ -1,6 +1,6 @@
 # Grid generator in the cloud dashboard — design
 
-Date: 4 December 2026. Branch `ce-2026-GEW`. **Status: design agreed; stage 1 built (not deployed). Revised after stage 1's measurements, see "How the fill runs".**
+Date: 4 December 2026. Branch `ce-2026-GEW`. **Status: all three stages built, not deployed. Revised after stage 1's measurements, see "How the fill runs".**
 
 ## What is asked
 
@@ -133,14 +133,15 @@ and not logged. The notice says so, and `collect-earth-cloud/DATA-AGREEMENT.md` 
 ## Stages
 
 1. Explorer's server: the endpoints, their tests, the live check and the timings. Done.
-2. Cloud server: the settings and the three routes.
-3. Dashboard: the picker, the fill before upload, the notices, the texts.
+2. Cloud server: the settings and the three routes. Done.
+3. Dashboard: the picker, the fill before upload, the notices, the texts. Done.
 4. Documents: the data agreement, self-hosting, and the user guide.
 
 ## Open points
 
-- The four `users/...` images must be readable by the Explorer's Earth Engine service account. If one is not, it has
-  to be shared or copied first.
+- GAUL's Canada and its province Nunavut never give an outline in Earth Engine (even the 500 m copy). They end, after
+  two or three minutes, in "upload its boundary instead". Other very large areas answer in seconds.
+- Land productivity is not filled (see above).
 - The simplified outline moves the border slightly, so plots within the simplification distance of a border can fall
   on the wrong side: 100 m for provinces and districts, 500 m or 1,600 m for countries and very large provinces.
 - Column names: the survey's columns are matched by name without regard to case. The exact accepted names for the
