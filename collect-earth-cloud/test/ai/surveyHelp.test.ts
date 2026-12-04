@@ -56,6 +56,17 @@ describe('POST /survey/help', () => {
   let design: NonNullable<SurveyDesignAnswer['design']>;
   const id = (name: string) => [...design.pages.flatMap((p) => p.items), ...design.calculated].find((q) => q.name === name)!.id;
   const help = (payload: object, token = owner.token) => ctx.app.inject({ method: 'POST', url: `/v1/projects/${pid}/survey/help`, headers: bearer(token), payload });
+  /** Two items of the demonstration list with no description: the template's own have theirs in every language */
+  const addBareItems = async () => {
+    const read = (await ctx.app.inject({ method: 'GET', url: `/v1/projects/${pid}/survey/design`, headers: bearer(owner.token) })).json() as SurveyDesignAnswer;
+    const saved = await ctx.app.inject({
+      method: 'POST',
+      url: `/v1/projects/${pid}/survey/design`,
+      headers: bearer(owner.token),
+      payload: { revision: read.revision, operations: ['X', 'Y'].map((code) => ({ op: 'addItem', list: 'demo_codelist', item: { code, label: { en: `Extra ${code}` } } })) },
+    });
+    expect(saved.statusCode, saved.body).toBe(200);
+  };
 
   async function setUp(enabled = true) {
     client = createFakeClient();
@@ -301,18 +312,19 @@ describe('POST /survey/help', () => {
     await setUp();
     const fake = scripted([
       answer({ text: 'Look at the plot.\n\nChoose one. '.padEnd(700, 'x') }),
-      answer({ descriptions: [{ code: 'A', text: 'La primera.' }, { code: 'A', text: 'Twice.' }, { code: 'Z', text: 'Unknown.' }, { code: 'B', text: '' }] }),
+      answer({ descriptions: [{ code: 'X', text: 'La primera.' }, { code: 'X', text: 'Twice.' }, { code: 'Z', text: 'Unknown.' }, { code: 'Y', text: '' }] }),
     ]);
     client = fake;
     const described = (await help({ task: 'writeDescription', question: id('code_demo'), language: 'en', surveyLanguage: 'es' })).json();
     expect(described.text).toMatch(/^Look at the plot\.\n\nChoose one\. x+$/);
     expect(described.text).toHaveLength(600);
-    expect(JSON.stringify(fake.requests[0])).toContain('First Option A');
-    expect((await help({ task: 'describeItems', list: 'demo_codelist', language: 'en', surveyLanguage: 'es' })).json()).toEqual({ task: 'describeItems', descriptions: { A: 'La primera.' } });
-    expect(JSON.parse(fake.requests[1].turns[0].text!.split('\n').at(-1)!)).toEqual({ codes: ['A', 'B'] });
+    expect(JSON.stringify(fake.requests[0])).toContain('Primera Opción A');
+    // Every item of the template has its description: the model is not asked (the scripted client has one answer left)
+    expect((await help({ task: 'describeItems', list: 'demo_codelist', language: 'en', surveyLanguage: 'es' })).json()).toEqual({ task: 'describeItems', descriptions: {} });
+    await addBareItems();
+    expect((await help({ task: 'describeItems', list: 'demo_codelist', language: 'en', surveyLanguage: 'es' })).json()).toEqual({ task: 'describeItems', descriptions: { X: 'La primera.' } });
+    expect(JSON.parse(fake.requests[1].turns[0].text!.split('\n').at(-1)!)).toEqual({ codes: ['X', 'Y'] });
     for (const req of fake.requests) for (const secret of secrets) expect(JSON.stringify(req)).not.toContain(secret);
-    // In English every item has its description: the model is not asked (the scripted client has nothing left)
-    expect((await help({ task: 'describeItems', list: 'demo_codelist', language: 'en', surveyLanguage: 'en' })).json()).toEqual({ task: 'describeItems', descriptions: {} });
     expect((await help({ task: 'writeDescription', question: design.calculated[0].id, language: 'en' })).statusCode).toBe(400);
   });
 
@@ -328,7 +340,8 @@ describe('POST /survey/help', () => {
     expect((await ok({ task: 'suggestItems', list: 'demo_codelist' })).items.map((i: { code: string }) => i.code)).toEqual(['OTH', 'NS']);
     expect((await ok({ task: 'reviewList', list: 'demo_codelist' })).findings.length).toBeGreaterThan(0);
     expect((await ok({ task: 'writeDescription', question: id('integer_demo') })).text).toMatch(/^Test assistant/);
-    expect(Object.keys((await ok({ task: 'describeItems', list: 'demo_codelist', surveyLanguage: 'es' })).descriptions)).toEqual(['A', 'B']);
+    await addBareItems();
+    expect(Object.keys((await ok({ task: 'describeItems', list: 'demo_codelist', surveyLanguage: 'es' })).descriptions)).toEqual(['X', 'Y']);
   });
 
   it('follows the switches and the limits for the new kinds, and refuses a person collecting', async () => {
