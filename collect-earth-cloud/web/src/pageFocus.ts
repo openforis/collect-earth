@@ -77,12 +77,20 @@ function selectedTab(root: ParentNode): string | null {
  */
 export function usePageFocus(
   path: string,
-  { serverName, language, ownTitle, ownHeading, fallback }: { serverName: string; language: string; ownTitle: boolean; ownHeading: boolean; fallback: string | null },
+  { page, serverName, language, ownTitle, ownHeading, fallback }: {
+    /** Which page shows at this path (log in, setup, the address's own page): another one at the same path names itself too */
+    page: string;
+    serverName: string;
+    language: string;
+    ownTitle: boolean;
+    ownHeading: boolean;
+    fallback: string | null;
+  },
 ): string {
   const shown = useRef<string | null>(null);
   const [announce, setAnnounce] = useState("");
   useEffect(() => {
-    // Only a new path moves the focus: not the first load, nor a change of language or server name.
+    // Only a new path moves the focus: not the first load, nor a change of page, language or server name.
     const moved = shown.current !== null && shown.current !== path;
     shown.current = path;
     // The page's <main> as it is now: while a page's code loads, the one in the document is the
@@ -126,6 +134,6 @@ export function usePageFocus(
       observer.disconnect();
       window.clearTimeout(timer);
     };
-  }, [path, serverName, language, ownTitle, ownHeading, fallback]);
+  }, [path, page, serverName, language, ownTitle, ownHeading, fallback]);
   return announce;
 }
