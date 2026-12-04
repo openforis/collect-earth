@@ -103,8 +103,11 @@ npm run build      # rebuilds target/classes/leafletmap (reload Google Earth Web
   form's logic, the calls, the dialogs
 - `src/project.ts`, `src/projectApi.ts`, `src/notices.ts`, `src/noticesApi.ts`, `src/components/project/`,
   `src/components/help/`, `src/components/notices/` - the Project and Help menus and the notices of the server
-- `src/form/` - the generated data entry form: `model.ts` (pure protocol logic: value
-  formats, response merges, hierarchical codes, errors), `store.ts` (server traffic, serialized
-  autosave, submit), `FormApp.tsx` / `fields.tsx` (UI)
+- `src/form/main.tsx` - the page of the generated data entry form, which hands the form its surroundings: Collect
+  Earth's server (a `FormServer`), the cloud save status (`useRecordSync`), its texts' language, the error page. The
+  form itself is in `@shared/form/` (collect-earth-cloud/web/src/shared/form, for the dashboard's survey designer
+  too): `model.ts` (pure protocol logic: value formats, response merges, hierarchical codes, errors), `store.ts`
+  (server traffic, serialized autosave, submit), `FormApp.tsx` / `fields.tsx` (UI), `i18n.ts` (its texts),
+  `shortcuts.ts` (the keys of the plots map and of the form); their tests run in both apps
 
 No CDN: fonts (Poppins), icons and Leaflet (the plot preview of the settings page) are bundled.

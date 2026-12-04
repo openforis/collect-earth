@@ -481,6 +481,11 @@ this frontend imports as `@shared` (an alias in `vite.config.ts` and `tsconfig.j
 only `collect-earth-cloud`, so the shared files are there. `collectEarthTheme.ts` imports nothing, MUI included; each
 app passes its values to `createTheme` with its own MUI. A change there changes both apps.
 
+**The web form is shared too** (`shared/form/`, for the dashboard's survey designer preview, docs/plans/2026-12-04-same-form-in-preview-design.md):
+this frontend's `src/form/main.tsx` hands it Collect Earth's server (`FormServer`), the cloud save status and its
+language. A shared file that imports React or MUI gets this app's copies, never those of `collect-earth-cloud/web/node_modules`:
+`resolve.dedupe` in `vite.config.ts` and `paths` in `tsconfig.json`; this app's vitest runs the shared tests too.
+
 ## Spring Configuration
 
 - **Runtime Generation**: `applicationContext.xml` is generated at startup from `resources/applicationContext.fmt` template
@@ -538,7 +543,7 @@ Managed by `LocalPropertiesService`:
 The application supports 5 languages through resource bundles:
 - Location: `collect-earth-app/src/main/resources/org/openforis/collect/earth/app/view/Messages*.properties`
 - Access pattern: `Messages.getString("key")`
-- Supported languages: English (en), Spanish (es), French (fr), Portuguese (pt), Turkish (tr). Every bundle has every key of Messages.properties (MessagesBundleTest), and the plots map and form have their own catalogues in `src/main/frontend/src/i18n.ts`
+- Supported languages: English (en), Spanish (es), French (fr), Portuguese (pt), Turkish (tr). Every bundle has every key of Messages.properties (MessagesBundleTest), and the plots map has its own catalogue in `src/main/frontend/src/i18n.ts`, the form its own in `collect-earth-cloud/web/src/shared/form/i18n.ts`
 
 ## Common Development Patterns
 
@@ -551,7 +556,7 @@ The application supports 5 languages through resource bundles:
 ### Adding a New Attribute Handler
 1. Create class implementing appropriate handler interface in `collect-earth-core/.../handlers`
 2. Register in Spring configuration
-3. Add it to the web form (`SurveyFormModelBuilder`, and the frontend's `src/form`)
+3. Add it to the web form (`SurveyFormModelBuilder`, and the form in `collect-earth-cloud/web/src/shared/form`)
 
 ### Adding a New Export Format
 1. Create exporter class in `collect-earth-app/.../service`

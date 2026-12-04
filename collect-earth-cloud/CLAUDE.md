@@ -102,6 +102,9 @@ npm run smoke:pg:sampling -- 55481
   `i18n.ts`, which holds en, es, fr and pt catalogues (typed `Catalogue`, so a key missing in one
   language fails the typecheck). Wording is deliberately plain for non-technical users
   ("people", not "members"; "plot files", not "CSV assignments"; "project file", not "CEP").
+- **Shared with Collect Earth** (`web/src/shared/`): its theme, logo and plot preview, and its web form (`shared/form/`,
+  with its own texts in five languages and its tests): Collect Earth's frontend builds and tests them too, with its own
+  React and MUI, so a change there changes the desktop's form. They import only React, MUI and each other.
 
 ## Tests
 
