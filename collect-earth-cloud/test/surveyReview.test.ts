@@ -303,10 +303,36 @@ describe('the second review', () => {
     expect(tidyTemplateText('Uso de la tierra 2023\r\n\t\t\t', 'label', 2020)).toBe('Uso de la tierra 2020');
     expect(tidyTemplateText('Disturbance within <DISTANCE> buffer', 'label', null)).toBe('Disturbance within the buffer');
     expect(tidyTemplateText('One line\r\n\t\tand another', 'help', null)).toBe('One line\nand another');
+    // An item of the years list and the IPCC export's attributes of each year keep their year
+    expect(tidyTemplateText('2023', 'label', 2024)).toBe('2023');
+    expect(tidyTemplateText('Land Use 2026', 'label', 2024, 2026)).toBe('Land Use 2024');
+    expect(tidyTemplateText('Land Use Change (2000-2026)', 'label', 2024, 2026)).toBe('Land Use Change (2000-2024)');
+    expect(tidyTemplateText('IPCC 2026 Land Use Category', 'label', 2024, 2026)).toBe('IPCC 2026 Land Use Category');
+    expect(tidyTemplateText('GIEC 2026 Catégorie', 'label', 2024, 2026)).toBe('GIEC 2026 Catégorie');
     const { survey } = newSurvey({ template: 'multipurpose', title: 'T', language: 'es', projectId: 'abcdef12', years: { first: 2010, last: 2020 } });
     const text = JSON.stringify(surveyDesign(survey));
     expect(text).not.toMatch(/<END YEAR>|<ANNÉE DE FIN>|<AÑO FINAL>|<ANO FINAL>|<DISTANCE>|\\t/);
     expect(text).not.toContain('2023');
+  });
+
+  it('gives every year of the years list its own label, and the IPCC template its last year, whatever the years chosen', () => {
+    for (const template of ['multipurpose', 'ipcc'] as const) {
+      for (const years of [{ first: 2000, last: 2020 }, { first: 2000, last: 2024 }, { first: 2005, last: 2030 }]) {
+        const design = surveyDesign(newSurvey({ template, title: 'T', language: 'en', projectId: 'abcdef12', years }).survey);
+        const list = design.lists.find((l) => l.name === 'years')!;
+        for (const item of list.items) for (const label of Object.values(item.label)) expect(label, `${template} ${years.last} ${item.code}`).toBe(item.code);
+        expect(list.items.map((i) => Number(i.code)).sort((a, b) => a - b).at(-1)).toBe(years.last);
+        if (template === 'ipcc') {
+          const labels = [...design.pages.flatMap((p) => p.items), ...design.calculated, ...design.hidden].flatMap((q) => Object.values(q.label));
+          expect(labels).toContain(`Land Use ${years.last}`);
+          expect(labels).toContain(`Land Use Change (2000-${years.last})`);
+          // only the export's attributes of each year still name 2026, their own year
+          const others = labels.filter((l) => /\b2026\b/.test(l) && !/^(IPCC|GIEC) 2026\b/.test(l));
+          if (years.last !== 2026) expect(others).toEqual([]);
+          expect(design.pages.map((p) => p.label.en)).toContain(`LU ${years.last}`);
+        }
+      }
+    }
   });
 });
 

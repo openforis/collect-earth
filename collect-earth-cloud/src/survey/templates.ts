@@ -107,20 +107,23 @@ export interface NewSurveyOptions {
 /** The plot layout of a new project: Collect Earth's usual 5 x 5 points in a square, to change in Setup › Plot layout */
 const LAYOUT: PlotLayout = { shape: 'SQUARE', points: 25, distance: 20, boundary: 10, pointSide: 2 };
 
-/** The year the multipurpose template's texts are written for (its years list ends there) */
-const MULTIPURPOSE_LAST_YEAR = '2023';
+/** The last year a template's texts are written for (its years list ends there): replaced by the project's */
+const MULTIPURPOSE_LAST_YEAR = 2023;
+const TEMPLATE_LAST_YEAR: Partial<Record<SurveyTemplate, number>> = { multipurpose: MULTIPURPOSE_LAST_YEAR, ipcc: 2026 };
 
 /**
  * A template's text as people should read it: the layout of its file taken out (a label on one line; help with its
- * line breaks, not the file's indentation), its placeholders filled where the answer is known (the last year of the
- * multipurpose template's years, written <END YEAR>, <ANNÉE DE FIN>, <AÑO FINAL>, <ANO FINAL> or 2023) and taken out where
- * it is not (<DISTANCE>)
+ * line breaks, not the file's indentation), its placeholders filled where the answer is known (the template's last
+ * year, written <END YEAR>, <ANNÉE DE FIN>, <AÑO FINAL>, <ANO FINAL> or as the year itself, becomes the project's) and
+ * taken out where it is not (<DISTANCE>). A text that is only a year (an item of the years list) and the IPCC export's
+ * attributes of each year ("IPCC 2026 Land Use Category") keep their year.
  */
-export function tidyTemplateText(text: string, kind: 'label' | 'help', lastYear: number | null): string {
+export function tidyTemplateText(text: string, kind: 'label' | 'help', lastYear: number | null, templateYear = MULTIPURPOSE_LAST_YEAR): string {
   let t = kind === 'label' ? text.replace(/\s*\r?\n\s*/g, ' ').trim() : text.replace(/[ \t]*\r?\n[ \t]*/g, '\n').trim();
   t = t.replace(/ ?<DISTANCE> ?/g, ' ').replace(/within buffer/g, 'within the buffer').replace(/ {2,}/g, ' ').trim();
   if (lastYear !== null) {
-    t = t.replace(/<END YEAR>|<ANNÉE DE FIN>|<AÑO FINAL>|<ANO FINAL>/g, String(lastYear)).replace(new RegExp(`\\b${MULTIPURPOSE_LAST_YEAR}\\b`, 'g'), String(lastYear));
+    t = t.replace(/<END YEAR>|<ANNÉE DE FIN>|<AÑO FINAL>|<ANO FINAL>/g, String(lastYear));
+    if (!/^\d{4}$/.test(t) && !/^(IPCC|GIEC) \d{4}\b/.test(t)) t = t.replace(new RegExp(`\\b${templateYear}\\b`, 'g'), String(lastYear));
   }
   return t;
 }
@@ -139,7 +142,8 @@ export function newSurvey(o: NewSurveyOptions): { survey: Buffer; surveyName: st
     if (!TEMPLATES_WITH_YEARS.includes(o.template)) throw new SurveyEditError('This template has no list of years.');
     edit.setYears('years', o.years.first, o.years.last);
   }
-  edit.rewriteTexts((text, kind) => tidyTemplateText(text, kind, o.template === 'multipurpose' ? (o.years?.last ?? Number(MULTIPURPOSE_LAST_YEAR)) : null));
+  const templateYear = TEMPLATE_LAST_YEAR[o.template];
+  edit.rewriteTexts((text, kind) => tidyTemplateText(text, kind, templateYear === undefined ? null : (o.years?.last ?? templateYear), templateYear));
   const problems = edit.problems();
   if (problems.length > 0) throw new SurveyEditError(`The survey made has problems: ${problems.map((p) => p.code).join(', ')}.`);
   return { survey: edit.bytes(), surveyName };
