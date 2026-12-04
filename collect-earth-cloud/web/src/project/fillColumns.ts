@@ -166,7 +166,9 @@ export async function fillPlotFile(
       }
     }
   };
-  await Promise.all(Array.from({ length: AT_ONCE }, worker));
+  // Stopped at once: the calls on their way still put their answers in `done`, for a next try.
+  const stopped = new Promise<never>((_, reject) => signal?.addEventListener("abort", () => reject(signal.reason), { once: true }));
+  await Promise.race([Promise.all(Array.from({ length: AT_ONCE }, worker)), stopped]);
   signal?.throwIfAborted();
   if (failure) throw (failure as { error: unknown }).error;
 

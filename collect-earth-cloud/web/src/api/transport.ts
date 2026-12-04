@@ -127,6 +127,8 @@ const CODE_MESSAGES: Record<string, MessageKey> = {
   ai_unavailable: "ai.unavailable",
   ai_not_enabled: "ai.notEnabled",
   sigrid_unreachable: "sigrid.unreachable",
+  explorer_busy: "grid.busy",
+  explorer_failed: "grid.failed",
   ceo_unreachable: "ceoImport.unreachable",
   ceo_not_found: "ceoImport.notFound",
 };
