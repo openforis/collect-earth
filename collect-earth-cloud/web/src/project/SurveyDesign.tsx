@@ -156,7 +156,7 @@ import {
 import { ConditionDialog, ExpressionCheckContext, FormulasDialog, RequiredControl, RuleDialog } from "./SurveyLogic";
 import { decodeTexts, importTexts, missingTexts, textsCsv, translationBatches, type MissingText } from "./surveyTextsView";
 import { csvBlob } from "../csv";
-import { ExplainButton, HelpContext, SuggestRulesDialog, TranslateDialog, type SurveyHelp } from "./SurveyHelp";
+import { ExplainButton, HelpContext, ListHelp, SuggestRulesDialog, TranslateDialog, WriteDescription, type SurveyHelp } from "./SurveyHelp";
 import { DraftContext, useDraft, useSubmit, type AddResult } from "./surveyDialogs";
 import { NewSurvey } from "./SurveyNew";
 import { SurveyPreview } from "./SurveyPreview";
@@ -401,7 +401,7 @@ export function SurveyDesignCards({ projectId }: { projectId: string }) {
   const [confirm, setConfirm] = useState<PendingChange | null>(null);
   const [questionFor, setQuestionFor] = useState<QuestionPlace | null>(null);
   const [tableFor, setTableFor] = useState<string | null>(null);
-  const [suggesting, setSuggesting] = useState(false);
+  const [suggesting, setSuggesting] = useState<"rules" | "relevance" | null>(null);
   const [preview, setPreview] = useState<Words | null>(null);
   /** The last change saved here, for Undo; and "it can no longer be undone" once someone else's came after it */
   const [last, setLast] = useState<Saved | null>(null);
@@ -947,8 +947,13 @@ export function SurveyDesignCards({ projectId }: { projectId: string }) {
                 <Box sx={{ mt: 1 }}>{reach}</Box>
                 <Stack direction="row" spacing={1} useFlexGap sx={{ mt: 1, flexWrap: "wrap" }}>
                   {help && (
-                    <Button size="small" variant="outlined" startIcon={<AutoAwesome />} disabled={saving} onClick={() => setSuggesting(true)}>
+                    <Button size="small" variant="outlined" startIcon={<AutoAwesome />} disabled={saving} onClick={() => setSuggesting("rules")}>
                       {t("survey.help.suggest")}
+                    </Button>
+                  )}
+                  {help && (
+                    <Button size="small" variant="outlined" startIcon={<AutoAwesome />} disabled={saving} onClick={() => setSuggesting("relevance")}>
+                      {t("survey.help.suggestRelevant")}
                     </Button>
                   )}
                 </Stack>
@@ -1131,7 +1136,8 @@ export function SurveyDesignCards({ projectId }: { projectId: string }) {
       {w && suggesting && (
         <SuggestRulesDialog
           w={w}
-          onClose={() => setSuggesting(false)}
+          kind={suggesting}
+          onClose={() => setSuggesting(null)}
           // Each was tried on the plots collected already: saved without asking again
           onAdd={(ops) => addResult(saveChange(ops))}
         />
@@ -1682,6 +1688,7 @@ function TablePanel({ w: survey, table, siblings, page, onSelect }: { w: Words; 
 /** The settings of what the outline has chosen */
 function DesignerPanel({ w, selected, onSelect, intro, translations }: { w: Words; selected: Selected; onSelect: (to: Selected) => void; intro: ReactNode; translations: ReactNode }) {
   const { design, language, t } = w;
+  const edit = useContext(EditContext);
   const text = (label: Record<string, string>, fallback: string) => textIn(label, language, design.languages) || fallback;
   if (selected.kind === "translations") return <>{translations}</>;
   if (selected.kind === "page") {
@@ -1697,6 +1704,7 @@ function DesignerPanel({ w, selected, onSelect, intro, translations }: { w: Word
           <PanelTitle term="codeList" label={text(list.label, list.name)} lang={language} />
           <Group title={t("survey.designer.group.items")} tips={["item", "label", "name"]}>
             <ListView w={w} list={list} plain />
+            {edit && !list.external && <ListHelp w={w} list={list} busy={edit.busy} onSave={edit.submit} />}
           </Group>
         </Stack>
       );
@@ -2595,6 +2603,7 @@ function QuestionView({ w, q, inTable, table, siblings, page, panel = false, onL
   /** The dialog changing its name, or its type and code list */
   const [retyping, setRetyping] = useState<"name" | "type" | null>(null);
   const assistant = useContext(HelpContext);
+  const typedHelp = usePendingText(edit && panel && assistant ? editKey({ kind: "node", id: q.id }, "help", edit.language) : null);
   const candidates = useMemo(() => (ruleOpen ? conditionQuestions(w.design, table ?? null, null) : []), [ruleOpen, w.design, table]);
   const label = textIn(q.label, w.language, w.design.languages) || q.name;
   const TypeIcon = TYPE_ICONS[q.type];
@@ -2632,6 +2641,11 @@ function QuestionView({ w, q, inTable, table, siblings, page, panel = false, onL
             </Typography>
           )}
         </Words>
+        {/* The assistant's draft goes in the field as if typed: an existing one is replaced only on "Rewrite" */}
+        {panel && edit && siblings && !q.fixed && !q.formulas && (
+          <WriteDescription w={w} question={q.id} written={(typedHelp?.text ?? q.help[edit.language] ?? "").trim() !== ""}
+            onText={(text) => edit.set({ kind: "node", id: q.id }, "help", text, q.help[edit.language] ?? "")} />
+        )}
     </>
   );
   const relevancePart = (
@@ -3351,6 +3365,7 @@ function ItemTools({ w, item, siblings, page, table, part }: {
           candidates={candidates}
           allowAlways
           node={item.id}
+          relevance
           onClose={() => setShowing(false)}
           onApply={(when) => edit.submit([{ op: "setShownWhen", id: item.id, when }])}
           onApplyText={(text) => edit.submit([{ op: "setExpression", id: item.id, part: "shownWhen", text }])}

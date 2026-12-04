@@ -33,7 +33,7 @@ import { useApp } from "../appContext";
 import { ToolButton } from "./ToolButton";
 import type { ConditionRows, DesignCondition, DesignQuestion, DesignRule, ExpressionCheckAnswer, ExpressionCheckInput, NewFormula, NewRule, TotalTest } from "../api";
 import { checkWords, conditionWords, languageNames, questionLabel, ruleWords, TEST_KEYS, textIn, type Words } from "./surveyDesignView";
-import { DescribeRule } from "./SurveyHelp";
+import { DescribeCondition, DescribeRule } from "./SurveyHelp";
 import {
   draftOf,
   expressionExample,
@@ -154,7 +154,7 @@ function ValueField({ w, q, value, onChange }: { w: Words; q: DesignQuestion; va
  * `allowAlways` false); with `onApplyText`, also written as an expression (stage 7). A condition the rows cannot say
  * opens as the expression written.
  */
-export function ConditionDialog({ w, title, initial, candidates, allowAlways, node, onClose, onApply, onApplyText }: {
+export function ConditionDialog({ w, title, initial, candidates, allowAlways, node, relevance = false, onClose, onApply, onApplyText }: {
   w: Words;
   title: string;
   initial: DesignCondition | null;
@@ -162,6 +162,8 @@ export function ConditionDialog({ w, title, initial, candidates, allowAlways, no
   allowAlways: boolean;
   /** The question or table it belongs to: an expression is checked from its place */
   node?: number;
+  /** When `node` is relevant: the assistant can write the rows from words */
+  relevance?: boolean;
   onClose: () => void;
   /** Saved: the dialog closes once it is, and keeps what was chosen when it is not */
   onApply: (rows: ConditionRows | null) => Promise<AddResult>;
@@ -193,6 +195,12 @@ export function ConditionDialog({ w, title, initial, candidates, allowAlways, no
               <FormControlLabel value="rows" control={<Radio />} label={t("survey.logic.onlyWhen")} />
               {onApplyText && <FormControlLabel value="text" control={<Radio />} label={t("survey.logic.written")} />}
             </RadioGroup>
+          )}
+          {relevance && node !== undefined && mode !== "text" && (
+            <DescribeCondition w={w} question={node} onCondition={(when) => {
+              setMode("rows");
+              setDraft(draftOf(when) ?? draft);
+            }} />
           )}
           {mode === "rows" && <ConditionEditor w={w} candidates={candidates} draft={draft} onChange={setDraft} />}
           {mode === "rows" && (rows ? (

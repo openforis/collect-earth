@@ -41,6 +41,8 @@ export type {
   NewFormula,
   SurveyTemplate,
   SuggestedRule,
+  SuggestedRelevance,
+  SuggestedItem,
   SurveyVersionView,
   SurveyUndoAnswer,
   SurveyVersionsAnswer,
@@ -85,7 +87,7 @@ export function getSurveyImpact(projectId: string, operations: SurveyOperation[]
   return request("POST", `${p(projectId)}/survey/design/impact`, { json: { operations } });
 }
 
-/** The AI assistant's help with the survey's rules (coordinators, the assistant switched on): nothing is saved. */
+/** The AI assistant's help with the survey's rules, show-whens, lists and descriptions (coordinators, the assistant switched on): nothing is saved. */
 export function getSurveyHelp(projectId: string, input: SurveyHelpInput): Promise<SurveyHelpAnswer> {
   return request("POST", `${p(projectId)}/survey/help`, { json: input });
 }
