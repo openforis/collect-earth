@@ -16,7 +16,8 @@ const shared = resolve(import.meta.dirname, "../../../../../collect-earth-cloud/
 
 export default defineConfig(({ command }) => ({
   plugins: [react()],
-  resolve: { alias: { "@shared": shared } },
+  // the shared files' React and MUI are this app's (one copy a page), not those of collect-earth-cloud/web's node_modules
+  resolve: { alias: { "@shared": shared }, dedupe: ["react", "react-dom", "@mui/material", "@mui/icons-material"] },
   base: command === "build" ? "/earth/map/assets/" : "/",
   build: {
     outDir: resolve(import.meta.dirname, "../../../target/classes/leafletmap"),
@@ -35,5 +36,6 @@ export default defineConfig(({ command }) => ({
     // the dev server serves files outside this folder only when allowed
     fs: { allow: [import.meta.dirname, shared] },
   },
-  test: { include: ["src/**/*.test.ts"] },
+  // the shared files' tests run here too, on this app's packages (the dashboard runs them on its own)
+  test: { include: ["src/**/*.test.ts", "../../../../../collect-earth-cloud/web/src/shared/**/*.test.ts"] },
 }));

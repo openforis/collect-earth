@@ -13,7 +13,15 @@
     "skipLibCheck": true,
     "types": ["vite/client", "node"],
     "noEmit": true,
-    "paths": { "@shared/*": ["../../../../../collect-earth-cloud/web/src/shared/*"] }
+    // the shared files' React and MUI are this app's, never those of collect-earth-cloud/web (vite.config.ts: dedupe)
+    "paths": {
+      "@shared/*": ["../../../../../collect-earth-cloud/web/src/shared/*"],
+      "react": ["./node_modules/@types/react"],
+      "react/*": ["./node_modules/@types/react/*"],
+      "@mui/material": ["./node_modules/@mui/material"],
+      "@mui/material/*": ["./node_modules/@mui/material/*"],
+      "@mui/icons-material/*": ["./node_modules/@mui/icons-material/*"]
+    }
   },
   "include": ["src", "vite.config.ts"]
 }
