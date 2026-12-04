@@ -27,7 +27,11 @@ public class RealAttributeHandler extends AbstractAttributeHandler<RealValue> {
 	@Override
 	public RealValue createValue(String parameterValue) {
 		try {
-			return new RealValue(Double.parseDouble(parameterValue.replace(',', '.')), null);
+			double number = Double.parseDouble(parameterValue.replace(',', '.'));
+			if (!Double.isFinite(number)) {
+				throw new NumberFormatException(); // "NaN", "Infinity"
+			}
+			return new RealValue(number, null);
 		}catch(NumberFormatException e) {
 			// Thrown, as the integer handler does, so that the value is kept and the interpreter is told on the field. Returning
 			// null here erased the value that was stored, without a word, whenever a number was mistyped

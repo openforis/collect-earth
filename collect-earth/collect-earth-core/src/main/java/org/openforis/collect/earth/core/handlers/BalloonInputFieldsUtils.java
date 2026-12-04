@@ -4,7 +4,6 @@ import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
-import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -17,8 +16,6 @@ import java.util.Map.Entry;
 import java.util.Queue;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
@@ -70,7 +67,6 @@ import org.springframework.stereotype.Component;
 public class BalloonInputFieldsUtils {
 
 	public static final String PARAMETER_SEPARATOR = "===";
-	private static final Pattern PARAMETER_PART_PATTERN = Pattern.compile("^(\\w+)(\\[(\\w+)\\])?$");
 	
 	private static final String NOT_APPLICABLE_ITEM_CODE = "-1";
 	private static final String NOT_APPLICABLE_ITEM_LABEL = "N/A";
@@ -91,35 +87,41 @@ public class BalloonInputFieldsUtils {
 	public LinkedHashMap<String, PlacemarkInputFieldInfo> extractFieldInfoByParameterName(CollectRecord record,
 			NodeChangeSet changeSet, String language, String modelVersionName) {
 		Collection<AttributeDefinition> changedDefs = extractChangedAttributeDefinitions(record, changeSet);
-		LinkedHashMap<String, String> htmlParameterNameByNodePath = generateAttributeHtmlParameterNameByNodePath(changedDefs);
+		Entity rootEntity = record.getRootEntity();
+		LinkedHashMap<String, String> htmlParameterNameByNodePath = generateAttributeHtmlParameterNameByNodePath(changedDefs, rootEntity);
 		Set<String> parameterNames = new LinkedHashSet<>(htmlParameterNameByNodePath.values());
 		Map<String, String> validationMessageByPath = generateValidationMessages(record, language);
-		Entity rootEntity = record.getRootEntity();
 
 		LinkedHashMap<String, PlacemarkInputFieldInfo> result = new LinkedHashMap<String, PlacemarkInputFieldInfo>(
 				parameterNames.size());
 		for (String parameterName : parameterNames) {
-			String cleanName = cleanUpParameterName(parameterName);
-			AbstractAttributeHandler<?> handler = findHandler(cleanName);
-			if (handler == null) {
-				logger.warn("Cannot find handler for parameter: ", parameterName);
-			} else if (handler instanceof EntityHandler) {
-				EntityHandler entityHandler = (EntityHandler) handler;
-				Entity currentEntity = entityHandler.getChildEntity(cleanName, rootEntity);
-				if (currentEntity != null) {
-					String childAttributeParameterName = entityHandler
-							.extractNestedAttributeParameterName(parameterName);
-					AbstractAttributeHandler<?> childHandler = findHandler(childAttributeParameterName);
-					if (childHandler != null) {
-						PlacemarkInputFieldInfo info = generateAttributeFieldInfo(record, validationMessageByPath,
-								currentEntity, childAttributeParameterName, childHandler, language, modelVersionName);
-						result.put(parameterName, info);
+			// one field that cannot be read (a code of a table the name cannot carry) must not blank the whole form
+			try {
+				String cleanName = cleanUpParameterName(parameterName, rootEntity);
+				AbstractAttributeHandler<?> handler = findHandler(cleanName, rootEntity.getDefinition());
+				if (handler == null) {
+					logger.warn("Cannot find handler for parameter: {}", parameterName);
+				} else if (handler instanceof EntityHandler) {
+					EntityHandler entityHandler = (EntityHandler) handler;
+					Entity currentEntity = entityHandler.getChildEntity(cleanName, rootEntity);
+					if (currentEntity != null) {
+						String childAttributeParameterName = entityHandler
+								.extractNestedAttributeParameterName(parameterName);
+						AbstractAttributeHandler<?> childHandler = findHandler(childAttributeParameterName,
+								currentEntity.getDefinition());
+						if (childHandler != null) {
+							PlacemarkInputFieldInfo info = generateAttributeFieldInfo(record, validationMessageByPath,
+									currentEntity, childAttributeParameterName, childHandler, language, modelVersionName);
+							result.put(parameterName, info);
+						}
 					}
+				} else {
+					PlacemarkInputFieldInfo info = generateAttributeFieldInfo(record, validationMessageByPath, rootEntity,
+							cleanName, handler, language, modelVersionName);
+					result.put(parameterName, info);
 				}
-			} else {
-				PlacemarkInputFieldInfo info = generateAttributeFieldInfo(record, validationMessageByPath, rootEntity,
-						cleanName, handler, language, modelVersionName);
-				result.put(parameterName, info);
+			} catch (RuntimeException e) {
+				logger.error("No field info for " + parameterName, e); //$NON-NLS-1$
 			}
 		}
 		return result;
@@ -251,9 +253,27 @@ public class BalloonInputFieldsUtils {
 			}
 		}
 		if (result == null) {
-			logger.warn("Handler not found for the given parameter name: ", cleanParameterName);
+			logger.warn("Handler not found for the given parameter name: {}", cleanParameterName);
 		}
 		return result;
+	}
+
+	/**
+	 * The handler whose attribute the entity has: an integer attribute "range_min" is "integer_range_min", which the longest
+	 * prefix gives to the range handler.
+	 */
+	AbstractAttributeHandler<?> findHandler(String cleanParameterName, EntityDefinition parentDef) {
+		for (AbstractAttributeHandler<?> handler : handlers) {
+			if (handler.isParameterParseable(cleanParameterName)) {
+				String attributeName = handler.removePrefix(cleanParameterName);
+				if (parentDef.containsChildDefinition(attributeName)
+						&& handler.isParseable(parentDef.getChildDefinition(attributeName))) {
+					return handler;
+				}
+			}
+		}
+		// tables, multiple values ("code_x_2") and unknown names: the longest prefix, as before
+		return findHandler(cleanParameterName);
 	}
 
 	private AbstractAttributeHandler<?> findHandler(Node<?> node) {
@@ -270,35 +290,16 @@ public class BalloonInputFieldsUtils {
 		return null;
 	}
 
-	private String cleanUpParameterName(String parameterName) {
-		String cleanParameter = removeArraySuffix(parameterName);
-		cleanParameter = removePrefix(cleanParameter);
-		return cleanParameter;
-	}
-	
-	private List<ParameterPart> extractParameterParts(CollectSurvey survey, String cleanParameter) {
-		EntityDefinition currentParentEntityDef = survey.getSchema().getFirstRootEntityDefinition();
-		List<ParameterPart> result = new ArrayList<>();
-		String[] splitted = cleanParameter.split("\\.");
-		for (String part : splitted) {
-			String cleanPart = removeTypePrefix(part);
-			Matcher matcher = PARAMETER_PART_PATTERN.matcher(cleanPart);
-			if (matcher.find()) {
-				String childDefName = matcher.group(1);
-				if (currentParentEntityDef.containsChildDefinition(childDefName)) {
-					NodeDefinition childDef = currentParentEntityDef.getChildDefinition(childDefName);
-					String indexStr = matcher.group(3);
-					int index = indexStr == null ? 0: Integer.parseInt(indexStr);
-					result.add(new ParameterPart(childDef, index));
-					currentParentEntityDef = childDef instanceof EntityDefinition ? (EntityDefinition) childDef: null;
-				} else {
-					throw new IllegalStateException("Cannot find child definition " + childDefName + " inside entity " + currentParentEntityDef.getName());
-				}
-			} else {
-				throw new IllegalStateException("Unable to parse parameter: " + cleanParameter);
-			}
+	private String cleanUpParameterName(String parameterName, Entity entity) {
+		String name = removePrefix(parameterName);
+		AbstractAttributeHandler<?> handler = findHandler(name, entity.getDefinition());
+		// "land_use_2000" is an attribute, not value 2000 of "land_use": the suffix goes only when the whole name is no
+		// attribute. A table's parameter stays whole: its attribute is cleaned against the row by the nested save
+		if (handler == null || handler instanceof EntityHandler
+				|| entity.getDefinition().containsChildDefinition(handler.removePrefix(name))) {
+			return name;
 		}
-		return result;
+		return removePrefix(removeArraySuffix(parameterName));
 	}
 
 	/**
@@ -420,15 +421,17 @@ public class BalloonInputFieldsUtils {
 		return result;
 	}
 
-	private LinkedHashMap<String, String> generateAttributeHtmlParameterNameByNodePath(Collection<AttributeDefinition> defs) {
+	private LinkedHashMap<String, String> generateAttributeHtmlParameterNameByNodePath(Collection<AttributeDefinition> defs,
+			Entity rootEntity) {
 		LinkedHashMap<String, String> result = new LinkedHashMap<>();
 		for (AttributeDefinition def : defs) {
-			result.putAll(generateAttributeHtmlParameterNameByNodePath(def));
+			result.putAll(generateAttributeHtmlParameterNameByNodePath(def, rootEntity));
 		}
 		return result;
 	}
 
-	private LinkedHashMap<String, String> generateAttributeHtmlParameterNameByNodePath(AttributeDefinition def) {
+	private LinkedHashMap<String, String> generateAttributeHtmlParameterNameByNodePath(AttributeDefinition def,
+			Entity rootEntity) {
 		LinkedHashMap<String, String> result = new LinkedHashMap<>();
 
 		EntityDefinition parentDef = def.getParentEntityDefinition();
@@ -447,7 +450,11 @@ public class BalloonInputFieldsUtils {
 					// enumerated entity
 					enumeratingItems = CollectSurveyUtils.getEnumeratingCodes(keyCodeAttribute);
 				} else {
-					enumeratingItems = IntStream.rangeClosed(1, MAX_MULTIPLE_ENTITIES_COUNT).boxed().collect(Collectors.toList());
+					// every row of the record: the 11th had no field, and an error in it nowhere to show
+					int rows = parentDef.getParentEntityDefinition() == rootEntity.getDefinition()
+							? rootEntity.getCount(parentDef.getName())
+							: MAX_MULTIPLE_ENTITIES_COUNT;
+					enumeratingItems = IntStream.rangeClosed(1, rows).boxed().collect(Collectors.toList());
 				}
 				for (int i = 0; i < enumeratingItems.size(); i++) {
 					Object enumeratingItem = enumeratingItems.get(i);
@@ -514,8 +521,7 @@ public class BalloonInputFieldsUtils {
 		AbstractAttributeHandler<?> handler = findHandler(node);
 
 		if (handler == null) {
-			throw new IllegalArgumentException(
-					"No handler found for node " +  node.getName() );
+			return; // a type the form has no field for (a file, a taxon): it failed every save of the plot
 		}
 
 		// builds ie. "text_parameter"
@@ -525,22 +531,8 @@ public class BalloonInputFieldsUtils {
 		String collectParamName = COLLECT_PREFIX + paramName;
 
 		if (node instanceof Attribute) {
-			String value = valuesByHtmlParameterName.get(collectParamName);
-			if (value == null) {
-				valuesByHtmlParameterName.put(collectParamName,
-						handler.getValueFromParameter(paramName, plotEntity, 0));
-			} else {
-				int index = StringUtils.countMatches(value, PARAMETER_SEPARATOR) + 1;
-				try {
-					String newValue = value + PARAMETER_SEPARATOR
-							+ handler.getValueFromParameter(paramName, plotEntity, index);
-					valuesByHtmlParameterName.put(collectParamName, newValue);
-				} catch (Exception e) {
-					logger.warn("Attribute " + node);
-					logger.warn("With value " + value);
-					logger.error("Exception when getting parameters for entity ", e);
-				}
-			}
+			// every instance at once, joined by the handler: counting separators lost the values after an empty first one
+			valuesByHtmlParameterName.put(collectParamName, handler.getValueFromParameter(paramName, plotEntity));
 		} else if (node instanceof Entity) {
 			Entity entity = (Entity) node;
 			List<Node<?>> entityChildren = entity.getChildren();
@@ -560,6 +552,9 @@ public class BalloonInputFieldsUtils {
 
 			for (Node<?> child : entityChildren) {
 				AbstractAttributeHandler<?> handlerEntityAttribute = findHandler(child);
+				if (handlerEntityAttribute == null || child instanceof Entity) {
+					continue; // no field for it in the form
+				}
 				String parameterName = getMultipleParameterName(collectParamName, child, handlerEntityAttribute);
 				String parameterValue = getMultipleParameterValue(child, handlerEntityAttribute, entity);
 				if (StringUtils.isNotBlank(parameterValue)) {
@@ -604,11 +599,6 @@ public class BalloonInputFieldsUtils {
 		}
 	}
 	
-	private String removeTypePrefix(String cleanParameterName) {
-		int indexOfUnderscore = cleanParameterName.indexOf('_');
-		return cleanParameterName.substring(indexOfUnderscore + 1);
-	}
-
 	public NodeChangeSet saveToEntity(Map<String, String> parameters, Entity entity) {
 		return saveToEntity(parameters, entity, false);
 	}
@@ -624,21 +614,18 @@ public class BalloonInputFieldsUtils {
 	 */
 	public NodeChangeSet saveToEntity(Map<String, String> parameters, Entity entity, boolean newRecord,
 			Map<String, String> invalidValues) {
-		CollectSurvey survey = (CollectSurvey) entity.getSurvey();
-		List<Entry<String, String>> sortedParameters = new ArrayList<>(parameters.entrySet()); 
-//				entity.isRoot() ? sortParameters(survey, parameters): new ArrayList<>(parameters.entrySet());
-		
 		final NodeChangeMap result = new NodeChangeMap();
 
-		for (Entry<String, String> parameter: sortedParameters) {
+		for (Entry<String, String> parameter : parameters.entrySet()) {
 			String parameterName = parameter.getKey();
 			String parameterValue = parameter.getValue();
-			if (parameterValue.contains("$")) {
+			// "$[elevation]" is a placeholder nobody substituted; "Cost $50" is an answer
+			if (parameterValue == null || parameterValue.contains("$[")) {
 				continue;
 			}
-			String cleanName = cleanUpParameterName(parameterName);
+			String cleanName = cleanUpParameterName(parameterName, entity);
 
-			AbstractAttributeHandler<?> handler = findHandler(cleanName);
+			AbstractAttributeHandler<?> handler = findHandler(cleanName, entity.getDefinition());
 			if (handler != null) {
 				try {
 					// update attribute value only the record is not new or the value is not null
@@ -647,12 +634,23 @@ public class BalloonInputFieldsUtils {
 					if (!newRecord || StringUtils.isNotBlank(parameterValue)) {
 						if (handler.isMultiValueAware()) { // EntityHandler will use the original separated parameter
 															// values while the other will take single values
-							NodeChangeSet partialChangeSet = handler.addOrUpdate(cleanName, parameterValue, entity, 0);
+							// the nested save names an unreadable value by its attribute alone: back under the name of its field
+							Map<String, String> nestedInvalidValues = new HashMap<>();
+							NodeChangeSet partialChangeSet = ((EntityHandler) handler).addOrUpdate(cleanName, parameterValue,
+									entity, nestedInvalidValues);
+							if (invalidValues != null) {
+								for (String message : nestedInvalidValues.values()) {
+									invalidValues.put(parameterName, message);
+								}
+							}
 							countClearedAsEmpty(partialChangeSet);
 							result.addMergeChanges(partialChangeSet);
 						} else {
-							String[] parameterValues = parameterValue
-									.split(BalloonInputFieldsUtils.PARAMETER_SEPARATOR);
+							// a single answer keeps its "===": only the values of a multiple attribute are joined by it
+							AttributeDefinition attributeDef = handler.getAttributeDefinition(entity, cleanName);
+							String[] parameterValues = attributeDef != null && !attributeDef.isMultiple()
+									? new String[] { parameterValue }
+									: parameterValue.split(BalloonInputFieldsUtils.PARAMETER_SEPARATOR);
 							NodeChangeSet partialChangeSet = handler.updateMultipleAttribute(cleanName, entity,
 									parameterValues);
 							countClearedAsEmpty(partialChangeSet);
@@ -679,7 +677,7 @@ public class BalloonInputFieldsUtils {
 					}
 				}
 			} else {
-				logger.error("Handler not found for parameter: ", cleanName);
+				logger.error("Handler not found for parameter: {}", cleanName);
 			}
 		}
 		return result;
@@ -733,68 +731,8 @@ public class BalloonInputFieldsUtils {
 	}
 
 	public Attribute<?, ?> getAttributeNodeFromParameter(Entity entity, String parameterName, int index) {
-		String cleanName = cleanUpParameterName(parameterName);
-		AbstractAttributeHandler<?> handler = findHandler(cleanName);
+		String cleanName = cleanUpParameterName(parameterName, entity);
+		AbstractAttributeHandler<?> handler = findHandler(cleanName, entity.getDefinition());
 		return handler.getAttributeNodeFromParameter(cleanName, entity, index);
-	}
-	
-	private List<Entry<String, String>> sortParameters(CollectSurvey survey, Map<String, String> parameters) {
-		List<NodeDefinition> sortedDefs = new ArrayList<>();
-		survey.getSchema().getFirstRootEntityDefinition().traverse(new NodeDefinitionVisitor() {
-			public void visit(NodeDefinition nodeDef) {
-				sortedDefs.add(nodeDef);
-			}
-		});
-
-		Map<String, List<ParameterPart>> parameterPartsByName = new HashMap<>();
-		for (Entry<String, String> entry : parameters.entrySet()) {
-			String parameterName = entry.getKey();
-			String cleanName = cleanUpParameterName(parameterName);
-			List<ParameterPart> parts = extractParameterParts(survey, cleanName);
-			parameterPartsByName.put(parameterName, parts);
-		}
-		
-		Set<Entry<String, String>> entrySet = parameters.entrySet();
-		for (Entry<String, String> entry : entrySet) {
-			
-		}
-		List<Entry<String, String>> sortedParameters = new ArrayList<>(parameters.entrySet());
-		sortedParameters.sort(new Comparator<Entry<String, String>>() {
-			public int compare(Entry<String, String> param1, Entry<String, String> param2) {
-				String name1 = param1.getKey();
-				String name2 = param2.getKey();
-				List<ParameterPart> parts1 = parameterPartsByName.get(name1);
-				List<ParameterPart> parts2 = parameterPartsByName.get(name2);
-				int depthDiff = parts1.size() - parts2.size();
-				if (depthDiff != 0) return depthDiff;
-				
-				for (int i = 0; i < parts1.size(); i++) {
-					ParameterPart part1 = parts1.get(i);
-					ParameterPart part2 = parts2.get(i);
-					int defIndex1 = sortedDefs.indexOf(part1.nodeDefinition);
-					int defIndex2 = sortedDefs.indexOf(part2.nodeDefinition);
-					int defIndexDiff = defIndex1 - defIndex2;
-					if (defIndexDiff != 0) {
-						return defIndexDiff;
-					}
-					int nodeIndexDiff = part1.index - part2.index;
-					if (nodeIndexDiff != 0) {
-						return nodeIndexDiff;
-					}
-				}
-				return 0;
-			}
-		});
-		return sortedParameters;
-	}
-
-	private class ParameterPart {
-		private NodeDefinition nodeDefinition;
-		private int index;
-		
-		ParameterPart(NodeDefinition nodeDefinition, int index) {
-			this.nodeDefinition = nodeDefinition;
-			this.index = index;
-		}
 	}
 }

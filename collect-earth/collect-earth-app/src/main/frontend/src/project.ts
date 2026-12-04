@@ -16,9 +16,11 @@ export function droppedKind(name: string): DroppedKind | null {
 
 /**
  * Why a dropped file cannot be used here (a key of Messages*.properties), or null: in a cloud project the plots are the
- * ones its coordinator assigned, so a plots file or a KML dropped cannot replace them (the server refuses both too).
+ * ones its coordinator assigned, so a plots file or a KML dropped cannot replace them (the server refuses both too). A
+ * client of another Collect Earth has no plots of its own to replace (the menus leave Load KML out: menus.ts SERVER_ONLY).
  */
-export function droppedRefusal(kind: DroppedKind, cloud: boolean | undefined): string | null {
+export function droppedRefusal(kind: DroppedKind, cloud: boolean | undefined, client = false): string | null {
+  if (client && kind !== "cep") return "ProjectPage.drop.client";
   if (!cloud) return null;
   if (kind === "plots") return "SettingsPage.sampleFile.cloudAssigned";
   if (kind === "kml") return "ToolsPage.kml.cloudProject";

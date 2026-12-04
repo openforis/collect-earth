@@ -123,12 +123,16 @@ public class ServerController {
 	}
 
 	private int getPort() {
+		return Integer.parseInt(listeningPort(localPropertiesService));
+	}
 
-		String webPort = localPropertiesService.getLocalPort();
+	/** The port this computer's server listens on; in CLIENT_MODE getPort() is the remote server's */
+	static String listeningPort(LocalPropertiesService properties) {
+		String webPort = properties.getLocalPort();
 		if (webPort == null || webPort.isEmpty()) {
 			webPort = DEFAULT_PORT;
 		}
-		return Integer.parseInt(webPort);
+		return webPort;
 	}
 
 	private WebAppContext getRoot() {
@@ -143,6 +147,8 @@ public class ServerController {
 
 		CollectDBDriver collectDBDriver = localPropertiesService.getCollectDBDriver();
 		boolean isConnectionTypeSwitched = false;
+		// Before the check below: a fallback of the previous start must not skip the reachability test
+		LocalPropertiesService.setPostgreSqlFallback(false);
 		if(localPropertiesService.isUsingPostgreSqlDB() && !isPostgreSQLReachable(collectDBDriver) ){
 
 			logger.warn("Impossible to reach the PostgreSQL server at " + getDbURL(CollectDBDriver.POSTGRESQL));
@@ -150,6 +156,7 @@ public class ServerController {
 			logger.error("Impossible to reach the PostgreSQL server at " + getDbURL(CollectDBDriver.POSTGRESQL) + " using SQLite version");
 			collectDBDriver = CollectDBDriver.SQLITE;
 			isConnectionTypeSwitched = true;
+			LocalPropertiesService.setPostgreSqlFallback(true);
 		}
 
 		final File jettyAppCtxTemplateSrc = new File("resources/applicationContext.fmt"); //$NON-NLS-1$
@@ -236,7 +243,7 @@ public class ServerController {
 	public static String getIpccDbURL(CollectDBDriver collectDBDriver) {
 		String urlIpccDB = getDbURL(collectDBDriver);
 
-		if (localPropertiesService.isUsingSqliteDB()) {
+		if (collectDBDriver == CollectDBDriver.SQLITE || collectDBDriver == CollectDBDriver.CLOUD) {
 			urlIpccDB += IPCC_RDB_SUFFIX;
 		}
 		return urlIpccDB;

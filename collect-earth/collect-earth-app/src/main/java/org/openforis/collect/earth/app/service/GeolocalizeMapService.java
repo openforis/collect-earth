@@ -50,8 +50,11 @@ public class GeolocalizeMapService {
 	LocalPropertiesService localPropertiesService;
 
 	private final Logger logger = LoggerFactory.getLogger(this.getClass());
-	/** The last page made from each template, deleted when the next is made */
-	private final Map<String, File> lastFiles = new java.util.concurrent.ConcurrentHashMap<>();
+	/** The last page made from each template, deleted when the page of a later plot selection is made */
+	private final Map<String, Page> lastPages = new java.util.concurrent.ConcurrentHashMap<>();
+
+	private record Page(long selection, File file) {
+	}
 
 	@Autowired
 	KmlGeneratorService kmlGeneratorService;
@@ -70,7 +73,7 @@ public class GeolocalizeMapService {
 
 	}
 
-	private File applyData(Map<String, Object> data, String freemarkerTemplateFile)
+	private File applyData(Map<String, Object> data, String freemarkerTemplateFile, long selection)
 			throws IOException, TemplateException {
 
 		final File templateFileSrc = new File(freemarkerTemplateFile);
@@ -78,10 +81,16 @@ public class GeolocalizeMapService {
 		final File tempFileDst = File.createTempFile("selenium", ".html");
 		tempFileDst.deleteOnExit();
 		// One file per template: each holds a key and a plot, and a killed Collect Earth would leave one per plot
-		final File previous = lastFiles.put(freemarkerTemplateFile, tempFileDst);
-		if (previous != null && !previous.delete()) {
-			logger.debug("Could not delete {}", previous);
-		}
+		lastPages.compute(freemarkerTemplateFile, (template, last) -> {
+			if (last != null && last.selection() > selection) {
+				// shortcut: an older plot's late page stays until exit (deleteOnExit); deleting the newer one broke its tab
+				return last;
+			}
+			if (last != null && !last.file().delete()) {
+				logger.debug("Could not delete {}", last.file());
+			}
+			return new Page(selection, tempFileDst);
+		});
 
 		FreemarkerTemplateUtils.applyTemplate(templateFileSrc, tempFileDst, data);
 
@@ -102,12 +111,14 @@ public class GeolocalizeMapService {
 	 *            The data of the plot.
 	 * @param freemarkerTemplate
 	 *            The freemarker template file to use
+	 * @param selection
+	 *            the number of the plot selection: the page of an earlier one is deleted, never of a later one
 	 * @param extraData
 	 * 				Variable listof key value strings
 	 * @return The URL to the temporary file that can be used to load it in a
 	 *         browser.
 	 */
-	public URL getUrlToFreemarkerOutput(SimplePlacemarkObject placemarkObject, String freemarkerTemplate,
+	public URL getUrlToFreemarkerOutput(SimplePlacemarkObject placemarkObject, String freemarkerTemplate, long selection,
 			String... extraData) {
 
 		final Map<String, Object> data = getPlacemarkData(placemarkObject);
@@ -117,15 +128,15 @@ public class GeolocalizeMapService {
 				data.put(extraData[i], extraData[i+1]);
 			}
 		}
-		return processTemplateWithData(freemarkerTemplate, data);
+		return processTemplateWithData(freemarkerTemplate, data, selection);
 
 	}
 
 
-	private URL processTemplateWithData(String freemarkerTemplate, final Map<String, Object> data) {
+	private URL processTemplateWithData(String freemarkerTemplate, final Map<String, Object> data, long selection) {
 		File transformedHtml = null;
 		try {
-			transformedHtml = applyData(data, freemarkerTemplate);
+			transformedHtml = applyData(data, freemarkerTemplate, selection);
 		} catch (final Exception e) {
 			// Not the data: it holds the Planet or Google Maps key and the plot
 			logger.error("Exception when applying template " + freemarkerTemplate, e);

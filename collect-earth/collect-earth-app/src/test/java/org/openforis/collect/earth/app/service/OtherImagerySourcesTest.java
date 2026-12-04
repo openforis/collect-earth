@@ -3,6 +3,12 @@ package org.openforis.collect.earth.app.service;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -15,9 +21,12 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.openforis.collect.earth.app.service.GoogleEarthWebService.State;
 import org.openforis.collect.earth.app.service.PlotSelectionOrderTest.RecordingGoogleEarthWeb;
+import org.openforis.collect.earth.app.service.imagery.ImageryBrowser;
 import org.openforis.collect.earth.app.service.imagery.ImagerySource;
+import org.openforis.collect.earth.app.service.imagery.ImageryTab;
 import org.openforis.collect.earth.sampler.model.SimplePlacemarkObject;
 import org.openforis.collect.earth.sampler.processor.KmlGenerator;
+import org.springframework.test.util.ReflectionTestUtils;
 
 /**
  * The sources other than Google Earth Web ({@link PlotImageryService}): they load the plot after Google Earth Web has
@@ -75,9 +84,15 @@ public class OtherImagerySourcesTest {
 			return enabled;
 		}
 
+		/** Whether the marks are sent to the tabs too, not only recorded */
+		boolean marking;
+
 		@Override
-		void markStale(ImagerySource source, SimplePlacemarkObject placemark) {
-			steps.add("stale " + source + " " + placemark.getPlacemarkId());
+		void markStale(ImagerySource source, Shown plot) {
+			steps.add("stale " + source + " " + plot.placemark.getPlacemarkId());
+			if (marking) {
+				super.markStale(source, plot);
+			}
 		}
 
 		@Override
@@ -178,6 +193,34 @@ public class OtherImagerySourcesTest {
 		// A source switched off is neither kept nor marked: its open method does nothing, at once
 		assertFalse(sources.steps.contains("stale PLANET A"), sources.steps.toString());
 		assertTrue(sources.loads().contains("PLANET A"), sources.loads().toString());
+	}
+
+	@Test
+	public void aMarkThatComesAfterThePlotWasSentToLoadIsNotSent() {
+		Sources sources = new Sources();
+		sources.marking = true;
+		List<Runnable> later = new ArrayList<>();
+		sources.async = later::add;
+		ImageryBrowser browser = mock(ImageryBrowser.class);
+		ImageryTab tab = mock(ImageryTab.class);
+		when(browser.tab(any())).thenReturn(tab);
+		ReflectionTestUtils.setField(sources, "imageryBrowser", browser);
+		sources.enabled.retainAll(EnumSet.of(ImagerySource.GOOGLE_EARTH_WEB, ImagerySource.EARTH_MAP));
+
+		sources.loadInOtherSources(PlotSelectionOrderTest.plot("A"), 1); // Earth Map hidden: kept, its mark on the way
+		sources.shown.add(ImagerySource.EARTH_MAP);
+		sources.sourceShown(ImagerySource.EARTH_MAP); // shown, and loading A, before the mark ran
+		later.forEach(Runnable::run);
+
+		assertTrue(sources.loads().contains("EARTH_MAP A"), sources.loads().toString());
+		verify(tab, never()).evaluateIfOpen(anyString(), any());
+
+		// hidden again: the mark of the next plot is sent, as it is still waiting
+		sources.shown.remove(ImagerySource.EARTH_MAP);
+		later.clear();
+		sources.loadInOtherSources(PlotSelectionOrderTest.plot("B"), 2);
+		later.forEach(Runnable::run);
+		verify(tab).evaluateIfOpen(anyString(), any());
 	}
 
 	@Test

@@ -639,8 +639,9 @@ public class GoogleEarthWebService {
 			inPage.seen();
 		}
 		// A plot of unknown ground is flown to twice: first aimed at sea level, which Google Earth Web stops 10 m above
-		// the ground and so tells it, then aimed at that ground (see flyTwice)
-		boolean twice = !overview && seeksGround(target);
+		// the ground and so tells it, then aimed at that ground (see flyTwice). The first flight is pushed in the page: not
+		// followed once in-page navigation is given up, and 9 s were waited for nothing
+		boolean twice = !overview && seeksGround(target) && inPage.worthTrying();
 		if (tabOpen && inPage.worthTrying() && GoogleEarthWebUrls.isGoogleEarthWeb(href)) {
 			setState(State.MOVING, plotId, null);
 			Move move = navigateInPage(twice ? groundSeekingUrl(target) : url, target, superseded);
@@ -650,6 +651,7 @@ public class GoogleEarthWebService {
 			moved = move == Move.MOVED;
 		}
 		if (!moved) {
+			twice = twice && inPage.worthTrying(); // the move that just failed may have given it up
 			setState(newTab ? State.OPENING : State.MOVING, plotId, null);
 			// The camera URL changes the path, so a navigation loads the page: no reload needed
 			if (!tab().load(twice ? aboveTheGroundUrl(target) : url, false, PAGE_LOAD_TIMEOUT, superseded)) {
@@ -1289,7 +1291,7 @@ public class GoogleEarthWebService {
 					// A plot clicked meanwhile takes the lock at once, not after this one's page loads
 					BooleanSupplier superseded = this::isSuperseded;
 					String flightUrl = null;
-					if (plot != null && seeksGround(plot) && groundSoughtFor != showCount.get()) {
+					if (plot != null && seeksGround(plot) && inPage.worthTrying() && groundSoughtFor != showCount.get()) {
 						// The first plot after a start mostly comes this way (the page was not Google Earth Web yet when
 						// it was shown): flown to twice as well (see flyTwice)
 						if (!tab().load(aboveTheGroundUrl(plot), false, PAGE_LOAD_TIMEOUT, superseded) && superseded.getAsBoolean()) {

@@ -169,8 +169,17 @@ public final class IpccForm {
 	 * management type its category offers, forests and grasslands a forest or vegetation type too; the country must be one of the list and the region attribute one of the
 	 * survey's.
 	 */
-	@SuppressWarnings({ "unchecked", "rawtypes" })
 	public void apply(IpccAnswers answers) throws InvalidToolRequestException {
+		apply(answers, true);
+	}
+
+	/** Checks the answers as {@link #apply} does, setting nothing on the subdivisions. */
+	public void check(IpccAnswers answers) throws InvalidToolRequestException {
+		apply(answers, false);
+	}
+
+	@SuppressWarnings({ "unchecked", "rawtypes" })
+	private void apply(IpccAnswers answers, boolean set) throws InvalidToolRequestException {
 		if (answers == null || StringUtils.isBlank(answers.country) || countryOf(answers.country) == null) {
 			throw new InvalidToolRequestException("ipcc.country", Messages.getString("ToolsPage.ipcc.noCountry"));
 		}
@@ -184,7 +193,7 @@ public final class IpccForm {
 			}
 		}
 		// Checked whole before anything is set, so that a refused answer leaves the subdivisions as they were
-		for (boolean write : new boolean[] { false, true }) {
+		for (boolean write : set ? new boolean[] { false, true } : new boolean[] { false }) {
 			for (AbstractLandUseSubdivision subdivision : subdivisions) {
 				Subdivision answer = byGuid.get(subdivision.getGuid());
 				String management = answer == null ? null : answer.managementType;

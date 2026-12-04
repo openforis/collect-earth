@@ -1,9 +1,21 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { advanceTarget } from "./model";
-import { RETARGET_GUARD, TypeAhead, afterRender, endOfMove, isHeldKey } from "./typeAhead";
+import { RETARGET_GUARD, TypeAhead, afterRender, endOfMove, heldText, isHeldKey } from "./typeAhead";
 
 const press = (key: string, mods: { ctrlKey?: boolean; altKey?: boolean; repeat?: boolean } = {}) =>
   ({ key, ctrlKey: false, metaKey: false, altKey: false, repeat: false, ...mods });
+
+describe("a held key typed in a box", () => {
+  it("adds a character at the end, and Backspace takes the last one back, as the keys would have", () => {
+    expect(heldText("1", "2")).toBe("12");
+    expect(heldText("12", "Backspace")).toBe("1");
+  });
+  it("leaves the keys that edit nothing there to be pressed", () => {
+    expect(heldText("", "Backspace")).toBeNull();
+    expect(heldText("12", "Delete")).toBeNull();
+    expect(heldText("12", "Enter")).toBeNull();
+  });
+});
 
 describe("the end of a move of the focus", () => {
   const sub = { tab: 0, name: "sub" };

@@ -49,7 +49,7 @@ import {
 } from "./model";
 import { PERIOD_STATUSES, PERIOD_STATUS_FIELD, earlierToCopy, type PeriodStatus } from "./period";
 import type { FormState, FormStore, SaveState } from "./store";
-import { TypeAhead, afterRender, endOfMove } from "./typeAhead";
+import { TypeAhead, afterRender, endOfMove, heldText } from "./typeAhead";
 
 /** A narrow form, e.g. in the panel of Google Earth Web: every pixel goes to the questions. */
 const NARROW = "@media (max-width: 480px)";
@@ -67,9 +67,9 @@ const NONE_COPIED: ReadonlySet<string> = new Set();
 /** Something said to a screen reader, once (see LiveRegion) */
 interface Announcement { text: string; at: number }
 
-/** Text typed at the end of a box, as the keys would (React sees the input event) */
+/** The text of a box set, as the keys would (React sees the input event) */
 function typeInto(input: HTMLInputElement, text: string): void {
-  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(input, input.value + text);
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(input, text);
   input.dispatchEvent(new Event("input", { bubbles: true }));
 }
 
@@ -276,9 +276,11 @@ function ReadyForm({ store, state, model }: { store: FormStore; state: FormState
         return;
       }
       const key = held[i];
-      if (isTyping(control) && key.length === 1) {
-        if (control instanceof HTMLInputElement) typeInto(control, key);
-      } else {
+      const input = isTyping(control) && control instanceof HTMLInputElement ? control : null;
+      const text = input ? heldText(input.value, key) : null;
+      if (input && text !== null) {
+        typeInto(input, text);
+      } else if (!(isTyping(control) && key.length === 1)) {
         control.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
       }
     }
@@ -1033,7 +1035,7 @@ function BoundField({ store, state, field, dense, errorAt }: { store: FormStore;
   return (
     <FieldView field={field} value={store.value(field.name)} info={state.infos[field.name]} items={items}
       parentLabel={parent?.label} onChange={store.setValue} dense={dense} quiet={isQuiet(store, state, field.name)} errorAt={errorAt}
-      required={store.isRequired(field.name)} copied={copied} onDraftProblem={store.setDraftProblem} />
+      required={store.isRequired(field.name)} copied={copied} onDraftProblem={store.setDraftProblem} draftText={store.draftTexts[field.name]} />
   );
 }
 const NO_ITEMS: never[] = [];

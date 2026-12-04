@@ -62,6 +62,12 @@ public class IPCCLandUses extends RDBConnector {
 	}
 	
 	public void initializeCodeListValues() {
+		// A singleton: another survey, or a refreshed database, must not get the values of the previous run
+		this.landUseSubdivisions = null;
+		this.CODE_LIST_LAND_USE = null;
+		this.CODE_LIST_LAND_USE_SUBCATEGORY = null;
+		this.LU_CATEGORY_COLUMN = null;
+		this.LU_TABLE = null;
 
 		// ITALY -> land_uses   --  BENIN -> land_use
 		String[] possibleTableNames = new String[] { "land_uses", "land_use" };

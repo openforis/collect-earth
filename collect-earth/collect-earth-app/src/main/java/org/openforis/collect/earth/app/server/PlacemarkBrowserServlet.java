@@ -227,7 +227,8 @@ public class PlacemarkBrowserServlet {
 	@GetMapping(path = "/googleEarthWeb/camera")
 	public void moveGoogleEarthWebCamera(HttpServletResponse response, @RequestParam("latitude") double latitude,
 			@RequestParam("longitude") double longitude, @RequestParam("heightMeters") double heightMeters) {
-		if (Math.abs(latitude) > 90 || Math.abs(longitude) > 180 || !(heightMeters > 0) || heightMeters > 2.0e7) {
+		// Negated so a NaN is refused too
+		if (!(Math.abs(latitude) <= 90) || !(Math.abs(longitude) <= 180) || !(heightMeters > 0) || heightMeters > 2.0e7) {
 			response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
 			return;
 		}

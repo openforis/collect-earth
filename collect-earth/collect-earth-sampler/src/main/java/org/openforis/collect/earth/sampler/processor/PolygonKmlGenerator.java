@@ -6,6 +6,7 @@ import java.util.List;
 import org.apache.commons.lang3.StringUtils;
 import org.openforis.collect.earth.sampler.model.SimpleCoordinate;
 import org.openforis.collect.earth.sampler.model.SimplePlacemarkObject;
+import org.openforis.collect.earth.sampler.model.SimpleRegion;
 import org.slf4j.LoggerFactory;
 
 public class PolygonKmlGenerator extends AbstractPolygonGeometryKmlGenerator {
@@ -32,6 +33,22 @@ public class PolygonKmlGenerator extends AbstractPolygonGeometryKmlGenerator {
 			LoggerFactory.getLogger(PolygonKmlGenerator.class).error(String.format("error with %s", lowerCase), e);
 		}
 		return valueAttr;
+	}
+
+	/** The box around the rings, for the Region of the exported KML. */
+	// shortcut: no antimeridian handling, upgrade if a tract can straddle longitude 180
+	protected static SimpleRegion regionOf(List<List<SimpleCoordinate>> rings) {
+		double north = -90, south = 90, east = -180, west = 180;
+		for (List<SimpleCoordinate> ring : rings) {
+			for (SimpleCoordinate coordinate : ring) {
+				final double[] latLong = coordinate.getCoordinates();
+				north = Math.max(north, latLong[0]);
+				south = Math.min(south, latLong[0]);
+				east = Math.max(east, latLong[1]);
+				west = Math.min(west, latLong[1]);
+			}
+		}
+		return new SimpleRegion(Double.toString(north), Double.toString(west), Double.toString(south), Double.toString(east));
 	}
 
 	private static boolean isKmlPolygon(String value) {

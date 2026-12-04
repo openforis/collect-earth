@@ -110,6 +110,21 @@ public class CloudOwnRecordsFetcherTest {
 	}
 
 	@Test
+	public void noFormSaveLandsBetweenTheCheckAndTheImport() throws Exception {
+		when(api.downloadOwnRecords(cloud)).thenReturn(new OwnRecords(zip, 1));
+		XMLDataImportProcess process = summary(1);
+		java.util.concurrent.atomic.AtomicBoolean held = new java.util.concurrent.atomic.AtomicBoolean();
+		org.mockito.Mockito.doAnswer(i -> {
+			held.set(Thread.holdsLock(surveys));
+			return null;
+		}).when(data).importRecordsFrom(zip, process, Collections.emptyList());
+
+		assertEquals(1, fetcher.fetch());
+
+		assertTrue(held.get(), "the survey service's monitor, which form saves take, is held through the import");
+	}
+
+	@Test
 	public void nothingToBringIsQuiet() throws Exception {
 		when(api.downloadOwnRecords(cloud)).thenReturn(new OwnRecords(zip, 0));
 

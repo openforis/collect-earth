@@ -263,6 +263,71 @@ public class CorrectionServiceTest {
 		assertEquals("SENT", service.plotInfo("17,1").get("state"));
 	}
 
+	/** Review: what the form kept while the server was asked (here the answer a correction starts from) is not erased */
+	@Test
+	public void whatTheFormKeptDuringTheDownloadStays() throws IOException {
+		server("v1", "17");
+		service.check();
+		CollectRecord record = answerRecord();
+		when(surveys.loadDetachedRecord(record)).thenReturn(saved(false));
+		server("v2", "17");
+		doAnswer(i -> {
+			service.load("17,1"); // the correction starts from ana's answer meanwhile
+			Files.write(((File) i.getArgument(2)).toPath(), "id,round,lat,lon\n17,1,1,1\n".getBytes(StandardCharsets.UTF_8));
+			return null;
+		}).when(api).downloadMyCorrections(eq(cloud), eq("/v1/projects/p1/my-corrections.csv?v=v2"), any(File.class));
+		service.check();
+
+		when(surveys.updateDetachedRecord(eq(record), anyMap(), anyBoolean())).thenReturn(saved(true));
+		service.save("17,1", new HashMap<>(), false);
+		verify(api).putCorrection(cloud, "17", "17,1", "<plot>corrected</plot>", Collections.singletonMap("collect_code_lu", "F"), "ana");
+	}
+
+	/** Review: a change saved while the correction uploads is not marked sent with it */
+	@Test
+	public void aChangeDuringTheUploadIsNotMarkedSent() throws IOException {
+		server("v1", "17");
+		service.check();
+		CollectRecord record = answerRecord();
+		when(surveys.updateDetachedRecord(eq(record), anyMap(), anyBoolean())).thenReturn(saved(true), saved(false));
+		doAnswer(i -> {
+			service.save("17,1", new HashMap<>(Collections.singletonMap("collect_code_lu", "G")), true);
+			return null;
+		}).when(api).putCorrection(any(), anyString(), anyString(), anyString(), anyMap(), any());
+		service.save("17,1", new HashMap<>(), false);
+		assertEquals("DRAFT", service.plotInfo("17,1").get("state"));
+	}
+
+	/** Review: a correction the server fails on (not offline) does not hold back the others */
+	@Test
+	public void aCorrectionThatFailsDoesNotHoldBackTheOthers() throws IOException {
+		server("v1", "17", "18");
+		service.check();
+		CollectRecord record = answerRecord();
+		when(surveys.updateDetachedRecord(eq(record), anyMap(), anyBoolean())).thenReturn(saved(true));
+		doThrow(new IOException("offline")).when(api).putCorrection(any(), anyString(), anyString(), anyString(), anyMap(), any());
+		service.save("17,1", new HashMap<>(), false);
+		service.save("18,1", new HashMap<>(), false);
+		doThrow(new CloudApiException("server error", 500, null)).when(api).putCorrection(any(), anyString(), anyString(), anyString(), anyMap(), any());
+		service.check();
+		verify(api, times(4)).putCorrection(any(), anyString(), anyString(), anyString(), anyMap(), any());
+	}
+
+	/** Review: a correction whose draft could not be written is not promised as sent later (from an older draft) */
+	@Test
+	public void aDraftNotWrittenIsSaidAndNotSent() throws IOException {
+		server("v1", "17");
+		service.check();
+		CollectRecord record = answerRecord();
+		when(surveys.updateDetachedRecord(eq(record), anyMap(), anyBoolean())).thenReturn(saved(true));
+		when(surveys.detachedRecordXml(record)).thenThrow(new IOException("disk full"));
+		CorrectionLoadResult result = service.save("17,1", new HashMap<>(), false);
+		assertFalse(result.isSuccess());
+		assertEquals(org.openforis.collect.earth.app.view.Messages.getString("Corrections.notKept"), result.getMessage());
+		assertFalse("PENDING".equals(service.plotInfo("17,1").get("state")));
+		verify(api, never()).putCorrection(any(), anyString(), anyString(), anyString(), anyMap(), any());
+	}
+
 	@Test
 	public void aPlotNotToCorrectIsRefusedAndNoAnswerLeavesTheXmlOut() throws IOException {
 		server("v1", "17");

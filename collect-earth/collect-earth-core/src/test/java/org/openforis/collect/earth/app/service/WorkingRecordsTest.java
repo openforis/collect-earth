@@ -89,6 +89,15 @@ class WorkingRecordsTest {
 		AbstractEarthSurveyService service = service(true);
 		database.failing = true;
 		assertFalse(save(service).isSuccess());
+
+		// saved in the background once the database answers again, with no other change to the plot
+		database.failing = false;
+		long giveUpAt = System.currentTimeMillis() + 10_000;
+		while (service.hasUnsavedChanges("105") && System.currentTimeMillis() < giveUpAt) {
+			Thread.sleep(100);
+		}
+		assertFalse(service.hasUnsavedChanges("105"));
+		assertEquals(1, database.saves);
 	}
 
 	private AbstractEarthSurveyService service(boolean saveAtOnce) throws Exception {

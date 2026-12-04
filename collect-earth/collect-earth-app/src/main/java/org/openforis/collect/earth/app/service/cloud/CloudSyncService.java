@@ -528,13 +528,15 @@ public class CloudSyncService implements ApplicationListener<ContextRefreshedEve
 				// Not the records from before: sending those is CloudRecordsSender's offer, which the person may have declined
 				watermark = startedOn;
 			}
+			// Taken before the scan: a record saved during it is found by the next one (enqueue skips a version already sent)
+			Date scanStarted = new Date();
 			List<CollectRecordSummary> summaries = earthSurveyService.getRecordSummariesSavedSince(watermark);
 			for (CollectRecordSummary summary : summaries) {
 				String recordKey = String.join(",", summary.getRootEntityKeyValues());
 				queueDao.enqueue(recordKey, surveyUri, cloudProjectId, localPropertiesService.getOperator(),
 						summary.getModifiedDate(), false);
 			}
-			queueDao.setReconciliationWatermark(surveyUri, cloudProjectId, new Date());
+			queueDao.setReconciliationWatermark(surveyUri, cloudProjectId, scanStarted);
 		} catch (Exception e) {
 			logger.debug("Cloud sync reconciliation skipped: {}", e.getMessage());
 		}
@@ -575,8 +577,8 @@ public class CloudSyncService implements ApplicationListener<ContextRefreshedEve
 	}
 
 	/**
-	 * Where a record of the project open is: "sent" (the server has it), "pending", "failed" (it is retried), or
-	 * "local" when it is not in the queue.
+	 * Where a record of the project open is: "sent" (the server has it), "pending", "failed" (it is retried, or in
+	 * conflict: {@link #inConflict}), or "local" when it is not in the queue.
 	 */
 	public String recordState(String recordKey) {
 		if (earthSurveyService.getCollectSurvey() == null) {
@@ -594,6 +596,12 @@ public class CloudSyncService implements ApplicationListener<ContextRefreshedEve
 			return "failed";
 		}
 		return "local";
+	}
+
+	/** In conflict: the server keeps a newer save, and the record is not sent again unless saved again */
+	public boolean inConflict(String recordKey) {
+		return earthSurveyService.getCollectSurvey() != null
+				&& CloudSyncQueueDao.STATUS_CONFLICT.equals(queueDao.getRecordStatus(recordKey, surveyUri(), cloudProjectId()));
 	}
 
 	/** Runs one final sync then stops the background thread. Safe to call even if sync never started. */

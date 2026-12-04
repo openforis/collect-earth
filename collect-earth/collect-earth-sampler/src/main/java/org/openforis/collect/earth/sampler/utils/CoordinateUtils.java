@@ -28,7 +28,7 @@ public class CoordinateUtils {
 
 		double[] transformed = getPointWithOffset( new double[]{ originalLatLong.y, originalLatLong.x }, offsetLongitudeMeters, offsetLatitudeMeters);
 		
-		return new Coordinate(transformed[0], transformed[1]);
+		return new Coordinate(transformed[1], transformed[0]); // x is the longitude
 	}
 
 	/**
@@ -42,7 +42,7 @@ public class CoordinateUtils {
 	 * @param offsetLatitudeMeters
 	 *            The amount of meters to displace the original point in the Y axis. 0 does nothing, negative values move it SOUTH and positive values
 	 *            move it NORTH
-	 * @return The coordinates of the original point after being displaced using theprovided offsets as longitude, latitude.
+	 * @return The coordinates of the original point after being displaced using the provided offsets as latitude, longitude.
 	 * @throws TransformException
 	 */
 	public static synchronized double[] getPointWithOffset(double[] originalLatLong, double offsetLongitudeMeters, double offsetLatitudeMeters)

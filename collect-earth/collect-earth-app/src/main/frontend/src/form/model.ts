@@ -181,6 +181,11 @@ export function coordinateFromInput(lat: string, lon: string): string {
   return lat.trim() || lon.trim() ? `${lat.trim()},${lon.trim()}` : "";
 }
 
+/** One of the two numbers of a coordinate alone: not sent, as the server loses "12.5," and reads ",5" as latitude 0 */
+export function coordinateProblem(lat: string, lon: string): MessageKey | null {
+  return !lat.trim() !== !lon.trim() ? "entry.coordinateIncomplete" : null;
+}
+
 /** "FROM-TO", or one number for a range of one value (RangeAttributeHandler); negative numbers keep their sign. */
 export function rangeToInput(value: string | null | undefined): [string, string] {
   const m = /^(-?[\d.]+)(?:-(-?[\d.]+))?$/.exec((value ?? "").replace(/\s/g, ""));
@@ -291,6 +296,8 @@ export function columnFillTargets(item: TableItem, column: number, infos: Record
   const fields = item.rows.map((r) => r.fields[column]).filter((f): f is Field => !!f);
   const choice = (f: Field) => !!f.code && !f.multiple && !f.readOnly && !f.calculated;
   if (fields.length < 2 || !fields.every(choice)) return null;
+  // a list that depends on each row's own answer differs per row: one answer for all could be outside a row's list
+  if (new Set(fields.map((f) => f.code?.parent)).size > 1) return null;
   return fields.filter((f) => isVisible(infos, f.name));
 }
 

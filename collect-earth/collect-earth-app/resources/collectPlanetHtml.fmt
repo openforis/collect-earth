@@ -65,6 +65,7 @@
 					url : "${urlPlanetEndpointPrefix}planetTileUrl",
 					async : false,
 					data : {
+							token : "${planetRequestToken}",
 							start: getFormattedDate( startDay ),
 							end : getFormattedDate( lastDay ),
 							itemTypes : ["PSScene"], // , "REOrthoTile" RapidEye not working -- "PSScene3Band","PSScene4Band","REOrthoTile" have been deprecated
@@ -191,6 +192,7 @@
 							url : "${urlPlanetEndpointPrefix}planetAvailableImagery",
 							async : true,
 							data : {
+									token : "${planetRequestToken}",
 									start: getFormattedDate( startDay ),
 									end : getFormattedDate( new Date() ),
 									itemTypes : ["PSScene"], // , "REOrthoTile" RapidEye not working -- "PSScene3Band","PSScene4Band","REOrthoTile" have been deprecated

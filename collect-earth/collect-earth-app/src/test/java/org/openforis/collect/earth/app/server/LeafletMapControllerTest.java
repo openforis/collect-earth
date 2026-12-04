@@ -2,14 +2,21 @@ package org.openforis.collect.earth.app.server;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import java.io.File;
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.openforis.collect.earth.app.service.AbstractEarthSurveyService.PlotStatus;
+import org.openforis.collect.earth.app.service.LocalPropertiesService;
+import org.openforis.collect.earth.app.service.PlotFileIndex;
+import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.test.util.ReflectionTestUtils;
 
 /** What {@link LeafletMapController} tells the plots map. */
 public class LeafletMapControllerTest {
@@ -31,6 +38,7 @@ public class LeafletMapControllerTest {
 		assertEquals("", LeafletMapController.plotsVersion(Files.writeString(folder.resolve("empty.csv"), "").toString()));
 		assertEquals("", LeafletMapController.plotsVersion(Files.writeString(folder.resolve("blank.csv"), "\n \n").toString()));
 		assertEquals("", LeafletMapController.plotsVersion(folder.toString()));
+		assertEquals("", LeafletMapController.plotsVersion(Files.writeString(folder.resolve("bom.csv"), "\uFEFF\n").toString()));
 		File all = Files.writeString(folder.resolve("all.csv"), "id,x,y\n").toFile();
 		File assigned = Files.writeString(folder.resolve("assigned.csv"), "id,x,y\n").toFile();
 		String version = LeafletMapController.plotsVersion(all.getPath());
@@ -73,5 +81,23 @@ public class LeafletMapControllerTest {
 		assertEquals(java.util.Arrays.asList(0, 3), index.near(0, 1000, 2));
 		assertEquals(java.util.Arrays.asList(1), index.near(1, 1000, 10));
 	}
-}
 
+	// The plot file failing to be read was taken for a browser gone: logged at debug, and an empty answer with HTTP 200
+	@Test
+	public void aPlotFileThatCannotBeReadIsAServerError(@TempDir Path folder) throws Exception {
+		String csv = Files.writeString(folder.resolve("plots.csv"), "id,x,y\n1,2,3\n").toString();
+		LocalPropertiesService properties = mock(LocalPropertiesService.class);
+		when(properties.getCsvFile()).thenReturn(csv);
+		PlotFileIndex plotFileIndex = mock(PlotFileIndex.class);
+		when(plotFileIndex.indexOf(csv)).thenThrow(new IOException("locked"));
+		LeafletMapController controller = new LeafletMapController();
+		ReflectionTestUtils.setField(controller, "localPropertiesService", properties);
+		ReflectionTestUtils.setField(controller, "plotFileIndex", plotFileIndex);
+
+		MockHttpServletResponse response = new MockHttpServletResponse();
+		controller.plotsGeoJson(response, null);
+
+		assertEquals(500, response.getStatus());
+		assertEquals("{\"error\":\"locked\"}", response.getContentAsString());
+	}
+}

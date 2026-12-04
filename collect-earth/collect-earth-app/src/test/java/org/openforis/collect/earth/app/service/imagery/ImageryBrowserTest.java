@@ -367,11 +367,48 @@ public class ImageryBrowserTest {
 
 	@Test
 	public void aDocumentBeingReplacedIsWaitedFor() {
+		imagery.tab(ImagerySource.PLANET).navigate("https://planet/1");
 		browser.failNextEvaluates = 1;
 		browser.answers.put("ready", "true");
 		assertTrue(imagery.tab(ImagerySource.PLANET).waitUntil("return ready;", Duration.ofSeconds(5)));
 		// Every page load does that: not a fault
 		assertTrue(reporter.sent.isEmpty(), reporter.sent.toString());
+	}
+
+	@Test
+	public void aTabClosedDuringTheWaitEndsItInsteadOfABlankTabPassingForLoaded() {
+		imagery.tab(ImagerySource.PLANET).navigate("https://planet/1");
+		browser.answers.put("ready", "true");
+		browser.close("tab0");
+		assertThrows(TabClosedException.class,
+				() -> imagery.tab(ImagerySource.PLANET).waitUntil("return ready;", Duration.ofSeconds(5)));
+		assertFalse(browser.calls.stream().anyMatch(c -> c.startsWith("create")), browser.calls.toString());
+	}
+
+	@Test
+	@Timeout(10)
+	public void aPollThatWaitedTooLongBehindOtherTabsIsSentAgain() throws Exception {
+		imagery.tab(ImagerySource.PLANET).navigate("https://planet/0");
+		imagery.tab(ImagerySource.ESRI_WAYBACK).navigate("https://wayback/0");
+		browser.answers.put("ready", "true");
+		CountDownLatch hold = new CountDownLatch(1);
+		browser.holdFirstNavigate = hold;
+		Thread busy = new Thread(() -> imagery.tab(ImagerySource.ESRI_WAYBACK).navigate("https://wayback/1"));
+		busy.start();
+		await(browser.enteredHeldNavigate);
+		imagery.setCommandTimeout(Duration.ofMillis(200)); // each poll gives up behind the held command
+		Thread release = new Thread(() -> {
+			try {
+				Thread.sleep(700);
+			} catch (InterruptedException e) {
+				Thread.currentThread().interrupt();
+			}
+			hold.countDown();
+		});
+		release.start();
+		assertTrue(imagery.tab(ImagerySource.PLANET).waitUntil("return ready;", Duration.ofSeconds(5)));
+		busy.join();
+		release.join();
 	}
 
 	@Test
@@ -894,6 +931,7 @@ public class ImageryBrowserTest {
 
 	@Test
 	public void thePollsOfTheOtherSourcesGiveUpSoonerThanThoseOfGoogleEarthWeb() {
+		imagery.openTabs(EnumSet.of(ImagerySource.ESRI_WAYBACK, ImagerySource.GOOGLE_EARTH_WEB));
 		browser.answers.put("ready", "true");
 		assertTrue(imagery.tab(ImagerySource.ESRI_WAYBACK).waitUntil("return ready;", Duration.ofSeconds(5)));
 		assertEquals(Arrays.asList(ImageryTab.POLL_SCRIPT_TIMEOUT), browser.scriptTimeouts);

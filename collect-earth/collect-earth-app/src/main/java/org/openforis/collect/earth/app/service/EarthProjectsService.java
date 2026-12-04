@@ -303,7 +303,7 @@ public class EarthProjectsService {
 
 		if( loadedProjects.length() > 0 ){
 
-			if( !ArrayUtils.contains(loadedProjects.split(File.pathSeparator), projectFolder.getAbsoluteFile() ) ){
+			if( !ArrayUtils.contains(loadedProjects.split(File.pathSeparator), projectFolder.getAbsolutePath() ) ){
 				loadedProjects += File.pathSeparatorChar + projectFolder.getAbsolutePath();
 
 			}
@@ -360,16 +360,23 @@ public class EarthProjectsService {
 	static final String CLOUD_STANDALONE = "cloud_standalone"; //$NON-NLS-1$
 
 	/**
-	 * Why a project file is not opened, or null. One made for working alone (downloaded from a cloud project with its
+	 * Why a project file is not opened, or null. One whose folder holds another survey is refused: its files would be
+	 * replaced. One made for working alone (downloaded from a cloud project with its
 	 * plots) is refused on a computer that has its survey as a cloud project: unzipped into that cloud project's folder
 	 * it would stay the cloud project (see driverAfterLoading), its plots unused and the folder's files replaced, and
 	 * Collect Earth would say nothing. The cloud project works without internet too, with the person's plots.
 	 */
 	String refusalOf(File projectZipFile) throws IOException {
+		File folder = projectFolderFor(projectZipFile);
+		// Spaces removed or the name cut to 20 characters: another survey's folder, whose files would be replaced
+		String held = surveyIn(folder);
+		if (held != null && !held.equals(archiveSurveyName(projectZipFile))) {
+			return MessageFormat.format(Messages.getString("EarthProjectsService.otherSurveyInFolder"), folder.getAbsolutePath(), held); //$NON-NLS-1$
+		}
 		if (!madeForWorkingAlone(projectZipFile)) {
 			return null;
 		}
-		CloudBinding bound = localPropertiesService.getCloudBinding(projectFolderFor(projectZipFile));
+		CloudBinding bound = localPropertiesService.getCloudBinding(folder);
 		if (bound == null) {
 			return null;
 		}
@@ -405,22 +412,35 @@ public class EarthProjectsService {
 	private boolean oldFormatFolderExists(File projectZipFile) throws IOException {
 		String oldProjectFolderName = getProjectFolderName( projectZipFile , OLD_MAX_FOLDER_LENGTH );
 		File oldProjectFolder = new File( getProjectsFolder() + File.separator  + oldProjectFolderName );
-		return oldProjectFolder.exists();
+		// Only the same survey's old folder: another survey can share its first 20 characters
+		String held = surveyIn(oldProjectFolder);
+		return oldProjectFolder.exists() && ( held == null || held.equals(archiveSurveyName(projectZipFile)) );
+	}
+
+	/** The survey_name of the project in a folder, null when the folder has no project */
+	private String surveyIn(File projectFolder) throws IOException {
+		File definition = getProjectPropertiesFile(projectFolder);
+		return definition.isFile() ? getProjectSurveyName(definition) : null;
 	}
 
 	private String getProjectFolderName(File projectZipFile, int maxLenghtFolderName) throws IOException {
+		String projectName = archiveSurveyName(projectZipFile);
+		if( projectName != null ) {
+			projectName = StringUtils.remove(projectName, " "); //$NON-NLS-1$
+
+			if( projectName.length() > maxLenghtFolderName ){
+				projectName = projectName.substring(0, maxLenghtFolderName);
+			}
+		}
+		return projectName;
+	}
+
+	/** The survey_name inside a project file, read as {@link #getProjectSurveyName} reads a project folder's */
+	private String archiveSurveyName(File projectZipFile) throws IOException {
 		try( ZipFile zipFile = new ZipFile(projectZipFile) ){
 			File definitionFolder = new File(EarthConstants.GENERATED_FOLDER);
 			zipFile.extractFile( PROJECT_PROPERTIES_FILE_NAME, definitionFolder.getAbsolutePath() );
-			String projectName =  getProjectSurveyName(new File( definitionFolder + File.separator + PROJECT_PROPERTIES_FILE_NAME) );
-			if( projectName != null ) {
-				projectName = StringUtils.remove(projectName, " "); //$NON-NLS-1$
-	
-				if( projectName.length() > maxLenghtFolderName ){
-					projectName = projectName.substring(0, maxLenghtFolderName);
-				}
-			}
-			return projectName;
+			return getProjectSurveyName(new File( definitionFolder + File.separator + PROJECT_PROPERTIES_FILE_NAME) );
 		}catch(IOException e ) {
 			// Usually not a project at all : a CSV or a KML chosen by mistake. This used to be logged here at ERROR and
 			// turned into null, which the caller then reported as a project with no survey_name - so one wrong file gave

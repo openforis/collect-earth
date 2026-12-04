@@ -27,6 +27,7 @@ import org.openforis.collect.earth.app.CollectEarthUtils;
 import org.openforis.collect.earth.app.desktop.EarthApp;
 import org.openforis.collect.earth.app.service.DataImportExportService;
 import org.openforis.collect.earth.app.service.EarthSurveyService;
+import org.openforis.collect.earth.app.service.dashboard.LocalDashboardService;
 import org.openforis.collect.earth.app.service.data.ProcessJobs.ProcessFailedException;
 import org.openforis.collect.earth.app.service.jobs.Job;
 import org.openforis.collect.earth.app.service.jobs.JobContext;
@@ -99,6 +100,9 @@ public class ImportService {
 	private final Runnable reload;
 	private final LongSupplier now;
 	private final Map<String, Prepared> prepared = new ConcurrentHashMap<>();
+	/** Told of the records written, which reach the local dashboard through the form's saves only; none in the tests */
+	@Autowired(required = false)
+	LocalDashboardService dashboard;
 
 	@Autowired
 	public ImportService(DataImportExportService data, EarthSurveyService surveys) {
@@ -170,8 +174,13 @@ public class ImportService {
 		file.file = isCollectDataExport(file.original) ? transformCollectDataFile(file.original) : file.original;
 		XMLDataImportProcess process = data.getImportSummary(file.file, includeNonFinished);
 		file.process = process;
-		process.callAndObserve(observer(process, context, Messages.getString("ImportDialogProcessMonitor.2")));
+		// observed before the call: Collect's callAndObserve adds the observer only once the summary is made
 		DataImportState state = process.getState();
+		if (state != null) {
+			state.addObserver(observer(process, context, Messages.getString("ImportDialogProcessMonitor.2")));
+		}
+		process.call();
+		state = process.getState();
 		if (state != null && state.isCancelled()) {
 			return;
 		}
@@ -260,15 +269,26 @@ public class ImportService {
 						state.addObserver(observer(file.process, context, Messages.getString("ImportDialogProcessMonitor.2")));
 					}
 					data.importRecordsFrom(file.file, file.process, conflicts);
+					DataImportState ended = file.process.getState();
+					if (ended != null && ended.isCancelled()) {
+						imported += ended.getCount(); // the records written before the cancel, so the plots are reloaded
+						break;
+					}
 					imported += total;
 					overwritten += conflicts.size();
 					context.message(file.original.getName() + ": " + Messages.getString("ImportDialogProcessMonitor.5") + " " + total);
+					if (ended != null && ended.getErrors() != null) {
+						for (Map.Entry<String, String> error : ended.getErrors().entrySet()) {
+							context.message(file.original.getName() + " - " + error.getKey() + ": " + error.getValue());
+						}
+					}
 				}
 			} finally {
 				close(batch);
 				// an open plot is read again from the import, not saved back over it
 				surveys.flushAndForgetWorkingRecords();
 				if (imported > 0) {
+					recordsWritten();
 					reload.run();
 				}
 			}
@@ -353,11 +373,20 @@ public class ImportService {
 				entry.put("updated", updated);
 				entry.put("errors", errors);
 				files.add(entry);
+				if (updated > 0) {
+					recordsWritten();
+				}
 			}
 			// an open plot is read again with the values of the files
 			surveys.flushAndForgetWorkingRecords();
 			return Collections.singletonMap("files", files);
 		};
+	}
+
+	private void recordsWritten() {
+		if (dashboard != null) {
+			dashboard.recordsImported();
+		}
 	}
 
 	private static long countLines(File file) {

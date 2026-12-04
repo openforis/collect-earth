@@ -18,6 +18,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 
@@ -79,14 +80,25 @@ public class BidiTabDriver implements TabDriver {
 	private static final long OPENED_CHECK_MILLIS = 100;
 	private static final String OPEN_LINK_ID = "collectEarthOpenTab";
 	private static final int OPEN_LINK_SIZE = 20;
-	/** Puts the link that {@link #openFromPage} clicks over the top left corner of the page, above all of it. */
-	private static final String OPEN_LINK = "(() => { if (!document.documentElement) return 'false';"
-			+ " let a = document.getElementById('" + OPEN_LINK_ID + "');"
-			+ " if (!a) { a = document.createElement('a'); a.id = '" + OPEN_LINK_ID + "'; }"
-			+ " a.href = 'about:blank'; a.target = '_blank'; a.rel = 'noopener';"
-			+ " a.style.cssText = 'position:fixed;left:0;top:0;width:" + OPEN_LINK_SIZE + "px;height:" + OPEN_LINK_SIZE
-			+ "px;display:block;z-index:2147483647;opacity:0;pointer-events:auto';"
-			+ " document.documentElement.appendChild(a); return 'true'; })()";
+	/**
+	 * Puts the link that {@link #openFromPage} clicks over the top left corner of the page, above all of it. The blank
+	 * page it opens carries the marker, so that the tab is told from one the user or a page opens meanwhile.
+	 */
+	static String openLink(String marker) {
+		return "(() => { if (!document.documentElement) return 'false';"
+				+ " let a = document.getElementById('" + OPEN_LINK_ID + "');"
+				+ " if (!a) { a = document.createElement('a'); a.id = '" + OPEN_LINK_ID + "'; }"
+				+ " a.href = 'about:blank#" + marker + "'; a.target = '_blank'; a.rel = 'noopener';"
+				+ " a.style.cssText = 'position:fixed;left:0;top:0;width:" + OPEN_LINK_SIZE + "px;height:" + OPEN_LINK_SIZE
+				+ "px;display:block;z-index:2147483647;opacity:0;pointer-events:auto';"
+				+ " document.documentElement.appendChild(a); return 'true'; })()";
+	}
+
+	/** How long the tidying after the click may take: a busy page must not eat the time of the whole command */
+	private static final Duration TIDY_TIMEOUT = Duration.ofSeconds(1);
+	private final AtomicLong openLinks = new AtomicLong();
+	/** The markers of the clicks whose tab came too late: such a tab, of nobody, is closed at the next opening */
+	private final Set<String> abandonedMarkers = ConcurrentHashMap.newKeySet();
 
 	/** How long {@link #quit()} waits for the browser to end before leaving it to its own thread. */
 	private static final long QUIT_WAIT_MILLIS = 10_000;
@@ -237,16 +249,21 @@ public class BidiTabDriver implements TabDriver {
 	 * the keyboard away from the window the user works in (Chrome 156). No opener is kept ({@code noopener}).
 	 */
 	private String openFromPage(String tab) {
+		closeAbandonedTabs(tab);
+		String marker = "collectEarthTab" + openLinks.incrementAndGet();
 		BlockingQueue<String> created = new LinkedBlockingQueue<>();
 		Consumer<String> listener = created::add;
 		createdListeners.add(listener);
+		boolean clicked = false;
+		String opened = null;
 		try {
-			if (!"true".equals(evaluate(tab, OPEN_LINK))) {
+			if (!"true".equals(evaluate(tab, openLink(marker)))) {
 				return null;
 			}
+			clicked = true; // before sending: the input may run even when its answer times out
 			guard(tab, false, () -> bidi.send(new Command<Map<String, Object>>("input.performActions",
 					ctrlClickAt(tab, OPEN_LINK_SIZE / 2), Map.class)));
-			String opened = openedTab(tab, created, System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(OPEN_FROM_PAGE_MILLIS));
+			opened = openedTab(tab, marker, created, System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(OPEN_FROM_PAGE_MILLIS));
 			if (opened == null) {
 				logger.debug("Imagery window: the page in tab {} opened no tab", tab);
 			}
@@ -259,11 +276,16 @@ public class BidiTabDriver implements TabDriver {
 			return null;
 		} finally {
 			createdListeners.remove(listener);
+			if (clicked && opened == null) {
+				abandonedMarkers.add(marker); // its tab may still come: closed at the next opening
+			}
 			try {
-				bidi.send(new Command<Map<String, Object>>("input.releaseActions",
-						Collections.singletonMap("context", tab), Map.class));
+				if (clicked) {
+					bidi.send(new Command<Map<String, Object>>("input.releaseActions",
+							Collections.singletonMap("context", tab), Map.class), TIDY_TIMEOUT);
+				}
 				evaluate(tab, "(() => { const a = document.getElementById('" + OPEN_LINK_ID + "'); if (a) a.remove(); "
-						+ "return 'true'; })()");
+						+ "return 'true'; })()", TIDY_TIMEOUT);
 			} catch (RuntimeException e) {
 				logger.debug("Imagery window: could not tidy up the link opening a tab in {}: {}", tab, e.getMessage());
 			}
@@ -274,14 +296,21 @@ public class BidiTabDriver implements TabDriver {
 	 * The tab the click opened, of those the browser said it created meanwhile, or null if none is there by the deadline.
 	 * Firefox 153 tells of two for one click: first one that it never lists among its tabs, and that is never said
 	 * destroyed (a command sent to it fails with "no such frame"), then the tab. The first created that the browser lists
-	 * is the one; the others are forgotten, so that they do not count as open tabs (see {@link #contextDestroyed}).
+	 * with the marker of the click is the one (not a tab the user opened meanwhile); those it does not list are
+	 * forgotten, so that they do not count as open tabs (see {@link #contextDestroyed}).
 	 */
-	private String openedTab(String tab, BlockingQueue<String> created, long deadlineNanos) throws InterruptedException {
+	private String openedTab(String tab, String marker, BlockingQueue<String> created, long deadlineNanos)
+			throws InterruptedException {
 		List<String> candidates = new ArrayList<>();
+		Set<String> listed = new HashSet<>();
 		while (true) {
 			long left = deadlineNanos - System.nanoTime();
 			if (left <= 0) {
-				candidates.forEach(openTabs::remove);
+				for (String candidate : candidates) {
+					if (!listed.contains(candidate)) {
+						openTabs.remove(candidate);
+					}
+				}
 				return null;
 			}
 			String next = created.poll(Math.min(left, TimeUnit.MILLISECONDS.toNanos(OPENED_CHECK_MILLIS)), TimeUnit.NANOSECONDS);
@@ -292,11 +321,15 @@ public class BidiTabDriver implements TabDriver {
 			if (candidates.isEmpty()) {
 				continue;
 			}
-			Set<String> listed = new HashSet<>();
+			listed.clear();
+			Set<String> marked = new HashSet<>();
 			for (BrowsingContextInfo context : guard(tab, false, () -> new BrowsingContext(driver, tab).getTopLevelContexts())) {
 				listed.add(context.getId());
+				if (hasMarker(context.getUrl(), marker)) {
+					marked.add(context.getId());
+				}
 			}
-			String opened = firstListed(candidates, listed);
+			String opened = firstListed(candidates, marked);
 			if (opened != null) {
 				for (String candidate : candidates) {
 					if (!candidate.equals(opened) && !listed.contains(candidate)) {
@@ -305,6 +338,33 @@ public class BidiTabDriver implements TabDriver {
 				}
 				return opened;
 			}
+		}
+	}
+
+	/** Whether the address is that of the blank page a click with this marker opened (see {@link #openLink}). */
+	static boolean hasMarker(String url, String marker) {
+		return url != null && url.endsWith("#" + marker);
+	}
+
+	/** Closes the tabs that clicks opened too late (see {@link #abandonedMarkers}); never a tab without a marker. */
+	private void closeAbandonedTabs(String tab) {
+		if (abandonedMarkers.isEmpty()) {
+			return;
+		}
+		try {
+			for (BrowsingContextInfo context : guard(tab, false, () -> new BrowsingContext(driver, tab).getTopLevelContexts())) {
+				for (String marker : abandonedMarkers) {
+					if (hasMarker(context.getUrl(), marker)) {
+						abandonedMarkers.remove(marker);
+						guard(context.getId(), false, () -> {
+							new BrowsingContext(driver, context.getId()).close();
+							return null;
+						});
+					}
+				}
+			}
+		} catch (RuntimeException e) {
+			logger.debug("Imagery window: a tab opened too late could not be closed: {}", e.getMessage());
 		}
 	}
 

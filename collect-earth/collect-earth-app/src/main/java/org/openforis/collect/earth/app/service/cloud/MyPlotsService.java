@@ -558,14 +558,17 @@ public class MyPlotsService implements ApplicationListener<ContextRefreshedEvent
 			return false;
 		}
 		String state = sync.recordState(key);
-		if (state == null) {
+		String matched = key;
+		if ("local".equals(state)) { //$NON-NLS-1$
 			// A key that is a number in the survey: Collect keeps "7" for the plot file's "007"
 			String asNumbers = keyAsNumbers(key);
 			if (!asNumbers.equals(key)) {
+				matched = asNumbers;
 				state = sync.recordState(asNumbers);
 			}
 		}
-		return "pending".equals(state) || "failed".equals(state); //$NON-NLS-1$ //$NON-NLS-2$
+		// A conflict is never sent again (the server keeps a newer save): it would keep the plot here for good
+		return "pending".equals(state) || "failed".equals(state) && !sync.inConflict(matched); //$NON-NLS-1$ //$NON-NLS-2$
 	}
 
 	/** A key with each of its whole numbers written as Collect writes a number key: no leading zeros ("007,1" is "7,1") */

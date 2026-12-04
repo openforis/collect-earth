@@ -6,6 +6,7 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.OutputStreamWriter;
+import java.io.UncheckedIOException;
 import java.io.Writer;
 import java.nio.charset.StandardCharsets;
 import java.util.Vector;
@@ -35,21 +36,27 @@ public class CSVStore extends AbstractStore{
 		if( writers == null ) {
 			return;
 		}
-		for (CSVWriter w : writers) {
+		IOException failure = null;
+		for (int i = 0; i < writers.length; i++) {
+			CSVWriter w = writers[i];
 			if( w == null ) {
 				continue;
 			}
 			try {
 				// CSVWriter keeps its write failures to itself, a full disk is only visible through checkError()
 				if( w.checkError() ) {
-					logger.error("The CSV file could not be written completely");
+					failure = new IOException("The CSV file of subgrid " + getDistances()[i] + " could not be written completely");
 				}
 				w.close();
 			} catch (IOException e) {
-				logger.error("error closing the file", e);
+				failure = e;
 			}
 		}
 		writers = null;
+		// After every writer is closed : the caller must not take incomplete files for a finished grid
+		if( failure != null ) {
+			throw new UncheckedIOException("The grid files are incomplete", failure);
+		}
 	}
 
 	public void initializeStore( int distanceBetweenPlots, boolean zipOutput ) throws IOException {
@@ -148,7 +155,10 @@ public class CSVStore extends AbstractStore{
 					try {
 						writers[j].flush();
 					} catch (IOException e) {
-						logger.error("Error flushing rows!!", e);
+						throw new UncheckedIOException("Error writing subgrid " + getDistances()[j], e);
+					}
+					if( writers[j].checkError() ) {
+						throw new IllegalStateException("Error writing subgrid " + getDistances()[j]);
 					}
 				}
 
@@ -168,7 +178,7 @@ public class CSVStore extends AbstractStore{
 						}
 
 					} catch (IOException e) {
-						logger.error("Error flushing rows!!", e);
+						throw new UncheckedIOException("Error writing subgrid " + getDistances()[j], e);
 					}
 				}
 

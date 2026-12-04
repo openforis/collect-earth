@@ -976,6 +976,13 @@ public class ImageryBrowser {
 		}
 	}
 
+	/** A command given up because the worker was busy with others, not hung: worth sending again. */
+	static final class BusyException extends IllegalStateException {
+		BusyException(String message) {
+			super(message);
+		}
+	}
+
 	/**
 	 * Runs the command on the tab of the source, on the worker, and waits for its result. A tab found closed is forgotten,
 	 * so the next command of its source opens it again, and the {@link TabClosedException} reaches the caller as it is.
@@ -1039,7 +1046,7 @@ public class ImageryBrowser {
 						throw hang(current);
 					}
 				}
-				throw new IllegalStateException("The imagery browser was busy for "
+				throw new BusyException("The imagery browser was busy for "
 						+ TimeUnit.NANOSECONDS.toMillis(now - queuedCommand.sentNanos) + " ms with other commands, for "
 						+ source);
 			} catch (InterruptedException e) {

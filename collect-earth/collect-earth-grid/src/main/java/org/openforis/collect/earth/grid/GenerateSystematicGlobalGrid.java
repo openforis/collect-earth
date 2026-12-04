@@ -72,6 +72,7 @@ public class GenerateSystematicGlobalGrid{
 		}  catch (Exception e) {
 			// One message that does not name a cause : most of what fails here is the store, not a coordinate transformation
 			logger.error(" The grid could not be generated ", e );
+			throw new IllegalStateException("The grid could not be generated", e);
 		} finally {
 			logger.info( "Total time millis {}", System.currentTimeMillis() - startTime );
 			store.closeStore();

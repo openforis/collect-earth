@@ -90,4 +90,14 @@ public class BidiTabDriverTest {
 		assertEquals("tab", BidiTabDriver.firstListed(Arrays.asList("tab"), new HashSet<>(Arrays.asList("gew", "tab"))));
 		assertNull(BidiTabDriver.firstListed(Arrays.asList("phantom"), new HashSet<>(Arrays.asList("gew"))));
 	}
+
+	/** Only the blank page of that click is its tab: not a tab the user opened, nor the one of another click. */
+	@Test
+	public void theTabOfAClickCarriesItsMarker() {
+		assertTrue(BidiTabDriver.openLink("collectEarthTab3").contains("'about:blank#collectEarthTab3'"));
+		assertTrue(BidiTabDriver.hasMarker("about:blank#collectEarthTab3", "collectEarthTab3"));
+		assertFalse(BidiTabDriver.hasMarker("about:blank", "collectEarthTab3"));
+		assertFalse(BidiTabDriver.hasMarker("about:blank#collectEarthTab13", "collectEarthTab3"));
+		assertFalse(BidiTabDriver.hasMarker(null, "collectEarthTab3"));
+	}
 }

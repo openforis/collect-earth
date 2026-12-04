@@ -3,7 +3,7 @@ import {
   type Field, type FormModel, availableItems, clickCode, dateFromInput, dateToInput, entityCount, errorList, fieldsByName,
   indexedField, isTabVisible, joinValues, mergeInfos, parseCodes, plainMessage, qualify, rangeDraft, rangeFromInput, rangeToInput,
   requiredMessage, saveBody, sharedColumnError, selectCodes, splitValues, summaryLines, tabsWithErrors, timeToInput, unansweredRequired, errorsByTab, neededByTab, updateRequired,
-  DROPDOWN_AS_BUTTONS, advanceTarget, answeredWithKeys, openingTarget, answersToCopy, answersToRemember, codeControl, firstToAnswer, numberProblem,
+  DROPDOWN_AS_BUTTONS, advanceTarget, coordinateProblem, answeredWithKeys, openingTarget, answersToCopy, answersToRemember, codeControl, firstToAnswer, numberProblem,
   draftErrors, stepsOf, columnFillTargets, type FieldInfo, type TableItem, stepAfterAnswer, stepComplete,
 } from "./model";
 
@@ -308,6 +308,15 @@ describe("numberProblem", () => {
   });
 });
 
+describe("coordinateProblem", () => {
+  it("refuses one of the two numbers alone, which the server would lose or read as latitude 0", () => {
+    expect(coordinateProblem("12.5", "")).toBe("entry.coordinateIncomplete");
+    expect(coordinateProblem(" ", "5")).toBe("entry.coordinateIncomplete");
+    expect(coordinateProblem("12.5", "5")).toBeNull();
+    expect(coordinateProblem("", "")).toBeNull();
+  });
+});
+
 describe("same as previous plot", () => {
   const key: Field = { kind: "field", name: "collect_text_id", type: "text", label: "Id" };
   const canopy: Field = { kind: "field", name: "collect_integer_canopy", type: "integer", label: "Canopy" };
@@ -424,6 +433,12 @@ describe("Every row… over a table's choice column", () => {
     expect(columnFillTargets(table([[code("m1", { multiple: true })], [code("m2", { multiple: true })]]), 0, {})).toBeNull();
     expect(columnFillTargets(table([[code("c1", { calculated: true })], [code("c2", { calculated: true })]]), 0, {})).toBeNull();
     expect(columnFillTargets(table([[code("one")]]), 0, {})).toBeNull();
+  });
+
+  it("offers nothing over a column whose list depends on an answer of each row, but fills one of a parent outside the table", () => {
+    const child = (name: string, parent: string) => code(name, { code: { layout: "buttons", parent, items: [] } });
+    expect(columnFillTargets(table([[child("s1", "p1")], [child("s2", "p2")]]), 0, {})).toBeNull();
+    expect(columnFillTargets(table([[child("s1", "lu")], [child("s2", "lu")]]), 0, {})?.map((f) => f.name)).toEqual(["s1", "s2"]);
   });
 });
 

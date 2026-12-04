@@ -4,6 +4,7 @@ import java.nio.charset.StandardCharsets;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -124,8 +125,10 @@ public class LandUseSubdivisionUtils {
 			// one encoding and read as another, which makes the XML unreadable
 			outputStream.write(XML_DECLARATION.getBytes(StandardCharsets.UTF_8));
 			outputStream.write(xmlSchema.getBytes(StandardCharsets.UTF_8));
-		} catch (Exception e) {
-			logger.error("Error saving data to file", e);
+		} catch (IOException e) {
+			// Not returned half written: it went into the package as if it were complete
+			Files.deleteIfExists(xmlFileDestination.toPath());
+			throw e;
 		}
 		
 		return xmlFileDestination;

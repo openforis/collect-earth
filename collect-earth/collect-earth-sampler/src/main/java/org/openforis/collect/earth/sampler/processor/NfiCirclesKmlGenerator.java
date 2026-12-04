@@ -3,7 +3,6 @@ package org.openforis.collect.earth.sampler.processor;
 import java.util.ArrayList;
 
 import org.openforis.collect.earth.sampler.model.SimplePlacemarkObject;
-import org.openforis.collect.earth.sampler.model.SimpleRegion;
 import org.openforis.collect.earth.sampler.utils.KmlGenerationException;
 import org.geotools.api.referencing.operation.TransformException;
 
@@ -25,15 +24,11 @@ public abstract class NfiCirclesKmlGenerator extends PolygonKmlGenerator {
 	@Override
 	public void fillExternalLine(SimplePlacemarkObject placemark) throws TransformException, KmlGenerationException {
 		// No need to do anything, the polygon is already defined within the placemark.kmlPolygon attribute
-		double[] tractCoord = placemark.getCoord().getCoordinates();
-		double[] top = getPointWithOffset(tractCoord, 0, -145);
-		double[] bottom = getPointWithOffset(tractCoord, 145, 0);
-		placemark.setRegion(new SimpleRegion( Double.toString( top[1]), Double.toString(top[0] ), Double.toString( bottom[1] ), Double.toString( bottom[0] ) ));
-
 		String kml = getKmlForTract(placemark);
 
 		placemark.setKmlPolygon(kml);
 		placemark.setMultiShape( getPolygonsInMultiGeometry( kml ) );
+		placemark.setRegion( regionOf( placemark.getMultiShape() ) );
 	}
 
 	@Override
@@ -50,7 +45,7 @@ public abstract class NfiCirclesKmlGenerator extends PolygonKmlGenerator {
 	protected String getKmlForTract(SimplePlacemarkObject placemark, boolean fourCircles) throws TransformException {
 		double[] tractCoord = placemark.getCoord().getCoordinates();
 		// Rectangle north-west
-		float halfSide = innerPointSide/2f;
+		float halfSide = getPointSide()/2f;
 
 		ArrayList<SimplePlacemarkObject> subplots = new ArrayList<>();
 

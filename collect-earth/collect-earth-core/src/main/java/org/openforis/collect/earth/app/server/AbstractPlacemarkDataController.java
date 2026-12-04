@@ -131,7 +131,7 @@ public class AbstractPlacemarkDataController extends JsonPocessorServlet {
 			lastPlacemarkId = placemarkKey;
 			lastPlacemarkStep = currentStep;
 		}else{
-			logger.warn("Error when saving the data %s", result );
+			logger.warn("Error when saving the data {}", result );
 		}
 	}
 
@@ -217,7 +217,7 @@ public class AbstractPlacemarkDataController extends JsonPocessorServlet {
 	
 	// sort input parameters following the hierarchical order
 	// parameters inside multiple entities will be sorted by the entity index, then by the order in the survey designer
-    private static class ParametersKeyComparator implements Comparator<String> {
+    static class ParametersKeyComparator implements Comparator<String> {
     	private static final String ENTITY_INDEX_REGEX_REPLACE = "\\[\\d+\\]";
     	private static final String ENTITY_INDEX_REPLACEMENT = "[\\$index]";
     	
@@ -229,28 +229,23 @@ public class AbstractPlacemarkDataController extends JsonPocessorServlet {
 		
         @Override
         public int compare(String key1, String key2) {
-	        String modifiedKey1 = cleanupKey(key1);
-	        String modifiedKey2 = cleanupKey(key2);
-	        int sortedParametersKey1Index = sortedParameterNames.indexOf(modifiedKey1);
-	        int sortedParametersKey2Index = sortedParameterNames.indexOf(modifiedKey2);
-		        
-            // Check if both keys are related to a multiple entity attribute
-            if (key1.contains("[") && key2.contains("[")) {
-                // Extract the index from the keys
-                int entityIndex1 = extractEntityIndex(key1);
-                int entityIndex2 = extractEntityIndex(key2);
-                // Compare the indices
-                int indexCompare = Integer.compare(entityIndex1, entityIndex2);
-                if (indexCompare != 0) {
-                	return indexCompare;
-                }
-            }
-            if (sortedParametersKey1Index != -1 && sortedParametersKey2Index != -1) {
-            	return Integer.compare(sortedParametersKey1Index, sortedParametersKey2Index);
-            }
-            // For other keys, maintain their original order (if using LinkedHashMap initially)
-            return key1.compareTo(key2);
+			// One total order, as a TreeMap needs: the plot's fields, then row by row, then the survey's order, then the name.
+			// Rows compared only between two table fields made a cycle, and two rows of a nested table one key
+			int c = Integer.compare(rowIndex(key1), rowIndex(key2));
+			if (c == 0) {
+				c = Integer.compare(schemaIndex(key1), schemaIndex(key2));
+			}
+			return c != 0 ? c : key1.compareTo(key2);
         }
+
+		private int rowIndex(String key) {
+			return key.contains("[") ? extractEntityIndex(key) : -1;
+		}
+
+		private int schemaIndex(String key) {
+			int index = sortedParameterNames.indexOf(cleanupKey(key));
+			return index == -1 ? Integer.MAX_VALUE : index;
+		}
 
 		private String cleanupKey(String key) {
 			return key.replaceAll(ENTITY_INDEX_REGEX_REPLACE, ENTITY_INDEX_REPLACEMENT);

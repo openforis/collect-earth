@@ -49,7 +49,7 @@ public class HibernateUtil {
 	
 	// Synchronized : two threads asking at once each built a factory, and each opened its own pool of connections
 	public static synchronized SessionFactory getSessionFactory() {
-		if(sessionFactory == null) sessionFactory = buildSessionFactory();
+		if(sessionFactory == null || sessionFactory.isClosed()) sessionFactory = buildSessionFactory(); // a store closes it
         return sessionFactory;
     }
 	

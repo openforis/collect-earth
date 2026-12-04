@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Alert from "@mui/material/Alert";
 import Button from "@mui/material/Button";
 import Dialog from "@mui/material/Dialog";
@@ -18,7 +18,7 @@ import { errorText } from "../../appBar";
 import { useT } from "../../i18n";
 import { serverText, type Texts } from "../../serverTexts";
 import { formatText, type SampleFileCheck } from "../../settings";
-import { checkSampleFile, chooseFile } from "../../settingsApi";
+import { checkSampleFile, chooseFile, latestOnly } from "../../settingsApi";
 import { divideReady, MAX_FILES_TO_DIVIDE_INTO, type DivideCsvRequest } from "../../tools";
 import { divideCsvColumns, startDivideCsv } from "../../toolsApi";
 import { JobPanel } from "../data/JobPanel";
@@ -49,12 +49,14 @@ export function DivideCsvDialog({ open, texts, onClose }: Props) {
   }, [open]);
 
   const fail = (e: unknown) => { setError(errorText(e, t("appBar.unreachable"))); setBusy(false); };
+  // The check of the file chosen last only: an earlier file's must not unblock this one
+  const checkLatest = useMemo(() => latestOnly((signal: AbortSignal, p: string) => checkSampleFile(p, signal)), []);
   const chooseSource = () => chooseFile("OPEN", ["csv"]).then((chosen) => {
     if (!chosen) return;
     setRequest((r) => ({ ...r, source: chosen }));
     setCheck(null);
-    return checkSampleFile(chosen).then(setCheck);
-  }, fail);
+    return checkLatest(chosen).then((c) => { if (c) setCheck(c); });
+  }).catch(fail);
   const chooseFolder = () => chooseFile("FOLDER").then((chosen) => { if (chosen) setRequest((r) => ({ ...r, folder: chosen })); }, fail);
   const setCount = (value: string) => { setFiles(value); setRequest((r) => ({ ...r, files: value.trim() === "" ? NaN : Number(value) })); };
   const start = () => {

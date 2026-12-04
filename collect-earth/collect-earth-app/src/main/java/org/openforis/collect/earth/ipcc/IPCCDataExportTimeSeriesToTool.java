@@ -1,6 +1,7 @@
 package org.openforis.collect.earth.ipcc;
 
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Map;
 import java.util.IdentityHashMap;
 import java.io.File;
@@ -12,12 +13,15 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
 
 import javax.xml.bind.JAXBContext;
 import javax.xml.bind.Marshaller;
 
+import org.apache.commons.lang3.EnumUtils;
+import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.math3.util.Precision;
 import org.openforis.collect.earth.app.service.RegionCalculationUtils;
 import org.openforis.collect.earth.ipcc.controller.LandUseSubdivisionUtils;
@@ -40,6 +44,7 @@ import org.openforis.collect.earth.ipcc.model.SettlementTypeEnum;
 import org.openforis.collect.earth.ipcc.model.SoilStatusEnum;
 import org.openforis.collect.earth.ipcc.model.SoilStratumObject;
 import org.openforis.collect.earth.ipcc.model.SoilTypeEnum;
+import org.openforis.collect.earth.ipcc.model.StratumObject;
 import org.openforis.collect.earth.ipcc.serialize.ClimateRegion;
 import org.openforis.collect.earth.ipcc.serialize.ClimateRegions;
 import org.openforis.collect.earth.ipcc.serialize.CltCropland;
@@ -64,6 +69,7 @@ import org.openforis.collect.earth.ipcc.serialize.LrtLandUnit;
 import org.openforis.collect.earth.ipcc.serialize.LrtLandUnit.AreasA1D;
 import org.openforis.collect.earth.ipcc.serialize.LrtLandUnitArea;
 import org.openforis.collect.earth.ipcc.serialize.LrtLandUnitHistory;
+import org.openforis.collect.earth.ipcc.serialize.LrtLandUnitHistoryRecord;
 import org.openforis.collect.earth.ipcc.serialize.LrtLandUnits;
 import org.openforis.collect.earth.ipcc.serialize.LrtRegion;
 import org.openforis.collect.earth.ipcc.serialize.LrtRegions;
@@ -96,6 +102,11 @@ public class IPCCDataExportTimeSeriesToTool extends AbstractIPCCDataExport {
 	private static final String SUM_EXPANSION_FACTOR = "SUM_EXPANSION_FACTOR";
 
 	private static final String SUBDIVISION_AUX = "SUBDIV_AUX";
+
+	private static final String PREVIOUS_GEZ = "PREVIOUS_GEZ";
+
+	/** The area of the land units that could not be exported, logged at the end of the export */
+	private double excludedArea;
 
 	/**
 	 * The value that the database holds for the region of each LrtRegion. The name of the region is cleaned up for the export
@@ -400,6 +411,7 @@ public class IPCCDataExportTimeSeriesToTool extends AbstractIPCCDataExport {
 		this.setCountryCode(countryCode);
 		this.setStratifyByRegion(stratifyByRegion);
 		setSubdivisionsStrata( new ArrayList<>() );
+		excludedArea = 0;
 		initSchemaName();
 
 		IPCC2006Export ipcc2006Export = new IPCC2006Export();
@@ -427,6 +439,9 @@ public class IPCCDataExportTimeSeriesToTool extends AbstractIPCCDataExport {
 		lrtCountry.setCountryCode(getCountryCode());
 		lrtCountry.setArea(getTotalArea());
 		lrtCountry.setRegions(getLrtRegions());
+		if( excludedArea > 0 ) {
+			logger.warn( "Area of the land units left out of the GHGi file, see the warnings above : " + Precision.round( excludedArea, AREA_PRECISION ) );
+		}
 
 		landRepresentation.setLrtCountry(lrtCountry);
 
@@ -556,27 +571,29 @@ public class IPCCDataExportTimeSeriesToTool extends AbstractIPCCDataExport {
 			@Override
 			public LrtLandUnit mapRow(ResultSet rs, int rowNum) throws SQLException {
 
-				
+
 				String subcategory = rs.getString(IPCCSurveyAdapter.TEMPLATE_LAND_USE_SUBCATEGORY);
-				Integer subcategoryYearChange = rs.getInt(IPCCSurveyAdapter.TEMPLATE_LAND_USE_SUBCATEGORY_YEAR_CHANGED);
+				Integer subcategoryYearChange = getCode(rs, IPCCSurveyAdapter.TEMPLATE_LAND_USE_SUBCATEGORY_YEAR_CHANGED);
 				String subdivision = rs.getString(IPCCSurveyAdapter.TEMPLATE_LAND_USE_SUBDIVISION);
-				Integer subdivisionYearChange = rs.getInt(IPCCSurveyAdapter.TEMPLATE_LAND_USE_SUBDIVISION_YEAR_CHANGED);
+				Integer subdivisionYearChange = getCode(rs, IPCCSurveyAdapter.TEMPLATE_LAND_USE_SUBDIVISION_YEAR_CHANGED);
 				String initialSubdivision = rs.getString(IPCCSurveyAdapter.TEMPLATE_LAND_USE_INITIAL_SUBDIVISION);
-				Integer subdivisionChangeYear = rs.getInt(IPCCSurveyAdapter.TEMPLATE_LAND_USE_SUBDIVISION_YEAR_CHANGED);
-				//String secondLUConversion = rs.getString(IPCCSurveyAdapter.TEMPLATE_SECOND_LU_CONVERSION);
-				//Integer secondLUConversionYear = rs.getInt(IPCCSurveyAdapter.TEMPLATE_SECOND_LU_CONVERSION_YEAR);
+				boolean secondLUChange = rs.getBoolean(IPCCSurveyAdapter.TEMPLATE_SECOND_LU_CHANGE);
+				String secondLUConversion = rs.getString(IPCCSurveyAdapter.TEMPLATE_SECOND_LU_CONVERSION);
+				Integer secondLUConversionYear = getCode(rs, IPCCSurveyAdapter.TEMPLATE_SECOND_LU_CONVERSION_YEAR);
 				String secondLUSubdivision = rs.getString(IPCCSurveyAdapter.TEMPLATE_LAND_USE_SECOND_SUBDIVISION);
+				Integer previousGez = getCode(rs, PREVIOUS_GEZ);
+				double area = rs.getDouble(AREAS_SUM);
 
 				String luCurrentCategory = subcategory.substring(1, 2); // The conversion would be FC (current land use would be C)
 				String luPreviousCategory = subcategory.substring(0, 1); // The conversion would be FC (initial land use would be F)
-				
+
 				LrtLandUnit landUnit = new LrtLandUnit();
 
 				String unitCode = subcategory +"-"+subcategoryYearChange+"-"+subdivision+"-"+subdivisionYearChange+"-";
-				unitCode += initialSubdivision +"-"+subdivisionChangeYear+"-";
-				//unitCode += secondLUConversion +"-"+secondLUConversionYear+"-"+subdivision+"-"+secondLUSubdivision;
-				//unitCode += landUseSubdivisionStratified.getSoil().getValue() +"-"+landUseSubdivisionStratified.getClimate().getValue();
-				
+				unitCode += initialSubdivision +"-"+subdivisionYearChange+"-";
+				// Every column of the grouping, so that two land units never have the same code
+				unitCode += secondLUChange + "-" + secondLUConversion + "-" + secondLUConversionYear + "-" + secondLUSubdivision + "-" + previousGez;
+
 				landUnit.setGuid( UUID.randomUUID().toString() );
 				landUnit.setUnitCode( unitCode  );
 				landUnit.setTransPeriod( DEFAULT_IPCC_TRANSITION_PERIOD );
@@ -587,60 +604,60 @@ public class IPCCDataExportTimeSeriesToTool extends AbstractIPCCDataExport {
 				landUnit.setPmSomMineral(1); // DEFAULT 1
 
 				LrtLandUnitHistory landUnitHistory = new LrtLandUnitHistory();
+				LandUseCategoryEnum luInitial = LandUseCategoryEnum.valueOf(luPreviousCategory);
 
 				if (luCurrentCategory.equals(luPreviousCategory)) { // No change of category
 					if (subdivisionYearChange != null && subdivisionYearChange > -1) { // But there is a change of subdivision within the same category
-						
+
 						landUnit.setConvYear(subdivisionYearChange);
-						LandUseCategoryEnum luInitial = LandUseCategoryEnum.valueOf(luPreviousCategory);
-						
+
 						// Set the initial Land Use subdivision
 						AbstractLandUseSubdivision<?> previous = LandUseSubdivisionUtils.getSubdivision(luInitial.getCode(), initialSubdivision);
 						LandUseManagementEnum previousManagement = previous == null ? null
 								: LandUseManagementEnum.find(luInitial, previous.getManagementType());
 						if( previousManagement == null ) {
 							// This used to log and then read the same null, which ended the export of every remaining land unit
-							logger.warn( "No land use subdivision for " + luInitial + " - " + initialSubdivision + " , the land unit is skipped" );
-							return null;
+							return skipLandUnit( area, "No land use subdivision for " + luInitial + " - " + initialSubdivision );
 						}
-						landUnit.setLtIdPrev(previousManagement.getId());
-						
-						landUnit.setCltIdPrev(
-							findStrataLandRepresentation( luInitial, initialSubdivision, landUseSubdivisionStratified.getClimate(), landUseSubdivisionStratified.getSoil(), landUseSubdivisionStratified.getEcozone() ).getId()
-						);
+						landUnit.setLtIdPrev(luInitial.getId()); // the id of the land category, as the GHGi tool reads it
+
+						Optional<LandUseSubdivisionStratified<?>> previousStratum = findStrataLandRepresentation( luInitial, initialSubdivision, landUseSubdivisionStratified.getClimate(), landUseSubdivisionStratified.getSoil(), landUseSubdivisionStratified.getEcozone() );
+						if( !previousStratum.isPresent() ) {
+							return skipLandUnit( area, "No stratum for " + luInitial + " - " + initialSubdivision );
+						}
+						landUnit.setCltIdPrev( previousStratum.get().getId() );
 					} else {
 						landUnit.setConvYear(-2);
 						landUnit.setLtIdPrev(-200);
 						landUnit.setCltIdPrev(-200);
 					}
 				} else {
-					landUnit.setConvYear(subcategoryYearChange);
-					
-					LandUseCategoryEnum luInitial = LandUseCategoryEnum.valueOf(luPreviousCategory);
-					// Set the initial Land Use subdivision
-					//AbstractLandUseSubdivision<?> previous = LandUseSubdivisionUtils.getSubdivision(luInitial.getCode(), initialSubdivision);
-
+					landUnit.setConvYear(subcategoryYearChange == null ? -2 : subcategoryYearChange);
 					landUnit.setLtIdPrev(luInitial.getId());
-					
-					landUnit.setCltIdPrev(
-							findStrataLandRepresentation(luInitial, initialSubdivision, landUseSubdivisionStratified.getClimate(), landUseSubdivisionStratified.getSoil(), landUseSubdivisionStratified.getEcozone()).getId()
-						);
-/*
-					if (secondLUConversion != null && !secondLUConversion.equals("-1")) {
 
-						LandUseCategoryEnum luInitial = LandUseCategoryEnum.valueOf(luPreviousCategory);
-						AbstractLandUseSubdivision<?> subdivisionInitial = LandUseSubdivisionUtils
-								.getSubdivision(luInitial.getCode(), secondLUSubdivision);
-
-						LrtLandUnitHistoryRecord lrtLandUnitHistoryRecord = new LrtLandUnitHistoryRecord();
-						lrtLandUnitHistoryRecord.setLtIdPrev(luInitial.getId());
-						lrtLandUnitHistoryRecord.setCltIdPrev(subdivisionInitial.getId());
-						lrtLandUnitHistoryRecord.setTransPeriod( DEFAULT_IPCC_TRANSITION_PERIOD );
-						lrtLandUnitHistoryRecord.setConvYear(secondLUConversionYear);
-
-						landUnitHistory.getLrtLandUnitHistoryRecord().add(lrtLandUnitHistoryRecord);
+					Optional<LandUseSubdivisionStratified<?>> previousStratum = findStrataLandRepresentation(luInitial, initialSubdivision, landUseSubdivisionStratified.getClimate(), landUseSubdivisionStratified.getSoil(), getPreviousEcozone(luInitial, previousGez));
+					if( !previousStratum.isPresent() ) {
+						return skipLandUnit( area, "No stratum for " + luInitial + " - " + initialSubdivision );
 					}
-*/
+					landUnit.setCltIdPrev( previousStratum.get().getId() );
+				}
+
+				// The change before the previous one : second_lu_conversion starts with the oldest category ( F of FG ), the one
+				// second_lu_subdivision belongs to
+				if (secondLUChange && StringUtils.isNotBlank(secondLUConversion) && !NO_SUBDIVISION.equals(secondLUConversion)) {
+					LandUseCategoryEnum luOldest = EnumUtils.getEnum(LandUseCategoryEnum.class, secondLUConversion.substring(0, 1));
+					Optional<LandUseSubdivisionStratified<?>> oldestStratum = luOldest == null ? Optional.empty()
+							: findStrataLandRepresentation(luOldest, secondLUSubdivision, landUseSubdivisionStratified.getClimate(), landUseSubdivisionStratified.getSoil(), getPreviousEcozone(luOldest, previousGez));
+					if (oldestStratum.isPresent()) {
+						LrtLandUnitHistoryRecord historyRecord = new LrtLandUnitHistoryRecord();
+						historyRecord.setLtIdPrev(luOldest.getId());
+						historyRecord.setCltIdPrev(oldestStratum.get().getId());
+						historyRecord.setTransPeriod(DEFAULT_IPCC_TRANSITION_PERIOD);
+						historyRecord.setConvYear(secondLUConversionYear == null ? -2 : secondLUConversionYear);
+						landUnitHistory.getLrtLandUnitHistoryRecord().add(historyRecord);
+					} else {
+						logger.warn("No stratum for the oldest land use " + secondLUConversion + " - " + secondLUSubdivision + " , the land unit " + unitCode + " has no history");
+					}
 				}
 
 				landUnit.setHistory(landUnitHistory);
@@ -649,7 +666,7 @@ public class IPCCDataExportTimeSeriesToTool extends AbstractIPCCDataExport {
 
 				for( int year=getStartYear(); year<= getEndYear(); year++ ) {
 					LrtLandUnitArea lrtLandUnitArea = new LrtLandUnitArea();
-					lrtLandUnitArea.setValue( Precision.round( rs.getDouble(AREAS_SUM), AREA_PRECISION ) );
+					lrtLandUnitArea.setValue( Precision.round( area, AREA_PRECISION ) );
 					lrtLandUnitArea.setYear( year );
 					if( getInventoryYear() == year ) {
 						lrtLandUnitArea.setIsSource( true );
@@ -661,103 +678,135 @@ public class IPCCDataExportTimeSeriesToTool extends AbstractIPCCDataExport {
 				return landUnit;
 			}
 
+			/** The mapper answers null for a land unit it cannot build : its area is counted, and logged at the end */
+			private LrtLandUnit skipLandUnit(double area, String reason) {
+				excludedArea += area;
+				logger.warn( reason + " , the land unit is skipped" );
+				return null;
+			}
+
 			private boolean isEqual(
 					LandUseSubdivisionStratified<?> subdivStrata,
 					LandUseCategoryEnum landUseCategory,
-					String landUseSubdivision, 
-					ClimateStratumObject climate, 
+					String landUseSubdivision,
+					ClimateStratumObject climate,
 					SoilStratumObject soil,
 					EcozoneStratumObject ecozone
 				) {
-				boolean result =  
-					subdivStrata.getLandUseCategory().equals(landUseCategory) && 
+				return
+					subdivStrata.getLandUseCategory().equals(landUseCategory) &&
 					subdivStrata.getLandUseSubdivision().getCode().equals( landUseSubdivision) &&
-					subdivStrata.getClimate().getValue().equals(climate.getValue() )  && 
-					subdivStrata.getSoil().getValue().equals(soil.getValue() ) 
-					&&	(
-							subdivStrata.getEcozone() ==null 
-							|| 
-							ecozone ==null  // ecozone should not be Null for Forest classes
-							||
-							subdivStrata.getEcozone().getValue().equals(ecozone.getValue() ) 
-							 
-						);
-				return result;
+					subdivStrata.getClimate().getValue().equals(climate.getValue() )  &&
+					subdivStrata.getSoil().getValue().equals(soil.getValue() ) &&
+					// Only the forest strata have an ecozone, and it is not a wildcard : the first forest of any zone was taken
+					( subdivStrata.getEcozone() == null ? ecozone == null
+							: ecozone != null && subdivStrata.getEcozone().getValue().equals(ecozone.getValue()) );
 			}
-			
-			private LandUseSubdivisionStratified<?> findStrataLandRepresentation(
+
+			private Optional<LandUseSubdivisionStratified<?>> findStrataLandRepresentation(
 					LandUseCategoryEnum landUseCategory,
-					String landUseSubdivision, 
-					ClimateStratumObject climate, 
+					String landUseSubdivision,
+					ClimateStratumObject climate,
 					SoilStratumObject soil,
 					EcozoneStratumObject ecozone
 				) {
 				return getSubdivisionsStrata().stream()
-					.filter( subdivStrata -> isEqual(subdivStrata, landUseCategory, landUseSubdivision, climate, soil, ecozone) ).findFirst()
-					.orElseThrow(() -> new IllegalArgumentException("No LU Subdivisions found for " + landUseCategory + "  - " + landUseSubdivision + " - " + climate + " - " + soil + " - " + ecozone)
-				);
+					.filter( subdivStrata -> isEqual(subdivStrata, landUseCategory, landUseSubdivision, climate, soil, ecozone) ).findFirst();
 			}
 		};
 	}
-	
+
+	/** The ecozone of the plot for a forest stratum it was in before, none for the other categories */
+	private EcozoneStratumObject getPreviousEcozone(LandUseCategoryEnum category, Integer gez) {
+		return category == LandUseCategoryEnum.F ? findStratum(getStrataEcozone(), gez, EcozoneStratumObject.NODATA) : null;
+	}
+
+	/** A code of the database, null for an empty one : getInt reads it as 0 */
+	private static Integer getCode(ResultSet rs, String column) throws SQLException {
+		int code = rs.getInt(column);
+		return rs.wasNull() ? null : code;
+	}
+
+	private static <T extends StratumObject> T findStratum(List<T> strata, Integer code, T noData) {
+		return strata.stream().filter(stratum -> Integer.valueOf(stratum.getValue()).equals(code)).findFirst().orElse(noData);
+	}
+
+	/**
+	 * The condition on the column of a stratum, its parameters added : for the No Data stratum the plots whose code is
+	 * empty or none of the known ones, as getLUSubdivisionStratifiedRowMapper put them there
+	 */
+	private static String getStratumCondition(String column, StratumObject stratum, StratumObject noData,
+			List<? extends StratumObject> known, List<Object> queryParameters) {
+		if (stratum != noData) {
+			queryParameters.add(stratum.getValue());
+			return column + " = ? and ";
+		}
+		if (known.isEmpty()) {
+			return "";
+		}
+		known.forEach(knownStratum -> queryParameters.add(knownStratum.getValue()));
+		return "( " + column + " IS NULL or " + column + " NOT IN ( " + String.join(", ", Collections.nCopies(known.size(), "?")) + " ) ) and ";
+	}
+
 	private List<LrtLandUnit> generateLandUnits(LrtRegion lrtRegion, LandUseSubdivisionStratified<?> landUseSubdivisionStratified) {
 
 		// The value of the database for this region, null for the plots that have none
 		final String regionKey = regionKeyByRegion.get( lrtRegion );
 
 		// Generate Land Units no change FF/CC/SS/OO/WW/GG throughout the whole period
-		
+
 		// For each year generate the pre and post land unit
-		
-		
+
+		// The ecozone of the plot when it was forest before : needed to find that forest stratum, without splitting the others
+		String previousGez = "CASE WHEN " + IPCCSurveyAdapter.ATTR_PREVIOUS_CATEGORY + " = 'F' OR "
+				+ IPCCSurveyAdapter.ATTR_OLDEST_CATEGORY + " = 'F' THEN " + GEZ + " END";
+
 		String sqlGrouping = IPCCSurveyAdapter.TEMPLATE_LAND_USE_SUBCATEGORY + ", "
 				+ IPCCSurveyAdapter.TEMPLATE_LAND_USE_SUBCATEGORY_YEAR_CHANGED + ", "
 				+ IPCCSurveyAdapter.TEMPLATE_LAND_USE_SUBDIVISION + ", "
 				+ IPCCSurveyAdapter.TEMPLATE_LAND_USE_SUBDIVISION_YEAR_CHANGED + ", "
 				+ IPCCSurveyAdapter.TEMPLATE_LAND_USE_INITIAL_SUBDIVISION + ", "
-				+ IPCCSurveyAdapter.TEMPLATE_LAND_USE_SUBDIVISION_YEAR_CHANGED + ", "
 				+ IPCCSurveyAdapter.TEMPLATE_LAND_USE_SECOND_SUBDIVISION + ", "
+				+ IPCCSurveyAdapter.TEMPLATE_SECOND_LU_CHANGE + ", "
 				+ IPCCSurveyAdapter.TEMPLATE_SECOND_LU_CONVERSION + ", "
-				+ IPCCSurveyAdapter.TEMPLATE_SECOND_LU_CONVERSION_YEAR 
+				+ IPCCSurveyAdapter.TEMPLATE_SECOND_LU_CONVERSION_YEAR
 				;
-		
-		String sqlSelectPreparedStatement = 
-				"select " + sqlGrouping + ", sum( " + RegionCalculationUtils.EXPANSION_FACTOR + ") AS " + AREAS_SUM 
-					+ " FROM " + getSchemaName() + PLOT_TABLE 
-					+ " where " 
-					+ SOIL + " = ? and " 
-					+ CLIMATE + " = ? and "
-					+ ( landUseSubdivisionStratified.getEcozone() != null ? GEZ + " = ? and " : "" )
-					+ IPCCSurveyAdapter.ATTR_CURRENT_CATEGORY + " = ? and "
-					+ IPCCSurveyAdapter.ATTR_CURRENT_SUBDIVISION + " = ? and "
-					+ ( regionKey == null ? getStratifyByRegion() + " IS NULL " : getStratifyByRegion() + " = ? " )
-					+ " and " + getPlotFilterClause()
 
-					+ " GROUP BY " + sqlGrouping + " ORDER BY " + AREAS_SUM
-					+ " DESC";
-
-		
-		
-		// The parameters follow the order of the question marks above
+		// The parameters follow the order of the question marks below
 		final List<Object> queryParameters = new ArrayList<>();
-		queryParameters.add( landUseSubdivisionStratified.getSoil().getValue() );
-		queryParameters.add( landUseSubdivisionStratified.getClimate().getValue() );
-		if( landUseSubdivisionStratified.getEcozone() != null ) {
-			queryParameters.add( landUseSubdivisionStratified.getEcozone().getValue() );
-		}
+		String strataConditions =
+				getStratumCondition( SOIL, landUseSubdivisionStratified.getSoil(), SoilStratumObject.NODATA, getStrataSoil(), queryParameters )
+				+ getStratumCondition( CLIMATE, landUseSubdivisionStratified.getClimate(), ClimateStratumObject.NODATA, getStrataClimate(), queryParameters )
+				+ ( landUseSubdivisionStratified.getEcozone() != null
+					? getStratumCondition( GEZ, landUseSubdivisionStratified.getEcozone(), EcozoneStratumObject.NODATA, getStrataEcozone(), queryParameters )
+					: "" );
 		queryParameters.add( landUseSubdivisionStratified.getLandUseCategory().getCode() );
 		queryParameters.add( landUseSubdivisionStratified.getLandUseSubdivision().getCode() );
 		if( regionKey != null ) {
 			queryParameters.add( regionKey );
 		}
 
+		String sqlSelectPreparedStatement =
+				"select " + sqlGrouping + ", " + previousGez + " AS " + PREVIOUS_GEZ
+					+ ", sum( " + RegionCalculationUtils.EXPANSION_FACTOR + ") AS " + AREAS_SUM
+					+ " FROM " + getSchemaName() + PLOT_TABLE
+					+ " where "
+					+ strataConditions
+					+ IPCCSurveyAdapter.ATTR_CURRENT_CATEGORY + " = ? and "
+					+ IPCCSurveyAdapter.ATTR_CURRENT_SUBDIVISION + " = ? and "
+					+ ( regionKey == null ? getStratifyByRegion() + " IS NULL " : getStratifyByRegion() + " = ? " )
+					+ " and " + getPlotFilterClause()
+
+					+ " GROUP BY " + sqlGrouping + ", " + previousGez + " ORDER BY " + AREAS_SUM
+					+ " DESC";
+
 		List<LrtLandUnit> luData = getJdbcTemplate().query(
-				sqlSelectPreparedStatement, 
-				new ArgumentPreparedStatementSetter( queryParameters.toArray() ),			
+				sqlSelectPreparedStatement,
+				new ArgumentPreparedStatementSetter( queryParameters.toArray() ),
 				getLandUnitsRowMapper(landUseSubdivisionStratified)
-				
+
 			);
-		
+
 		// The mapper answers null for a land unit it cannot build, and those must not reach the exported file
 		luData.removeIf( Objects::isNull );
 		return luData;
@@ -765,7 +814,7 @@ public class IPCCDataExportTimeSeriesToTool extends AbstractIPCCDataExport {
 
 	private Double getTotalArea() {
 		return getJdbcTemplate().queryForObject(
-				"select SUM(" + RegionCalculationUtils.EXPANSION_FACTOR + ") from " + getSchemaName() + PLOT_TABLE
+				"select COALESCE( SUM(" + RegionCalculationUtils.EXPANSION_FACTOR + "), 0 ) from " + getSchemaName() + PLOT_TABLE
 					+ " where " + getPlotFilterClause(), 
 				Double.class
 		);
@@ -887,6 +936,21 @@ public class IPCCDataExportTimeSeriesToTool extends AbstractIPCCDataExport {
 					);
 	
 			substratasInFirstYear.forEach( (t) -> { if( !subdivisions.contains(t) ) subdivisions.add(t); } );
+
+			// And the subdivisions before the previous change, which the history of the land units points to
+			selectDistincts = "select DISTINCT " + IPCCSurveyAdapter.TEMPLATE_LAND_USE_SECOND_SUBDIVISION + " AS " + SUBDIVISION_AUX + ", " + CLIMATE_COLUMN + ", " + SOIL_COLUMN
+					+ ( luCategory.equals( LandUseCategoryEnum.F ) ? ", " + GEZ_COLUMN : "" )
+					+ " from " + getSchemaName() + PLOT_TABLE
+					+ " where " + IPCCSurveyAdapter.ATTR_OLDEST_CATEGORY + " = ? "
+					+ " AND " + IPCCSurveyAdapter.TEMPLATE_SECOND_LU_CHANGE + " = ? "
+					+ " AND " + IPCCSurveyAdapter.TEMPLATE_LAND_USE_SECOND_SUBDIVISION + " != ?";
+			List<LandUseSubdivisionStratified<?>> substratasOldest = getJdbcTemplate().query(
+					selectDistincts,
+					new ArgumentPreparedStatementSetter( new Object[] { luCategory.getCode(), Boolean.TRUE, NO_SUBDIVISION } ),
+					// Ids after every row of the two queries above, kept or not, so that none is given twice
+					getLUSubdivisionStratifiedRowMapper(luCategory, substratasInLastYear.size() + substratasInFirstYear.size())
+					);
+			substratasOldest.forEach( (t) -> { if( !subdivisions.contains(t) ) subdivisions.add(t); } );
 			
 			
 			subdivisionsStrata.addAll(subdivisions);
@@ -907,29 +971,15 @@ public class IPCCDataExportTimeSeriesToTool extends AbstractIPCCDataExport {
 								&& luSubElem.getCategory() == luCategory).findFirst()
 						.orElseThrow(() -> new IllegalArgumentException( "No LU Subdivisions found for " + luCategory + " - " + landUseSubdivision));
 
-				Integer climateCode = rs.getInt(CLIMATE_COLUMN);
-				ClimateStratumObject climateItem = getStrataClimate().stream()
-						.filter(climElem -> Integer.valueOf(climElem.getValue()).equals(climateCode))
-						.findFirst()
-						// If no climate is found, we return the unknown climate
-						.orElse( ClimateStratumObject.NODATA );
-						//.orElseThrow(() -> new IllegalArgumentException("No Climate found for " + climateCode));
-
-				Integer soilCode = rs.getInt(SOIL_COLUMN);
-				SoilStratumObject soilItem = getStrataSoil().stream()
-						.filter(soilElem -> Integer.valueOf(soilElem.getValue()).equals(soilCode)).findFirst()
-						.orElse( SoilStratumObject.NODATA );
-						//.orElseThrow(() -> new IllegalArgumentException("No Soil found for " + soilCode));
+				// An empty or unknown climate or soil goes to the No Data stratum, whose land units getStratumCondition finds
+				ClimateStratumObject climateItem = findStratum( getStrataClimate(), getCode(rs, CLIMATE_COLUMN), ClimateStratumObject.NODATA );
+				SoilStratumObject soilItem = findStratum( getStrataSoil(), getCode(rs, SOIL_COLUMN), SoilStratumObject.NODATA );
 				
 				Integer seqId = luCategory.getId() *1000 + getSubdivisionsStrata().size() + rowNum + idStart;
 				
 				// Add Ecozone to Forest subdivisions!
 				if( luCategory.equals( LandUseCategoryEnum.F ) ) {
-					Integer ecozoneCode = rs.getInt( GEZ_COLUMN );
-					EcozoneStratumObject ecozoneItem = getStrataEcozone().stream()
-							.filter(ecozoneElem -> Integer.valueOf(ecozoneElem.getValue()).equals(ecozoneCode)).findFirst()
-							.orElse( EcozoneStratumObject.NODATA );
-							//.orElseThrow(() -> new IllegalArgumentException("No Ecozone found for " + ecozoneCode));
+					EcozoneStratumObject ecozoneItem = findStratum( getStrataEcozone(), getCode(rs, GEZ_COLUMN), EcozoneStratumObject.NODATA );
 					
 					return new LandUseSubdivisionStratified<Object>(luCategory, (AbstractLandUseSubdivision<Object>) luSubItem, climateItem, soilItem, ecozoneItem, seqId);
 				}else {

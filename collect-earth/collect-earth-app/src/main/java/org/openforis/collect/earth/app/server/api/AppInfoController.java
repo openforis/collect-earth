@@ -185,7 +185,7 @@ public class AppInfoController {
 	public void language(@RequestBody Map<String, String> body) {
 		UI_LANGUAGE language;
 		try {
-			language = UI_LANGUAGE.valueOf(body.getOrDefault("language", "").trim().toUpperCase(Locale.ROOT));
+			language = UI_LANGUAGE.valueOf(java.util.Objects.toString(body.get("language"), "").trim().toUpperCase(Locale.ROOT));
 		} catch (IllegalArgumentException e) {
 			throw new ApiException("language.unknown", Messages.getString("AppInfoController.languageUnknown"));
 		}

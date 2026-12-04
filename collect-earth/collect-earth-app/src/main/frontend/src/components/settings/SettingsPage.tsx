@@ -110,8 +110,10 @@ export function SettingsPage({ texts, compact, width, onClose, onApplied }: Prop
   }, [loadAttempt, t]);
 
   const validate = useMemo(() => latestOnly((signal: AbortSignal, v: Values) => validateSettings(v, signal)), []);
+  // The values the validation shown is of
+  const validated = useRef<Values | null>(null);
   const validateSoon = useMemo(() => debounced((v: Values) => {
-    validate(v).then((r) => { if (r) { setValidation(r); setRefused({}); } }, () => { /* the next change tries again */ });
+    validate(v).then((r) => { if (r) { validated.current = v; setValidation(r); setRefused({}); } }, () => { /* the next change tries again */ });
   }, VALIDATE_AFTER_MILLIS), [validate]);
   const checkFile = useMemo(() => latestOnly((signal: AbortSignal, path: string) => checkSampleFile(path, signal)), []);
   const checkFileSoon = useMemo(() => debounced((path: string) => {
@@ -143,7 +145,8 @@ export function SettingsPage({ texts, compact, width, onClose, onApplied }: Prop
   }, [validateSoon, checkFileSoon]);
 
   useEffect(() => {
-    if (!propose.current || !validation) return;
+    // the old shape's validation, still shown, must not use up the proposal for the new one
+    if (!propose.current || !validation || validated.current?.buffer_shape !== values.buffer_shape) return;
     propose.current = false;
     const distance = proposeReferenceDistance(values, validation.plot);
     if (distance != null) change("distance_to_buffers", String(distance));

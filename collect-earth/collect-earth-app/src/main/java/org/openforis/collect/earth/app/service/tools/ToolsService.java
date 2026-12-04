@@ -73,7 +73,7 @@ public class ToolsService {
 
 	/** Divides the CSV into files, answering the folder written (ProduceCsvFiles). */
 	public interface CsvDivider {
-		File divide(CollectSurvey survey, DivideCsvRequest request);
+		File divide(CollectSurvey survey, DivideCsvRequest request) throws IOException;
 	}
 
 	private final Logger logger = LoggerFactory.getLogger(ToolsService.class);
@@ -116,7 +116,7 @@ public class ToolsService {
 	/**
 	 * The plots of the files chosen that are not in the database, or not finished: the report of the Swing dialog as
 	 * data. The result is {@code {text, totalPlots, totalMissing, files: [{name, missing: [[row]]}], csv}}, the csv a
-	 * temporary file with the missing plots, to save as the dialog's button did, or null when none is missing.
+	 * temporary file with the missing plots (under the header of their plot file), to save as the dialog's button did.
 	 */
 	public Job missingPlots(List<String> paths) throws InvalidToolRequestException {
 		List<File> files = existingFiles(paths);
@@ -126,7 +126,7 @@ public class ToolsService {
 			Map<String, List<String[]>> all = missingPlots.getPlotDataByFile(files.toArray(new File[0]));
 			Map<String, List<String[]>> missing = missingPlots.getMissingPlotsByFile(all, progress);
 			String text = missingPlots.getMissingPlotInformation(all, missing);
-			File csv = missingPlots.getMissingPlotFile(missing);
+			File csv = missingPlots.getMissingPlotFile(missing, all);
 			int totalPlots = 0;
 			for (List<String[]> rows : all.values()) {
 				totalPlots += rows.size();
@@ -355,6 +355,10 @@ public class ToolsService {
 			logger.error("The KML could not be read as plots: " + kmlFile, e);
 			throw new InvalidToolRequestException("kml.invalid",
 					Messages.getString("ToolsPage.kml.invalid") + ": " + StringUtils.defaultIfBlank(e.getMessage(), e.getClass().getSimpleName()));
+		}
+		if (plots == 0) {
+			// No point placemark: the sample file stays the one it was
+			throw new InvalidToolRequestException("kml.invalid", Messages.getString("ToolsPage.kml.invalid"));
 		}
 		properties.setValue(EarthProperty.SAMPLE_FILE, csv.getAbsolutePath());
 		Map<String, Object> answer = new LinkedHashMap<>();

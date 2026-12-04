@@ -45,7 +45,8 @@ public class WebXmlTest {
 		for (String pattern : new String[] { "/api/*", "/googleEarthWeb/*", "/imagery/*", "/balloon", "/plotsGeoJson",
 				"/plotsIndex", "/plotDetail", "/plotStatuses", "/surveyForm/*", "/openAuxiliaryWindows", "/generated/*",
 				// the plot's data, which Google Earth Pro's balloons had a looser guard for until 2.0
-				"/placemark-info-expanded", "/save-data-expanded", "/create-entity", "/delete-entity", "/plot-activity" }) {
+				"/placemark-info-expanded", "/save-data-expanded", "/create-entity", "/delete-entity", "/plot-activity",
+				"/correction-info-expanded", "/correction-save-expanded", "/correction-create-entity", "/correction-delete-entity" }) {
 			assertTrue(patterns.get(OWN_PAGES).contains(pattern), pattern);
 		}
 		// before googleEarthHeaderFilter, which answers "*" for a missing Origin, and before cross-origin

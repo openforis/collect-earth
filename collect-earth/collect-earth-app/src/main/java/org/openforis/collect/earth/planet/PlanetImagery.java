@@ -7,37 +7,33 @@ import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
-import java.security.Security;
+import java.time.Instant;
 import java.util.Arrays;
 import java.util.Base64;
 import java.util.Calendar;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.Map;
-
-import javax.net.ssl.HttpsURLConnection;
-import javax.net.ssl.SSLContext;
-import javax.net.ssl.SSLSocketFactory;
-import javax.net.ssl.TrustManager;
+import java.util.TimeZone;
 
 import org.apache.commons.lang3.ArrayUtils;
 import org.apache.commons.lang3.StringUtils;
-import org.openforis.collect.earth.app.service.TrustAllCertificates;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import com.google.gson.JsonDeserializer;
 
 public class PlanetImagery {
 
 	private static final Logger logger = LoggerFactory.getLogger(PlanetImagery.class);
-	private static final Gson gson = new GsonBuilder().setDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'").create();
-	private static final SSLSocketFactory factory = getSSLAcceptAllFactory();
+	static final Gson gson = new GsonBuilder().setDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'")
+			// Responses carry microseconds, which the lenient format above read as milliseconds (up to 16 minutes later)
+			.registerTypeAdapter(Date.class, (JsonDeserializer<Date>) (json, type, ctx) -> Date.from(Instant.parse(json.getAsString())))
+			.create();
 
 	private String apiKey;
-
-	private int retries = 0;
 
 	private static final int MAX_RETRIES = 6;
 
@@ -85,37 +81,21 @@ public class PlanetImagery {
 	}
 
 	private String sendRequest(URL url, Object jsonObject) throws IOException {
-		try {
-
+		for (int attempt = 0; ; attempt++) {
 			HttpURLConnection conn = getAuthenticatedConnection(url, jsonObject);
-
-			buildRequet(jsonObject, conn);
-
-			StringBuilder response = null;
 			try {
-				response = readStream(conn.getInputStream());
+				buildRequet(jsonObject, conn);
+				// Too many consecutive requests: wait a bit and try again
+				if (conn.getResponseCode() == 429 && attempt < MAX_RETRIES) {
+					Thread.sleep(5000);
+					continue;
+				}
+				return readStream(conn.getInputStream()).toString();
+			} catch (InterruptedException e) {
+				Thread.currentThread().interrupt();
+				throw new IOException("Interrupted while waiting to retry the Planet request", e);
 			} finally {
 				conn.disconnect();
-			}
-
-			retries = 0; // reset the counter as it was a success
-			return response.toString();
-		} catch (IOException e) {
-			if( e.getMessage()!=null && e.getMessage().contains("429") ) { // This happens when there are too many consecutive requests! Make the user wait a bit and try again!
-				try {
-					if( retries < MAX_RETRIES ) {
-						Thread.sleep( 5000 );
-						retries++;
-					}else {
-						retries = 0;
-						throw e;
-					}
-				} catch (InterruptedException e1) {
-					logger.error( "Error waiting for Thread requesting Planet imagery");
-				}
-				return sendRequest(url, jsonObject);
-			}else {
-				throw e; // Another type of error throw!
 			}
 		}
 	}
@@ -138,13 +118,8 @@ public class PlanetImagery {
 
 	private HttpURLConnection getAuthenticatedConnection(URL url, Object jsonObject)
 			throws IOException {
-		HttpURLConnection conn = null;
-		if( factory != null ) { // THIS IS A WORKAROUND TO REMOVE SSL CERTIFICATE ISSUES
-			conn = (HttpsURLConnection) url.openConnection();
-			((HttpsURLConnection)conn).setSSLSocketFactory(factory);
-		}else {
-			conn = (HttpURLConnection) url.openConnection();
-		}
+		checkKeyDestination(url);
+		HttpURLConnection conn = (HttpURLConnection) url.openConnection();
 
 		// very  important to keep the semicolon at the end
 		String basicAuth = "Basic " + new String(Base64.getEncoder().encode((apiKey + ":").getBytes()));
@@ -153,25 +128,19 @@ public class PlanetImagery {
 		//conn.setRequestProperty("Authorization", "api-key " + apiKey);
 
 		conn.setRequestMethod(jsonObject != null ? "POST" : "GET");
+		conn.setConnectTimeout(15000);
+		conn.setReadTimeout(30000);
 		conn.setRequestProperty("Content-Type", "application/json");
 		conn.setRequestProperty("Accept", "application/json");
 		conn.setDoOutput(true);
 		return conn;
 	}
 
-	// Workaround for computers that have trouble accepting Planet's SSL certificates
-	private static SSLSocketFactory getSSLAcceptAllFactory(){
-		SSLSocketFactory factory = null;
-		try {
-			Security.getProviders();
-			final SSLContext ssl = SSLContext.getInstance("TLSv1.2");
-			ssl.init(null, new TrustManager[] { new TrustAllCertificates() }, null);
-			return ssl.getSocketFactory();
-		} catch (Exception e) {
-			logger.error( "Error obtaining SSL factory when opeining Planet REST URL",e);
+	/** The API key goes only to Planet over HTTPS: the URLs of the next pages come from the response. */
+	static void checkKeyDestination(URL url) throws IOException {
+		if (!"https".equals(url.getProtocol()) || !url.getHost().toLowerCase().endsWith(".planet.com")) {
+			throw new IOException("Refusing to send the Planet API key to " + url);
 		}
-
-		return factory;
 	}
 
 	private StringBuilder readStream(InputStream is) throws IOException {
@@ -238,7 +207,7 @@ public class PlanetImagery {
 			SearchRequest layerRequest = new SearchRequest(ids);
 			String layers = sendRequest(new URL("https://tiles0.planet.com/data/v1/layers"), layerRequest);
 			LayerResponse layerResponse = gson.fromJson(layers, LayerResponse.class);
-			if (layerResponse != null) {
+			if (layerResponse != null && ArrayUtils.isNotEmpty(layerResponse.getTiles())) {
 				layerUrl = layerResponse.getTiles()[0];
 			}
 		}
@@ -247,6 +216,7 @@ public class PlanetImagery {
 
 	private Feature[] getFeatures (PlanetRequestParameters planetRequestParameters ) throws IOException {
 		Calendar thresholdQuality = Calendar.getInstance();
+		thresholdQuality.clear(); // else the threshold keeps the current time of day
 		thresholdQuality.set(2016, 0,1);
 
 		GeoJson geometry = new GeoJson("Polygon", planetRequestParameters.getCoords());
@@ -292,7 +262,7 @@ public class PlanetImagery {
 
 		Map<String, String> datesAvailable = new HashMap<>();
 
-		Calendar cal = Calendar.getInstance();
+		Calendar cal = Calendar.getInstance(TimeZone.getTimeZone("UTC")); // acquired is a UTC time
 		if( searchResults != null ) {
 			for (Feature feature : searchResults) {
 				cal.setTime( feature.getProperties().acquired );

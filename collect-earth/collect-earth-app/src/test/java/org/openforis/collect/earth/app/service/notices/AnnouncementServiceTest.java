@@ -69,6 +69,24 @@ public class AnnouncementServiceTest {
 	}
 
 	@Test
+	public void anAnswerThatIsNotAListPostsNothingAndDoesNotThrow() {
+		for (String answer : List.of("", "{}", "<html>Sign in to the network</html>")) {
+			new AnnouncementService(notices, () -> answer, new File(folder, "shown.txt"), () -> "2.0.0").check();
+		}
+		assertTrue(notices.pending().isEmpty());
+	}
+
+	@Test
+	public void anAnnouncementWithoutSeverityIsInfoAndTheOrderIgnoresCapitals() {
+		String today = LocalDate.now().toString();
+		String noSeverity = "{\"id\":\"plain\",\"title\":\"Title plain\",\"message\":\"m\"}";
+		new AnnouncementService(notices, () -> json(noSeverity, item("soon", "Warning", today, today),
+				item("down", "critical", today, today)), new File(folder, "shown.txt"), () -> "2.0.0").check();
+		assertEquals(List.of("Title down", "Title soon", "Title plain"),
+				notices.pending().stream().map((n) -> (String) n.get("title")).toList());
+	}
+
+	@Test
 	public void anAnnouncementWithoutDatesIsAlwaysValid() {
 		AnnouncementService.Announcement a = new AnnouncementService.Announcement("a", "t", "m", null, null, "");
 		assertTrue(a.isValidOn(LocalDate.now()));

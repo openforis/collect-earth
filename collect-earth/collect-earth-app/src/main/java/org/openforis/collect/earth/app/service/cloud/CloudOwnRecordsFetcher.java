@@ -257,28 +257,32 @@ public class CloudOwnRecordsFetcher implements ApplicationListener<ContextRefres
 			if (own.getCount() == 0) {
 				return 0;
 			}
-			surveys.flushAndForgetWorkingRecords();
-			// The drafts too: they are the person's plots as they left them
-			process = data.getImportSummary(file, true);
-			process.call();
-			DataImportSummary summary = process.getSummary();
-			int toImport = summary == null || summary.getRecordsToImport() == null ? 0 : summary.getRecordsToImport().size();
-			// A plot this computer has is replaced only by a newer save (made on the person's other computer), and never
-			// while it has changes here not sent yet
-			List<DataImportSummaryItem> newer = new ArrayList<>();
-			if (summary != null && summary.getConflictingRecords() != null) {
-				for (DataImportSummaryItem item : summary.getConflictingRecords()) {
-					if (isNewerThere(item)) {
-						newer.add(item);
+			// Form saves and the deferred flushes take this monitor: none lands between the check of a plot and its replacement
+			int toImport;
+			synchronized (surveys) {
+				surveys.flushAndForgetWorkingRecords();
+				// The drafts too: they are the person's plots as they left them
+				process = data.getImportSummary(file, true);
+				process.call();
+				DataImportSummary summary = process.getSummary();
+				toImport = summary == null || summary.getRecordsToImport() == null ? 0 : summary.getRecordsToImport().size();
+				// A plot this computer has is replaced only by a newer save (made on the person's other computer), and never
+				// while it has changes here not sent yet
+				List<DataImportSummaryItem> newer = new ArrayList<>();
+				if (summary != null && summary.getConflictingRecords() != null) {
+					for (DataImportSummaryItem item : summary.getConflictingRecords()) {
+						if (isNewerThere(item)) {
+							newer.add(item);
+						}
 					}
 				}
+				if (toImport == 0 && newer.isEmpty()) {
+					return 0;
+				}
+				data.importRecordsFrom(file, process, newer);
+				toImport += newer.size();
+				surveys.flushAndForgetWorkingRecords();
 			}
-			if (toImport == 0 && newer.isEmpty()) {
-				return 0;
-			}
-			data.importRecordsFrom(file, process, newer);
-			toImport += newer.size();
-			surveys.flushAndForgetWorkingRecords();
 			reload.run();
 			logger.info("Brought {} of the account's own records from the cloud project to this computer", toImport); //$NON-NLS-1$
 			notify(Notice.INFO, MessageFormat.format(Messages.getString("CloudFetch.done"), toImport)); //$NON-NLS-1$

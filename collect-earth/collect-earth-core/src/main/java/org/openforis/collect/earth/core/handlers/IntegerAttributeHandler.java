@@ -1,5 +1,8 @@
 package org.openforis.collect.earth.core.handlers;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+
 import org.openforis.idm.metamodel.NodeDefinition;
 import org.openforis.idm.metamodel.NumberAttributeDefinition;
 import org.openforis.idm.metamodel.NumericAttributeDefinition.Type;
@@ -26,20 +29,12 @@ public class IntegerAttributeHandler extends AbstractAttributeHandler<IntegerVal
 
 	@Override
 	public IntegerValue createValue(String parameterValue) {
-		Integer value =null;
-		
 		try {
-			value = Integer.parseInt(parameterValue);
-		} catch (Exception e) {
-			try {
-				Float isItAFloatingNumber = Float.parseFloat( parameterValue );
-				value = isItAFloatingNumber.intValue();
-			} catch (NumberFormatException e1) {
-				throw new NumberFormatException( "Parameter value '" +parameterValue +"' is neither an Integer or a Real number");
-			}
+			// "12.7" is 12, as before; a number out of range is refused, where a float made 2147483648 into 2147483647
+			return new IntegerValue(new BigDecimal(parameterValue.trim()).setScale(0, RoundingMode.DOWN).intValueExact(), null);
+		} catch (ArithmeticException | NumberFormatException e) {
+			throw new NumberFormatException( "Parameter value '" +parameterValue +"' is neither an Integer or a Real number");
 		}
-		
-		return new IntegerValue(value, null);
 	}
 
 	@Override

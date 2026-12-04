@@ -180,13 +180,14 @@ public class JDBCStore extends AbstractStore {
 	public void closeStore() {
 		// The fields, not the getters : asking for them opened a connection and prepared the statements again, only to
 		// close them, and threw when the store had never been opened at all
+		SQLException failure = null;
 		try {
 			if (insertStatement != null) {
 				insertStatement.executeBatch();
 				connection.commit();
 			}
 		} catch (SQLException e) {
-			logger.error("Error writing the last plots into the database", e);
+			failure = e;
 		}
 
 		closeQuietly(insertStatement);
@@ -204,6 +205,10 @@ public class JDBCStore extends AbstractStore {
 			logger.error("Error closing connection", e);
 		}
 		connection = null;
+		// As savePlot does : the tail of the grid missing is a hole nothing downstream can notice
+		if (failure != null) {
+			throw new IllegalStateException("Error writing the last plots into the database", failure);
+		}
 	}
 
 	private void closeQuietly(PreparedStatement statement) {

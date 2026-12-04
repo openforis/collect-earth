@@ -5,7 +5,7 @@ import java.util.Date;
 
 public class DatePlanet extends Date {
 	private static final long serialVersionUID = 1L;
-	private static final String DATE_FORMAT = "yyyy-MM-ddTHH:mm:ss.SSSZ";
+	private static final String DATE_FORMAT = "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'";
 	
 	public DatePlanet(Date date) {
 		super(date.getTime());

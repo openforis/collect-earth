@@ -121,7 +121,7 @@ public class BackupSqlLiteService implements InitializingBean{
 
 			for( int i = MAXIMUM_NUMBER_OF_BACKUPS; i< files.length ; i++ ){
 				if( !files[i].delete() ) {
-					logger.error( "Error deleteting file", files[i].getAbsolutePath() );
+					logger.error( "Error deleting file {}", files[i].getAbsolutePath() );
 				}
 			}
 

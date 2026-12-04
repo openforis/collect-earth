@@ -93,6 +93,11 @@
 		<url-pattern>/create-entity</url-pattern>
 		<url-pattern>/delete-entity</url-pattern>
 		<url-pattern>/plot-activity</url-pattern>
+		<!-- The same for a correction of the cloud project, which is sent on as the user's work -->
+		<url-pattern>/correction-info-expanded</url-pattern>
+		<url-pattern>/correction-save-expanded</url-pattern>
+		<url-pattern>/correction-create-entity</url-pattern>
+		<url-pattern>/correction-delete-entity</url-pattern>
 	</filter-mapping>
 	<filter-mapping>
 		<filter-name>apiHeaderFilter</filter-name>

@@ -37,28 +37,23 @@ public class GenerateSigrid{
 			Integer xOffset = 0, yOffset = 0;
 
 			double[] pointWithOffset = new double[]{ latitude, longitude};
-			boolean firstPass;
-			boolean moveToNextRow;
 			Integer row = 0;
 			Integer column = 0;
 
 
 			while( ( latitude > ENDING_LATITUDE ) ){
-				firstPass = true;
-				moveToNextRow = false;
 				xOffset = 0;
 
-				while( !moveToNextRow ){
+				double travelled = 0;
+				while( travelled < 360 ){
 					store.savePlot( latitude, longitude, row,  column);
 
 					pointWithOffset = CoordinateUtils.getPointWithOffset( new double[]{ latitude.doubleValue(), longitude.doubleValue()}, DISTANCE_BETWEEN_PLOTS_IN_METERS*-1, 0); // Move DISTANCE Westwards
+					// Degrees moved west, counted across the wrap at 180 : near the poles a step is wider than the window the
+					// row used to have to land in to end, and the row went round the globe twice
+					travelled += ( ( longitude - pointWithOffset[1] ) % 360 + 360 ) % 360;
 					longitude = pointWithOffset[1];
 					xOffset += DISTANCE_BETWEEN_PLOTS_IN_METERS;
-
-					if( firstPass ) {
-						firstPass = longitude <= STARTING_LONGITUDE;
-					}
-					moveToNextRow = !firstPass && (  STARTING_LONGITUDE > longitude );
 					column ++;
 				}
 				row++;
@@ -73,6 +68,7 @@ public class GenerateSigrid{
 			// One message that does not name a cause : the store is a CSV file, there is no SQL and no coordinate
 			// transformation behind most of what can fail here
 			logger.error(" The grid could not be generated ", e );
+			throw new IllegalStateException("The grid could not be generated", e);
 		} finally {
 			logger.info( "Total time millis " + (System.currentTimeMillis() - startTime ));
 			store.closeStore();

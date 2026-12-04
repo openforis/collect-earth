@@ -226,7 +226,7 @@ public class PlotFileIndex {
 			List<double[]> found = new java.util.ArrayList<>();
 			for (int i = 0; i < ids.length; i++) {
 				double dy = (latitudes[i] - latitudes[at]) * METERS_PER_DEGREE;
-				double dx = (longitudes[i] - longitudes[at]) * METERS_PER_DEGREE * cosLat;
+				double dx = GoogleEarthWebUrls.wrapLongitude(longitudes[i] - longitudes[at]) * METERS_PER_DEGREE * cosLat;
 				double d = Math.hypot(dx, dy);
 				if (d <= radiusMeters) found.add(new double[] { d, i });
 			}

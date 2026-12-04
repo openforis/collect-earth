@@ -257,7 +257,13 @@ public abstract class AbstractEarthSurveyService implements DisposableBean {
 		wr.lastChangeAtMs = System.currentTimeMillis();
 		if (saveNow || !isDeferredSaveEnabled()) {
 			// the request reports a failed save: a submit must not look saved
-			save(wr);
+			try {
+				save(wr);
+			} finally {
+				if (wr.dirty) {
+					scheduleBackgroundFlusher(); // tried again, not left for the eviction or the shutdown
+				}
+			}
 		} else {
 			scheduleBackgroundFlusher();
 		}
@@ -675,7 +681,9 @@ public abstract class AbstractEarthSurveyService implements DisposableBean {
 
 	private void setPlacemarkSavedActively(CollectRecord record, boolean value) {
 		BooleanAttribute attr = record.findNodeByPath(ROOT_ENTITY_NAME + "/" + ACTIVELY_SAVED_ATTRIBUTE_NAME);
-		recordUpdater.updateAttribute(attr, new BooleanValue(value));
+		if (attr != null) {
+			recordUpdater.updateAttribute(attr, new BooleanValue(value));
+		}
 	}
 
 	private void setPlacemarkSavedOn(Map<String, String> parameters) {
@@ -1029,12 +1037,14 @@ public abstract class AbstractEarthSurveyService implements DisposableBean {
 			CollectRecord record = getWorkingRecord(key, plotKeyAttributes);
 			if (record == null) {
 				// Opening a plot does not store its record: the first row added does, with the values of the plot file
-				Map<String, String> values = new HashMap<>(parameters == null ? Collections.emptyMap() : parameters);
+				Map<String, String> values = new LinkedHashMap<>(parameters == null ? Collections.emptyMap() : parameters);
 				values.put(OPERATOR_PARAMETER, localPropertiesService.getOperator());
 				record = createNewRecord(plotKeyAttributes, values, new LinkedHashMap<>());
 			}
 			Entity rootEntity = record.getRootEntity();
 			NodeChangeSet changeSet = recordUpdater.addEntity(rootEntity, entityName);
+			// a row added changes the answers: a plot submitted is not anymore, as after any other change
+			setPlacemarkSavedActively(record, false);
 			persistOrDefer(key, record, sessionId, true);
 			return createPlacemarkLoadSuccessResult(record, changeSet);
 		} catch (Exception e) {
@@ -1078,6 +1088,7 @@ public abstract class AbstractEarthSurveyService implements DisposableBean {
 			}
 			Entity entityToDelete = (Entity) entities.get(entities.size() - 1);
 			NodeChangeSet changeSet = recordUpdater.deleteNode(entityToDelete);
+			setPlacemarkSavedActively(record, false);
 			persistOrDefer(key, record, sessionId, true);
 			return createPlacemarkLoadSuccessResult(record, changeSet);
 		} catch (Exception e) {
@@ -1181,7 +1192,8 @@ public abstract class AbstractEarthSurveyService implements DisposableBean {
 
 	private Map<String, String> calculateChanges(Map<String, String> oldPlacemarkParameters,
 			Map<String, String> parameters) {
-		Map<String, String> changedParameters = new HashMap<>(parameters.size());
+		// in the order received (the survey's): a parent code applied after its child would clear it
+		Map<String, String> changedParameters = new LinkedHashMap<>(parameters.size());
 		for (Entry<String, String> entry : parameters.entrySet()) {
 			String param = entry.getKey();
 			String newValue = entry.getValue();

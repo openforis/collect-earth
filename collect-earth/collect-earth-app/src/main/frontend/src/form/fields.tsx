@@ -23,7 +23,7 @@ import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
 import { type MessageKey, type Translate, useT } from "../i18n";
 import { type PressedKey, choiceKey, focusMovedByKey, isKeyboardClick } from "../shortcuts";
 import {
-  type CodeItem, type Field, type FieldInfo, clickCode, codeControl, coordinateFromInput, coordinateToInput, dateFromInput,
+  type CodeItem, type Field, type FieldInfo, clickCode, codeControl, coordinateFromInput, coordinateProblem, coordinateToInput, dateFromInput,
   dateToInput, normalizeNumber, numberProblem, parseCodes, plainMessage, qualify, rangeDraft, rangeFromInput, rangeToInput, requiredMessage,
   selectCodes, timeToInput,
 } from "./model";
@@ -50,8 +50,13 @@ export interface FieldProps {
    * outlined in red and described by it, with no message of its own
    */
   errorAt?: string;
-  /** told that a number box holds what is no number (see numberProblem), or no longer (null): Submit is refused meanwhile */
-  onDraftProblem?: (name: string, problem: MessageKey | null) => void;
+  /**
+   * told that a number box holds what is no number (see numberProblem), or a coordinate one number only, with what it holds;
+   * or no longer (null): Submit is refused meanwhile
+   */
+  onDraftProblem?: (name: string, problem: MessageKey | null, text: string) => void;
+  /** what the box held when it was told so: shown again when the box is, after another step was shown */
+  draftText?: string;
 }
 
 /**
@@ -521,9 +526,15 @@ const BOOLEAN_VALUES = ["true", "false"] as const;
  * Keeps what is typed locally while the debounced save runs, so the caret never jumps: a value coming
  * back from the store replaces the draft only when it is a different value (not "1,5" saved as "1.5").
  */
-function useDraft(value: string, same: (draft: string, value: string) => boolean = (a, b) => a === b): [string, (v: string) => void] {
-  const [draft, setDraft] = useState(value);
-  useEffect(() => setDraft((d) => (same(d, value) ? d : value)), [value]);
+function useDraft(value: string, same: (draft: string, value: string) => boolean = (a, b) => a === b, initial = value): [string, (v: string) => void] {
+  const [draft, setDraft] = useState(initial);
+  // a value that comes back, not the one the box started from: a draft shown again (initial) stays
+  const shown = useRef(value);
+  useEffect(() => {
+    if (shown.current === value) return;
+    shown.current = value;
+    setDraft((d) => (same(d, value) ? d : value));
+  }, [value]);
   return [draft, setDraft];
 }
 
@@ -531,20 +542,20 @@ function useDraft(value: string, same: (draft: string, value: string) => boolean
  * A text, or a number. A number that is none ("1.5x", which the server read as 1 and the box then showed with no word) is
  * not sent: it stays as typed, with a message under it, until it is corrected.
  */
-function TextInput({ field, value, onChange, onDraftProblem, error, describedBy, required, dense, numeric, multiline }: ControlProps & { numeric?: boolean; multiline?: boolean }) {
+function TextInput({ field, value, onChange, onDraftProblem, draftText, error, describedBy, required, dense, numeric, multiline }: ControlProps & { numeric?: boolean; multiline?: boolean }) {
   const t = useT();
   const answered = useContext(Answered);
   const invalid = (d: string) => (numeric ? numberProblem(field.type, d) : null);
   // what is typed stays while it is no number, whatever the server answers about what was sent before
-  const [draft, setDraft] = useDraft(value, numeric ? (d, v) => normalizeNumber(d) === v || invalid(d) != null : undefined);
+  const [draft, setDraft] = useDraft(value, numeric ? (d, v) => normalizeNumber(d) === v || invalid(d) != null : undefined, draftText);
   // typed but still waiting for the typing pause: leaving the field saves at once
   const typing = useRef(false);
   const commit = (v: string, delay: number) => { if (!invalid(v)) onChange(field.name, numeric ? normalizeNumber(v) : v, delay); };
   const problem = invalid(draft);
   const helperId = `${field.name}-helper-text`;
-  // the form refuses Submit while the box holds no number, until it does again or is gone (hidden by an answer)
-  useEffect(() => { if (numeric) onDraftProblem?.(field.name, problem); }, [numeric, problem, field.name, onDraftProblem]);
-  useEffect(() => () => { if (numeric) onDraftProblem?.(field.name, null); }, [numeric, field.name, onDraftProblem]);
+  // the form refuses Submit while the box holds no number, until it does again or is hidden by an answer (draftErrors);
+  // kept while another step is shown, which takes the box away
+  useEffect(() => { if (numeric) onDraftProblem?.(field.name, problem, draft); }, [numeric, problem, draft, field.name, onDraftProblem]);
   return (
     <TextField id={field.name} size="small" fullWidth={!dense} value={draft} error={error || !!problem} multiline={multiline} minRows={multiline ? 3 : undefined}
       onChange={(e) => { setDraft(e.target.value); typing.current = true; commit(e.target.value, TYPING_DELAY); }}
@@ -606,25 +617,35 @@ function RangeInput({ field, value, onChange, error, describedBy, required }: Co
   );
 }
 
-function CoordinateInput({ field, value, onChange, error, describedBy, required }: ControlProps) {
+function CoordinateInput({ field, value, onChange, onDraftProblem, draftText, error, describedBy, required }: ControlProps) {
   const t = useT();
   const [lat, lon] = coordinateToInput(value);
+  // the two boxes as the form keeps them while another step is shown (a line break: a comma may be a decimal one)
+  const [kLat, kLon] = draftText?.split("\n") ?? [lat, lon];
   const sameNumber = (d: string, v: string) => normalizeNumber(d) === v;
-  const [dLat, setLat] = useDraft(lat, sameNumber);
-  const [dLon, setLon] = useDraft(lon, sameNumber);
+  const [dLat, setLat] = useDraft(lat, sameNumber, kLat);
+  const [dLon, setLon] = useDraft(lon, sameNumber, kLon);
+  // one number alone is not sent, and Submit is refused meanwhile
+  const problem = coordinateProblem(dLat, dLon);
+  useEffect(() => { onDraftProblem?.(field.name, problem, `${dLat}\n${dLon}`); }, [problem, dLat, dLon, field.name, onDraftProblem]);
+  const helperId = `${field.name}-helper-text`;
+  const describe = [describedBy, problem ? helperId : null].filter(Boolean).join(" ") || undefined;
   const typing = useRef(false);
   const commit = (a: string, b: string, delay: number) => {
     typing.current = delay > 0;
-    onChange(field.name, coordinateFromInput(normalizeNumber(a), normalizeNumber(b)), delay);
+    if (!coordinateProblem(a, b)) onChange(field.name, coordinateFromInput(normalizeNumber(a), normalizeNumber(b)), delay);
   };
   const onBlur = () => { if (typing.current) commit(dLat, dLon, 0); };
   return (
-    <Stack direction="row" spacing={1} sx={{ pt: 0.75 }}>
-      <TextField id={field.name} size="small" label={t("entry.latitude")} value={dLat} error={error} slotProps={{ htmlInput: { inputMode: "decimal", "aria-label": `${field.label} - ${t("entry.latitude")}`, "aria-describedby": describedBy, "aria-required": required || undefined } }}
-        onChange={(e) => { setLat(e.target.value); commit(e.target.value, dLon, TYPING_DELAY); }} onBlur={onBlur} />
-      <TextField size="small" label={t("entry.longitude")} value={dLon} error={error} slotProps={{ htmlInput: { inputMode: "decimal", "aria-label": `${field.label} - ${t("entry.longitude")}`, "aria-describedby": describedBy, "aria-required": required || undefined } }}
-        onChange={(e) => { setLon(e.target.value); commit(dLat, e.target.value, TYPING_DELAY); }} onBlur={onBlur} />
-    </Stack>
+    <Box sx={{ pt: 0.75 }}>
+      <Stack direction="row" spacing={1}>
+        <TextField id={field.name} size="small" label={t("entry.latitude")} value={dLat} error={error || (!!problem && !dLat.trim())} slotProps={{ htmlInput: { inputMode: "decimal", "aria-label": `${field.label} - ${t("entry.latitude")}`, "aria-describedby": describe, "aria-required": required || undefined } }}
+          onChange={(e) => { setLat(e.target.value); commit(e.target.value, dLon, TYPING_DELAY); }} onBlur={onBlur} />
+        <TextField size="small" label={t("entry.longitude")} value={dLon} error={error || (!!problem && !dLon.trim())} slotProps={{ htmlInput: { inputMode: "decimal", "aria-label": `${field.label} - ${t("entry.longitude")}`, "aria-describedby": describe, "aria-required": required || undefined } }}
+          onChange={(e) => { setLon(e.target.value); commit(dLat, e.target.value, TYPING_DELAY); }} onBlur={onBlur} />
+      </Stack>
+      {problem && <FormHelperText id={helperId} error sx={{ mx: 0, fontWeight: 500 }}>{t(problem)}</FormHelperText>}
+    </Box>
   );
 }
 

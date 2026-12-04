@@ -25,6 +25,7 @@ import org.apache.commons.lang3.StringUtils;
 import org.openforis.collect.earth.app.EarthConstants;
 import org.openforis.collect.earth.app.EarthConstants.UI_LANGUAGE;
 import org.openforis.collect.earth.app.desktop.ServerController;
+import org.openforis.collect.earth.app.server.PlacemarkPlanetImagery;
 import org.openforis.collect.earth.app.service.AbstractEarthSurveyService.PlotStatus;
 import org.openforis.collect.earth.app.service.LocalPropertiesService.EarthProperty;
 import org.openforis.collect.earth.app.service.imagery.BidiCommandException;
@@ -740,6 +741,13 @@ public class BrowserService implements InitializingBean, DisposableBean, Applica
 			}
 			// A slow site is not a fault; the script after the load waits for its map by itself
 			logger.warn("{} did not load in time", source);
+		} else {
+			try {
+				// a mark of PlotImageryService.markStale that reached the page as it loaded would cover the plot
+				tab.evaluateIfOpen("var d = document.getElementById('__collectEarthStale'); if (d) d.remove(); return true;");
+			} catch (RuntimeException e) {
+				logger.debug("{}: the mark of the plot before could not be taken away: {}", source, e.getMessage());
+			}
 		}
 		if (superseded.getAsBoolean()) {
 			return;
@@ -864,10 +872,12 @@ public class BrowserService implements InitializingBean, DisposableBean, Applica
 			String processTemplate = geoLocalizeTemplateService.getUrlToFreemarkerOutput(
 					placemarkObject,
 					template,
+					selection,
 					"planetMapsKey",
 					key,
 					"urlPlanetEndpointPrefix",
-					ServerController.getHostAddress(localPropertiesService.getHost(), localPropertiesService.getLocalPort())
+					ServerController.getHostAddress(localPropertiesService.getHost(), localPropertiesService.getLocalPort()),
+					"planetRequestToken", PlacemarkPlanetImagery.REQUEST_TOKEN
 			).toString();
 
 			loadInTab(ImagerySource.PLANET, selection, processTemplate);
@@ -939,7 +949,7 @@ public class BrowserService implements InitializingBean, DisposableBean, Applica
 			String latitude = placemarkObject.getCoord().getLatitude();
 			String longitude = placemarkObject.getCoord().getLongitude();
 			// For cases where ID also has round, the id string would be "plotId,round", we only want the ID
-			String id = placemarkObject.getPlacemarkId().split(",")[0];
+			String id = StringUtils.defaultString(placemarkObject.getPlacemarkId()).split(",")[0];
 
 			// URLEncoder.encode with UTF-8 never throws UnsupportedEncodingException
 			String geojson = URLEncoder.encode(getGeoJson(placemarkObject, "MultiLineString"), StandardCharsets.UTF_8.toString());
@@ -966,7 +976,7 @@ public class BrowserService implements InitializingBean, DisposableBean, Applica
 			try {
 				loadInTab(ImagerySource.STREET_VIEW, selection,
 						geoLocalizeTemplateService.getUrlToFreemarkerOutput(placemarkObject,
-								GeolocalizeMapService.FREEMARKER_STREET_VIEW_HTML_TEMPLATE, "googleMapsApiKey",
+								GeolocalizeMapService.FREEMARKER_STREET_VIEW_HTML_TEMPLATE, selection, "googleMapsApiKey",
 								localPropertiesService.getValue(EarthProperty.GOOGLE_MAPS_API_KEY)).toString());
 			} catch (final Exception e) {
 				logger.error("Problems loading Street View", e);

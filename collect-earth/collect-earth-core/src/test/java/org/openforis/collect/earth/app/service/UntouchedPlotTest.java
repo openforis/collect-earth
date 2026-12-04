@@ -175,6 +175,22 @@ class UntouchedPlotTest {
 	}
 
 	@Test
+	void addingOrDeletingARowTakesBackTheSubmit() {
+		open();
+		save("collect_code_land_use", "F");
+		save("collect_boolean_actively_saved", "true");
+
+		PlacemarkLoadResult added = service.updatePlacemarkAddNewEntity(PLOT, "trees", plotValues(), SESSION);
+		assertTrue(added.isSuccess());
+		assertEquals(PlotStatus.IN_PROGRESS, AbstractEarthSurveyService.getPlotStatus(added.getCollectRecord()));
+
+		save("collect_boolean_actively_saved", "true");
+		PlacemarkLoadResult deleted = service.updatePlacemarkDeleteEntity(PLOT, "trees", plotValues(), SESSION);
+		assertTrue(deleted.isSuccess());
+		assertEquals(PlotStatus.IN_PROGRESS, AbstractEarthSurveyService.getPlotStatus(deleted.getCollectRecord()));
+	}
+
+	@Test
 	void deletingARowOfAPlotWithNoRecordFailsQuietly() {
 		open();
 		Map<String, String> parameters = plotValues();
@@ -183,6 +199,26 @@ class UntouchedPlotTest {
 
 		assertFalse(result.isSuccess());
 		assertTrue(heard.isEmpty());
+	}
+
+	@Test
+	void aRowAddedOrTakenOffASubmittedPlotIsToSubmitAgain() {
+		open();
+		save("collect_code_land_use", "F");
+		save("collect_boolean_actively_saved", "true");
+
+		PlacemarkLoadResult added = service.updatePlacemarkAddNewEntity(PLOT, "trees", plotValues(), SESSION);
+		assertTrue(added.isSuccess());
+		assertEquals(PlotStatus.IN_PROGRESS, AbstractEarthSurveyService.getPlotStatus(lastSaved()), "stored as the form shows it");
+
+		save("collect_boolean_actively_saved", "true");
+		assertEquals(PlotStatus.SUBMITTED, AbstractEarthSurveyService.getPlotStatus(lastSaved()));
+		assertTrue(service.updatePlacemarkDeleteEntity(PLOT, "trees", plotValues(), SESSION).isSuccess());
+		assertEquals(PlotStatus.IN_PROGRESS, AbstractEarthSurveyService.getPlotStatus(lastSaved()));
+	}
+
+	private CollectRecord lastSaved() {
+		return recordManager.saved.get(recordManager.saved.size() - 1);
 	}
 
 	@Test

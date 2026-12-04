@@ -39,7 +39,8 @@ public class QuerySigrid {
 				writeResults(results);
 			}
 		} catch (Exception e) {
-			logger.error("Error reading results from DB", e);
+			// Thrown on : a tile left with its headers only must not pass for a finished one
+			throw new IllegalStateException("The grid " + prefix + " could not be written", e);
 		} finally {
 			closeStores();
 		}
@@ -114,7 +115,8 @@ public class QuerySigrid {
 			}
 
 		} catch (Exception e) {
-			logger.error("Error reading results from DB", e);
+			// Thrown on : a tile left with its headers only must not pass for a finished one
+			throw new IllegalStateException("The grid " + prefix + " could not be written", e);
 		} finally {
 			closeStores();
 		}
@@ -124,7 +126,12 @@ public class QuerySigrid {
 	public static void main(String[] args) {
 		QuerySigrid querySigrid = new QuerySigrid();
 
-		querySigrid.generateTiledGridsAll();
+		try {
+			querySigrid.generateTiledGridsAll();
+		} catch (RuntimeException e) {
+			querySigrid.logger.error("The grids could not be generated", e);
+			System.exit(1);
+		}
 		// querySigrid.writeCsvForAll( 1000, 1, "Whole_SIGRID_", true);
 
 		// Double East, Double North, Double West, Double South

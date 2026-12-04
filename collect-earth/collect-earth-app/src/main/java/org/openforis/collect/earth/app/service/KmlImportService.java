@@ -65,6 +65,7 @@ public class KmlImportService {
 
 	private File createTempCsv( File kmlFile) throws ParserConfigurationException, SAXException, IOException{
 		final DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
+		factory.setNamespaceAware(true); // a KML may prefix its elements (k:Placemark): matched by their local names
 		// The KML comes from somebody else. A KML never needs a DOCTYPE, and refusing it blocks the external entities (XXE)
 		// that would let the file read other local files, like earth.properties with the database password.
 		// ( This feature is understood both by the JDK parser and by Xerces, unlike the ACCESS_EXTERNAL_DTD attribute )
@@ -75,7 +76,7 @@ public class KmlImportService {
 		// Parsing the File ( not a Reader ) lets the parser honour the encoding declared in the KML, and a byte-order mark
 		final Document doc = builder.parse(kmlFile);
 
-        NodeList placemarks = doc.getElementsByTagName("Placemark"); //$NON-NLS-1$
+        NodeList placemarks = doc.getElementsByTagNameNS("*", "Placemark"); //$NON-NLS-1$ //$NON-NLS-2$
 
         File tempFile = File.createTempFile("kmlExtractedPointsTemplate", ".csv");
         tempFile.deleteOnExit();
@@ -99,7 +100,8 @@ public class KmlImportService {
 
                         Node placemarkChild = childNodes.item(j);
 
-                        if (placemarkChild.getNodeName().equalsIgnoreCase("Point")) { //$NON-NLS-1$
+                        // The constant first: a text node has no local name
+                        if ("Point".equalsIgnoreCase(placemarkChild.getLocalName())) { //$NON-NLS-1$
                             String coordinates = processPoint(placemarkChild);
 
                             // A point with no coordinates, or with a single value, used to end the import of the whole file
@@ -109,14 +111,14 @@ public class KmlImportService {
                                 latitude = splitCoords[1];
                             }
 
-                        } else if (placemarkChild.getNodeName().equalsIgnoreCase("Multigeometry")) { //$NON-NLS-1$ // Special case for QGis generated KML
+                        } else if ("Multigeometry".equalsIgnoreCase(placemarkChild.getLocalName())) { //$NON-NLS-1$ // Special case for QGis generated KML
 
                             NodeList childMultigemoetryNodes = placemarkChild.getChildNodes();
 
                             for (int t = 0; t < childMultigemoetryNodes.getLength(); t++) {
 
                                 Node multigeometryChild = childMultigemoetryNodes.item(t);
-                                if (multigeometryChild.getNodeName().equals("Point")) { //$NON-NLS-1$
+                                if ("Point".equals(multigeometryChild.getLocalName())) { //$NON-NLS-1$
                                     String coordinates = processPoint(multigeometryChild);
 
                                     String[] splitCoords = coordinates == null ? new String[0] : coordinates.split(","); //$NON-NLS-1$
@@ -128,6 +130,9 @@ public class KmlImportService {
                                 }
                             }
                         }
+                    }
+                    if (latitude.isEmpty()) {
+                        continue; // a polygon or a line: no plot, rather than a row without coordinates
                     }
                     // Write row directly to file
                     bw.write(CollectEarthProjectFileCreator.PLACEHOLDER_ID_COLUMNS_VALUES);
@@ -157,7 +162,7 @@ public class KmlImportService {
 		String coordinates = null;
 		for (int h=0; h<lookAtNodes.getLength(); h++){
 			Node lookAtChild = lookAtNodes.item(h);
-			if( lookAtChild.getNodeName().equalsIgnoreCase("coordinates" ) ){ //$NON-NLS-1$
+			if( "coordinates".equalsIgnoreCase(lookAtChild.getLocalName()) ){ //$NON-NLS-1$
 				// An empty <coordinates/> element has no child, which used to throw here
 				Node coordinatesText = lookAtChild.getFirstChild();
 				if( coordinatesText != null ){

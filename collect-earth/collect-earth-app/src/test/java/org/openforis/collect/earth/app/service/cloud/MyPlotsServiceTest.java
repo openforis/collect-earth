@@ -150,6 +150,30 @@ public class MyPlotsServiceTest {
 		verify(api, times(2)).downloadMyPlots(any(), anyString());
 	}
 
+	/** Review: Collect keeps the number key "7" for the plot file's "007"; the queue is asked for that one too */
+	@Test
+	public void aPaddedNumberKeyTakenAwayWithWorkNotSentStays() throws Exception {
+		server("v1", "007,1,1,La Paz,north.csv", "2,2,2,Oruro,north.csv");
+		service.check();
+		when(sync.recordState("007")).thenReturn("local");
+		when(sync.recordState("7")).thenReturn("pending");
+		server("v2", "2,2,2,Oruro,north.csv");
+		service.check();
+		assertEquals("id,lat,lon,province\n2,2,2,Oruro\n007,1,1,La Paz\n", copyText());
+	}
+
+	/** Review: a record in conflict is never sent again, so it does not keep a plot taken away */
+	@Test
+	public void aPlotTakenAwayWhoseRecordIsInConflictGoes() throws Exception {
+		server("v1", "1,1,1,La Paz,north.csv", "2,2,2,Oruro,north.csv");
+		service.check();
+		when(sync.recordState("1")).thenReturn("failed");
+		when(sync.inConflict("1")).thenReturn(true);
+		server("v2", "2,2,2,Oruro,north.csv");
+		service.check();
+		assertEquals("id,lat,lon,province\n2,2,2,Oruro\n", copyText());
+	}
+
 	@Test
 	public void anOpenTrainingSetStaysThePlotsFileUntilThePersonGoesBack() throws Exception {
 		File training = write("Learning - set.csv", "id,lat,lon,province\n10,1,1,x\n");

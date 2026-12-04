@@ -27,23 +27,42 @@ public class PlanetDailyPageTest {
 		return plot;
 	}
 
-	private static URL page(GeolocalizeMapService service, String id) {
-		return service.getUrlToFreemarkerOutput(plot(id), GeolocalizeMapService.FREEMARKER_PLANET_DAILY_HTML_TEMPLATE,
-				"planetMapsKey", "k", "urlPlanetEndpointPrefix", "http://localhost:9000/earth/");
+	private static URL page(GeolocalizeMapService service, String id, long selection) {
+		return service.getUrlToFreemarkerOutput(plot(id), GeolocalizeMapService.FREEMARKER_PLANET_DAILY_HTML_TEMPLATE, selection,
+				"planetMapsKey", "k", "urlPlanetEndpointPrefix", "http://localhost:9000/earth/", "planetRequestToken", "t");
 	}
 
 	@Test
 	public void thePageCallsTheConfiguredPortAndTheEarlierPageIsDeleted() throws Exception {
 		GeolocalizeMapService service = new GeolocalizeMapService();
-		File first = Paths.get(page(service, "1").toURI()).toFile();
-		File second = Paths.get(page(service, "2").toURI()).toFile();
+		File first = Paths.get(page(service, "1", 1).toURI()).toFile();
+		File second = Paths.get(page(service, "2", 2).toURI()).toFile();
 		try {
 			assertFalse(first.exists(), "the page of the plot before, with the key and its place, is gone");
 			String html = new String(Files.readAllBytes(second.toPath()), StandardCharsets.UTF_8);
 			assertTrue(html.contains("http://localhost:9000/earth/planetTileUrl"), html);
+			// the token of this run, which the Planet endpoints ask for
+			assertTrue(html.contains("token : \"t\""), html);
 			assertFalse(html.contains("8028"), html);
 		} finally {
 			second.delete();
+		}
+	}
+
+	/** The page of an earlier plot, made late by its thread, does not delete the page of the plot shown now */
+	@Test
+	public void aLatePageOfAnEarlierPlotLeavesThePageOfTheLaterOne() throws Exception {
+		GeolocalizeMapService service = new GeolocalizeMapService();
+		File later = Paths.get(page(service, "2", 2).toURI()).toFile();
+		File late = Paths.get(page(service, "1", 1).toURI()).toFile();
+		try {
+			assertTrue(later.exists());
+			File next = Paths.get(page(service, "3", 3).toURI()).toFile();
+			assertFalse(later.exists(), "the page of the plot before is gone");
+			next.delete();
+		} finally {
+			later.delete();
+			late.delete();
 		}
 	}
 }

@@ -1,16 +1,9 @@
 package org.openforis.collect.earth.app.service;
 
 import java.io.File;
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Paths;
 import java.sql.Connection;
 import java.sql.SQLException;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
 
-import org.apache.commons.lang3.SystemUtils;
 import org.openforis.collect.earth.app.EarthConstants;
 import org.openforis.collect.earth.core.rdb.RelationalSchemaContext;
 import org.openforis.collect.model.CollectRecord.Step;
@@ -21,7 +14,7 @@ import org.openforis.idm.metamodel.Survey;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.jdbc.CannotGetJdbcConnectionException;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -38,21 +31,12 @@ public class RDBExporter extends RDBConnector{
 		
 	private final Logger logger = LoggerFactory.getLogger(RDBExporter.class);
 	
-	private boolean userCancelledOperation = false;
-	
 	private void removeOldRdb( ) {
-
-		final List<String> tables = new ArrayList<>();
-
 		if (localPropertiesService.isUsingSqliteDB()) {
-
-			cleanSqlLiteDb( tables);
-
+			cleanSqlLiteDb();
 		} else if (localPropertiesService.isUsingPostgreSqlDB()) {
 			cleanPostgresDb();
-
 		}
-
 	}
 	
 	private void cleanPostgresDb( ) {
@@ -64,69 +48,16 @@ public class RDBExporter extends RDBConnector{
 		return new File(exportType.getDbFileName());
 	}
 	
-	private void cleanSqlLiteDb( final List<String> tables) {
-		final File oldRdbFile = getRdbFile( getExportTypeUsed() ) ;
-		if (oldRdbFile.exists()) {
-
-			// Now we can remove the SQLite file so that a completely new connection is open
-			try {
-				Files.delete( Paths.get( oldRdbFile.toURI() ) );
-			} catch (IOException e1) {
-				logger.error("Error deleteing old Relational DB sqlite file", e1);
-
-				// We need to delete all tables before we can remove the file and drop the
-				// connection
-				final List<Map<String, Object>> listOfTables = getJdbcTemplate()
-						.queryForList("SELECT name FROM sqlite_master WHERE type='table' OR type ;"); //$NON-NLS-1$
-				for (final Map<String, Object> entry : listOfTables) {
-					final String tableName = (String) entry.get("name"); //$NON-NLS-1$
-					if (!tableName.equals("sqlite_sequence")) { //$NON-NLS-1$
-						tables.add(tableName);
-					}
-				}
-
-				for (final String tableName : tables) {
-					getJdbcTemplate().execute("DROP TABLE IF EXISTS " + tableName); //$NON-NLS-1$
-				}
-
-				// DROP VIEWS!
-				final List<Map<String, Object>> listOfViews = getJdbcTemplate()
-						.queryForList("SELECT name FROM sqlite_master WHERE type = 'view';"); //$NON-NLS-1$
-				for (final Map<String, Object> entry : listOfViews) {
-					final String viewName = (String) entry.get("name"); //$NON-NLS-1$
-					getJdbcTemplate().execute("DROP VIEW IF EXISTS " + viewName); //$NON-NLS-1$
-				}
-				// Close any existing connection from the datasource
-				if (getJdbcTemplate().getDataSource() != null) {
-					try (Connection conn = getJdbcTemplate().getDataSource().getConnection()) {
-						// Connection will be auto-closed by try-with-resources
-						logger.debug("Closing database connection");
-					} catch (CannotGetJdbcConnectionException | SQLException e2) {
-						logger.error("Error closing the DB connection", e2);
-					}
-				}
-				// Now we can remove the SQLite file so that a completely new connection is open
-				try {
-					Files.delete( Paths.get( oldRdbFile.toURI() ) );
-				} catch (IOException e3) {
-					logger.error("Error deleteing old Relational DB sqlite file", e3);
-				}
-			}
-
-
-			if (!SystemUtils.IS_OS_WINDOWS) {
-				try {
-					Thread.yield();
-					Thread.sleep(10000);
-				} catch (InterruptedException e) {
-					logger.error("Error while giving pass to other processes", e);
-					 Thread.currentThread().interrupt();
-				}
-			}
-
-
+	/** Emptied, not deleted : the pool keeps connections open on the file, and on Linux and macOS they went on writing into the deleted file */
+	void cleanSqlLiteDb() {
+		JdbcTemplate jdbc = getJdbcTemplate();
+		for (String view : jdbc.queryForList("SELECT name FROM sqlite_master WHERE type='view'", String.class)) { //$NON-NLS-1$
+			jdbc.execute("DROP VIEW IF EXISTS \"" + view + "\""); //$NON-NLS-1$ //$NON-NLS-2$
 		}
-
+		for (String table : jdbc.queryForList("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'", String.class)) { //$NON-NLS-1$
+			jdbc.execute("DROP TABLE IF EXISTS \"" + table + "\""); //$NON-NLS-1$ //$NON-NLS-2$
+		}
+		jdbc.execute("VACUUM"); //$NON-NLS-1$
 	}
 
 
@@ -175,9 +106,10 @@ public class RDBExporter extends RDBConnector{
 			
 		} catch (SQLException e1) {
 			logger.error("Error with DB connection", e1);
+			return false;
 		}
 		
-		if (isUserCancelledOperation()) {
+		if (progressListener.isUserCancelled()) {
 			return false;
 		}
 
@@ -196,10 +128,6 @@ public class RDBExporter extends RDBConnector{
 		if (localPropertiesService.isUsingPostgreSqlDB()) {
 			getJdbcTemplate().execute("SET search_path TO " + getSchemaName( exportType )); //$NON-NLS-1$
 		}
-	}
-
-	private boolean isUserCancelledOperation() {
-		return userCancelledOperation;
 	}
 
 }
