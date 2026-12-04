@@ -95,3 +95,22 @@ describe('the PostgreSQL connections (PG_POOL_MAX)', () => {
     for (const value of ['0', 'x', '2.5']) expect(() => loadConfig({ PG_POOL_MAX: value }), value).toThrow(/PG_POOL_MAX/);
   });
 });
+
+describe("the Explorer's server for the grid (EXPLORER_API_URL, EXPLORER_GRID_KEY)", () => {
+  it('reads the address without its trailing / and the key, both unset when blank', () => {
+    expect(loadConfig({ EXPLORER_API_URL: ' https://explorer.example.org/ ', EXPLORER_GRID_KEY: ' k3y ' })).toMatchObject({ explorerApiUrl: 'https://explorer.example.org', explorerGridKey: 'k3y' });
+    expect(loadConfig({ EXPLORER_API_URL: 'http://127.0.0.1:5001/x' }).explorerApiUrl).toBe('http://127.0.0.1:5001/x');
+    expect(loadConfig({ EXPLORER_API_URL: 'http://localhost:5001' }).explorerApiUrl).toBe('http://localhost:5001');
+    const none = loadConfig({ EXPLORER_API_URL: ' ', EXPLORER_GRID_KEY: '' });
+    expect([none.explorerApiUrl, none.explorerGridKey]).toEqual([undefined, undefined]);
+  });
+
+  it('refuses an address that is not https (http only on this machine)', () => {
+    for (const value of ['http://explorer.example.org', 'explorer.example.org', 'ftp://x']) expect(() => loadConfig({ EXPLORER_API_URL: value }), value).toThrow(/EXPLORER_API_URL/);
+  });
+
+  it('are not read in the local mode', () => {
+    const local = loadConfig({ LOCAL_MODE: '1', EXPLORER_API_URL: 'https://explorer.example.org', EXPLORER_GRID_KEY: 'k3y' });
+    expect([local.explorerApiUrl, local.explorerGridKey]).toEqual([undefined, undefined]);
+  });
+});

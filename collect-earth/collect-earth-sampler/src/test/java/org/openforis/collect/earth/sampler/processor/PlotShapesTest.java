@@ -80,4 +80,13 @@ public class PlotShapesTest {
 		assertEquals(20, moved.x, 1e-9);
 		assertTrue(moved.y > 10);
 	}
+
+	@Test
+	public void aPolygonWithAHoleIsDrawnByItsOuterRingOnly() {
+		List<List<SimpleCoordinate>> rings = new PolygonWktGenerator("EPSG:4326", "localhost", "8028").getPolygonsInMultiGeometry(
+				"MULTIPOLYGON (((0 0, 10 0, 10 10, 0 10, 0 0), (4 4, 6 4, 6 6, 4 6, 4 4)), ((20 20, 21 20, 21 21, 20 20)))");
+		assertEquals(2, rings.size());
+		assertEquals(5, rings.get(0).size());
+		assertEquals(4, rings.get(1).size());
+	}
 }

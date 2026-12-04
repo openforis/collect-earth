@@ -14,6 +14,10 @@ const { forestLoss } = require("./ee/forestLoss");
 const { sceneTiles, sceneImage, validateSceneRequest } = require("./ee/scene");
 const { differenceTiles } = require("./ee/difference");
 const { ccdcSeries, validateCcdcRequest } = require("./ee/ccdc");
+const { gridAreas, gridOutline } = require("./ee/gridAreas");
+const { gridColumns } = require("./ee/gridColumns");
+const { parseAreasRequest, parseOutlineRequest, parseColumnsRequest } = require("./lib/gridRequest");
+const { checkGridKey } = require("./lib/gridKey");
 const { catalogue, paramOf } = require("./lib/catalogue");
 const { BadRequest } = require("./lib/errors");
 const { checkFormula, normaliseFormula } = require("./lib/formula");
@@ -136,9 +140,9 @@ function differenceExtras(b) {
 
 /**
  * Registers the API routes; `cache` (an object with `withCache`) defaults to the Firestore-backed one, `rateLimit`
- * (lib/rateLimit.js) to this instance's.
+ * (lib/rateLimit.js) to this instance's, `gridKey` (the key grid/columns requires) to the GRID_KEY secret.
  */
-function registerRoutes(app, { cache = defaultCache, rateLimit = defaultRateLimit } = {}) {
+function registerRoutes(app, { cache = defaultCache, rateLimit = defaultRateLimit, gridKey = process.env.GRID_KEY } = {}) {
   const route = (endpoint, ttl, extrasOf, compute, validate, opts) => plotRoute(endpoint, ttl, extrasOf, compute, validate, cache, { ...opts, rateLimit });
   const noStart = { ignore: "start" };
   const noDates = { ignore: "dates" };
@@ -195,6 +199,25 @@ function registerRoutes(app, { cache = defaultCache, rateLimit = defaultRateLimi
     })
   );
   app.post("/api/ccdc", route("ccdc", TTL.series, validateCcdcRequest, (p, g, x) => ccdcSeries(g, p.start, p.end, x.band)));
+
+  // GAUL boundaries for the cloud server's grid generator: public data, no plot, cached like the rest.
+  const gridRoute = (endpoint, parse, compute) => asyncHandler(async (req, res) => {
+    const parsed = parse(req.body);
+    res.json(await cache.withCache(endpoint, { plot: null, start: null, end: null }, parsed, TTL.series, async () => {
+      await eeAuth();
+      return compute(parsed);
+    }, () => rateLimit.take(clientAddress(req))));
+  });
+  app.post("/api/grid/areas", gridRoute("grid/areas", parseAreasRequest, (r) => gridAreas(r.level, r.parent)));
+  app.post("/api/grid/outline", gridRoute("grid/outline", parseOutlineRequest, (r) => gridOutline(r.level, r.code)));
+  // Plot locations are confidential: behind the shared key, never cached, never logged.
+  app.post("/api/grid/columns", asyncHandler(async (req, res) => {
+    checkGridKey(req.get("x-grid-key"), gridKey);
+    const { points, columns } = parseColumnsRequest(req.body);
+    rateLimit.take(clientAddress(req));
+    await eeAuth();
+    res.json(await gridColumns(points, columns));
+  }));
 }
 
 module.exports = { registerRoutes, plotRoute, TTL };

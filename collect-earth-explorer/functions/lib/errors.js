@@ -4,6 +4,10 @@ class BadRequest extends Error {
   constructor(message) { super(message); this.status = 400; this.code = "bad_request"; }
 }
 
+class Unauthorized extends Error {
+  constructor(message) { super(message); this.status = 401; this.code = "unauthorized"; }
+}
+
 class NotFound extends Error {
   constructor(message) { super(message); this.status = 404; this.code = "not_found"; }
 }
@@ -18,4 +22,4 @@ function notFoundIfEmpty(size, message) {
   return size;
 }
 
-module.exports = { BadRequest, NotFound, RateLimited, notFoundIfEmpty };
+module.exports = { BadRequest, Unauthorized, NotFound, RateLimited, notFoundIfEmpty };

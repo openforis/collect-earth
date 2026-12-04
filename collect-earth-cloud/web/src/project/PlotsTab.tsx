@@ -54,6 +54,7 @@ import { useLoad } from "../useLoad";
 import { fromPairs, pairKey } from "../assignmentGrid";
 import { sortPeople } from "../division";
 import { saveBlob } from "../saveBlob";
+import { FillColumnsDialog, fillQuestionOf, type FillQuestion } from "./FillColumnsDialog";
 import { PlotDesign } from "./PlotDesign";
 
 interface UploadState {
@@ -247,7 +248,7 @@ function FileFlags({ file }: { file: ListedCsvFile }) {
 
 export function PlotsTab({ projectId, onGo }: { projectId: string; onGo: (tab: ProjectTab) => void }) {
   const t = useT();
-  const { language } = useApp();
+  const { language, info } = useApp();
   const state = useLoad(["project", projectId, "loadPlots"], () => loadPlots(projectId));
   const [upload, setUpload] = useState<UploadState | null>(null);
   const [messages, setMessages] = useState<string[]>([]);
@@ -255,6 +256,7 @@ export function PlotsTab({ projectId, onGo }: { projectId: string; onGo: (tab: P
   const [error, setError] = useState<unknown>(null);
 
   const [pendingReplace, setPendingReplace] = useState<PendingReplace | null>(null);
+  const [fillQuestion, setFillQuestion] = useState<FillQuestion | null>(null);
   const [editing, setEditing] = useState<ListedCsvFile | null>(null);
   const [savedNote, setSavedNote] = useState(false);
 
@@ -270,6 +272,21 @@ export function PlotsTab({ projectId, onGo }: { projectId: string; onGo: (tab: P
       });
     });
 
+  /** The files to send instead of some (their columns filled from Earth Engine), when they have some to fill and the coordinator says so. */
+  const askToFill = async (files: File[]): Promise<Map<File, File>> => {
+    const found = await fillQuestionOf(projectId, files);
+    if (!found) return new Map();
+    return new Promise((resolve) =>
+      setFillQuestion({
+        ...found,
+        answer: (filled) => {
+          setFillQuestion(null);
+          resolve(filled);
+        },
+      }),
+    );
+  };
+
   /** Uploads the files; whether any went in. */
   const uploadFiles = async (files: File[]): Promise<boolean> => {
     setMessages([]);
@@ -284,7 +301,10 @@ export function PlotsTab({ projectId, onGo }: { projectId: string; onGo: (tab: P
     const done: string[] = [];
     let changed = false;
     try {
-      for (const file of csv) {
+      // Several files dropped together: one question for all of them.
+      const filled = info.gridColumns ? await askToFill(csv.filter((f) => f.size > 0)) : new Map<File, File>();
+      for (const original of csv) {
+        const file = filled.get(original) ?? original;
         if (file.size === 0) {
           warn(t("plots.emptyFile", { name: file.name }));
           continue;
@@ -563,6 +583,7 @@ export function PlotsTab({ projectId, onGo }: { projectId: string; onGo: (tab: P
           </>
         )}
       </Dialog>
+      <FillColumnsDialog projectId={projectId} question={fillQuestion} />
 
       {/* Designing plots is what a project without plot files needs first: open and above then, folded below once there are some */}
       {data && data.files.length === 0 && <PlotDesign key="open" projectId={projectId} busy={upload !== null} onFile={(file) => uploadFiles([file])} defaultOpen />}

@@ -45,6 +45,11 @@ test("errorToResponse maps EE busy/quota errors to 503 ee_busy", () => {
   }
 });
 
+test("errorToResponse treats Earth Engine out of memory as busy (seen once in 25 grid batches)", () => {
+  const message = "Earth Engine memory capacity exceeded.";
+  assert.deepEqual(errorToResponse(new Error(message)), { status: 503, body: { error: { code: "ee_busy", message, retryable: true } } });
+});
+
 test("errorToResponse answers every unexpected non-retryable failure as 500 internal without its text", () => {
   for (const message of ["plot ring needs at least 3 positions", "EE_KEY secret is not set", "Unexpected token in private_key", "x"]) {
     const { status, body } = errorToResponse(new Error(message));

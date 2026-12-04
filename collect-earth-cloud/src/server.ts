@@ -63,6 +63,7 @@ import { registerPlotLayoutRoutes } from './routes/plotLayout.js';
 import { registerCeoShapesRoutes } from './routes/ceoShapes.js';
 import { registerProjectRoutes } from './routes/projects.js';
 import { registerPlotDesignRoutes } from './routes/plotDesign.js';
+import { registerGridRoutes } from './routes/grid.js';
 import { registerSigridRoutes } from './routes/sigrid.js';
 import { registerPublicProgressRoutes } from './routes/publicProgress.js';
 import { registerCollectBackupRoutes } from './routes/collectBackup.js';
@@ -414,6 +415,7 @@ export async function buildServer(options: BuildServerOptions): Promise<FastifyI
   await registerCeoShapesRoutes(app, store);
   await registerCollectImportRoutes(app, store);
   await registerPlotDesignRoutes(app, store);
+  await registerGridRoutes(app, store, config);
   await registerSurveyDesignRoutes(app, store, config);
   await registerSigridRoutes(app, store, places);
   await registerCollectBackupRoutes(app, store, config, limiter, now);

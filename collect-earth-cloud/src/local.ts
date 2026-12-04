@@ -112,6 +112,10 @@ export const LOCAL_OFF_ROUTES: readonly string[] = [
   'GET /v1/projects/:pid/survey/undo',
   'GET /v1/projects/:pid/ceo-shapes',
   'POST /v1/projects/:pid/ceo-shapes/step',
+  // Areas by name and columns from Earth Engine: the plots' coordinates never leave the desktop
+  'POST /v1/projects/:pid/grid/areas',
+  'POST /v1/projects/:pid/grid/outline',
+  'POST /v1/projects/:pid/grid/columns',
   'DELETE /v1/projects/:pid',
   'PUT /v1/projects/:pid/status',
   'POST /v1/projects/:pid/copy',

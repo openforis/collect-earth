@@ -33,6 +33,8 @@ import java.util.zip.ZipOutputStream;
 import javax.annotation.PreDestroy;
 
 import org.apache.commons.lang3.StringUtils;
+import org.openforis.collect.earth.app.ErrorReports;
+import org.openforis.collect.earth.app.service.UpdateIniUtils;
 import org.apache.http.entity.ContentType;
 import org.openforis.collect.earth.app.service.EarthSurveyService;
 import org.openforis.collect.earth.app.service.FolderFinder;
@@ -557,7 +559,22 @@ public class LocalDashboardService implements ApplicationListener<ContextRefresh
 		if (name != null) {
 			settings.put("LOCAL_PROJECT_NAME", name); //$NON-NLS-1$
 		}
+		// The dashboard's pages report their errors to Collect Earth's Sentry project, as Collect Earth's own pages do
+		settings.put("LOCAL_SENTRY_DSN", ErrorReports.PUBLIC_SENTRY_DSN); //$NON-NLS-1$
+		String release = installedVersion();
+		if (release != null) {
+			settings.put("LOCAL_RELEASE", release); //$NON-NLS-1$
+		}
 		return settings;
+	}
+
+	/** The version installed, for the dashboard's error reports; null when it cannot be read (from the IDE). */
+	private static String installedVersion() {
+		try {
+			return StringUtils.trimToNull(UpdateIniUtils.getVersionNameInstalled());
+		} catch (RuntimeException e) {
+			return null;
+		}
 	}
 
 	/** The dashboard project's id: the same for a survey at every start, so that its links keep working. */

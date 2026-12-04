@@ -279,6 +279,9 @@ public class ServerController {
 			server.setStopTimeout(1000);
 
 			// // Use blocking-IO connector to improve throughput
+			// HTTP/1.1 only, as Jetty's default connector is: keep it so. Jetty 10's HTTP/2 and HTTP/3 accept a request whose
+			// Host and :authority differ (CVE-2026-6790, fixed in Jetty 12 only), and OwnPagesOnlyFilter decides by the Host
+			// header; on HTTP/1.1 Jetty refuses that mismatch itself.
 			final ServerConnector connector = new ServerConnector(server);
 			connector.setName( LocalPropertiesService.LOCAL_HOST + ":" + getPort()); //$NON-NLS-1$
 			// Listen only to this computer unless the server_bind_address property says otherwise : the endpoints published here have no

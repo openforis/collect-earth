@@ -1,6 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   cepGridFiles,
+  gridAreas,
+  gridColumns,
+  gridOutline,
   mergeGridFiles,
   checkResetLink,
   forgotPassword,
@@ -114,6 +117,8 @@ const SERVER_INFO: ServerInfo = {
   localMode: false,
   telemetry: null,
   dashboardBuild: "0a1b2c3d4e5f6a7b",
+  gridAreas: false,
+  gridColumns: false,
 };
 
 /** What a server answers to GET /v1/admin/settings (made-up). */
@@ -1292,6 +1297,27 @@ describe("weekly emails (Task 19)", () => {
     expect(fetchMock.mock.calls[1][1]).toMatchObject({ method: "POST", body: JSON.stringify({ token: "tok" }), credentials: "omit" });
     fetchMock.mockResolvedValue(jsonResponse(410, { error: "confirm_expired" }));
     expect(errorMessageKey(await confirmEmail("tok").catch((e: unknown) => e))).toBe("mail.confirmExpired");
+  });
+});
+
+describe("areas by name and columns from Earth Engine", () => {
+  it("posts the known fields to the project's grid routes; a busy Explorer says it can be retried", async () => {
+    fetchMock.mockImplementation(async () => jsonResponse(200, { areas: [] }));
+    await gridAreas("p1", 0);
+    await gridAreas("p1", 1, 133);
+    await gridOutline("p1", 2, 42);
+    await gridColumns("p1", [[1.5, 2.5]], ["soil"]);
+    const sent = fetchMock.mock.calls.map(([url, init]) => [url, JSON.parse(init!.body as string)]);
+    expect(sent).toEqual([
+      ["/v1/projects/p1/grid/areas", { level: 0 }],
+      ["/v1/projects/p1/grid/areas", { level: 1, parent: 133 }],
+      ["/v1/projects/p1/grid/outline", { level: 2, code: 42 }],
+      ["/v1/projects/p1/grid/columns", { points: [[1.5, 2.5]], columns: ["soil"] }],
+    ]);
+    fetchMock.mockResolvedValue(jsonResponse(503, { error: "explorer_busy", retryable: true, reason: "busy" }));
+    const busy = await gridColumns("p1", [[1.5, 2.5]], ["soil"]).catch((e: unknown) => e);
+    expect(busy).toBeInstanceOf(ApiError);
+    expect((busy as ApiError).details.retryable).toBe(true);
   });
 });
 

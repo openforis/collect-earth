@@ -49,6 +49,7 @@ The facts in normal type are what Collect Earth Cloud does; check them against t
 | **The server's administrators** | the server's settings and accounts; they can reach the data through the database |
 | **Google** (if hosted there) | stores the data as a processor, under the Google Cloud terms the server's owner accepted |
 | **The AI provider** (only if the AI assistant is switched on) | what the assistant sends: figures and the survey's structure, with people pseudonymised and no coordinates (DEPLOY.md, "AI assistant") |
+| **Google Earth Engine** (only if the server offers it and a coordinator says yes when adding a plot file) | the plots' latitude and longitude, nothing else, sent through the Collect Earth Explorer's server to fill the plot file's empty elevation, slope, climate, soil and area-name columns. Neither server keeps them or writes them in a log; Earth Engine reads them under Google's terms for Earth Engine (DEPLOY.md, "Areas by name and columns from Earth Engine") |
 
 - **Coordinators of this project:** *[names]*.
 - **Server administrators:** *[names]*.
@@ -59,6 +60,9 @@ The facts in normal type are what Collect Earth Cloud does; check them against t
   log (who, when, which file).
 - **Plot locations:** *[may be shared / are shared only without locations]*. The Data tab and the stand-alone
   analysis file can leave them out ("Leave out where the plots are").
+- **Filling a plot file's columns from Earth Engine:** *[allowed / not allowed]*. The dashboard asks each time a plot
+  file with such columns is added, and sends the plots' coordinates only after a yes; answer "Upload as it is" if the
+  locations may not leave the server.
 - **The stand-alone analysis file** opens anywhere and is easy to pass around: *[who may receive it]*.
 - **Progress links for funders** show figures only, never answers, people or places.
 - **Sharing with third parties** (researchers, other institutions): *[only with the owner's written consent]*.

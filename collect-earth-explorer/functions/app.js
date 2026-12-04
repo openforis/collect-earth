@@ -1,7 +1,7 @@
 const express = require("express");
 const { corsOriginAllowed } = require("./lib/cors");
 
-const RETRYABLE = /timed out|too many concurrent|user memory limit|deadline|quota exceeded|too many requests|rate limit|service unavailable|internal error/i;
+const RETRYABLE = /timed out|too many concurrent|user memory limit|memory capacity exceeded|deadline|quota exceeded|too many requests|rate limit|service unavailable|internal error/i;
 
 /** Maps any thrown error to the single JSON error shape of the API. */
 function errorToResponse(err) {

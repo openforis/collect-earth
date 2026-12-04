@@ -10,7 +10,7 @@ import ToggleButton from "@mui/material/ToggleButton";
 import ToggleButtonGroup from "@mui/material/ToggleButtonGroup";
 import Typography from "@mui/material/Typography";
 import { useEffect, useState } from "react";
-import { generatePlotDesign, getAreas, planPlotDesign, readDesignArea, saveAreas, type DesignArea, type DesignFacts, type DesignPlan } from "../api";
+import { ApiError, generatePlotDesign, getAreas, gridOutline, planPlotDesign, readDesignArea, saveAreas, type DesignArea, type DesignFacts, type DesignPlan } from "../api";
 import { designAreas } from "../areasView";
 import { useApp } from "../appContext";
 import { ErrorAlert } from "../components/ErrorAlert";
@@ -20,6 +20,7 @@ import { FoldingCard } from "../components/FoldingCard";
 import { formatNumber } from "../format";
 import { useT } from "../i18n";
 import { bytesToBase64, designOf, plotFileName, type DesignForm } from "../plotDesignView";
+import { AreaPicker } from "./AreaPicker";
 import { SigridDesign } from "./SigridDesign";
 
 const km2 = (n: number, language: string) => formatNumber(Math.round(n * 10) / 10, language);
@@ -30,34 +31,59 @@ const km2 = (n: number, language: string) => formatNumber(Math.round(n * 10) / 1
  */
 export function PlotDesign({ projectId, busy, onFile, defaultOpen = true }: { projectId: string; busy: boolean; onFile: (file: File) => Promise<boolean>; defaultOpen?: boolean }) {
   const t = useT();
-  const { language } = useApp();
+  const { language, info } = useApp();
   const [area, setArea] = useState<{ name: string; sent: DesignArea; facts: DesignFacts } | null>(null);
   const [form, setForm] = useState<DesignForm>({ method: "random", count: "100", spacing: "1000", randomOffset: true, field: "", allocation: "equal" });
   const [plan, setPlan] = useState<DesignPlan | null>(null);
   // The design the plan counted: the file is made only for the design whose count is shown.
   const [plannedFor, setPlannedFor] = useState("");
   const [filename, setFilename] = useState("");
-  const [working, setWorking] = useState<"reading" | "checking" | "creating" | null>(null);
+  const [working, setWorking] = useState<"reading" | "outline" | "checking" | "creating" | null>(null);
   const [error, setError] = useState<unknown>(null);
+  // An area picked by name: its name while its outline comes, how far the outline was simplified, or that it failed.
+  const [picked, setPicked] = useState<{ name: string; simplifiedM: number | null; failed: boolean } | null>(null);
   const [source, setSource] = useState<"area" | "sigrid">("area");
   const design = area ? designOf(form, area.facts.max) : null;
 
-  const read = async ([file]: File[]) => {
+  /** The area `sentOf` gives taken as the area of interest; `fileName` names the plot file. */
+  const take = async (name: string, fileName: string, sentOf: () => Promise<DesignArea>, doing: "reading" | "outline") => {
     setError(null);
     setArea(null);
     setPlan(null);
-    setWorking("reading");
+    setWorking(doing);
     try {
-      const sent: DesignArea = file.name.toLowerCase().endsWith(".zip") ? { shapefile: bytesToBase64(new Uint8Array(await file.arrayBuffer())) } : { geojson: await file.text() };
+      const sent = await sentOf();
       const facts = await readDesignArea(projectId, sent);
-      setArea({ name: file.name, sent, facts });
-      setFilename(plotFileName(file.name));
+      setArea({ name, sent, facts });
+      setFilename(plotFileName(fileName));
       setForm((f) => ({ ...f, field: facts.fields[0] ?? "" }));
     } catch (err) {
-      setError(err);
+      // An outline the Explorer refuses (too detailed) is nothing the person typed wrong: the notice below says what to do.
+      if (!(doing === "outline" && err instanceof ApiError && err.status === 400)) setError(err);
+      if (doing === "outline") setPicked((p) => p && { ...p, failed: true });
     } finally {
       setWorking(null);
     }
+  };
+
+  const read = ([file]: File[]) => {
+    setPicked(null);
+    return take(file.name, file.name, async () => (file.name.toLowerCase().endsWith(".zip") ? { shapefile: bytesToBase64(new Uint8Array(await file.arrayBuffer())) } : { geojson: await file.text() }), "reading");
+  };
+
+  // The outline used as a dropped GeoJSON is: its geometry only, so that it brings no strata fields.
+  const pick = (level: 0 | 1 | 2, { code, name }: { code: number; name: string }) => {
+    setPicked({ name, simplifiedM: null, failed: false });
+    return take(
+      name,
+      `${name}.geojson`,
+      async () => {
+        const outline = await gridOutline(projectId, level, code);
+        setPicked({ name, simplifiedM: outline.properties.toleranceM > 100 ? outline.properties.toleranceM : null, failed: false });
+        return { geojson: JSON.stringify(outline.geometry) };
+      },
+      "outline",
+    );
   };
 
   // The count, worked out again (with the same seed, so the file made is the one counted) as the form changes.
@@ -132,7 +158,10 @@ export function PlotDesign({ projectId, busy, onFile, defaultOpen = true }: { pr
       <Explain sx={{ mb: 2 }} text={t("design.explain.short")} more={t("design.explain")} />
       <Stack spacing={2}>
         <FileDrop label={t("design.drop")} buttonLabel={t("design.choose")} accept=".geojson,.json,.zip,application/geo+json,application/zip" disabled={working !== null || busy} onFiles={read} />
+        {info.gridAreas && <AreaPicker projectId={projectId} disabled={working !== null || busy} onPick={pick} />}
         {working === "reading" && <Typography role="status">{t("design.reading")}</Typography>}
+        {working === "outline" && picked && <Typography role="status">{t("grid.fetching", { name: picked.name })}</Typography>}
+        {area && picked?.simplifiedM && <Alert severity="info">{t("grid.simplified", { name: picked.name, metres: formatNumber(picked.simplifiedM, language) })}</Alert>}
         {area && (
           <>
             <Typography>{t("design.area", { name: area.name, features: formatNumber(area.facts.features, language), area: km2(area.facts.areaKm2, language) })}</Typography>
@@ -206,6 +235,7 @@ export function PlotDesign({ projectId, busy, onFile, defaultOpen = true }: { pr
           </>
         )}
         <ErrorAlert error={error} />
+        {picked?.failed && <Alert severity="info">{t("grid.outlineFailed")}</Alert>}
       </Stack>
     </FoldingCard>
   );

@@ -562,14 +562,22 @@ The application supports 5 languages through resource bundles:
 
 - **Log4j2 Configuration**: `collect-earth-app/src/main/resources/log4j2.xml`
 - **Log File Location**: `${collectEarth.userFolder}/earth_error.log` (rolling file appender)
-- **Error Tracking**: Sentry integration for crash reports (DSN configured in code)
+- **Error Tracking**: Sentry integration for crash reports (the DSN in `ErrorReports`, and in `log4j2.xml` for the
+  log's appender): every ERROR of the log, the imagery window's faults (`ImageryErrorReporter`), and the errors of the
+  pages (`src/main/frontend/src/errorReports.ts`): what nothing caught, a promise nobody waited for, a part that failed
+  to draw, which then shows a page offering to load it again (`PageCrash`). The pages post them to
+  `/api/page-errors`, and `PageErrorReporter` sends each once per session (30 at most) as a JavaScript error, tag
+  `app` `desktop-page`, logged as a warning and not through the log (whose ERROR would open the error dialog). The
+  local dashboard's pages report to the same project (`LOCAL_SENTRY_DSN`, `LocalDashboardService`)
 - **Analytics**: Google Analytics integration via `GALogger` for usage tracking
 
 ## Dependencies and Version Management
 
 Key dependencies are managed in parent `pom.xml`:
 - Java release: 17, as Collect's (`java.release` in the root `pom.xml`, compiled with `<release>` so it is checked against the real Java 17 API; collect-core 4.0.111 is itself compiled for 17). The installers bundle Java 21
-- Spring: 5.3.39 — the last open source 5.3 release, and the one Collect uses: keep it the same as Collect's. Its remaining advisories, and the ones of Jetty 10.0.26 (the last open source 10.x), are only fixed in Spring 6 and Jetty 12 (the Jakarta servlet API), which Collect has to move to first
+- Spring: 5.3.39 — the last open source 5.3 release, and the one Collect uses: keep it the same as Collect's. Its remaining advisories, and the ones of Jetty 10.0.26 (the last open source 10.x), are only fixed in Spring 6 and Jetty 12 (the Jakarta servlet API), which Collect has to move to first. One is reported on GitHub (Dependabot, moderate): `jetty-server` 10.0.26, CVE-2026-6790, a request whose Host and
+  `:authority` differ accepted on HTTP/2 and HTTP/3. Collect Earth's server speaks HTTP/1.1 only (`ServerController`'s
+  connector, no `jetty-http2`/`http3` on the class path), where Jetty refuses that mismatch: keep it so
 - Collect Framework: 4.0.111 (provides survey schema and record management)
 - GeoTools: 24.7 (geospatial operations) - the last 24.x; 25 and later need Java 17
 - Jetty: 10.0.26 (embedded server)

@@ -25,7 +25,7 @@ managed Postgres (Option B).
 | `TRUST_FORWARDED_HOST` | no | `true` | Use `X-Forwarded-Host` instead of `Host` for links derived from a request. Only behind a proxy that sets it itself; a client can write it (see below). `true` or `1`; default off |
 | `RENDER_EXTERNAL_URL` | no | `https://ce-cloud.onrender.com` | Honoured only as an environment fallback for the link base when `PUBLIC_BASE_URL` is unset (some hosts set it automatically) |
 | `RATE_LIMIT_PER_MINUTE` | no | `60` | Requests per minute per client IP on login, register, signup, setup and reset (429 `rate_limited` above it). Kept generous because a training room joins from one office IP (Collect Earth tells the people beyond it to wait a minute; for a room of more than 60 joining at once, raise it for the event); failed logins are also limited to 10 per minute per account. `0` disables both. Per instance, in memory |
-| `TELEMETRY` | no | `1` | Turns on Sentry error reports only, as the desktop app sends them (the cloud sends no usage events: Collect Earth counts plots when they are submitted). Off unless `1` or `true`, so a self-hosted server sends nothing by default. Nothing personal: Sentry gets no request body, header, query string, user nor link token (`src/telemetry.ts`) |
+| `TELEMETRY` | no | `1` | Turns on Sentry error reports only, as the desktop app sends them (the cloud sends no usage events: Collect Earth counts plots when they are submitted). Off unless `1` or `true`, so a self-hosted server sends nothing by default. Nothing personal: Sentry gets no request body, header, query string, user nor link token (`src/telemetry.ts`). The dashboard reports every error of its pages through the same switch: what nothing caught, a promise nobody waited for, and a part of a page that failed to draw (React's hooks of the root, `web/src/telemetry.ts`), which then shows a page that offers to load it again instead of going blank. Not the server's refusals or failures it already shows: the server reports its own 5xx |
 | `SENTRY_DSN` | no | `https://key@o1.ingest.sentry.io/2` | With `TELEMETRY`: where the server and the dashboard send error reports. Default: the desktop app's Sentry project |
 | `SENTRY_ENVIRONMENT` | no | `staging` | With `TELEMETRY`: the reports' environment (default `production`) |
 | `GOOGLE_CLOUD_PROJECT` | no | `collectearth` | The Google Cloud project the server runs in: each request's log lines name its trace there, so Cloud Logging shows them with Cloud Run's own line for the request (`src/cloudLog.ts`). `deploy/gcp/deploy.sh` sets it. Every log line also carries `severity` (Cloud Logging's name of its level), `message` (its text) and, for an error, `stack_trace`; a request's line has `projectId`, `userId` and `client` (the User-Agent) |
@@ -57,6 +57,8 @@ managed Postgres (Option B).
 | `MAP_SATELLITE_ATTRIBUTION_URL` | no | | Where that text links to (https) |
 | `MAP_SATELLITE_MAX_ZOOM` | no | `18` | That source's deepest zoom (1-22) |
 | `VITE_EXPLORER_URL` | no | `https://explorer.example.org` | Read when the dashboard is built, not at run time: put it in `web/.env.production` before building the image. The Explorer whose catalogue the Imagery card reads to summarise a project's Explorer window, and whose setup page (`/configure`) its Customize dialog frames. Default `https://explorer.collectearth.org` |
+| `EXPLORER_API_URL` | no | `https://europe-west1-collectearth.cloudfunctions.net/api` | The Explorer's server (https), by its own address, not the Explorer's web page, that gives plot design its areas by name (countries, provinces, districts) and, with `EXPLORER_GRID_KEY`, fills a plot file's columns from Earth Engine. Unset: neither is offered. See "Areas by name and columns from Earth Engine (optional)" |
+| `EXPLORER_GRID_KEY` | no | (secret) | The key the Explorer's operator gives for its plot columns (its `GRID_KEY`). Without it the dashboard never offers to fill columns. A secret: never sent to the dashboard nor logged |
 | `LINK_SECRET` | **required with `SMTP_URL`** (32+ characters) | `<random 32+ chars>` | Signs the Collect Earth backup's one-minute download links (without it: a key worked out from `DATABASE_URL`, the same on every instance; with the memory store, a random key per process) and the weekly emails' unsubscribe and confirmation links, which never use the `DATABASE_URL` key (a database password change would break links in mails already sent): the server does not start with `SMTP_URL` and no `LINK_SECRET` |
 | `TWO_FACTOR_KEY` | recommended (32+ characters; `deploy.sh` creates it) | `<random 32+ chars>` | The key of two-step sign-in's secrets, and of nothing else: set once and **never changed**, so that changing `LINK_SECRET` or the database address locks nobody out. The keys used before it (from `LINK_SECRET`, else `DATABASE_URL`) still read the secrets saved under them, which are saved again under `TWO_FACTOR_KEY` at their owner's next sign-in. At start the server reads the 50 latest secrets and alerts the owner when one cannot be read (its key was lost: put the old `TWO_FACTOR_KEY` back). Without it, the key comes from `LINK_SECRET`, else `DATABASE_URL`, as before |
 | `SMTP_URL` | no | `smtps://user:password@smtp.example.org:465` | The mail server for the weekly emails, the address confirmations, "Forgot your password?" reset links and the security notices (see "Weekly emails (optional)"). `smtps://` (TLS) or `smtp://…:587` (STARTTLS, required); plain `smtp://` only to `localhost`. Unset: no email is sent, the log gets a line per mail instead. A secret (it holds the password) |
@@ -372,6 +374,10 @@ With `TELEMETRY=1`, run on the deployment, with its environment:
 ```bash
 npm run telemetry:check
 ```
+
+The local dashboard Collect Earth runs reports its pages' errors to Collect Earth's Sentry project, whose public DSN
+the desktop passes it (`LOCAL_SENTRY_DSN`, with `LOCAL_RELEASE`, its version: tag `dashboard.mode` `local`); the local
+server itself loads no Sentry.
 
 It sends one test error to Sentry, in the environment `telemetry-check` (resolve it there). It prints whether it
 worked and exits non-zero otherwise. The server needs outbound HTTPS to the Sentry host of the DSN.
@@ -795,6 +801,39 @@ the limit times the number of projects):
 
 `0` allows none. The Server settings page also shows this month's use per project
 (project ids, runs, refusals and tokens; never names or content).
+
+## Areas by name and columns from Earth Engine (optional)
+
+Plot design can take its area by name (a country, a province or a district, GAUL 2015) instead of a GeoJSON or
+shapefile, and a plot file can have its empty elevation, slope, aspect, climate, soil, ecological zone, mountain and
+area-name columns filled from Earth Engine before it is uploaded. Both come from the Explorer's server
+(`collect-earth-explorer`), which the server calls for the dashboard (`src/routes/grid.ts`); the dashboard never calls
+it itself. Off unless set:
+
+- `EXPLORER_API_URL` alone: the area picker only. The areas and outlines are public data; nothing about the project
+  is sent.
+- With `EXPLORER_GRID_KEY` too: the fill as well. The dashboard asks each time a plot file with such columns is added,
+  and only after a yes sends the plots' latitude and longitude (nothing else), 2,000 at a time, to the Explorer's
+  server, which reads them in Earth Engine and keeps nothing. Neither server logs them.
+
+Keep the key in Secret Manager, as the AI assistant's (Option A's names):
+
+```bash
+printf '%s' '<the key>' | gcloud secrets create ce-explorer-grid-key \
+  --replication-policy=automatic --data-file=- --project=<PROJECT>
+gcloud secrets add-iam-policy-binding ce-explorer-grid-key --project=<PROJECT> \
+  --member=serviceAccount:ce-cloud-run@<PROJECT>.iam.gserviceaccount.com \
+  --role=roles/secretmanager.secretAccessor --condition=None
+gcloud run services update collect-earth-cloud --region=<REGION> --project=<PROJECT> \
+  --update-env-vars=EXPLORER_API_URL=https://europe-west1-collectearth.cloudfunctions.net/api \
+  --update-secrets=EXPLORER_GRID_KEY=ce-explorer-grid-key:latest
+```
+
+The address is the server's own (the function's), not `https://explorer.collectearth.org`: the web page's address
+forwards to the same server but gives up after 60 seconds, and three batches of plots at once, or the outline of a
+large country, can take longer.
+
+`deploy.sh` keeps them when run again. Collect Earth's own dashboard (the local mode) never offers either.
 
 ## Backups: the restore drill and monthly copies
 

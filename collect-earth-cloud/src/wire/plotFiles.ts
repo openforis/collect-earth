@@ -302,6 +302,26 @@ export interface SigridFacts {
   tooMany?: boolean;
 }
 
+// --- areas by name and columns from Earth Engine, the Explorer's answers passed on (src/routes/grid.ts) ---------
+
+/** POST /v1/projects/:pid/grid/areas: GAUL countries, provinces or districts, sorted by name. */
+export interface GridAreas {
+  areas: { code: number; name: string }[];
+}
+
+/** POST /v1/projects/:pid/grid/outline: one area's outline, simplified to about `toleranceM` metres. */
+export interface GridOutline {
+  type: 'Feature';
+  properties: { level: number; code: number; name: string; toleranceM: number };
+  geometry: { type: 'Polygon' | 'MultiPolygon'; coordinates: unknown };
+}
+
+/** POST /v1/projects/:pid/grid/columns: one row per point, in the order sent (0 or "" where there is no data). */
+export interface GridColumns {
+  columns: string[];
+  rows: (number | string)[][];
+}
+
 // --- strata and areas (src/routes/areas.ts) -----------------------------------------------------------
 
 /** The columns whose values make a stratum (questions of the survey or columns of the plot files), and each stratum's area. */

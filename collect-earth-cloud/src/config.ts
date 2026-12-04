@@ -3,7 +3,7 @@ import { telemetryConfigOf, type TelemetryConfig } from './telemetry.js';
 import { resolve } from 'node:path';
 import { isUuid } from './accountRules.js';
 import { isMailFrom, parseSmtpUrl } from './mail.js';
-import type { MapTiles } from './wire/account.js';
+import type { DashboardTelemetry, MapTiles } from './wire/account.js';
 
 /** How long a request waits for a database connection by default before 503 busy (PG_CONNECT_TIMEOUT_MS) */
 export const DEFAULT_CONNECT_TIMEOUT_MS = 10_000;
@@ -188,8 +188,21 @@ export interface Config {
   localProjectId?: string;
   /** LOCAL_PROJECT_NAME: the project's name (default "My project"). */
   localProjectName?: string;
+  /**
+   * The local mode's error reports of the dashboard: LOCAL_SENTRY_DSN (the public DSN of Collect Earth's Sentry
+   * project, which the desktop passes) and LOCAL_RELEASE (Collect Earth's version). The local server itself loads no
+   * Sentry: only the pages get it, in server-info.
+   */
+  localTelemetry?: DashboardTelemetry | null;
   /** WEB_DIR: the built dashboard (index.html + assets); undefined = web/dist of this package. */
   webDir?: string;
+  /**
+   * EXPLORER_API_URL: the Explorer's server, which gives plot design its areas by name (and with the key, a plot file's
+   * columns from Earth Engine) through src/routes/grid.ts. Unset: neither is offered. Never read in the local mode.
+   */
+  explorerApiUrl?: string;
+  /** EXPLORER_GRID_KEY: the key of the Explorer's grid columns. A secret: never sent in a response nor logged. */
+  explorerGridKey?: string;
 }
 
 /** The only address the local mode listens on. */
@@ -276,11 +289,27 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     mapSatellite: mapSatelliteOf(env),
     ...mailConfigOf(env),
     ...latestVersionOf(env),
+    ...explorerOf(env),
     trustForwardedHost: env.TRUST_FORWARDED_HOST === 'true' || env.TRUST_FORWARDED_HOST === '1',
     webDir: webDirOf(env.WEB_DIR),
     telemetry: telemetryConfigOf(env),
     ...(env.GOOGLE_CLOUD_PROJECT?.trim() ? { googleCloudProject: env.GOOGLE_CLOUD_PROJECT.trim() } : {}),
   };
+}
+
+/** The local dashboard's error reports: off unless the desktop gives a DSN, which must be an https one. */
+function localTelemetryOf(env: NodeJS.ProcessEnv): DashboardTelemetry | null {
+  const dsn = nonEmpty(env.LOCAL_SENTRY_DSN?.trim());
+  if (dsn === undefined) return null;
+  let ok = false;
+  try {
+    ok = new URL(dsn).protocol === 'https:';
+  } catch {
+    ok = false;
+  }
+  if (!ok) throw new Error(`Invalid LOCAL_SENTRY_DSN "${dsn}" (expected an https Sentry DSN)`);
+  const release = nonEmpty(env.LOCAL_RELEASE?.trim());
+  return { sentryDsn: dsn, environment: 'production', release: `collect-earth@${release ?? 'unknown'}` };
 }
 
 /**
@@ -313,6 +342,7 @@ function loadLocalConfig(env: NodeJS.ProcessEnv): Config {
     localUser: nonEmpty(env.LOCAL_USER?.trim()),
     localProjectId: localProjectId?.toLowerCase(),
     localProjectName,
+    localTelemetry: localTelemetryOf(env),
     webDir: webDirOf(env.WEB_DIR),
     qualityWorkerMaxMb: qualityWorkerMaxMbOf(env.QUALITY_WORKER_MAX_MB),
     parsedCacheMb: wholeAtLeast('PARSED_FILES_CACHE_MB', env.PARSED_FILES_CACHE_MB, 8),
@@ -373,6 +403,15 @@ function mailConfigOf(env: NodeJS.ProcessEnv): Pick<Config, 'smtpUrl' | 'mailFro
     throw new Error(`DIGEST_SECRET must be at least ${MIN_DIGEST_SECRET_LENGTH} characters (openssl rand -base64 32)`);
   }
   return { smtpUrl, mailFrom, digestSecret, ...(audience && email ? { digestOidc: { audience, email } } : {}) };
+}
+
+/** EXPLORER_API_URL (https, or http on this machine; no trailing /) and EXPLORER_GRID_KEY. */
+function explorerOf(env: NodeJS.ProcessEnv): Pick<Config, 'explorerApiUrl' | 'explorerGridKey'> {
+  const url = nonEmpty(env.EXPLORER_API_URL?.trim())?.replace(/\/$/, '');
+  if (url !== undefined && !isWebUrl(url)) {
+    throw new Error(`Invalid EXPLORER_API_URL "${url}" (expected the https address of the Explorer's server, such as https://explorer.example.org)`);
+  }
+  return { explorerApiUrl: url, explorerGridKey: nonEmpty(env.EXPLORER_GRID_KEY?.trim()) };
 }
 
 /** https, or http for a tile server on this machine. */
