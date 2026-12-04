@@ -11,16 +11,6 @@ export function textIn(text: Localized, language: string, languages: readonly st
   return text[language] || text[languages[0]] || Object.values(text).find((v) => v !== "") || "";
 }
 
-/**
- * A text as textIn finds it, with the language it was found in when that is not the one chosen: the preview says so,
- * as the form in that language would not show it
- */
-export function textFrom(text: Localized, language: string, languages: readonly string[]): { text: string; from?: string } {
-  if (text[language]) return { text: text[language] };
-  const other = [languages[0], ...Object.keys(text)].find((l) => l !== undefined && l !== language && !!text[l]);
-  return other === undefined ? { text: "" } : { text: text[other], from: other };
-}
-
 /** Everything a page lists, the tables' columns among it */
 export function allQuestions(design: SurveyDesign): DesignQuestion[] {
   const fromItems = (items: DesignItem[]) => items.flatMap((i) => (i.kind === "table" ? i.columns : [i]));

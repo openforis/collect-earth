@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { surveyDesign } from "../../../src/survey/design";
 import type { DesignTable, SurveyCheckCode } from "../api";
 import { CATALOGUES, LANGUAGES, translator, type MessageKey } from "../i18n";
-import { checkWords, conditionWords, findNode, firstLanguage, outlineKeys, refusalWords, languageNames, questionLabel, questionUsers, usersOfQuestion, usersOfTable, requiredWords, ruleWords, tableWords, textFrom, textIn, untranslated, words } from "./surveyDesignView";
+import { checkWords, conditionWords, findNode, firstLanguage, outlineKeys, refusalWords, languageNames, questionLabel, questionUsers, usersOfQuestion, usersOfTable, requiredWords, ruleWords, tableWords, textIn, untranslated, words } from "./surveyDesignView";
 
 const template = (name: string) =>
   surveyDesign(readFileSync(new URL(`../../../templates/collect_earth${name}.idm.xml`, import.meta.url)));
@@ -25,13 +25,6 @@ describe("the survey in words", () => {
     expect(textIn({ en: "Plot" }, "fr", ["en", "fr"])).toBe("Plot");
     expect(textIn({ es: "Parcela" }, "fr", ["en", "fr"])).toBe("Parcela");
     expect(textIn({}, "fr", ["en"])).toBe("");
-  });
-
-  it("says which language a text came from when not the one chosen (the preview marks it)", () => {
-    expect(textFrom({ en: "Plot", es: "Parcela" }, "es", ["en", "es"])).toEqual({ text: "Parcela" });
-    expect(textFrom({ en: "Plot" }, "fr", ["en", "fr"])).toEqual({ text: "Plot", from: "en" });
-    expect(textFrom({ fr: "Commentaires", es: "Comentarios" }, "en", ["en", "fr", "es"])).toEqual({ text: "Commentaires", from: "fr" });
-    expect(textFrom({ en: "" }, "en", ["en"])).toEqual({ text: "" });
   });
 
   it("writes a condition with the questions' and answers' labels", () => {
