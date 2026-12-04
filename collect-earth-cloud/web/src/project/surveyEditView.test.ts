@@ -2,8 +2,10 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { surveyDesign } from "../../../src/survey/design";
 import type { DesignQuestion, DesignRule, SurveyDesign } from "../api";
+import { translator } from "../i18n";
 import {
   canDropIn,
+  changeWords,
   changedTexts,
   Drafts,
   dropChange,
@@ -362,5 +364,31 @@ describe("what the server would refuse, said before (review 3)", () => {
     expect(namesEmptied(pending(empty("en")), one)).toBe(1);
     expect(namesEmptied(pending(empty("en"), { ...empty("fr"), text: "Parcelle" }), one)).toBe(0);
     expect(namesEmptied(pending(empty("en")), { ...one, pages: one.pages.map((p, i) => (i === 0 ? { ...p, label: { en: "Plot", fr: "Parcelle" } } : p)) })).toBe(0);
+  });
+});
+
+describe("a change saved, in words, for Undo", () => {
+  const t = translator("en");
+  const say = (...ops: Parameters<typeof changeWords>[3]) => changeWords(t, basic, "en", ops);
+  const code = basic.pages.flatMap((p) => p.items).find((i) => i.name === "code_demo")!;
+  it("names what the change was about, on the survey before it", () => {
+    expect(say({ op: "deleteQuestion", id: integer.id })).toBe(`Deleted “${integer.label.en}”`);
+    expect(say({ op: "renameQuestion", id: integer.id, name: "trees" })).toBe(`Renamed “${integer.label.en}” to trees`);
+    expect(say({ op: "setShownWhen", id: code.id, when: null })).toBe(`Changed “${code.label.en}”`);
+    expect(say({ op: "copyQuestion", id: integer.id })).toBe(`Duplicated “${integer.label.en}”`);
+    expect(say({ op: "movePage", name: basic.pageOrder[0] })).toMatch(/^Moved “.+”$/);
+    expect(say({ op: "deleteItem", list: "demo_codelist", code: "A" })).toMatch(/^Deleted “.+”$/);
+  });
+
+  it("an attribute added with its new code list is named by the attribute; texts and languages by themselves", () => {
+    expect(
+      say(
+        { op: "addList", label: { en: "Colours" }, items: [] },
+        { op: "addQuestion", type: "choice", label: { en: "Colour" }, page: basic.pageOrder[0], list: "colours" },
+      ),
+    ).toBe("Added “Colour”");
+    const text = { op: "setText" as const, target: { kind: "title" as const }, part: "label" as const, language: "en", text: "x" };
+    expect(say(text, text)).toBe("Saved texts (2)");
+    expect(changeWords(t, basic, "en", [{ op: "addLanguage", language: "sw" }], () => "Swahili")).toBe("Added the language Swahili");
   });
 });

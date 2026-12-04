@@ -457,6 +457,20 @@ export interface SurveyVersionView {
   restore: boolean;
 }
 
+/**
+ * GET /v1/projects/:pid/survey/undo: whether the last change can be undone, and what that does to the plots collected.
+ * `version` is the survey kept before the last change, while that change is the one the survey is at (`revision`);
+ * null once another change, an upload or a forgotten history came after it. Undone by restoring it.
+ */
+export interface SurveyUndoAnswer {
+  version: string | null;
+  revision: string | null;
+  /** The last change was itself a restore (an undo): undoing it is a redo */
+  restore: boolean;
+  plots: number;
+  effects: SurveyEffect[];
+}
+
 export interface SurveyVersionsAnswer {
   versions: SurveyVersionView[];
 }

@@ -406,6 +406,7 @@ describe('cross-tenant isolation', () => {
       { method: 'POST' as const, url: `/v1/projects/${b.projectId}/survey/check`, payload: { id: 1, kind: 'boolean', text: 'true()' } },
       { method: 'GET' as const, url: `/v1/projects/${b.projectId}/survey/versions` },
       { method: 'GET' as const, url: `/v1/projects/${b.projectId}/survey/older` },
+      { method: 'GET' as const, url: `/v1/projects/${b.projectId}/survey/undo` },
       { method: 'POST' as const, url: `/v1/projects/${b.projectId}/survey/versions/${set}/restore`, payload: { revision: 'x' } },
       { method: 'GET' as const, url: `/v1/projects/${b.projectId}/progress` },
       { method: 'GET' as const, url: `/v1/projects/${b.projectId}/progress/settings` },

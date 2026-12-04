@@ -1,6 +1,6 @@
 // The survey designer (docs/plans/2026-11-18-survey-designer.md): the project's survey as the designer shows it.
 
-import type { ExpressionCheckAnswer, ExpressionCheckInput, SurveyChangeInput, SurveyDesignAnswer, SurveyHelpAnswer, SurveyHelpInput, SurveyImpactAnswer, SurveyNewInput, SurveyOlderAnswer, SurveyOperation, SurveyVersionsAnswer } from "../../../src/wire/survey";
+import type { ExpressionCheckAnswer, ExpressionCheckInput, SurveyChangeInput, SurveyDesignAnswer, SurveyHelpAnswer, SurveyHelpInput, SurveyImpactAnswer, SurveyNewInput, SurveyOlderAnswer, SurveyOperation, SurveyUndoAnswer, SurveyVersionsAnswer } from "../../../src/wire/survey";
 import { p, request } from "./transport";
 
 export type {
@@ -42,6 +42,7 @@ export type {
   SurveyTemplate,
   SuggestedRule,
   SurveyVersionView,
+  SurveyUndoAnswer,
   SurveyVersionsAnswer,
   WordTarget,
 } from "../../../src/wire/survey";
@@ -67,6 +68,11 @@ export function saveSurveyChanges(projectId: string, input: SurveyChangeInput): 
 /** The survey's versions kept before each change, newest first. */
 export function listSurveyVersions(projectId: string): Promise<SurveyVersionsAnswer> {
   return request("GET", `${p(projectId)}/survey/versions`);
+}
+
+/** Whether the last change can be undone (the version kept before it), and what undoing it does to the plots collected. */
+export function getSurveyUndo(projectId: string): Promise<SurveyUndoAnswer> {
+  return request("GET", `${p(projectId)}/survey/undo`);
 }
 
 /** Brings a kept version of the survey back (the survey of the moment is kept in its turn). */

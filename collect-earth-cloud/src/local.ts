@@ -109,6 +109,7 @@ export const LOCAL_OFF_ROUTES: readonly string[] = [
   'POST /v1/projects/:pid/survey/new',
   'POST /v1/projects/:pid/survey/check',
   'POST /v1/projects/:pid/survey/versions/:vid/restore',
+  'GET /v1/projects/:pid/survey/undo',
   'GET /v1/projects/:pid/ceo-shapes',
   'POST /v1/projects/:pid/ceo-shapes/step',
   'DELETE /v1/projects/:pid',

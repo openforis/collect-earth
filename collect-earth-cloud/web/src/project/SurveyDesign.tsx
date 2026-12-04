@@ -65,6 +65,7 @@ import {
   getSurveyOlder,
   getSurveyHelp,
   getSurveyImpact,
+  getSurveyUndo,
   listSurveyVersions,
   restoreSurveyVersion,
   saveSurveyChanges,
@@ -76,6 +77,7 @@ import {
   type DesignTable,
   type SurveyDesign,
   type SurveyDesignAnswer,
+  type SurveyUndoAnswer,
   type ExpressionCheckInput,
   type SurveyEffect,
   type SurveyImpactAnswer,
@@ -107,6 +109,7 @@ import {
   pageMoveTarget,
   PendingTexts,
   rebaseChange,
+  changeWords,
   ruleAnchor,
   ruleIndexOf,
   sameSurvey,
@@ -165,6 +168,8 @@ import ListAltOutlined from "@mui/icons-material/ListAltOutlined";
 import TabOutlined from "@mui/icons-material/TabOutlined";
 import TableChartOutlined from "@mui/icons-material/TableChartOutlined";
 import ArticleOutlined from "@mui/icons-material/ArticleOutlined";
+import UndoIcon from "@mui/icons-material/Undo";
+import RedoIcon from "@mui/icons-material/Redo";
 import Tooltip from "@mui/material/Tooltip";
 import useMediaQuery from "@mui/material/useMediaQuery";
 import { createPortal } from "react-dom";
@@ -232,8 +237,19 @@ interface PendingChange {
   ops: SurveyOperation[];
   impact: SurveyImpactAnswer;
   what?: string;
+  /** Undoing (or redoing) the last change: what it was */
+  undo?: Saved;
   /** The coordinator's answer: true to save */
   answer: (yes: boolean) => void;
+}
+
+/** The last change saved from this designer: undone (or redone) while the survey is still at it */
+interface Saved {
+  /** The revision the change led to */
+  revision: string;
+  what: string;
+  /** It was undone: doing the same again is a redo */
+  undone: boolean;
 }
 
 /** How a save or a change ended */
@@ -387,6 +403,11 @@ export function SurveyDesignCards({ projectId }: { projectId: string }) {
   const [tableFor, setTableFor] = useState<string | null>(null);
   const [suggesting, setSuggesting] = useState(false);
   const [preview, setPreview] = useState<Words | null>(null);
+  /** The last change saved here, for Undo; and "it can no longer be undone" once someone else's came after it */
+  const [last, setLast] = useState<Saved | null>(null);
+  const [undoGone, setUndoGone] = useState(false);
+  /** An attribute or entity to show in the designer, chosen in the preview */
+  const [openNode, setOpenNode] = useState<{ id: number; at: number } | null>(null);
   const [leaving, setLeaving] = useState<string | null>(null);
   const [textsRead, setTextsRead] = useState<
     | { count: number; languages: string[]; unknown: number; samples: Array<{ before: string; after: string }>; windows: boolean }
@@ -599,6 +620,7 @@ export function SurveyDesignCards({ projectId }: { projectId: string }) {
     setStale(null);
     setRetry(null);
     setSaved(false);
+    setUndoGone(false);
   };
 
   /**
@@ -621,6 +643,7 @@ export function SurveyDesignCards({ projectId }: { projectId: string }) {
       }
       setAdded((before) => before.filter((l) => !languages.includes(l)));
       setSaved(true);
+      if (next.revision && current.design) setLast({ revision: next.revision, what: changeWords(t, current.design, language, all, names), undone: false });
       setTextsRead(null);
       setOthersSaved(null);
       return { kind: "saved" };
@@ -650,6 +673,7 @@ export function SurveyDesignCards({ projectId }: { projectId: string }) {
       if (next.design) settleOn(next.design, moved);
       setAdded((before) => before.filter((l) => !languages.includes(l)));
       setSaved(true);
+      if (next.revision && current.design) setLast({ revision: next.revision, what: changeWords(t, current.design, language, ops, names), undone: false });
       return { kind: "saved" };
     } catch (err) {
       return outcomeOf(err);
@@ -692,6 +716,83 @@ export function SurveyDesignCards({ projectId }: { projectId: string }) {
     const copy = outcome.kind === "saved" && copied?.op === "copyQuestion" && knownDesign.current ? itemAfter(knownDesign.current, copied.id) : undefined;
     if (copy) focusLabel(copy.name);
   };
+
+  /**
+   * Undoes the last change saved here (or redoes it, once undone): the survey kept before it brought back, while the
+   * survey is still at that change; what that does to the plots collected asked about first, as for any change.
+   */
+  const undoLast = async () => {
+    const current = answerRef.current;
+    const change = lastRef.current;
+    if (!current?.revision || !change || change.revision !== current.revision || busyRef.current) return;
+    // Texts typed and not saved would be lost with the survey brought back: saved or discarded first (the bar says so)
+    if (changedTexts(store.all()).length > 0 || addedRef.current.length > 0) return;
+    const restore = keepFocus();
+    starting();
+    let offer: SurveyUndoAnswer;
+    try {
+      offer = await getSurveyUndo(projectId);
+    } catch (err) {
+      report({ kind: "error", error: err });
+      restore();
+      return;
+    } finally {
+      busyRef.current = false;
+      setSaving(false);
+    }
+    if (!offer.version || offer.revision !== current.revision) {
+      setLast(null);
+      setUndoGone(true);
+      restore();
+      return;
+    }
+    if (offer.effects.length > 0) {
+      const yes = await new Promise<boolean>((resolve) => setConfirm({ ops: [], impact: offer, undo: change, answer: resolve }));
+      if (!yes) {
+        restore();
+        return;
+      }
+    }
+    starting();
+    busyRef.current = true;
+    try {
+      const next = await restoreSurveyVersion(projectId, offer.version, current.revision);
+      afterChange(next);
+      setSaved(true);
+      setLast(next.revision ? { revision: next.revision, what: change.what, undone: !change.undone } : null);
+    } catch (err) {
+      const outcome = outcomeOf(err);
+      if (outcome.kind === "stale") setLast(null);
+      report(outcome);
+    } finally {
+      busyRef.current = false;
+      setSaving(false);
+    }
+    restore();
+  };
+  const lastRef = useRef(last);
+  lastRef.current = last;
+  const undoRef = useRef(undoLast);
+  undoRef.current = undoLast;
+  // Ctrl+Z (⌘Z) undoes the last change, Ctrl+Shift+Z or Ctrl+Y redoes it, while the keyboard is not in a field (where
+  // they undo the typing) nor in a dialog
+  useEffect(() => {
+    if (!editing) return;
+    const onKey = (e: KeyboardEvent) => {
+      const key = e.key.toLowerCase();
+      if (!(e.ctrlKey || e.metaKey) || e.altKey || (key !== "z" && key !== "y")) return;
+      const target = e.target instanceof HTMLElement ? e.target : null;
+      if (target?.closest("input, textarea, select, [contenteditable=true], [role=dialog]")) return;
+      const change = lastRef.current;
+      if (!change || (key === "y" || e.shiftKey) !== change.undone) return;
+      e.preventDefault();
+      void undoRef.current();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [editing]);
+  // Undo the last change while the survey is at it; nothing typed and waiting for Save (the bar says so)
+  const undoable = last && answer?.revision === last.revision ? last : null;
 
   /** What a dialog shows when its change was not saved (it stays open with what was typed) */
   const problemOf = (outcome: Outcome): ReactNode =>
@@ -832,6 +933,7 @@ export function SurveyDesignCards({ projectId }: { projectId: string }) {
       {w && editing && (
         <Designer
           w={w}
+          openNode={openNode}
           onLanguage={setChosen}
           addLanguage={addLanguage}
           // The form as it reads with the texts typed and not saved yet
@@ -900,6 +1002,8 @@ export function SurveyDesignCards({ projectId }: { projectId: string }) {
                 added={added}
                 saving={saving}
                 saved={saved}
+                undo={undoable}
+                onUndo={() => void undoLast()}
                 onSave={() =>
                   void (async () => {
                     const restore = keepFocus();
@@ -909,6 +1013,11 @@ export function SurveyDesignCards({ projectId }: { projectId: string }) {
                 }
                 onDiscard={discard}
               >
+                {undoGone && (
+                  <Alert severity="info" sx={{ flexBasis: "100%" }} onClose={() => setUndoGone(false)}>
+                    {t("survey.undo.gone", { versions: t("survey.versions.title") })}
+                  </Alert>
+                )}
                 {stale && (
                   <Box sx={{ flexBasis: "100%" }}>
                     <StaleAlert onReadAgain={readAgain} change={stale.ops.length > 0} />
@@ -993,7 +1102,25 @@ export function SurveyDesignCards({ projectId }: { projectId: string }) {
           onAdd={(ops) => addResult(change(ops))}
         />
       )}
-      {preview && <SurveyPreview w={preview} onClose={() => setPreview(null)} />}
+      {preview && (
+        <SurveyPreview
+          w={preview}
+          onClose={() => setPreview(null)}
+          // An attribute or entity opened in the designer: it opens, when it is not, with that one chosen
+          onOpen={
+            answer?.editable && design
+              ? (id) => {
+                  setPreview(null);
+                  if (!editingRef.current) {
+                    setReplaced(false);
+                    setEditing(true);
+                  }
+                  setOpenNode({ id, at: Date.now() });
+                }
+              : undefined
+          }
+        />
+      )}
       {w && suggesting && (
         <SuggestRulesDialog
           w={w}
@@ -1777,8 +1904,10 @@ function TranslationsPanel({ w, rows, ai, onLanguage, addLanguage, spreadsheet }
  * The designer, on a page of its own over the dashboard (which is put out of reach meanwhile): the outline on the
  * left, the settings of what is chosen on the right, the languages and the preview above, what is saved below.
  */
-function Designer({ w, onLanguage, addLanguage, onPreview, intro, bar, ai, spreadsheet }: {
+function Designer({ w, openNode, onLanguage, addLanguage, onPreview, intro, bar, ai, spreadsheet }: {
   w: Words;
+  /** An attribute or entity to choose, from the preview (a new one each time it is asked) */
+  openNode: { id: number; at: number } | null;
   onLanguage: (language: string) => void;
   addLanguage: () => void;
   onPreview: () => void;
@@ -1806,6 +1935,17 @@ function Designer({ w, onLanguage, addLanguage, onPreview, intro, bar, ai, sprea
     setShowPanel(true);
     panelRef.current?.scrollTo({ top: 0 });
   }, []);
+
+  // Asked from the preview: that attribute or entity chosen, its panel shown (and the keyboard on its label)
+  useEffect(() => {
+    if (!openNode) return;
+    const found = findNode(design, openNode.id);
+    if (!found) return;
+    select({ kind: "node", id: openNode.id });
+    window.setTimeout(() => focusLabel(found.item.name), 50);
+    // design read when asked only: a later change of the survey does not choose it again
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openNode, select]);
 
   // The dashboard under the designer is out of reach of the keyboard and of screen readers, and does not scroll
   useEffect(() => {
@@ -1949,13 +2089,16 @@ function StaleAlert({ onReadAgain, change = false, dialog = false }: { onReadAga
  * The bar under the survey while it is edited: the changes not saved, Discard (asked first) or Done, Save, and how
  * the last save went. It follows the texts typed itself, so typing re-renders it and the field only.
  */
-function ChangeBar({ drafts, design, added, saving, saved, onSave, onDiscard, children }: {
+function ChangeBar({ drafts, design, added, saving, saved, undo, onUndo, onSave, onDiscard, children }: {
   /** Items typed in an add form but not added yet: Done would lose them too */
   drafts: number;
   design: SurveyDesign;
   added: readonly string[];
   saving: boolean;
   saved: boolean;
+  /** The last change saved here, while it can be undone (or redone) */
+  undo: Saved | null;
+  onUndo: () => void;
   onSave: () => void;
   onDiscard: () => void;
   children: ReactNode;
@@ -1988,7 +2131,9 @@ function ChangeBar({ drafts, design, added, saving, saved, onSave, onDiscard, ch
         ) : saved ? (
           <>
             <CheckCircleOutline color="success" fontSize="small" aria-hidden />
-            {t("survey.edit.savedShort")}
+            <Box component="span" sx={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+              {undo ? t(undo.undone ? "survey.undo.undone" : "survey.undo.last", { what: undo.what }) : t("survey.edit.savedShort")}
+            </Box>
           </>
         ) : (
           t("survey.edit.none")
@@ -1998,6 +2143,23 @@ function ChangeBar({ drafts, design, added, saving, saved, onSave, onDiscard, ch
         {t("survey.designer.howSaved")}
       </Typography>
       </Box>
+      {undo && (
+        // Texts waiting for Save would be lost by bringing the survey back: saved or discarded first
+        <Tooltip title={count > 0 ? t("survey.undo.textsFirst") : t(undo.undone ? "survey.undo.redoLabel" : "survey.undo.undoLabel", { what: undo.what })}>
+          <span>
+            <Button
+              size="small"
+              variant="outlined"
+              startIcon={undo.undone ? <RedoIcon /> : <UndoIcon />}
+              onClick={onUndo}
+              disabled={saving || count > 0}
+              aria-label={t(undo.undone ? "survey.undo.redoLabel" : "survey.undo.undoLabel", { what: undo.what })}
+            >
+              {t(undo.undone ? "survey.undo.redo" : "survey.undo.undo")}
+            </Button>
+          </span>
+        </Tooltip>
+      )}
       <Button size="small" onClick={() => (count + drafts > 0 ? setAsking(true) : onDiscard())} disabled={saving} sx={{ minWidth: 0 }}>
         {count + drafts > 0 ? t("survey.edit.discard") : t("survey.designer.close")}
       </Button>
@@ -3717,9 +3879,12 @@ function ConfirmChangeDialog({ w, pending, busy, onCancel, onConfirm }: {
   return (
     // The keyboard goes back where it was by the change itself (keepFocus): the button may have moved or gone
     <Dialog open={pending !== null} onClose={onCancel} aria-labelledby="confirm-change-title" maxWidth="sm" fullWidth disableRestoreFocus>
-      <DialogTitle id="confirm-change-title">{pending?.what !== undefined ? t("survey.confirm.deleteTitle") : t("survey.confirm.title")}</DialogTitle>
+      <DialogTitle id="confirm-change-title">
+        {pending?.undo ? t(pending.undo.undone ? "survey.undo.redoTitle" : "survey.undo.title") : pending?.what !== undefined ? t("survey.confirm.deleteTitle") : t("survey.confirm.title")}
+      </DialogTitle>
       <DialogContent>
         <Stack spacing={1.5}>
+          {pending?.undo && <DialogContentText>{t(pending.undo.undone ? "survey.undo.redoText" : "survey.undo.text", { what: pending.undo.what })}</DialogContentText>}
           {pending?.what !== undefined && <DialogContentText>{t("survey.confirm.delete", { what: pending.what })}</DialogContentText>}
           {effects.length > 0 && (
             <Alert severity="warning">
@@ -3747,7 +3912,7 @@ function ConfirmChangeDialog({ w, pending, busy, onCancel, onConfirm }: {
       <DialogActions>
         <Button onClick={onCancel}>{t("common.cancel")}</Button>
         <Button variant="contained" color={pending?.what !== undefined ? "error" : "primary"} disabled={busy} onClick={onConfirm}>
-          {pending?.what !== undefined ? t("survey.edit.delete") : t("survey.confirm.save")}
+          {pending?.undo ? t(pending.undo.undone ? "survey.undo.redo" : "survey.undo.undo") : pending?.what !== undefined ? t("survey.edit.delete") : t("survey.confirm.save")}
         </Button>
       </DialogActions>
     </Dialog>

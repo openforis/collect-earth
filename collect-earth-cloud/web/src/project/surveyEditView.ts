@@ -3,6 +3,8 @@
 // only what differs is sent, and a text typed back to what it was is no change.
 
 import type { DesignItem, DesignListItem, DesignQuestion, DesignRule, Localized, NewItem, SurveyDesign, SurveyOperation, WordTarget } from "../api";
+import type { Translate } from "../i18n";
+import { findNode, textIn } from "./surveyDesignView";
 
 export type WordPart = "label" | "help" | "message";
 
@@ -638,4 +640,73 @@ export function namesEmptied(pending: ReadonlyMap<string, PendingText>, design: 
     if (Object.values(all).every((v) => v.trim() === "") && [...texts.values()].some((v) => v === "")) count++;
   }
   return count;
+}
+
+/** The kinds of change, most telling first: what a change is named by when it makes several (a list with its attribute) */
+const MAIN_OPS: readonly SurveyOperation["op"][] = [
+  "addQuestion", "addTable", "copyQuestion", "deleteQuestion", "deleteTable", "renameQuestion", "setType", "addPage", "deletePage",
+  "addList", "deleteList", "moveQuestion", "movePage", "setShownWhen", "setRequired", "setExpression", "addRule", "setRule", "deleteRule",
+  "setFormulas", "addItem", "deleteItem", "moveItem",
+];
+
+/**
+ * A change saved, in a few words, for the designer's Undo: "Deleted “Comments”", "Renamed “Trees” to tree_count",
+ * "Saved texts (3)". Named on the survey as it was before the change (what was deleted is still in it).
+ */
+export function changeWords(t: Translate, design: SurveyDesign, language: string, ops: readonly SurveyOperation[], languageName: (code: string) => string = (c) => c): string {
+  const text = (l: Localized | undefined) => (l ? textIn(l, language, design.languages) : "");
+  const node = (id: number) => {
+    const found = findNode(design, id);
+    return found ? text(found.item.label) || found.item.name : String(id);
+  };
+  const page = (name: string) => text([...design.pages, ...design.emptyPages].find((p) => p.name === name)?.label) || name;
+  const list = (name: string) => text(design.lists.find((l) => l.name === name)?.label) || name;
+  const item = (listName: string, code: string) => {
+    const find = (items: readonly DesignListItem[]): DesignListItem | undefined => {
+      for (const i of items) {
+        if (i.code === code) return i;
+        const inner = find(i.items);
+        if (inner) return inner;
+      }
+      return undefined;
+    };
+    return text(find(design.lists.find((l) => l.name === listName)?.items ?? [])?.label) || code;
+  };
+  const main = MAIN_OPS.map((kind) => ops.find((o) => o.op === kind)).find((o) => o !== undefined);
+  if (!main) {
+    const texts = ops.filter((o) => o.op === "setText").length;
+    if (texts > 0) return t("survey.undo.texts", { count: texts });
+    const added = ops.find((o) => o.op === "addLanguage");
+    return added ? t("survey.undo.language", { language: languageName(added.language) }) : t("survey.undo.changes", { count: ops.length });
+  }
+  switch (main.op) {
+    case "addQuestion":
+    case "addTable":
+    case "addPage":
+    case "addList":
+      return t("survey.undo.added", { what: text(main.label) || ("name" in main && main.name ? main.name : "") });
+    case "addItem":
+      return t("survey.undo.added", { what: text(main.item.label) || main.item.code });
+    case "copyQuestion":
+      return t("survey.undo.copied", { what: node(main.id) });
+    case "deleteQuestion":
+    case "deleteTable":
+      return t("survey.undo.deleted", { what: node(main.id) });
+    case "deletePage":
+      return t("survey.undo.deleted", { what: page(main.name) });
+    case "deleteList":
+      return t("survey.undo.deleted", { what: list(main.name) });
+    case "deleteItem":
+      return t("survey.undo.deleted", { what: item(main.list, main.code) });
+    case "moveQuestion":
+      return t("survey.undo.moved", { what: node(main.id) });
+    case "movePage":
+      return t("survey.undo.moved", { what: page(main.name) });
+    case "moveItem":
+      return t("survey.undo.moved", { what: item(main.list, main.code) });
+    case "renameQuestion":
+      return t("survey.undo.renamed", { what: node(main.id), name: main.name });
+    default:
+      return "id" in main ? t("survey.undo.changed", { what: node(main.id) }) : t("survey.undo.changes", { count: ops.length });
+  }
 }
