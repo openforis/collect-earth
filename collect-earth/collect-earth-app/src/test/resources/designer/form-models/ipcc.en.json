@@ -1,0 +1,3928 @@
+{
+  "survey" : null,
+  "language" : "en",
+  "keys" : [
+    "collect_text_id",
+    "collect_code_round"
+  ],
+  "csvFields" : [
+    "collect_integer_elevation",
+    "collect_real_slope",
+    "collect_real_aspect",
+    "collect_code_climate",
+    "collect_code_soil",
+    "collect_code_gez",
+    "collect_text_country",
+    "collect_text_province",
+    "collect_text_district"
+  ],
+  "tabs" : [
+    {
+      "id" : "tab_2",
+      "label" : "Land Cover",
+      "items" : [
+        {
+          "kind" : "table",
+          "label" : "Land cover (latest VHR image)",
+          "description" : "Use the most recent Google Earth image",
+          "columns" : [
+            {
+              "label" : "Coverage",
+              "description" : "Number of points that fall within a Land Cover element"
+            }
+          ],
+          "rows" : [
+            {
+              "code" : "trees",
+              "label" : "Trees (in forest/grassland)",
+              "fields" : [
+                {
+                  "kind" : "field",
+                  "name" : "collect_entity_land_cover[trees].code_coverage",
+                  "type" : "code",
+                  "label" : "Coverage",
+                  "description" : "Number of points that fall within a Land Cover element",
+                  "code" : {
+                    "layout" : "dropdown",
+                    "items" : [
+                      {
+                        "id" : 2012323,
+                        "code" : "na",
+                        "label" : "0 Points – No Coverage"
+                      },
+                      {
+                        "id" : 2012324,
+                        "code" : "2",
+                        "label" : "1 Points"
+                      },
+                      {
+                        "id" : 2012325,
+                        "code" : "4",
+                        "label" : "2 Points"
+                      },
+                      {
+                        "id" : 2012326,
+                        "code" : "6",
+                        "label" : "3 Points"
+                      },
+                      {
+                        "id" : 2012327,
+                        "code" : "8",
+                        "label" : "4 Points"
+                      },
+                      {
+                        "id" : 2012328,
+                        "code" : "10",
+                        "label" : "5-9 Points"
+                      },
+                      {
+                        "id" : 2012329,
+                        "code" : "20",
+                        "label" : "10-14 Points"
+                      },
+                      {
+                        "id" : 2012330,
+                        "code" : "30",
+                        "label" : "15-19 Points"
+                      },
+                      {
+                        "id" : 2012331,
+                        "code" : "40",
+                        "label" : "20-24 Points"
+                      },
+                      {
+                        "id" : 2012332,
+                        "code" : "50",
+                        "label" : "25-29 Points"
+                      },
+                      {
+                        "id" : 2012333,
+                        "code" : "60",
+                        "label" : "30-34 Points"
+                      },
+                      {
+                        "id" : 2012334,
+                        "code" : "70",
+                        "label" : "35-39 Points"
+                      },
+                      {
+                        "id" : 2012335,
+                        "code" : "80",
+                        "label" : "40-44 Points"
+                      },
+                      {
+                        "id" : 2012336,
+                        "code" : "90",
+                        "label" : "45-49 Points"
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "code" : "tof",
+              "label" : "Trees (in agriculture/settlement)",
+              "fields" : [
+                {
+                  "kind" : "field",
+                  "name" : "collect_entity_land_cover[tof].code_coverage",
+                  "type" : "code",
+                  "label" : "Coverage",
+                  "description" : "Number of points that fall within a Land Cover element",
+                  "code" : {
+                    "layout" : "dropdown",
+                    "items" : [
+                      {
+                        "id" : 2012323,
+                        "code" : "na",
+                        "label" : "0 Points – No Coverage"
+                      },
+                      {
+                        "id" : 2012324,
+                        "code" : "2",
+                        "label" : "1 Points"
+                      },
+                      {
+                        "id" : 2012325,
+                        "code" : "4",
+                        "label" : "2 Points"
+                      },
+                      {
+                        "id" : 2012326,
+                        "code" : "6",
+                        "label" : "3 Points"
+                      },
+                      {
+                        "id" : 2012327,
+                        "code" : "8",
+                        "label" : "4 Points"
+                      },
+                      {
+                        "id" : 2012328,
+                        "code" : "10",
+                        "label" : "5-9 Points"
+                      },
+                      {
+                        "id" : 2012329,
+                        "code" : "20",
+                        "label" : "10-14 Points"
+                      },
+                      {
+                        "id" : 2012330,
+                        "code" : "30",
+                        "label" : "15-19 Points"
+                      },
+                      {
+                        "id" : 2012331,
+                        "code" : "40",
+                        "label" : "20-24 Points"
+                      },
+                      {
+                        "id" : 2012332,
+                        "code" : "50",
+                        "label" : "25-29 Points"
+                      },
+                      {
+                        "id" : 2012333,
+                        "code" : "60",
+                        "label" : "30-34 Points"
+                      },
+                      {
+                        "id" : 2012334,
+                        "code" : "70",
+                        "label" : "35-39 Points"
+                      },
+                      {
+                        "id" : 2012335,
+                        "code" : "80",
+                        "label" : "40-44 Points"
+                      },
+                      {
+                        "id" : 2012336,
+                        "code" : "90",
+                        "label" : "45-49 Points"
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "code" : "crops",
+              "label" : "Crops",
+              "description" : "Annual or permanent crops",
+              "fields" : [
+                {
+                  "kind" : "field",
+                  "name" : "collect_entity_land_cover[crops].code_coverage",
+                  "type" : "code",
+                  "label" : "Coverage",
+                  "description" : "Number of points that fall within a Land Cover element",
+                  "code" : {
+                    "layout" : "dropdown",
+                    "items" : [
+                      {
+                        "id" : 2012323,
+                        "code" : "na",
+                        "label" : "0 Points – No Coverage"
+                      },
+                      {
+                        "id" : 2012324,
+                        "code" : "2",
+                        "label" : "1 Points"
+                      },
+                      {
+                        "id" : 2012325,
+                        "code" : "4",
+                        "label" : "2 Points"
+                      },
+                      {
+                        "id" : 2012326,
+                        "code" : "6",
+                        "label" : "3 Points"
+                      },
+                      {
+                        "id" : 2012327,
+                        "code" : "8",
+                        "label" : "4 Points"
+                      },
+                      {
+                        "id" : 2012328,
+                        "code" : "10",
+                        "label" : "5-9 Points"
+                      },
+                      {
+                        "id" : 2012329,
+                        "code" : "20",
+                        "label" : "10-14 Points"
+                      },
+                      {
+                        "id" : 2012330,
+                        "code" : "30",
+                        "label" : "15-19 Points"
+                      },
+                      {
+                        "id" : 2012331,
+                        "code" : "40",
+                        "label" : "20-24 Points"
+                      },
+                      {
+                        "id" : 2012332,
+                        "code" : "50",
+                        "label" : "25-29 Points"
+                      },
+                      {
+                        "id" : 2012333,
+                        "code" : "60",
+                        "label" : "30-34 Points"
+                      },
+                      {
+                        "id" : 2012334,
+                        "code" : "70",
+                        "label" : "35-39 Points"
+                      },
+                      {
+                        "id" : 2012335,
+                        "code" : "80",
+                        "label" : "40-44 Points"
+                      },
+                      {
+                        "id" : 2012336,
+                        "code" : "90",
+                        "label" : "45-49 Points"
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "code" : "grass",
+              "label" : "Grass",
+              "description" : "Herbaceous cover that is expected to grow even only during the rainy season.",
+              "fields" : [
+                {
+                  "kind" : "field",
+                  "name" : "collect_entity_land_cover[grass].code_coverage",
+                  "type" : "code",
+                  "label" : "Coverage",
+                  "description" : "Number of points that fall within a Land Cover element",
+                  "code" : {
+                    "layout" : "dropdown",
+                    "items" : [
+                      {
+                        "id" : 2012323,
+                        "code" : "na",
+                        "label" : "0 Points – No Coverage"
+                      },
+                      {
+                        "id" : 2012324,
+                        "code" : "2",
+                        "label" : "1 Points"
+                      },
+                      {
+                        "id" : 2012325,
+                        "code" : "4",
+                        "label" : "2 Points"
+                      },
+                      {
+                        "id" : 2012326,
+                        "code" : "6",
+                        "label" : "3 Points"
+                      },
+                      {
+                        "id" : 2012327,
+                        "code" : "8",
+                        "label" : "4 Points"
+                      },
+                      {
+                        "id" : 2012328,
+                        "code" : "10",
+                        "label" : "5-9 Points"
+                      },
+                      {
+                        "id" : 2012329,
+                        "code" : "20",
+                        "label" : "10-14 Points"
+                      },
+                      {
+                        "id" : 2012330,
+                        "code" : "30",
+                        "label" : "15-19 Points"
+                      },
+                      {
+                        "id" : 2012331,
+                        "code" : "40",
+                        "label" : "20-24 Points"
+                      },
+                      {
+                        "id" : 2012332,
+                        "code" : "50",
+                        "label" : "25-29 Points"
+                      },
+                      {
+                        "id" : 2012333,
+                        "code" : "60",
+                        "label" : "30-34 Points"
+                      },
+                      {
+                        "id" : 2012334,
+                        "code" : "70",
+                        "label" : "35-39 Points"
+                      },
+                      {
+                        "id" : 2012335,
+                        "code" : "80",
+                        "label" : "40-44 Points"
+                      },
+                      {
+                        "id" : 2012336,
+                        "code" : "90",
+                        "label" : "45-49 Points"
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "code" : "shrubs",
+              "label" : "Bushes/Shrubs",
+              "description" : "This category includes: steppe rangelands, cactus, pastoral plantations, maquis, etc.",
+              "fields" : [
+                {
+                  "kind" : "field",
+                  "name" : "collect_entity_land_cover[shrubs].code_coverage",
+                  "type" : "code",
+                  "label" : "Coverage",
+                  "description" : "Number of points that fall within a Land Cover element",
+                  "code" : {
+                    "layout" : "dropdown",
+                    "items" : [
+                      {
+                        "id" : 2012323,
+                        "code" : "na",
+                        "label" : "0 Points – No Coverage"
+                      },
+                      {
+                        "id" : 2012324,
+                        "code" : "2",
+                        "label" : "1 Points"
+                      },
+                      {
+                        "id" : 2012325,
+                        "code" : "4",
+                        "label" : "2 Points"
+                      },
+                      {
+                        "id" : 2012326,
+                        "code" : "6",
+                        "label" : "3 Points"
+                      },
+                      {
+                        "id" : 2012327,
+                        "code" : "8",
+                        "label" : "4 Points"
+                      },
+                      {
+                        "id" : 2012328,
+                        "code" : "10",
+                        "label" : "5-9 Points"
+                      },
+                      {
+                        "id" : 2012329,
+                        "code" : "20",
+                        "label" : "10-14 Points"
+                      },
+                      {
+                        "id" : 2012330,
+                        "code" : "30",
+                        "label" : "15-19 Points"
+                      },
+                      {
+                        "id" : 2012331,
+                        "code" : "40",
+                        "label" : "20-24 Points"
+                      },
+                      {
+                        "id" : 2012332,
+                        "code" : "50",
+                        "label" : "25-29 Points"
+                      },
+                      {
+                        "id" : 2012333,
+                        "code" : "60",
+                        "label" : "30-34 Points"
+                      },
+                      {
+                        "id" : 2012334,
+                        "code" : "70",
+                        "label" : "35-39 Points"
+                      },
+                      {
+                        "id" : 2012335,
+                        "code" : "80",
+                        "label" : "40-44 Points"
+                      },
+                      {
+                        "id" : 2012336,
+                        "code" : "90",
+                        "label" : "45-49 Points"
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "code" : "housing",
+              "label" : "Built up",
+              "description" : "Urban areas, villages, hamlets, farms, single-family homes",
+              "fields" : [
+                {
+                  "kind" : "field",
+                  "name" : "collect_entity_land_cover[housing].code_coverage",
+                  "type" : "code",
+                  "label" : "Coverage",
+                  "description" : "Number of points that fall within a Land Cover element",
+                  "code" : {
+                    "layout" : "dropdown",
+                    "items" : [
+                      {
+                        "id" : 2012323,
+                        "code" : "na",
+                        "label" : "0 Points – No Coverage"
+                      },
+                      {
+                        "id" : 2012324,
+                        "code" : "2",
+                        "label" : "1 Points"
+                      },
+                      {
+                        "id" : 2012325,
+                        "code" : "4",
+                        "label" : "2 Points"
+                      },
+                      {
+                        "id" : 2012326,
+                        "code" : "6",
+                        "label" : "3 Points"
+                      },
+                      {
+                        "id" : 2012327,
+                        "code" : "8",
+                        "label" : "4 Points"
+                      },
+                      {
+                        "id" : 2012328,
+                        "code" : "10",
+                        "label" : "5-9 Points"
+                      },
+                      {
+                        "id" : 2012329,
+                        "code" : "20",
+                        "label" : "10-14 Points"
+                      },
+                      {
+                        "id" : 2012330,
+                        "code" : "30",
+                        "label" : "15-19 Points"
+                      },
+                      {
+                        "id" : 2012331,
+                        "code" : "40",
+                        "label" : "20-24 Points"
+                      },
+                      {
+                        "id" : 2012332,
+                        "code" : "50",
+                        "label" : "25-29 Points"
+                      },
+                      {
+                        "id" : 2012333,
+                        "code" : "60",
+                        "label" : "30-34 Points"
+                      },
+                      {
+                        "id" : 2012334,
+                        "code" : "70",
+                        "label" : "35-39 Points"
+                      },
+                      {
+                        "id" : 2012335,
+                        "code" : "80",
+                        "label" : "40-44 Points"
+                      },
+                      {
+                        "id" : 2012336,
+                        "code" : "90",
+                        "label" : "45-49 Points"
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "code" : "infrastucture",
+              "label" : "Infrastructures",
+              "description" : "Roads, railways, airports, ports, power generation, mining. Any human-made structure used for industrial, transportation, or productive (non-agricultural) purposes.",
+              "fields" : [
+                {
+                  "kind" : "field",
+                  "name" : "collect_entity_land_cover[infrastucture].code_coverage",
+                  "type" : "code",
+                  "label" : "Coverage",
+                  "description" : "Number of points that fall within a Land Cover element",
+                  "code" : {
+                    "layout" : "dropdown",
+                    "items" : [
+                      {
+                        "id" : 2012323,
+                        "code" : "na",
+                        "label" : "0 Points – No Coverage"
+                      },
+                      {
+                        "id" : 2012324,
+                        "code" : "2",
+                        "label" : "1 Points"
+                      },
+                      {
+                        "id" : 2012325,
+                        "code" : "4",
+                        "label" : "2 Points"
+                      },
+                      {
+                        "id" : 2012326,
+                        "code" : "6",
+                        "label" : "3 Points"
+                      },
+                      {
+                        "id" : 2012327,
+                        "code" : "8",
+                        "label" : "4 Points"
+                      },
+                      {
+                        "id" : 2012328,
+                        "code" : "10",
+                        "label" : "5-9 Points"
+                      },
+                      {
+                        "id" : 2012329,
+                        "code" : "20",
+                        "label" : "10-14 Points"
+                      },
+                      {
+                        "id" : 2012330,
+                        "code" : "30",
+                        "label" : "15-19 Points"
+                      },
+                      {
+                        "id" : 2012331,
+                        "code" : "40",
+                        "label" : "20-24 Points"
+                      },
+                      {
+                        "id" : 2012332,
+                        "code" : "50",
+                        "label" : "25-29 Points"
+                      },
+                      {
+                        "id" : 2012333,
+                        "code" : "60",
+                        "label" : "30-34 Points"
+                      },
+                      {
+                        "id" : 2012334,
+                        "code" : "70",
+                        "label" : "35-39 Points"
+                      },
+                      {
+                        "id" : 2012335,
+                        "code" : "80",
+                        "label" : "40-44 Points"
+                      },
+                      {
+                        "id" : 2012336,
+                        "code" : "90",
+                        "label" : "45-49 Points"
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "code" : "water_body",
+              "label" : "Water Body",
+              "description" : "Rivers, lakes, reservoirs, dams, lagoons, marshes",
+              "fields" : [
+                {
+                  "kind" : "field",
+                  "name" : "collect_entity_land_cover[water_body].code_coverage",
+                  "type" : "code",
+                  "label" : "Coverage",
+                  "description" : "Number of points that fall within a Land Cover element",
+                  "code" : {
+                    "layout" : "dropdown",
+                    "items" : [
+                      {
+                        "id" : 2012323,
+                        "code" : "na",
+                        "label" : "0 Points – No Coverage"
+                      },
+                      {
+                        "id" : 2012324,
+                        "code" : "2",
+                        "label" : "1 Points"
+                      },
+                      {
+                        "id" : 2012325,
+                        "code" : "4",
+                        "label" : "2 Points"
+                      },
+                      {
+                        "id" : 2012326,
+                        "code" : "6",
+                        "label" : "3 Points"
+                      },
+                      {
+                        "id" : 2012327,
+                        "code" : "8",
+                        "label" : "4 Points"
+                      },
+                      {
+                        "id" : 2012328,
+                        "code" : "10",
+                        "label" : "5-9 Points"
+                      },
+                      {
+                        "id" : 2012329,
+                        "code" : "20",
+                        "label" : "10-14 Points"
+                      },
+                      {
+                        "id" : 2012330,
+                        "code" : "30",
+                        "label" : "15-19 Points"
+                      },
+                      {
+                        "id" : 2012331,
+                        "code" : "40",
+                        "label" : "20-24 Points"
+                      },
+                      {
+                        "id" : 2012332,
+                        "code" : "50",
+                        "label" : "25-29 Points"
+                      },
+                      {
+                        "id" : 2012333,
+                        "code" : "60",
+                        "label" : "30-34 Points"
+                      },
+                      {
+                        "id" : 2012334,
+                        "code" : "70",
+                        "label" : "35-39 Points"
+                      },
+                      {
+                        "id" : 2012335,
+                        "code" : "80",
+                        "label" : "40-44 Points"
+                      },
+                      {
+                        "id" : 2012336,
+                        "code" : "90",
+                        "label" : "45-49 Points"
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "code" : "bareSoil",
+              "label" : "Bare Soil",
+              "description" : "Unproductive soil, without vegetation year-round: rock, sand, or hardened/eroded soil --> no herbaceous cover even during the rainy season, NDVI < 0.25 over the entire period.",
+              "fields" : [
+                {
+                  "kind" : "field",
+                  "name" : "collect_entity_land_cover[bareSoil].code_coverage",
+                  "type" : "code",
+                  "label" : "Coverage",
+                  "description" : "Number of points that fall within a Land Cover element",
+                  "code" : {
+                    "layout" : "dropdown",
+                    "items" : [
+                      {
+                        "id" : 2012323,
+                        "code" : "na",
+                        "label" : "0 Points – No Coverage"
+                      },
+                      {
+                        "id" : 2012324,
+                        "code" : "2",
+                        "label" : "1 Points"
+                      },
+                      {
+                        "id" : 2012325,
+                        "code" : "4",
+                        "label" : "2 Points"
+                      },
+                      {
+                        "id" : 2012326,
+                        "code" : "6",
+                        "label" : "3 Points"
+                      },
+                      {
+                        "id" : 2012327,
+                        "code" : "8",
+                        "label" : "4 Points"
+                      },
+                      {
+                        "id" : 2012328,
+                        "code" : "10",
+                        "label" : "5-9 Points"
+                      },
+                      {
+                        "id" : 2012329,
+                        "code" : "20",
+                        "label" : "10-14 Points"
+                      },
+                      {
+                        "id" : 2012330,
+                        "code" : "30",
+                        "label" : "15-19 Points"
+                      },
+                      {
+                        "id" : 2012331,
+                        "code" : "40",
+                        "label" : "20-24 Points"
+                      },
+                      {
+                        "id" : 2012332,
+                        "code" : "50",
+                        "label" : "25-29 Points"
+                      },
+                      {
+                        "id" : 2012333,
+                        "code" : "60",
+                        "label" : "30-34 Points"
+                      },
+                      {
+                        "id" : 2012334,
+                        "code" : "70",
+                        "label" : "35-39 Points"
+                      },
+                      {
+                        "id" : 2012335,
+                        "code" : "80",
+                        "label" : "40-44 Points"
+                      },
+                      {
+                        "id" : 2012336,
+                        "code" : "90",
+                        "label" : "45-49 Points"
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          ],
+          "totals" : [
+            {
+              "label" : "%",
+              "hidden" : true,
+              "calculated" : true,
+              "fields" : [
+                "collect_entity_land_cover[trees].integer_percentage",
+                "collect_entity_land_cover[tof].integer_percentage",
+                "collect_entity_land_cover[crops].integer_percentage",
+                "collect_entity_land_cover[grass].integer_percentage",
+                "collect_entity_land_cover[shrubs].integer_percentage",
+                "collect_entity_land_cover[housing].integer_percentage",
+                "collect_entity_land_cover[infrastucture].integer_percentage",
+                "collect_entity_land_cover[water_body].integer_percentage",
+                "collect_entity_land_cover[bareSoil].integer_percentage"
+              ],
+              "rules" : [
+                {
+                  "op" : ">=",
+                  "value" : 80.0,
+                  "flag" : "error"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind" : "field",
+          "name" : "collect_integer_lc_points_summed",
+          "type" : "integer",
+          "label" : "% of land cover assessed",
+          "readOnly" : true,
+          "calculated" : true
+        }
+      ]
+    },
+    {
+      "id" : "tab_8",
+      "label" : "LU 2026",
+      "items" : [
+        {
+          "kind" : "field",
+          "name" : "collect_code_plot_distribution",
+          "type" : "code",
+          "label" : "Land Use Distribution in the plot",
+          "description" : "What are the land uses within the parcel according to the most modern image of Google Earth? If the plot is entirely covered by the same use, use \"Single\", if there are several uses on the plot, use \"Multiple\"",
+          "code" : {
+            "layout" : "buttons",
+            "items" : [
+              {
+                "id" : 2012486,
+                "code" : "single",
+                "label" : "Single Land Use",
+                "description" : "The plot is fully covered with a single Land Uses, i.e. the whole plot falls within a city or a forest"
+              },
+              {
+                "id" : 2012487,
+                "code" : "multiple",
+                "label" : "Multiple Land Uses",
+                "description" : "The plot is covered by multiple Land Uses, for example, the plot falls between a forest and an agricultural area"
+              }
+            ]
+          }
+        },
+        {
+          "kind" : "table",
+          "label" : "Land Uses in the plot 2026",
+          "columns" : [
+            {
+              "label" : "Control points",
+              "description" : "Count the number of points within the plot that fall on each land cover."
+            },
+            {
+              "label" : "%"
+            }
+          ],
+          "rows" : [
+            {
+              "code" : "F",
+              "label" : "Forest",
+              "description" : "Land spanning more than 0.5 hectares with trees higher than 5 meters and a canopy cover of more than 10 percent, or trees able to reach these thresholds in situ.",
+              "fields" : [
+                {
+                  "kind" : "field",
+                  "name" : "collect_entity_land_use[F].code_coverage",
+                  "type" : "code",
+                  "label" : "Control points",
+                  "description" : "Count the number of points within the plot that fall on each land cover.",
+                  "code" : {
+                    "layout" : "dropdown",
+                    "items" : [
+                      {
+                        "id" : 2012323,
+                        "code" : "na",
+                        "label" : "0 Points – No Coverage"
+                      },
+                      {
+                        "id" : 2012324,
+                        "code" : "2",
+                        "label" : "1 Points"
+                      },
+                      {
+                        "id" : 2012325,
+                        "code" : "4",
+                        "label" : "2 Points"
+                      },
+                      {
+                        "id" : 2012326,
+                        "code" : "6",
+                        "label" : "3 Points"
+                      },
+                      {
+                        "id" : 2012327,
+                        "code" : "8",
+                        "label" : "4 Points"
+                      },
+                      {
+                        "id" : 2012328,
+                        "code" : "10",
+                        "label" : "5-9 Points"
+                      },
+                      {
+                        "id" : 2012329,
+                        "code" : "20",
+                        "label" : "10-14 Points"
+                      },
+                      {
+                        "id" : 2012330,
+                        "code" : "30",
+                        "label" : "15-19 Points"
+                      },
+                      {
+                        "id" : 2012331,
+                        "code" : "40",
+                        "label" : "20-24 Points"
+                      },
+                      {
+                        "id" : 2012332,
+                        "code" : "50",
+                        "label" : "25-29 Points"
+                      },
+                      {
+                        "id" : 2012333,
+                        "code" : "60",
+                        "label" : "30-34 Points"
+                      },
+                      {
+                        "id" : 2012334,
+                        "code" : "70",
+                        "label" : "35-39 Points"
+                      },
+                      {
+                        "id" : 2012335,
+                        "code" : "80",
+                        "label" : "40-44 Points"
+                      },
+                      {
+                        "id" : 2012336,
+                        "code" : "90",
+                        "label" : "45-49 Points"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "kind" : "field",
+                  "name" : "collect_entity_land_use[F].integer_percentage",
+                  "type" : "integer",
+                  "label" : "%",
+                  "readOnly" : true,
+                  "calculated" : true
+                }
+              ]
+            },
+            {
+              "code" : "C",
+              "label" : "Cropland",
+              "description" : "Land use for the production of annual and perennial crops, including fallow land, agroforestry, and temporary grassland.",
+              "fields" : [
+                {
+                  "kind" : "field",
+                  "name" : "collect_entity_land_use[C].code_coverage",
+                  "type" : "code",
+                  "label" : "Control points",
+                  "description" : "Count the number of points within the plot that fall on each land cover.",
+                  "code" : {
+                    "layout" : "dropdown",
+                    "items" : [
+                      {
+                        "id" : 2012323,
+                        "code" : "na",
+                        "label" : "0 Points – No Coverage"
+                      },
+                      {
+                        "id" : 2012324,
+                        "code" : "2",
+                        "label" : "1 Points"
+                      },
+                      {
+                        "id" : 2012325,
+                        "code" : "4",
+                        "label" : "2 Points"
+                      },
+                      {
+                        "id" : 2012326,
+                        "code" : "6",
+                        "label" : "3 Points"
+                      },
+                      {
+                        "id" : 2012327,
+                        "code" : "8",
+                        "label" : "4 Points"
+                      },
+                      {
+                        "id" : 2012328,
+                        "code" : "10",
+                        "label" : "5-9 Points"
+                      },
+                      {
+                        "id" : 2012329,
+                        "code" : "20",
+                        "label" : "10-14 Points"
+                      },
+                      {
+                        "id" : 2012330,
+                        "code" : "30",
+                        "label" : "15-19 Points"
+                      },
+                      {
+                        "id" : 2012331,
+                        "code" : "40",
+                        "label" : "20-24 Points"
+                      },
+                      {
+                        "id" : 2012332,
+                        "code" : "50",
+                        "label" : "25-29 Points"
+                      },
+                      {
+                        "id" : 2012333,
+                        "code" : "60",
+                        "label" : "30-34 Points"
+                      },
+                      {
+                        "id" : 2012334,
+                        "code" : "70",
+                        "label" : "35-39 Points"
+                      },
+                      {
+                        "id" : 2012335,
+                        "code" : "80",
+                        "label" : "40-44 Points"
+                      },
+                      {
+                        "id" : 2012336,
+                        "code" : "90",
+                        "label" : "45-49 Points"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "kind" : "field",
+                  "name" : "collect_entity_land_use[C].integer_percentage",
+                  "type" : "integer",
+                  "label" : "%",
+                  "readOnly" : true,
+                  "calculated" : true
+                }
+              ]
+            },
+            {
+              "code" : "G",
+              "label" : "Grassland",
+              "description" : "Land covered with herbaceous vegetation, managed or unmanaged, and used for grazing or left idle.",
+              "fields" : [
+                {
+                  "kind" : "field",
+                  "name" : "collect_entity_land_use[G].code_coverage",
+                  "type" : "code",
+                  "label" : "Control points",
+                  "description" : "Count the number of points within the plot that fall on each land cover.",
+                  "code" : {
+                    "layout" : "dropdown",
+                    "items" : [
+                      {
+                        "id" : 2012323,
+                        "code" : "na",
+                        "label" : "0 Points – No Coverage"
+                      },
+                      {
+                        "id" : 2012324,
+                        "code" : "2",
+                        "label" : "1 Points"
+                      },
+                      {
+                        "id" : 2012325,
+                        "code" : "4",
+                        "label" : "2 Points"
+                      },
+                      {
+                        "id" : 2012326,
+                        "code" : "6",
+                        "label" : "3 Points"
+                      },
+                      {
+                        "id" : 2012327,
+                        "code" : "8",
+                        "label" : "4 Points"
+                      },
+                      {
+                        "id" : 2012328,
+                        "code" : "10",
+                        "label" : "5-9 Points"
+                      },
+                      {
+                        "id" : 2012329,
+                        "code" : "20",
+                        "label" : "10-14 Points"
+                      },
+                      {
+                        "id" : 2012330,
+                        "code" : "30",
+                        "label" : "15-19 Points"
+                      },
+                      {
+                        "id" : 2012331,
+                        "code" : "40",
+                        "label" : "20-24 Points"
+                      },
+                      {
+                        "id" : 2012332,
+                        "code" : "50",
+                        "label" : "25-29 Points"
+                      },
+                      {
+                        "id" : 2012333,
+                        "code" : "60",
+                        "label" : "30-34 Points"
+                      },
+                      {
+                        "id" : 2012334,
+                        "code" : "70",
+                        "label" : "35-39 Points"
+                      },
+                      {
+                        "id" : 2012335,
+                        "code" : "80",
+                        "label" : "40-44 Points"
+                      },
+                      {
+                        "id" : 2012336,
+                        "code" : "90",
+                        "label" : "45-49 Points"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "kind" : "field",
+                  "name" : "collect_entity_land_use[G].integer_percentage",
+                  "type" : "integer",
+                  "label" : "%",
+                  "readOnly" : true,
+                  "calculated" : true
+                }
+              ]
+            },
+            {
+              "code" : "S",
+              "label" : "Settlement",
+              "description" : "Built-up or degraded land with less than 10 percent vegetation cover, including infrastructure, settlements, or bare areas.",
+              "fields" : [
+                {
+                  "kind" : "field",
+                  "name" : "collect_entity_land_use[S].code_coverage",
+                  "type" : "code",
+                  "label" : "Control points",
+                  "description" : "Count the number of points within the plot that fall on each land cover.",
+                  "code" : {
+                    "layout" : "dropdown",
+                    "items" : [
+                      {
+                        "id" : 2012323,
+                        "code" : "na",
+                        "label" : "0 Points – No Coverage"
+                      },
+                      {
+                        "id" : 2012324,
+                        "code" : "2",
+                        "label" : "1 Points"
+                      },
+                      {
+                        "id" : 2012325,
+                        "code" : "4",
+                        "label" : "2 Points"
+                      },
+                      {
+                        "id" : 2012326,
+                        "code" : "6",
+                        "label" : "3 Points"
+                      },
+                      {
+                        "id" : 2012327,
+                        "code" : "8",
+                        "label" : "4 Points"
+                      },
+                      {
+                        "id" : 2012328,
+                        "code" : "10",
+                        "label" : "5-9 Points"
+                      },
+                      {
+                        "id" : 2012329,
+                        "code" : "20",
+                        "label" : "10-14 Points"
+                      },
+                      {
+                        "id" : 2012330,
+                        "code" : "30",
+                        "label" : "15-19 Points"
+                      },
+                      {
+                        "id" : 2012331,
+                        "code" : "40",
+                        "label" : "20-24 Points"
+                      },
+                      {
+                        "id" : 2012332,
+                        "code" : "50",
+                        "label" : "25-29 Points"
+                      },
+                      {
+                        "id" : 2012333,
+                        "code" : "60",
+                        "label" : "30-34 Points"
+                      },
+                      {
+                        "id" : 2012334,
+                        "code" : "70",
+                        "label" : "35-39 Points"
+                      },
+                      {
+                        "id" : 2012335,
+                        "code" : "80",
+                        "label" : "40-44 Points"
+                      },
+                      {
+                        "id" : 2012336,
+                        "code" : "90",
+                        "label" : "45-49 Points"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "kind" : "field",
+                  "name" : "collect_entity_land_use[S].integer_percentage",
+                  "type" : "integer",
+                  "label" : "%",
+                  "readOnly" : true,
+                  "calculated" : true
+                }
+              ]
+            },
+            {
+              "code" : "W",
+              "label" : "Wetland",
+              "description" : "Land covered or saturated by water permanently or seasonally, including natural or constructed wetlands.",
+              "fields" : [
+                {
+                  "kind" : "field",
+                  "name" : "collect_entity_land_use[W].code_coverage",
+                  "type" : "code",
+                  "label" : "Control points",
+                  "description" : "Count the number of points within the plot that fall on each land cover.",
+                  "code" : {
+                    "layout" : "dropdown",
+                    "items" : [
+                      {
+                        "id" : 2012323,
+                        "code" : "na",
+                        "label" : "0 Points – No Coverage"
+                      },
+                      {
+                        "id" : 2012324,
+                        "code" : "2",
+                        "label" : "1 Points"
+                      },
+                      {
+                        "id" : 2012325,
+                        "code" : "4",
+                        "label" : "2 Points"
+                      },
+                      {
+                        "id" : 2012326,
+                        "code" : "6",
+                        "label" : "3 Points"
+                      },
+                      {
+                        "id" : 2012327,
+                        "code" : "8",
+                        "label" : "4 Points"
+                      },
+                      {
+                        "id" : 2012328,
+                        "code" : "10",
+                        "label" : "5-9 Points"
+                      },
+                      {
+                        "id" : 2012329,
+                        "code" : "20",
+                        "label" : "10-14 Points"
+                      },
+                      {
+                        "id" : 2012330,
+                        "code" : "30",
+                        "label" : "15-19 Points"
+                      },
+                      {
+                        "id" : 2012331,
+                        "code" : "40",
+                        "label" : "20-24 Points"
+                      },
+                      {
+                        "id" : 2012332,
+                        "code" : "50",
+                        "label" : "25-29 Points"
+                      },
+                      {
+                        "id" : 2012333,
+                        "code" : "60",
+                        "label" : "30-34 Points"
+                      },
+                      {
+                        "id" : 2012334,
+                        "code" : "70",
+                        "label" : "35-39 Points"
+                      },
+                      {
+                        "id" : 2012335,
+                        "code" : "80",
+                        "label" : "40-44 Points"
+                      },
+                      {
+                        "id" : 2012336,
+                        "code" : "90",
+                        "label" : "45-49 Points"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "kind" : "field",
+                  "name" : "collect_entity_land_use[W].integer_percentage",
+                  "type" : "integer",
+                  "label" : "%",
+                  "readOnly" : true,
+                  "calculated" : true
+                }
+              ]
+            },
+            {
+              "code" : "O",
+              "label" : "Otherland",
+              "description" : "Land not classified in any of the above categories, typically consisting of permanent snow, ice, or unproductive desert.",
+              "fields" : [
+                {
+                  "kind" : "field",
+                  "name" : "collect_entity_land_use[O].code_coverage",
+                  "type" : "code",
+                  "label" : "Control points",
+                  "description" : "Count the number of points within the plot that fall on each land cover.",
+                  "code" : {
+                    "layout" : "dropdown",
+                    "items" : [
+                      {
+                        "id" : 2012323,
+                        "code" : "na",
+                        "label" : "0 Points – No Coverage"
+                      },
+                      {
+                        "id" : 2012324,
+                        "code" : "2",
+                        "label" : "1 Points"
+                      },
+                      {
+                        "id" : 2012325,
+                        "code" : "4",
+                        "label" : "2 Points"
+                      },
+                      {
+                        "id" : 2012326,
+                        "code" : "6",
+                        "label" : "3 Points"
+                      },
+                      {
+                        "id" : 2012327,
+                        "code" : "8",
+                        "label" : "4 Points"
+                      },
+                      {
+                        "id" : 2012328,
+                        "code" : "10",
+                        "label" : "5-9 Points"
+                      },
+                      {
+                        "id" : 2012329,
+                        "code" : "20",
+                        "label" : "10-14 Points"
+                      },
+                      {
+                        "id" : 2012330,
+                        "code" : "30",
+                        "label" : "15-19 Points"
+                      },
+                      {
+                        "id" : 2012331,
+                        "code" : "40",
+                        "label" : "20-24 Points"
+                      },
+                      {
+                        "id" : 2012332,
+                        "code" : "50",
+                        "label" : "25-29 Points"
+                      },
+                      {
+                        "id" : 2012333,
+                        "code" : "60",
+                        "label" : "30-34 Points"
+                      },
+                      {
+                        "id" : 2012334,
+                        "code" : "70",
+                        "label" : "35-39 Points"
+                      },
+                      {
+                        "id" : 2012335,
+                        "code" : "80",
+                        "label" : "40-44 Points"
+                      },
+                      {
+                        "id" : 2012336,
+                        "code" : "90",
+                        "label" : "45-49 Points"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "kind" : "field",
+                  "name" : "collect_entity_land_use[O].integer_percentage",
+                  "type" : "integer",
+                  "label" : "%",
+                  "readOnly" : true,
+                  "calculated" : true
+                }
+              ]
+            }
+          ],
+          "totals" : [
+            {
+              "label" : "%",
+              "calculated" : true,
+              "fields" : [
+                "collect_entity_land_use[F].integer_percentage",
+                "collect_entity_land_use[C].integer_percentage",
+                "collect_entity_land_use[G].integer_percentage",
+                "collect_entity_land_use[S].integer_percentage",
+                "collect_entity_land_use[W].integer_percentage",
+                "collect_entity_land_use[O].integer_percentage"
+              ],
+              "rules" : [
+                {
+                  "op" : ">=",
+                  "value" : 90.0,
+                  "flag" : "error"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind" : "field",
+          "name" : "collect_integer_lu_points_summed",
+          "type" : "integer",
+          "label" : "% of land use assessed",
+          "readOnly" : true,
+          "calculated" : true
+        },
+        {
+          "kind" : "field",
+          "name" : "collect_code_land_use_whole_plot",
+          "type" : "code",
+          "label" : "Land Use (Whole Plot)",
+          "description" : "This is the Land Use that covers the whole of the plot, used when the plot is in an area where no other Land Uses are present.\n\nRemember that a plot can be wholly in a Forest even if the canopy cover is low ( FAO forest definition is only 10% of canopy over)",
+          "code" : {
+            "layout" : "buttons",
+            "items" : [
+              {
+                "id" : 2012980,
+                "code" : "F",
+                "label" : "Forest",
+                "description" : "Land spanning more than 0.5 hectares with trees higher than 5 meters and a canopy cover of more than 10 percent, or trees able to reach these thresholds in situ."
+              },
+              {
+                "id" : 2012994,
+                "code" : "C",
+                "label" : "Cropland",
+                "description" : "Land use for the production of annual and perennial crops, including fallow land, agroforestry, and temporary grassland."
+              },
+              {
+                "id" : 2013002,
+                "code" : "G",
+                "label" : "Grassland",
+                "description" : "Land covered with herbaceous vegetation, managed or unmanaged, and used for grazing or left idle."
+              },
+              {
+                "id" : 2013010,
+                "code" : "S",
+                "label" : "Settlement",
+                "description" : "Built-up or degraded land with less than 10 percent vegetation cover, including infrastructure, settlements, or bare areas."
+              },
+              {
+                "id" : 2013017,
+                "code" : "W",
+                "label" : "Wetland",
+                "description" : "Land covered or saturated by water permanently or seasonally, including natural or constructed wetlands."
+              },
+              {
+                "id" : 2013028,
+                "code" : "O",
+                "label" : "Otherland",
+                "description" : "Land not classified in any of the above categories, typically consisting of permanent snow, ice, or unproductive desert."
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id" : "tab_17",
+      "label" : "LULUC",
+      "items" : [
+        {
+          "kind" : "field",
+          "name" : "collect_code_land_use_subcategory",
+          "type" : "code",
+          "label" : "Land use of the plot (IPCC)",
+          "description" : "Has the land use of the plot changed since 2000 or has it remained the same?",
+          "code" : {
+            "layout" : "buttons",
+            "parent" : "collect_code_land_use_category_alias",
+            "items" : [
+              {
+                "id" : 2012692,
+                "code" : "SS",
+                "label" : "S > S",
+                "description" : "Settlement remaining Settlement",
+                "parentId" : 2012691
+              },
+              {
+                "id" : 2012693,
+                "code" : "CS",
+                "label" : "C > S",
+                "description" : "Cropland becoming Settlement",
+                "parentId" : 2012691
+              },
+              {
+                "id" : 2012694,
+                "code" : "FS",
+                "label" : "F > S",
+                "description" : "Forest becoming Settlement",
+                "parentId" : 2012691
+              },
+              {
+                "id" : 2012695,
+                "code" : "GS",
+                "label" : "G > S",
+                "description" : "Grassland becoming Settlement",
+                "parentId" : 2012691
+              },
+              {
+                "id" : 2012696,
+                "code" : "WS",
+                "label" : "W > S",
+                "description" : "Wetland becoming Settlement",
+                "parentId" : 2012691
+              },
+              {
+                "id" : 2012697,
+                "code" : "OS",
+                "label" : "O > S",
+                "description" : "Otherland becoming Settlement",
+                "parentId" : 2012691
+              },
+              {
+                "id" : 2012699,
+                "code" : "CC",
+                "label" : "C > C",
+                "description" : "Cropland remaining Cropland",
+                "parentId" : 2012698
+              },
+              {
+                "id" : 2012700,
+                "code" : "SC",
+                "label" : "S > C",
+                "description" : "Settlement becoming Cropland",
+                "parentId" : 2012698
+              },
+              {
+                "id" : 2012701,
+                "code" : "FC",
+                "label" : "F > C",
+                "description" : "Forest becoming Cropland",
+                "parentId" : 2012698
+              },
+              {
+                "id" : 2012702,
+                "code" : "GC",
+                "label" : "G > C",
+                "description" : "Grassland becoming Cropland",
+                "parentId" : 2012698
+              },
+              {
+                "id" : 2012703,
+                "code" : "WC",
+                "label" : "W > C",
+                "description" : "Wetland becoming Cropland",
+                "parentId" : 2012698
+              },
+              {
+                "id" : 2012704,
+                "code" : "OC",
+                "label" : "O > C",
+                "description" : "Otherland becoming Cropland",
+                "parentId" : 2012698
+              },
+              {
+                "id" : 2012706,
+                "code" : "FF",
+                "label" : "F > F",
+                "description" : "Forest remaining Forest",
+                "parentId" : 2012705
+              },
+              {
+                "id" : 2012707,
+                "code" : "SF",
+                "label" : "S > F",
+                "description" : "Settlement becoming Forest",
+                "parentId" : 2012705
+              },
+              {
+                "id" : 2012708,
+                "code" : "CF",
+                "label" : "C > F",
+                "description" : "Cropland becoming Forest",
+                "parentId" : 2012705
+              },
+              {
+                "id" : 2012709,
+                "code" : "GF",
+                "label" : "G > F",
+                "description" : "Grassland becoming Forest",
+                "parentId" : 2012705
+              },
+              {
+                "id" : 2012710,
+                "code" : "WF",
+                "label" : "W > F",
+                "description" : "Wetland becoming Forest",
+                "parentId" : 2012705
+              },
+              {
+                "id" : 2012711,
+                "code" : "OF",
+                "label" : "O > F",
+                "description" : "Otherland becoming Forest",
+                "parentId" : 2012705
+              },
+              {
+                "id" : 2012713,
+                "code" : "GG",
+                "label" : "G > G",
+                "description" : "Grassland remaining Grassland",
+                "parentId" : 2012712
+              },
+              {
+                "id" : 2012714,
+                "code" : "SG",
+                "label" : "S > G",
+                "description" : "Settlement becoming Grassland",
+                "parentId" : 2012712
+              },
+              {
+                "id" : 2012715,
+                "code" : "CG",
+                "label" : "C > G",
+                "description" : "Cropland becoming Grassland",
+                "parentId" : 2012712
+              },
+              {
+                "id" : 2012716,
+                "code" : "FG",
+                "label" : "F > G",
+                "description" : "Forest becoming Grassland",
+                "parentId" : 2012712
+              },
+              {
+                "id" : 2012717,
+                "code" : "WG",
+                "label" : "W > G",
+                "description" : "Wetland becoming Grassland",
+                "parentId" : 2012712
+              },
+              {
+                "id" : 2012718,
+                "code" : "OG",
+                "label" : "O > G",
+                "description" : "Otherland becoming Grassland",
+                "parentId" : 2012712
+              },
+              {
+                "id" : 2012720,
+                "code" : "WW",
+                "label" : "W > W",
+                "description" : "Wetland remaining Wetland",
+                "parentId" : 2012719
+              },
+              {
+                "id" : 2012721,
+                "code" : "SW",
+                "label" : "S > W",
+                "description" : "Settlement becoming Wetland",
+                "parentId" : 2012719
+              },
+              {
+                "id" : 2012722,
+                "code" : "CW",
+                "label" : "C > W",
+                "description" : "Cropland becoming Wetland",
+                "parentId" : 2012719
+              },
+              {
+                "id" : 2012723,
+                "code" : "FW",
+                "label" : "F > W",
+                "description" : "Forest becoming Wetland",
+                "parentId" : 2012719
+              },
+              {
+                "id" : 2012724,
+                "code" : "GW",
+                "label" : "G > W",
+                "description" : "Grassland becoming Wetland",
+                "parentId" : 2012719
+              },
+              {
+                "id" : 2012725,
+                "code" : "OW",
+                "label" : "O > W",
+                "description" : "Otherland becoming Wetland",
+                "parentId" : 2012719
+              },
+              {
+                "id" : 2012727,
+                "code" : "OO",
+                "label" : "O > O",
+                "description" : "Otherland remaining Otherland",
+                "parentId" : 2012726
+              },
+              {
+                "id" : 2012728,
+                "code" : "SO",
+                "label" : "S > O",
+                "description" : "Settlement becoming Otherland",
+                "parentId" : 2012726
+              },
+              {
+                "id" : 2012729,
+                "code" : "CO",
+                "label" : "C > O",
+                "description" : "Cropland becoming Otherland",
+                "parentId" : 2012726
+              },
+              {
+                "id" : 2012730,
+                "code" : "FO",
+                "label" : "F > O",
+                "description" : "Forest becoming Otherland",
+                "parentId" : 2012726
+              },
+              {
+                "id" : 2012731,
+                "code" : "GO",
+                "label" : "G > O",
+                "description" : "Grassland becoming Otherland",
+                "parentId" : 2012726
+              },
+              {
+                "id" : 2012732,
+                "code" : "WO",
+                "label" : "W > O",
+                "description" : "Wetland becoming Otherland",
+                "parentId" : 2012726
+              }
+            ]
+          }
+        },
+        {
+          "kind" : "field",
+          "name" : "collect_boolean_burnt",
+          "type" : "boolean",
+          "label" : "Are there signs of fire?"
+        },
+        {
+          "kind" : "field",
+          "name" : "collect_code_land_use_subcategory_year_of_change",
+          "type" : "code",
+          "label" : "Land Use Change - Year of change",
+          "description" : "In which year can you first appreciate the change of Land Use?",
+          "code" : {
+            "layout" : "dropdown",
+            "items" : [
+              {
+                "id" : 2013038,
+                "code" : "2026",
+                "label" : "2026"
+              },
+              {
+                "id" : 2012624,
+                "code" : "2025",
+                "label" : "2025"
+              },
+              {
+                "id" : 2012625,
+                "code" : "2024",
+                "label" : "2024"
+              },
+              {
+                "id" : 2012626,
+                "code" : "2023",
+                "label" : "2023"
+              },
+              {
+                "id" : 2012627,
+                "code" : "2022",
+                "label" : "2022"
+              },
+              {
+                "id" : 2012628,
+                "code" : "2021",
+                "label" : "2021"
+              },
+              {
+                "id" : 2012629,
+                "code" : "2020",
+                "label" : "2020"
+              },
+              {
+                "id" : 2012630,
+                "code" : "2019",
+                "label" : "2019"
+              },
+              {
+                "id" : 2012631,
+                "code" : "2018",
+                "label" : "2018"
+              },
+              {
+                "id" : 2012632,
+                "code" : "2017",
+                "label" : "2017"
+              },
+              {
+                "id" : 2012633,
+                "code" : "2016",
+                "label" : "2016"
+              },
+              {
+                "id" : 2012634,
+                "code" : "2015",
+                "label" : "2015"
+              },
+              {
+                "id" : 2012635,
+                "code" : "2014",
+                "label" : "2014"
+              },
+              {
+                "id" : 2012636,
+                "code" : "2013",
+                "label" : "2013"
+              },
+              {
+                "id" : 2012637,
+                "code" : "2012",
+                "label" : "2012"
+              },
+              {
+                "id" : 2012638,
+                "code" : "2011",
+                "label" : "2011"
+              },
+              {
+                "id" : 2012639,
+                "code" : "2010",
+                "label" : "2010"
+              },
+              {
+                "id" : 2012640,
+                "code" : "2009",
+                "label" : "2009"
+              },
+              {
+                "id" : 2012641,
+                "code" : "2008",
+                "label" : "2008"
+              },
+              {
+                "id" : 2012642,
+                "code" : "2007",
+                "label" : "2007"
+              },
+              {
+                "id" : 2012643,
+                "code" : "2006",
+                "label" : "2006"
+              },
+              {
+                "id" : 2012644,
+                "code" : "2005",
+                "label" : "2005"
+              },
+              {
+                "id" : 2012645,
+                "code" : "2004",
+                "label" : "2004"
+              },
+              {
+                "id" : 2012646,
+                "code" : "2003",
+                "label" : "2003"
+              },
+              {
+                "id" : 2012647,
+                "code" : "2002",
+                "label" : "2002"
+              },
+              {
+                "id" : 2012648,
+                "code" : "2001",
+                "label" : "2001"
+              },
+              {
+                "id" : 2012649,
+                "code" : "2000",
+                "label" : "2000"
+              }
+            ]
+          }
+        },
+        {
+          "kind" : "field",
+          "name" : "collect_code_land_use_subdivision",
+          "type" : "code",
+          "label" : "Land Use Subdivision 2026",
+          "description" : "Country specific Land Use",
+          "code" : {
+            "layout" : "buttons",
+            "parent" : "collect_code_land_use_category",
+            "items" : [
+              {
+                "id" : 2012981,
+                "code" : "broadleaf_dec",
+                "label" : "Broadleaf deciduous",
+                "description" : "Land with tree canopy cover >10%, dominated by species that seasonally shed all leaves.",
+                "parentId" : 2012980
+              },
+              {
+                "id" : 2012982,
+                "code" : "broadleaf_ever",
+                "label" : "Broadleaf evergreen",
+                "description" : "Forest land with broadleaf species that retain foliage year-round, canopy cover >10%.",
+                "parentId" : 2012980
+              },
+              {
+                "id" : 2012983,
+                "code" : "broadleaf_mix",
+                "label" : "Broadleaf mixed",
+                "description" : "Forest land with a mix of deciduous and evergreen broadleaf species, canopy cover >10%.",
+                "parentId" : 2012980
+              },
+              {
+                "id" : 2012984,
+                "code" : "coniferous_dec",
+                "label" : "Coniferous deciduous",
+                "description" : "Forest land dominated by deciduous conifer species (e.g. larch), canopy cover >10%.",
+                "parentId" : 2012980
+              },
+              {
+                "id" : 2012985,
+                "code" : "coniferous_ever",
+                "label" : "Coniferous evergreen",
+                "description" : "Forest land dominated by evergreen conifers, canopy cover >10%.",
+                "parentId" : 2012980
+              },
+              {
+                "id" : 2012986,
+                "code" : "coniferous_mix",
+                "label" : "Coniferous mixed",
+                "description" : "Forest land with a mix of deciduous and evergreen conifers, canopy cover >10%.",
+                "parentId" : 2012980
+              },
+              {
+                "id" : 2012987,
+                "code" : "mixed_forest",
+                "label" : "Mixed forest (brod-con)",
+                "description" : "Forest land comprised of both broadleaf and coniferous species, canopy cover >10%.",
+                "parentId" : 2012980
+              },
+              {
+                "id" : 2012988,
+                "code" : "riparian",
+                "label" : "Riparian forest",
+                "description" : "Forested areas adjacent to rivers and streams, seasonally inundated riparian zones.",
+                "parentId" : 2012980
+              },
+              {
+                "id" : 2012989,
+                "code" : "mangrove",
+                "label" : "Mangrove forest",
+                "description" : "Coastal intertidal forest dominated by salt-tolerant woody species.",
+                "parentId" : 2012980
+              },
+              {
+                "id" : 2012990,
+                "code" : "coniferous_plant",
+                "label" : "Coniferous plantation",
+                "description" : "Planted area dominated by conifer species, established for production.",
+                "parentId" : 2012980
+              },
+              {
+                "id" : 2012991,
+                "code" : "acacia_plant",
+                "label" : "Acacia plantation",
+                "description" : "Managed plantations of Acacia spp. for wood, pulp or fodder.",
+                "parentId" : 2012980
+              },
+              {
+                "id" : 2012992,
+                "code" : "eucalyptus_plant",
+                "label" : "Eucalyptus plantation",
+                "description" : "Monoculture plantations of Eucalyptus spp. for pulp and timber.",
+                "parentId" : 2012980
+              },
+              {
+                "id" : 2012993,
+                "code" : "other_plant",
+                "label" : "Other plantation",
+                "description" : "Any managed plantation not classified elsewhere, e.g. rubber, teak.",
+                "parentId" : 2012980
+              },
+              {
+                "id" : 2012995,
+                "code" : "annual_crops",
+                "label" : "Annual crops",
+                "description" : "Agricultural land with crops harvested within one year.",
+                "parentId" : 2012994
+              },
+              {
+                "id" : 2012996,
+                "code" : "perennial_crops",
+                "label" : "Perennial crops",
+                "description" : "Agricultural land with crops harvested over multiple years (e.g. fruit orchards).",
+                "parentId" : 2012994
+              },
+              {
+                "id" : 2012997,
+                "code" : "shifting_agriculture",
+                "label" : "Shifting Agriculture",
+                "description" : "Mosaic of fields under rotational cultivation and fallow.",
+                "parentId" : 2012994
+              },
+              {
+                "id" : 2012998,
+                "code" : "garden",
+                "label" : "Garden",
+                "description" : "Small-scale cultivation near habitation, mainly for subsistence.",
+                "parentId" : 2012994
+              },
+              {
+                "id" : 2012999,
+                "code" : "rice",
+                "label" : "Rice paddy",
+                "description" : "Flooded fields for paddy rice cultivation under flooded conditions.",
+                "parentId" : 2012994
+              },
+              {
+                "id" : 2013000,
+                "code" : "palm",
+                "label" : "Palm Oil",
+                "description" : "Plantations of oil palm (Elaeis guineensis) for edible oil.",
+                "parentId" : 2012994
+              },
+              {
+                "id" : 2013001,
+                "code" : "greenhouse",
+                "label" : "Greenhouse",
+                "description" : "Closed structures for controlled crop production throughout the year.",
+                "parentId" : 2012994
+              },
+              {
+                "id" : 2013003,
+                "code" : "grassland",
+                "label" : "Grassland",
+                "description" : "Lands covered with herbaceous vegetation, <10% tree or shrub cover.",
+                "parentId" : 2013002
+              },
+              {
+                "id" : 2013004,
+                "code" : "grassland_trees",
+                "label" : "Grassland with trees",
+                "description" : "Grassland with scattered trees, canopy cover 10–30%.",
+                "parentId" : 2013002
+              },
+              {
+                "id" : 2013005,
+                "code" : "grassland_shrubs",
+                "label" : "Grassland with shrubs",
+                "description" : "Grassland with scattered shrubs, shrub cover 10–30%.",
+                "parentId" : 2013002
+              },
+              {
+                "id" : 2013006,
+                "code" : "grassland_trees_shrubs",
+                "label" : "Grassland with trees and shrubs",
+                "description" : "Grassland with scattered trees and shrubs, combined canopy <30%.",
+                "parentId" : 2013002
+              },
+              {
+                "id" : 2013007,
+                "code" : "shrubland",
+                "label" : "Shrubland",
+                "description" : "Land with shrub cover >10% and tree cover <10%",
+                "parentId" : 2013002
+              },
+              {
+                "id" : 2013008,
+                "code" : "shrubland_trees",
+                "label" : "Shrubland with trees",
+                "description" : "Shrubland with scattered trees, tree cover 10–30%.",
+                "parentId" : 2013002
+              },
+              {
+                "id" : 2013009,
+                "code" : "lichens_mosses",
+                "label" : "Lichens and mosses",
+                "description" : "Land dominated by lichens and mosses, sparse higher vegetation.",
+                "parentId" : 2013002
+              },
+              {
+                "id" : 2013011,
+                "code" : "city",
+                "label" : "City",
+                "description" : "Urban area with high density of buildings and infrastructure.",
+                "parentId" : 2013010
+              },
+              {
+                "id" : 2013012,
+                "code" : "village",
+                "label" : "Village",
+                "description" : "Small settlement with residential buildings and local services.",
+                "parentId" : 2013010
+              },
+              {
+                "id" : 2013013,
+                "code" : "mining",
+                "label" : "Mining",
+                "description" : "Areas of mineral extraction, removed or altered soil.",
+                "parentId" : 2013010
+              },
+              {
+                "id" : 2013014,
+                "code" : "infrastructure",
+                "label" : "Infrastructure",
+                "description" : "Areas occupied by transportation, utilities and other structures.",
+                "parentId" : 2013010
+              },
+              {
+                "id" : 2013015,
+                "code" : "built_up",
+                "label" : "Built up",
+                "description" : "Continuous built environment including residential and commercial.",
+                "parentId" : 2013010
+              },
+              {
+                "id" : 2013016,
+                "code" : "urban_park",
+                "label" : "Urban park",
+                "description" : "Green public space within urban areas, managed for recreation.",
+                "parentId" : 2013010
+              },
+              {
+                "id" : 2013018,
+                "code" : "permanent_lake",
+                "label" : "Permanent lake",
+                "description" : "Inland standing water body year-round, area >0.01 km².",
+                "parentId" : 2013017
+              },
+              {
+                "id" : 2013019,
+                "code" : "seasonal_lake",
+                "label" : "Seasonal lake",
+                "description" : "Inland water body seasonally inundated, dry part of year.",
+                "parentId" : 2013017
+              },
+              {
+                "id" : 2013020,
+                "code" : "permanent_river",
+                "label" : "Permanent River",
+                "description" : "Channelized water flow year-round, permanent stream.",
+                "parentId" : 2013017
+              },
+              {
+                "id" : 2013021,
+                "code" : "seasonal_river",
+                "label" : "Seasonal river",
+                "description" : "Watercourse with flow only in rainy season or part-year.",
+                "parentId" : 2013017
+              },
+              {
+                "id" : 2013022,
+                "code" : "swamp",
+                "label" : "Swamp",
+                "description" : "Wetland with woody vegetation, flooded part of the year.",
+                "parentId" : 2013017
+              },
+              {
+                "id" : 2013023,
+                "code" : "lagoon",
+                "label" : "Lagoon",
+                "description" : "Shallow coastal or inland lagoon, separated by a barrier, brackish.",
+                "parentId" : 2013017
+              },
+              {
+                "id" : 2013024,
+                "code" : "peatland",
+                "label" : "Peatland",
+                "description" : "Peatland with organic layer (>30 cm of peat).",
+                "parentId" : 2013017
+              },
+              {
+                "id" : 2013025,
+                "code" : "salt_extraction",
+                "label" : "Salt extraction",
+                "description" : "Areas of salt pans and solar evaporation for salt production.",
+                "parentId" : 2013017
+              },
+              {
+                "id" : 2013026,
+                "code" : "other_wetlands",
+                "label" : "Other",
+                "description" : "Lands not classified in other categories.",
+                "parentId" : 2013017
+              },
+              {
+                "id" : 2013027,
+                "code" : "art_water_body",
+                "label" : "Artificial Water Bodies",
+                "parentId" : 2013017
+              },
+              {
+                "id" : 2013029,
+                "code" : "rock_stone",
+                "label" : "Rocks / Stone",
+                "description" : "Exposed rocky surfaces, bedrock, stone outcrops.",
+                "parentId" : 2013028
+              },
+              {
+                "id" : 2013030,
+                "code" : "sand_dunes",
+                "label" : "Sand / Dunes",
+                "description" : "Unconsolidated sand or dune formations, bare ground.",
+                "parentId" : 2013028
+              },
+              {
+                "id" : 2013031,
+                "code" : "snow",
+                "label" : "Permanent Snow / Glaciers / Ice",
+                "description" : "Year-round snow, glaciers or ice fields, non-vegetated.",
+                "parentId" : 2013028
+              },
+              {
+                "id" : 2013032,
+                "code" : "barren_soil",
+                "label" : "Barren soil",
+                "description" : "Bare ground with minimal organic cover, no vegetation.",
+                "parentId" : 2013028
+              },
+              {
+                "id" : 2013033,
+                "code" : "other_otherland",
+                "label" : "Other",
+                "description" : "Any other non-vegetated area that does not fit the other classes.",
+                "parentId" : 2013028
+              }
+            ]
+          }
+        },
+        {
+          "kind" : "field",
+          "name" : "collect_boolean_land_use_subdivision_change",
+          "type" : "boolean",
+          "label" : "Land use subdivision changed 2000/2026",
+          "description" : "The plot has changed at subdivision level but not its use category, for example, a forest plothas changed from Native Forest to Forest Plantation (no change in Land Use but change on sudivision, indicator of degradation)"
+        },
+        {
+          "kind" : "field",
+          "name" : "collect_boolean_land_use_assessment_confidence",
+          "type" : "boolean",
+          "label" : "Land Use / Land Use Change - Confidence",
+          "description" : "Is the interpreter confident that the assessed Land Use category and subdivision of the plot?"
+        },
+        {
+          "kind" : "field",
+          "name" : "collect_code_land_use_subdivision_year_of_change",
+          "type" : "code",
+          "label" : "Year of the Subdivision change",
+          "code" : {
+            "layout" : "dropdown",
+            "items" : [
+              {
+                "id" : 2013038,
+                "code" : "2026",
+                "label" : "2026"
+              },
+              {
+                "id" : 2012624,
+                "code" : "2025",
+                "label" : "2025"
+              },
+              {
+                "id" : 2012625,
+                "code" : "2024",
+                "label" : "2024"
+              },
+              {
+                "id" : 2012626,
+                "code" : "2023",
+                "label" : "2023"
+              },
+              {
+                "id" : 2012627,
+                "code" : "2022",
+                "label" : "2022"
+              },
+              {
+                "id" : 2012628,
+                "code" : "2021",
+                "label" : "2021"
+              },
+              {
+                "id" : 2012629,
+                "code" : "2020",
+                "label" : "2020"
+              },
+              {
+                "id" : 2012630,
+                "code" : "2019",
+                "label" : "2019"
+              },
+              {
+                "id" : 2012631,
+                "code" : "2018",
+                "label" : "2018"
+              },
+              {
+                "id" : 2012632,
+                "code" : "2017",
+                "label" : "2017"
+              },
+              {
+                "id" : 2012633,
+                "code" : "2016",
+                "label" : "2016"
+              },
+              {
+                "id" : 2012634,
+                "code" : "2015",
+                "label" : "2015"
+              },
+              {
+                "id" : 2012635,
+                "code" : "2014",
+                "label" : "2014"
+              },
+              {
+                "id" : 2012636,
+                "code" : "2013",
+                "label" : "2013"
+              },
+              {
+                "id" : 2012637,
+                "code" : "2012",
+                "label" : "2012"
+              },
+              {
+                "id" : 2012638,
+                "code" : "2011",
+                "label" : "2011"
+              },
+              {
+                "id" : 2012639,
+                "code" : "2010",
+                "label" : "2010"
+              },
+              {
+                "id" : 2012640,
+                "code" : "2009",
+                "label" : "2009"
+              },
+              {
+                "id" : 2012641,
+                "code" : "2008",
+                "label" : "2008"
+              },
+              {
+                "id" : 2012642,
+                "code" : "2007",
+                "label" : "2007"
+              },
+              {
+                "id" : 2012643,
+                "code" : "2006",
+                "label" : "2006"
+              },
+              {
+                "id" : 2012644,
+                "code" : "2005",
+                "label" : "2005"
+              },
+              {
+                "id" : 2012645,
+                "code" : "2004",
+                "label" : "2004"
+              },
+              {
+                "id" : 2012646,
+                "code" : "2003",
+                "label" : "2003"
+              },
+              {
+                "id" : 2012647,
+                "code" : "2002",
+                "label" : "2002"
+              },
+              {
+                "id" : 2012648,
+                "code" : "2001",
+                "label" : "2001"
+              },
+              {
+                "id" : 2012649,
+                "code" : "2000",
+                "label" : "2000"
+              }
+            ]
+          }
+        },
+        {
+          "kind" : "field",
+          "name" : "collect_code_land_use_initial_subdivision",
+          "type" : "code",
+          "label" : "Previous Land Use Subdivision",
+          "code" : {
+            "layout" : "dropdown",
+            "parent" : "collect_code_calculated_initial_land_use",
+            "items" : [
+              {
+                "id" : 2012981,
+                "code" : "broadleaf_dec",
+                "label" : "Broadleaf deciduous",
+                "description" : "Land with tree canopy cover >10%, dominated by species that seasonally shed all leaves.",
+                "parentId" : 2012980
+              },
+              {
+                "id" : 2012982,
+                "code" : "broadleaf_ever",
+                "label" : "Broadleaf evergreen",
+                "description" : "Forest land with broadleaf species that retain foliage year-round, canopy cover >10%.",
+                "parentId" : 2012980
+              },
+              {
+                "id" : 2012983,
+                "code" : "broadleaf_mix",
+                "label" : "Broadleaf mixed",
+                "description" : "Forest land with a mix of deciduous and evergreen broadleaf species, canopy cover >10%.",
+                "parentId" : 2012980
+              },
+              {
+                "id" : 2012984,
+                "code" : "coniferous_dec",
+                "label" : "Coniferous deciduous",
+                "description" : "Forest land dominated by deciduous conifer species (e.g. larch), canopy cover >10%.",
+                "parentId" : 2012980
+              },
+              {
+                "id" : 2012985,
+                "code" : "coniferous_ever",
+                "label" : "Coniferous evergreen",
+                "description" : "Forest land dominated by evergreen conifers, canopy cover >10%.",
+                "parentId" : 2012980
+              },
+              {
+                "id" : 2012986,
+                "code" : "coniferous_mix",
+                "label" : "Coniferous mixed",
+                "description" : "Forest land with a mix of deciduous and evergreen conifers, canopy cover >10%.",
+                "parentId" : 2012980
+              },
+              {
+                "id" : 2012987,
+                "code" : "mixed_forest",
+                "label" : "Mixed forest (brod-con)",
+                "description" : "Forest land comprised of both broadleaf and coniferous species, canopy cover >10%.",
+                "parentId" : 2012980
+              },
+              {
+                "id" : 2012988,
+                "code" : "riparian",
+                "label" : "Riparian forest",
+                "description" : "Forested areas adjacent to rivers and streams, seasonally inundated riparian zones.",
+                "parentId" : 2012980
+              },
+              {
+                "id" : 2012989,
+                "code" : "mangrove",
+                "label" : "Mangrove forest",
+                "description" : "Coastal intertidal forest dominated by salt-tolerant woody species.",
+                "parentId" : 2012980
+              },
+              {
+                "id" : 2012990,
+                "code" : "coniferous_plant",
+                "label" : "Coniferous plantation",
+                "description" : "Planted area dominated by conifer species, established for production.",
+                "parentId" : 2012980
+              },
+              {
+                "id" : 2012991,
+                "code" : "acacia_plant",
+                "label" : "Acacia plantation",
+                "description" : "Managed plantations of Acacia spp. for wood, pulp or fodder.",
+                "parentId" : 2012980
+              },
+              {
+                "id" : 2012992,
+                "code" : "eucalyptus_plant",
+                "label" : "Eucalyptus plantation",
+                "description" : "Monoculture plantations of Eucalyptus spp. for pulp and timber.",
+                "parentId" : 2012980
+              },
+              {
+                "id" : 2012993,
+                "code" : "other_plant",
+                "label" : "Other plantation",
+                "description" : "Any managed plantation not classified elsewhere, e.g. rubber, teak.",
+                "parentId" : 2012980
+              },
+              {
+                "id" : 2012995,
+                "code" : "annual_crops",
+                "label" : "Annual crops",
+                "description" : "Agricultural land with crops harvested within one year.",
+                "parentId" : 2012994
+              },
+              {
+                "id" : 2012996,
+                "code" : "perennial_crops",
+                "label" : "Perennial crops",
+                "description" : "Agricultural land with crops harvested over multiple years (e.g. fruit orchards).",
+                "parentId" : 2012994
+              },
+              {
+                "id" : 2012997,
+                "code" : "shifting_agriculture",
+                "label" : "Shifting Agriculture",
+                "description" : "Mosaic of fields under rotational cultivation and fallow.",
+                "parentId" : 2012994
+              },
+              {
+                "id" : 2012998,
+                "code" : "garden",
+                "label" : "Garden",
+                "description" : "Small-scale cultivation near habitation, mainly for subsistence.",
+                "parentId" : 2012994
+              },
+              {
+                "id" : 2012999,
+                "code" : "rice",
+                "label" : "Rice paddy",
+                "description" : "Flooded fields for paddy rice cultivation under flooded conditions.",
+                "parentId" : 2012994
+              },
+              {
+                "id" : 2013000,
+                "code" : "palm",
+                "label" : "Palm Oil",
+                "description" : "Plantations of oil palm (Elaeis guineensis) for edible oil.",
+                "parentId" : 2012994
+              },
+              {
+                "id" : 2013001,
+                "code" : "greenhouse",
+                "label" : "Greenhouse",
+                "description" : "Closed structures for controlled crop production throughout the year.",
+                "parentId" : 2012994
+              },
+              {
+                "id" : 2013003,
+                "code" : "grassland",
+                "label" : "Grassland",
+                "description" : "Lands covered with herbaceous vegetation, <10% tree or shrub cover.",
+                "parentId" : 2013002
+              },
+              {
+                "id" : 2013004,
+                "code" : "grassland_trees",
+                "label" : "Grassland with trees",
+                "description" : "Grassland with scattered trees, canopy cover 10–30%.",
+                "parentId" : 2013002
+              },
+              {
+                "id" : 2013005,
+                "code" : "grassland_shrubs",
+                "label" : "Grassland with shrubs",
+                "description" : "Grassland with scattered shrubs, shrub cover 10–30%.",
+                "parentId" : 2013002
+              },
+              {
+                "id" : 2013006,
+                "code" : "grassland_trees_shrubs",
+                "label" : "Grassland with trees and shrubs",
+                "description" : "Grassland with scattered trees and shrubs, combined canopy <30%.",
+                "parentId" : 2013002
+              },
+              {
+                "id" : 2013007,
+                "code" : "shrubland",
+                "label" : "Shrubland",
+                "description" : "Land with shrub cover >10% and tree cover <10%",
+                "parentId" : 2013002
+              },
+              {
+                "id" : 2013008,
+                "code" : "shrubland_trees",
+                "label" : "Shrubland with trees",
+                "description" : "Shrubland with scattered trees, tree cover 10–30%.",
+                "parentId" : 2013002
+              },
+              {
+                "id" : 2013009,
+                "code" : "lichens_mosses",
+                "label" : "Lichens and mosses",
+                "description" : "Land dominated by lichens and mosses, sparse higher vegetation.",
+                "parentId" : 2013002
+              },
+              {
+                "id" : 2013011,
+                "code" : "city",
+                "label" : "City",
+                "description" : "Urban area with high density of buildings and infrastructure.",
+                "parentId" : 2013010
+              },
+              {
+                "id" : 2013012,
+                "code" : "village",
+                "label" : "Village",
+                "description" : "Small settlement with residential buildings and local services.",
+                "parentId" : 2013010
+              },
+              {
+                "id" : 2013013,
+                "code" : "mining",
+                "label" : "Mining",
+                "description" : "Areas of mineral extraction, removed or altered soil.",
+                "parentId" : 2013010
+              },
+              {
+                "id" : 2013014,
+                "code" : "infrastructure",
+                "label" : "Infrastructure",
+                "description" : "Areas occupied by transportation, utilities and other structures.",
+                "parentId" : 2013010
+              },
+              {
+                "id" : 2013015,
+                "code" : "built_up",
+                "label" : "Built up",
+                "description" : "Continuous built environment including residential and commercial.",
+                "parentId" : 2013010
+              },
+              {
+                "id" : 2013016,
+                "code" : "urban_park",
+                "label" : "Urban park",
+                "description" : "Green public space within urban areas, managed for recreation.",
+                "parentId" : 2013010
+              },
+              {
+                "id" : 2013018,
+                "code" : "permanent_lake",
+                "label" : "Permanent lake",
+                "description" : "Inland standing water body year-round, area >0.01 km².",
+                "parentId" : 2013017
+              },
+              {
+                "id" : 2013019,
+                "code" : "seasonal_lake",
+                "label" : "Seasonal lake",
+                "description" : "Inland water body seasonally inundated, dry part of year.",
+                "parentId" : 2013017
+              },
+              {
+                "id" : 2013020,
+                "code" : "permanent_river",
+                "label" : "Permanent River",
+                "description" : "Channelized water flow year-round, permanent stream.",
+                "parentId" : 2013017
+              },
+              {
+                "id" : 2013021,
+                "code" : "seasonal_river",
+                "label" : "Seasonal river",
+                "description" : "Watercourse with flow only in rainy season or part-year.",
+                "parentId" : 2013017
+              },
+              {
+                "id" : 2013022,
+                "code" : "swamp",
+                "label" : "Swamp",
+                "description" : "Wetland with woody vegetation, flooded part of the year.",
+                "parentId" : 2013017
+              },
+              {
+                "id" : 2013023,
+                "code" : "lagoon",
+                "label" : "Lagoon",
+                "description" : "Shallow coastal or inland lagoon, separated by a barrier, brackish.",
+                "parentId" : 2013017
+              },
+              {
+                "id" : 2013024,
+                "code" : "peatland",
+                "label" : "Peatland",
+                "description" : "Peatland with organic layer (>30 cm of peat).",
+                "parentId" : 2013017
+              },
+              {
+                "id" : 2013025,
+                "code" : "salt_extraction",
+                "label" : "Salt extraction",
+                "description" : "Areas of salt pans and solar evaporation for salt production.",
+                "parentId" : 2013017
+              },
+              {
+                "id" : 2013026,
+                "code" : "other_wetlands",
+                "label" : "Other",
+                "description" : "Lands not classified in other categories.",
+                "parentId" : 2013017
+              },
+              {
+                "id" : 2013027,
+                "code" : "art_water_body",
+                "label" : "Artificial Water Bodies",
+                "parentId" : 2013017
+              },
+              {
+                "id" : 2013029,
+                "code" : "rock_stone",
+                "label" : "Rocks / Stone",
+                "description" : "Exposed rocky surfaces, bedrock, stone outcrops.",
+                "parentId" : 2013028
+              },
+              {
+                "id" : 2013030,
+                "code" : "sand_dunes",
+                "label" : "Sand / Dunes",
+                "description" : "Unconsolidated sand or dune formations, bare ground.",
+                "parentId" : 2013028
+              },
+              {
+                "id" : 2013031,
+                "code" : "snow",
+                "label" : "Permanent Snow / Glaciers / Ice",
+                "description" : "Year-round snow, glaciers or ice fields, non-vegetated.",
+                "parentId" : 2013028
+              },
+              {
+                "id" : 2013032,
+                "code" : "barren_soil",
+                "label" : "Barren soil",
+                "description" : "Bare ground with minimal organic cover, no vegetation.",
+                "parentId" : 2013028
+              },
+              {
+                "id" : 2013033,
+                "code" : "other_otherland",
+                "label" : "Other",
+                "description" : "Any other non-vegetated area that does not fit the other classes.",
+                "parentId" : 2013028
+              }
+            ]
+          }
+        },
+        {
+          "kind" : "field",
+          "name" : "collect_boolean_second_lu_change",
+          "type" : "boolean",
+          "label" : "Has there been a previous land use?",
+          "description" : "Has the land use change more than once since 2000? For instance this might happen if there is a transition from Forest in 2000 to Grassland in 2005 that becomes settlement in 2010."
+        },
+        {
+          "kind" : "field",
+          "name" : "collect_code_second_lu_conversion",
+          "type" : "code",
+          "label" : "Oldest Land Use",
+          "description" : "What is the precedent Land Use? In the case that the plot has gone from Forest to Cropland and then Settlement the oldest land use would be Forest.",
+          "code" : {
+            "layout" : "buttons",
+            "items" : [
+              {
+                "id" : 2012980,
+                "code" : "F",
+                "label" : "Forest",
+                "description" : "Land spanning more than 0.5 hectares with trees higher than 5 meters and a canopy cover of more than 10 percent, or trees able to reach these thresholds in situ."
+              },
+              {
+                "id" : 2012994,
+                "code" : "C",
+                "label" : "Cropland",
+                "description" : "Land use for the production of annual and perennial crops, including fallow land, agroforestry, and temporary grassland."
+              },
+              {
+                "id" : 2013002,
+                "code" : "G",
+                "label" : "Grassland",
+                "description" : "Land covered with herbaceous vegetation, managed or unmanaged, and used for grazing or left idle."
+              },
+              {
+                "id" : 2013010,
+                "code" : "S",
+                "label" : "Settlement",
+                "description" : "Built-up or degraded land with less than 10 percent vegetation cover, including infrastructure, settlements, or bare areas."
+              },
+              {
+                "id" : 2013017,
+                "code" : "W",
+                "label" : "Wetland",
+                "description" : "Land covered or saturated by water permanently or seasonally, including natural or constructed wetlands."
+              },
+              {
+                "id" : 2013028,
+                "code" : "O",
+                "label" : "Otherland",
+                "description" : "Land not classified in any of the above categories, typically consisting of permanent snow, ice, or unproductive desert."
+              }
+            ]
+          }
+        },
+        {
+          "kind" : "field",
+          "name" : "collect_code_second_lu_conversion_year",
+          "type" : "code",
+          "label" : "Year of the conversion from the oldest land use",
+          "description" : "If the dynamic is Forest -> 2005 Grassland ->2010 Settlement, then here you would set 2005.",
+          "code" : {
+            "layout" : "dropdown",
+            "items" : [
+              {
+                "id" : 2013038,
+                "code" : "2026",
+                "label" : "2026"
+              },
+              {
+                "id" : 2012624,
+                "code" : "2025",
+                "label" : "2025"
+              },
+              {
+                "id" : 2012625,
+                "code" : "2024",
+                "label" : "2024"
+              },
+              {
+                "id" : 2012626,
+                "code" : "2023",
+                "label" : "2023"
+              },
+              {
+                "id" : 2012627,
+                "code" : "2022",
+                "label" : "2022"
+              },
+              {
+                "id" : 2012628,
+                "code" : "2021",
+                "label" : "2021"
+              },
+              {
+                "id" : 2012629,
+                "code" : "2020",
+                "label" : "2020"
+              },
+              {
+                "id" : 2012630,
+                "code" : "2019",
+                "label" : "2019"
+              },
+              {
+                "id" : 2012631,
+                "code" : "2018",
+                "label" : "2018"
+              },
+              {
+                "id" : 2012632,
+                "code" : "2017",
+                "label" : "2017"
+              },
+              {
+                "id" : 2012633,
+                "code" : "2016",
+                "label" : "2016"
+              },
+              {
+                "id" : 2012634,
+                "code" : "2015",
+                "label" : "2015"
+              },
+              {
+                "id" : 2012635,
+                "code" : "2014",
+                "label" : "2014"
+              },
+              {
+                "id" : 2012636,
+                "code" : "2013",
+                "label" : "2013"
+              },
+              {
+                "id" : 2012637,
+                "code" : "2012",
+                "label" : "2012"
+              },
+              {
+                "id" : 2012638,
+                "code" : "2011",
+                "label" : "2011"
+              },
+              {
+                "id" : 2012639,
+                "code" : "2010",
+                "label" : "2010"
+              },
+              {
+                "id" : 2012640,
+                "code" : "2009",
+                "label" : "2009"
+              },
+              {
+                "id" : 2012641,
+                "code" : "2008",
+                "label" : "2008"
+              },
+              {
+                "id" : 2012642,
+                "code" : "2007",
+                "label" : "2007"
+              },
+              {
+                "id" : 2012643,
+                "code" : "2006",
+                "label" : "2006"
+              },
+              {
+                "id" : 2012644,
+                "code" : "2005",
+                "label" : "2005"
+              },
+              {
+                "id" : 2012645,
+                "code" : "2004",
+                "label" : "2004"
+              },
+              {
+                "id" : 2012646,
+                "code" : "2003",
+                "label" : "2003"
+              },
+              {
+                "id" : 2012647,
+                "code" : "2002",
+                "label" : "2002"
+              },
+              {
+                "id" : 2012648,
+                "code" : "2001",
+                "label" : "2001"
+              },
+              {
+                "id" : 2012649,
+                "code" : "2000",
+                "label" : "2000"
+              }
+            ]
+          }
+        },
+        {
+          "kind" : "field",
+          "name" : "collect_code_second_lu_subdivision",
+          "type" : "code",
+          "label" : "Oldest Land Use Subdivision",
+          "description" : "If the Land Use conversion has been from Forest to Cropland to Settlement here we need to put the type of Forest that this plot initially was.",
+          "code" : {
+            "layout" : "dropdown",
+            "parent" : "collect_code_second_lu_conversion",
+            "items" : [
+              {
+                "id" : 2012981,
+                "code" : "broadleaf_dec",
+                "label" : "Broadleaf deciduous",
+                "description" : "Land with tree canopy cover >10%, dominated by species that seasonally shed all leaves.",
+                "parentId" : 2012980
+              },
+              {
+                "id" : 2012982,
+                "code" : "broadleaf_ever",
+                "label" : "Broadleaf evergreen",
+                "description" : "Forest land with broadleaf species that retain foliage year-round, canopy cover >10%.",
+                "parentId" : 2012980
+              },
+              {
+                "id" : 2012983,
+                "code" : "broadleaf_mix",
+                "label" : "Broadleaf mixed",
+                "description" : "Forest land with a mix of deciduous and evergreen broadleaf species, canopy cover >10%.",
+                "parentId" : 2012980
+              },
+              {
+                "id" : 2012984,
+                "code" : "coniferous_dec",
+                "label" : "Coniferous deciduous",
+                "description" : "Forest land dominated by deciduous conifer species (e.g. larch), canopy cover >10%.",
+                "parentId" : 2012980
+              },
+              {
+                "id" : 2012985,
+                "code" : "coniferous_ever",
+                "label" : "Coniferous evergreen",
+                "description" : "Forest land dominated by evergreen conifers, canopy cover >10%.",
+                "parentId" : 2012980
+              },
+              {
+                "id" : 2012986,
+                "code" : "coniferous_mix",
+                "label" : "Coniferous mixed",
+                "description" : "Forest land with a mix of deciduous and evergreen conifers, canopy cover >10%.",
+                "parentId" : 2012980
+              },
+              {
+                "id" : 2012987,
+                "code" : "mixed_forest",
+                "label" : "Mixed forest (brod-con)",
+                "description" : "Forest land comprised of both broadleaf and coniferous species, canopy cover >10%.",
+                "parentId" : 2012980
+              },
+              {
+                "id" : 2012988,
+                "code" : "riparian",
+                "label" : "Riparian forest",
+                "description" : "Forested areas adjacent to rivers and streams, seasonally inundated riparian zones.",
+                "parentId" : 2012980
+              },
+              {
+                "id" : 2012989,
+                "code" : "mangrove",
+                "label" : "Mangrove forest",
+                "description" : "Coastal intertidal forest dominated by salt-tolerant woody species.",
+                "parentId" : 2012980
+              },
+              {
+                "id" : 2012990,
+                "code" : "coniferous_plant",
+                "label" : "Coniferous plantation",
+                "description" : "Planted area dominated by conifer species, established for production.",
+                "parentId" : 2012980
+              },
+              {
+                "id" : 2012991,
+                "code" : "acacia_plant",
+                "label" : "Acacia plantation",
+                "description" : "Managed plantations of Acacia spp. for wood, pulp or fodder.",
+                "parentId" : 2012980
+              },
+              {
+                "id" : 2012992,
+                "code" : "eucalyptus_plant",
+                "label" : "Eucalyptus plantation",
+                "description" : "Monoculture plantations of Eucalyptus spp. for pulp and timber.",
+                "parentId" : 2012980
+              },
+              {
+                "id" : 2012993,
+                "code" : "other_plant",
+                "label" : "Other plantation",
+                "description" : "Any managed plantation not classified elsewhere, e.g. rubber, teak.",
+                "parentId" : 2012980
+              },
+              {
+                "id" : 2012995,
+                "code" : "annual_crops",
+                "label" : "Annual crops",
+                "description" : "Agricultural land with crops harvested within one year.",
+                "parentId" : 2012994
+              },
+              {
+                "id" : 2012996,
+                "code" : "perennial_crops",
+                "label" : "Perennial crops",
+                "description" : "Agricultural land with crops harvested over multiple years (e.g. fruit orchards).",
+                "parentId" : 2012994
+              },
+              {
+                "id" : 2012997,
+                "code" : "shifting_agriculture",
+                "label" : "Shifting Agriculture",
+                "description" : "Mosaic of fields under rotational cultivation and fallow.",
+                "parentId" : 2012994
+              },
+              {
+                "id" : 2012998,
+                "code" : "garden",
+                "label" : "Garden",
+                "description" : "Small-scale cultivation near habitation, mainly for subsistence.",
+                "parentId" : 2012994
+              },
+              {
+                "id" : 2012999,
+                "code" : "rice",
+                "label" : "Rice paddy",
+                "description" : "Flooded fields for paddy rice cultivation under flooded conditions.",
+                "parentId" : 2012994
+              },
+              {
+                "id" : 2013000,
+                "code" : "palm",
+                "label" : "Palm Oil",
+                "description" : "Plantations of oil palm (Elaeis guineensis) for edible oil.",
+                "parentId" : 2012994
+              },
+              {
+                "id" : 2013001,
+                "code" : "greenhouse",
+                "label" : "Greenhouse",
+                "description" : "Closed structures for controlled crop production throughout the year.",
+                "parentId" : 2012994
+              },
+              {
+                "id" : 2013003,
+                "code" : "grassland",
+                "label" : "Grassland",
+                "description" : "Lands covered with herbaceous vegetation, <10% tree or shrub cover.",
+                "parentId" : 2013002
+              },
+              {
+                "id" : 2013004,
+                "code" : "grassland_trees",
+                "label" : "Grassland with trees",
+                "description" : "Grassland with scattered trees, canopy cover 10–30%.",
+                "parentId" : 2013002
+              },
+              {
+                "id" : 2013005,
+                "code" : "grassland_shrubs",
+                "label" : "Grassland with shrubs",
+                "description" : "Grassland with scattered shrubs, shrub cover 10–30%.",
+                "parentId" : 2013002
+              },
+              {
+                "id" : 2013006,
+                "code" : "grassland_trees_shrubs",
+                "label" : "Grassland with trees and shrubs",
+                "description" : "Grassland with scattered trees and shrubs, combined canopy <30%.",
+                "parentId" : 2013002
+              },
+              {
+                "id" : 2013007,
+                "code" : "shrubland",
+                "label" : "Shrubland",
+                "description" : "Land with shrub cover >10% and tree cover <10%",
+                "parentId" : 2013002
+              },
+              {
+                "id" : 2013008,
+                "code" : "shrubland_trees",
+                "label" : "Shrubland with trees",
+                "description" : "Shrubland with scattered trees, tree cover 10–30%.",
+                "parentId" : 2013002
+              },
+              {
+                "id" : 2013009,
+                "code" : "lichens_mosses",
+                "label" : "Lichens and mosses",
+                "description" : "Land dominated by lichens and mosses, sparse higher vegetation.",
+                "parentId" : 2013002
+              },
+              {
+                "id" : 2013011,
+                "code" : "city",
+                "label" : "City",
+                "description" : "Urban area with high density of buildings and infrastructure.",
+                "parentId" : 2013010
+              },
+              {
+                "id" : 2013012,
+                "code" : "village",
+                "label" : "Village",
+                "description" : "Small settlement with residential buildings and local services.",
+                "parentId" : 2013010
+              },
+              {
+                "id" : 2013013,
+                "code" : "mining",
+                "label" : "Mining",
+                "description" : "Areas of mineral extraction, removed or altered soil.",
+                "parentId" : 2013010
+              },
+              {
+                "id" : 2013014,
+                "code" : "infrastructure",
+                "label" : "Infrastructure",
+                "description" : "Areas occupied by transportation, utilities and other structures.",
+                "parentId" : 2013010
+              },
+              {
+                "id" : 2013015,
+                "code" : "built_up",
+                "label" : "Built up",
+                "description" : "Continuous built environment including residential and commercial.",
+                "parentId" : 2013010
+              },
+              {
+                "id" : 2013016,
+                "code" : "urban_park",
+                "label" : "Urban park",
+                "description" : "Green public space within urban areas, managed for recreation.",
+                "parentId" : 2013010
+              },
+              {
+                "id" : 2013018,
+                "code" : "permanent_lake",
+                "label" : "Permanent lake",
+                "description" : "Inland standing water body year-round, area >0.01 km².",
+                "parentId" : 2013017
+              },
+              {
+                "id" : 2013019,
+                "code" : "seasonal_lake",
+                "label" : "Seasonal lake",
+                "description" : "Inland water body seasonally inundated, dry part of year.",
+                "parentId" : 2013017
+              },
+              {
+                "id" : 2013020,
+                "code" : "permanent_river",
+                "label" : "Permanent River",
+                "description" : "Channelized water flow year-round, permanent stream.",
+                "parentId" : 2013017
+              },
+              {
+                "id" : 2013021,
+                "code" : "seasonal_river",
+                "label" : "Seasonal river",
+                "description" : "Watercourse with flow only in rainy season or part-year.",
+                "parentId" : 2013017
+              },
+              {
+                "id" : 2013022,
+                "code" : "swamp",
+                "label" : "Swamp",
+                "description" : "Wetland with woody vegetation, flooded part of the year.",
+                "parentId" : 2013017
+              },
+              {
+                "id" : 2013023,
+                "code" : "lagoon",
+                "label" : "Lagoon",
+                "description" : "Shallow coastal or inland lagoon, separated by a barrier, brackish.",
+                "parentId" : 2013017
+              },
+              {
+                "id" : 2013024,
+                "code" : "peatland",
+                "label" : "Peatland",
+                "description" : "Peatland with organic layer (>30 cm of peat).",
+                "parentId" : 2013017
+              },
+              {
+                "id" : 2013025,
+                "code" : "salt_extraction",
+                "label" : "Salt extraction",
+                "description" : "Areas of salt pans and solar evaporation for salt production.",
+                "parentId" : 2013017
+              },
+              {
+                "id" : 2013026,
+                "code" : "other_wetlands",
+                "label" : "Other",
+                "description" : "Lands not classified in other categories.",
+                "parentId" : 2013017
+              },
+              {
+                "id" : 2013027,
+                "code" : "art_water_body",
+                "label" : "Artificial Water Bodies",
+                "parentId" : 2013017
+              },
+              {
+                "id" : 2013029,
+                "code" : "rock_stone",
+                "label" : "Rocks / Stone",
+                "description" : "Exposed rocky surfaces, bedrock, stone outcrops.",
+                "parentId" : 2013028
+              },
+              {
+                "id" : 2013030,
+                "code" : "sand_dunes",
+                "label" : "Sand / Dunes",
+                "description" : "Unconsolidated sand or dune formations, bare ground.",
+                "parentId" : 2013028
+              },
+              {
+                "id" : 2013031,
+                "code" : "snow",
+                "label" : "Permanent Snow / Glaciers / Ice",
+                "description" : "Year-round snow, glaciers or ice fields, non-vegetated.",
+                "parentId" : 2013028
+              },
+              {
+                "id" : 2013032,
+                "code" : "barren_soil",
+                "label" : "Barren soil",
+                "description" : "Bare ground with minimal organic cover, no vegetation.",
+                "parentId" : 2013028
+              },
+              {
+                "id" : 2013033,
+                "code" : "other_otherland",
+                "label" : "Other",
+                "description" : "Any other non-vegetated area that does not fit the other classes.",
+                "parentId" : 2013028
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id" : "tab_151",
+      "label" : "Δ Forest Cover",
+      "items" : [
+        {
+          "kind" : "field",
+          "name" : "collect_code_deforestation_driver",
+          "type" : "code",
+          "label" : "Deforestation driver",
+          "code" : {
+            "layout" : "buttons",
+            "items" : [
+              {
+                "id" : 2012534,
+                "code" : "logging",
+                "label" : "Logging"
+              },
+              {
+                "id" : 2012535,
+                "code" : "agro_burning",
+                "label" : "Agricultural burning"
+              },
+              {
+                "id" : 2012536,
+                "code" : "forest_fire",
+                "label" : "Forest fire"
+              },
+              {
+                "id" : 2013043,
+                "code" : "mining",
+                "label" : "Mining"
+              }
+            ]
+          }
+        },
+        {
+          "kind" : "field",
+          "name" : "collect_code_forest_dynamics",
+          "type" : "code",
+          "label" : "Forest Dynamics",
+          "code" : {
+            "layout" : "buttons",
+            "items" : [
+              {
+                "id" : 2012537,
+                "code" : "none",
+                "label" : "No Changes"
+              },
+              {
+                "id" : 2012538,
+                "code" : "degradation",
+                "label" : "Degradation"
+              },
+              {
+                "id" : 2012547,
+                "code" : "reforestation",
+                "label" : "Recovery/Reforestation"
+              }
+            ]
+          }
+        },
+        {
+          "kind" : "field",
+          "name" : "collect_code_forest_dynamics_type",
+          "type" : "code",
+          "label" : "Type of change dynamics",
+          "code" : {
+            "layout" : "buttons",
+            "parent" : "collect_code_forest_dynamics",
+            "items" : [
+              {
+                "id" : 2012539,
+                "code" : "fire",
+                "label" : "Fires",
+                "parentId" : 2012538
+              },
+              {
+                "id" : 2012540,
+                "code" : "logging",
+                "label" : "Logging",
+                "parentId" : 2012538
+              },
+              {
+                "id" : 2012541,
+                "code" : "pests",
+                "label" : "Pests",
+                "parentId" : 2012538
+              },
+              {
+                "id" : 2012542,
+                "code" : "cattle",
+                "label" : "Cattle raising",
+                "parentId" : 2012538
+              },
+              {
+                "id" : 2012543,
+                "code" : "agriculture",
+                "label" : "Agriculture",
+                "parentId" : 2012538
+              },
+              {
+                "id" : 2012544,
+                "code" : "paths",
+                "label" : "Roads",
+                "parentId" : 2012538
+              },
+              {
+                "id" : 2012545,
+                "code" : "settlements",
+                "label" : "Settlements",
+                "parentId" : 2012538
+              },
+              {
+                "id" : 2012546,
+                "code" : "climate",
+                "label" : "Cyclone / Flood / Weather Events",
+                "parentId" : 2012538
+              },
+              {
+                "id" : 2012548,
+                "code" : "natural",
+                "label" : "Natural",
+                "parentId" : 2012547
+              },
+              {
+                "id" : 2012549,
+                "code" : "antropogenic",
+                "label" : "Anthropogenic",
+                "parentId" : 2012547
+              }
+            ]
+          }
+        },
+        {
+          "kind" : "field",
+          "name" : "collect_code_previous_tree_cover",
+          "type" : "code",
+          "label" : "Tree cover before disturbance",
+          "description" : "Be careful not to consider the seasonality of the vegetation (a rainy season image may appear as an increase in canopy cover). We want to take into account here only the impact of forest degradation on the tree cover",
+          "code" : {
+            "layout" : "dropdown",
+            "items" : [
+              {
+                "id" : 2012323,
+                "code" : "na",
+                "label" : "0 Points – No Coverage"
+              },
+              {
+                "id" : 2012324,
+                "code" : "2",
+                "label" : "1 Points"
+              },
+              {
+                "id" : 2012325,
+                "code" : "4",
+                "label" : "2 Points"
+              },
+              {
+                "id" : 2012326,
+                "code" : "6",
+                "label" : "3 Points"
+              },
+              {
+                "id" : 2012327,
+                "code" : "8",
+                "label" : "4 Points"
+              },
+              {
+                "id" : 2012328,
+                "code" : "10",
+                "label" : "5-9 Points"
+              },
+              {
+                "id" : 2012329,
+                "code" : "20",
+                "label" : "10-14 Points"
+              },
+              {
+                "id" : 2012330,
+                "code" : "30",
+                "label" : "15-19 Points"
+              },
+              {
+                "id" : 2012331,
+                "code" : "40",
+                "label" : "20-24 Points"
+              },
+              {
+                "id" : 2012332,
+                "code" : "50",
+                "label" : "25-29 Points"
+              },
+              {
+                "id" : 2012333,
+                "code" : "60",
+                "label" : "30-34 Points"
+              },
+              {
+                "id" : 2012334,
+                "code" : "70",
+                "label" : "35-39 Points"
+              },
+              {
+                "id" : 2012335,
+                "code" : "80",
+                "label" : "40-44 Points"
+              },
+              {
+                "id" : 2012336,
+                "code" : "90",
+                "label" : "45-49 Points"
+              }
+            ]
+          }
+        },
+        {
+          "kind" : "field",
+          "name" : "collect_code_degradation_year",
+          "type" : "code",
+          "label" : "Year of degradation",
+          "code" : {
+            "layout" : "dropdown",
+            "items" : [
+              {
+                "id" : 2013038,
+                "code" : "2026",
+                "label" : "2026"
+              },
+              {
+                "id" : 2012624,
+                "code" : "2025",
+                "label" : "2025"
+              },
+              {
+                "id" : 2012625,
+                "code" : "2024",
+                "label" : "2024"
+              },
+              {
+                "id" : 2012626,
+                "code" : "2023",
+                "label" : "2023"
+              },
+              {
+                "id" : 2012627,
+                "code" : "2022",
+                "label" : "2022"
+              },
+              {
+                "id" : 2012628,
+                "code" : "2021",
+                "label" : "2021"
+              },
+              {
+                "id" : 2012629,
+                "code" : "2020",
+                "label" : "2020"
+              },
+              {
+                "id" : 2012630,
+                "code" : "2019",
+                "label" : "2019"
+              },
+              {
+                "id" : 2012631,
+                "code" : "2018",
+                "label" : "2018"
+              },
+              {
+                "id" : 2012632,
+                "code" : "2017",
+                "label" : "2017"
+              },
+              {
+                "id" : 2012633,
+                "code" : "2016",
+                "label" : "2016"
+              },
+              {
+                "id" : 2012634,
+                "code" : "2015",
+                "label" : "2015"
+              },
+              {
+                "id" : 2012635,
+                "code" : "2014",
+                "label" : "2014"
+              },
+              {
+                "id" : 2012636,
+                "code" : "2013",
+                "label" : "2013"
+              },
+              {
+                "id" : 2012637,
+                "code" : "2012",
+                "label" : "2012"
+              },
+              {
+                "id" : 2012638,
+                "code" : "2011",
+                "label" : "2011"
+              },
+              {
+                "id" : 2012639,
+                "code" : "2010",
+                "label" : "2010"
+              },
+              {
+                "id" : 2012640,
+                "code" : "2009",
+                "label" : "2009"
+              },
+              {
+                "id" : 2012641,
+                "code" : "2008",
+                "label" : "2008"
+              },
+              {
+                "id" : 2012642,
+                "code" : "2007",
+                "label" : "2007"
+              },
+              {
+                "id" : 2012643,
+                "code" : "2006",
+                "label" : "2006"
+              },
+              {
+                "id" : 2012644,
+                "code" : "2005",
+                "label" : "2005"
+              },
+              {
+                "id" : 2012645,
+                "code" : "2004",
+                "label" : "2004"
+              },
+              {
+                "id" : 2012646,
+                "code" : "2003",
+                "label" : "2003"
+              },
+              {
+                "id" : 2012647,
+                "code" : "2002",
+                "label" : "2002"
+              },
+              {
+                "id" : 2012648,
+                "code" : "2001",
+                "label" : "2001"
+              },
+              {
+                "id" : 2012649,
+                "code" : "2000",
+                "label" : "2000"
+              }
+            ]
+          }
+        },
+        {
+          "kind" : "field",
+          "name" : "collect_code_increase_year",
+          "type" : "code",
+          "label" : "Year of recovery",
+          "code" : {
+            "layout" : "dropdown",
+            "items" : [
+              {
+                "id" : 2013038,
+                "code" : "2026",
+                "label" : "2026"
+              },
+              {
+                "id" : 2012624,
+                "code" : "2025",
+                "label" : "2025"
+              },
+              {
+                "id" : 2012625,
+                "code" : "2024",
+                "label" : "2024"
+              },
+              {
+                "id" : 2012626,
+                "code" : "2023",
+                "label" : "2023"
+              },
+              {
+                "id" : 2012627,
+                "code" : "2022",
+                "label" : "2022"
+              },
+              {
+                "id" : 2012628,
+                "code" : "2021",
+                "label" : "2021"
+              },
+              {
+                "id" : 2012629,
+                "code" : "2020",
+                "label" : "2020"
+              },
+              {
+                "id" : 2012630,
+                "code" : "2019",
+                "label" : "2019"
+              },
+              {
+                "id" : 2012631,
+                "code" : "2018",
+                "label" : "2018"
+              },
+              {
+                "id" : 2012632,
+                "code" : "2017",
+                "label" : "2017"
+              },
+              {
+                "id" : 2012633,
+                "code" : "2016",
+                "label" : "2016"
+              },
+              {
+                "id" : 2012634,
+                "code" : "2015",
+                "label" : "2015"
+              },
+              {
+                "id" : 2012635,
+                "code" : "2014",
+                "label" : "2014"
+              },
+              {
+                "id" : 2012636,
+                "code" : "2013",
+                "label" : "2013"
+              },
+              {
+                "id" : 2012637,
+                "code" : "2012",
+                "label" : "2012"
+              },
+              {
+                "id" : 2012638,
+                "code" : "2011",
+                "label" : "2011"
+              },
+              {
+                "id" : 2012639,
+                "code" : "2010",
+                "label" : "2010"
+              },
+              {
+                "id" : 2012640,
+                "code" : "2009",
+                "label" : "2009"
+              },
+              {
+                "id" : 2012641,
+                "code" : "2008",
+                "label" : "2008"
+              },
+              {
+                "id" : 2012642,
+                "code" : "2007",
+                "label" : "2007"
+              },
+              {
+                "id" : 2012643,
+                "code" : "2006",
+                "label" : "2006"
+              },
+              {
+                "id" : 2012644,
+                "code" : "2005",
+                "label" : "2005"
+              },
+              {
+                "id" : 2012645,
+                "code" : "2004",
+                "label" : "2004"
+              },
+              {
+                "id" : 2012646,
+                "code" : "2003",
+                "label" : "2003"
+              },
+              {
+                "id" : 2012647,
+                "code" : "2002",
+                "label" : "2002"
+              },
+              {
+                "id" : 2012648,
+                "code" : "2001",
+                "label" : "2001"
+              },
+              {
+                "id" : 2012649,
+                "code" : "2000",
+                "label" : "2000"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id" : "tab_159",
+      "label" : "Comm.",
+      "items" : [
+        {
+          "kind" : "field",
+          "name" : "collect_text_comments",
+          "type" : "memo",
+          "label" : "Comments",
+          "description" : "If this plot was difficult to assess you should leave a comment here so the reviewers might understand the reasoning for the classification."
+        }
+      ]
+    }
+  ],
+  "unsupported" : [ ]
+}

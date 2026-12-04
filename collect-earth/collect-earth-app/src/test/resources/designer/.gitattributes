@@ -1,1 +1,2 @@
 *.idm.xml -text
+form-models/*.json -text

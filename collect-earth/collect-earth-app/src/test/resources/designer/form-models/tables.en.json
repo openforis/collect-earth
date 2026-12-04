@@ -1,0 +1,215 @@
+{
+  "survey" : null,
+  "language" : "en",
+  "keys" : [
+    "collect_text_id"
+  ],
+  "csvFields" : [
+    "collect_integer_elevation",
+    "collect_real_slope",
+    "collect_real_aspect"
+  ],
+  "tabs" : [
+    {
+      "id" : "tab_2",
+      "label" : "First tab with questions CHANGE!",
+      "items" : [
+        {
+          "kind" : "field",
+          "name" : "collect_text_short_text_demo",
+          "type" : "text",
+          "label" : "Demo text question (not required | > 5 characters)",
+          "description" : "This attribute lets you write anything you want. Don't use unless totally necessary, it is usually better to use Code attributes to standardize the answers rather than have the users write anything they want (makes data analysis harder)"
+        },
+        {
+          "kind" : "field",
+          "name" : "collect_code_code_demo",
+          "type" : "code",
+          "label" : "Demo Code attribute - Multiple options (Required) ",
+          "description" : "Gives the user a set of options that can be chosen from.\nModify the codelist \"demo_codelist\" to add, remove options.",
+          "code" : {
+            "layout" : "buttons",
+            "items" : [
+              {
+                "id" : 1314,
+                "code" : "A",
+                "label" : "First Option A",
+                "description" : "While the code for the option in the database is A, the user is shown the \"First Option A\" on the interface."
+              },
+              {
+                "id" : 1315,
+                "code" : "B",
+                "label" : "Second Option B",
+                "description" : "While the code for the option in the database is B, the user is shown the \"Second Option B\" on the interface."
+              }
+            ]
+          }
+        },
+        {
+          "kind" : "field",
+          "name" : "collect_boolean_yes_no_demo",
+          "type" : "boolean",
+          "label" : "Demo Yes/No question (shows comments if YES)",
+          "description" : "Shows an Yes/No question.\nThese types of questions are useful in order to present the user  other question based in the answers."
+        },
+        {
+          "kind" : "field",
+          "name" : "collect_text_memo_text_demo",
+          "type" : "memo",
+          "label" : "Demo of a long text depending on Yes/No question",
+          "description" : "This is a Multi-Line (Memo) type of text attribute.\nUsing the Relevance properties we can show or hide them depending on another question."
+        },
+        {
+          "kind" : "field",
+          "name" : "collect_integer_integer_demo",
+          "type" : "integer",
+          "label" : "Demo - integer number (required | >5 and <20)",
+          "description" : "This is a number attribute of type Integer (can also be a Real number with decimals).\nIt includes a validation rule that only approves data between 5 and 20."
+        },
+        {
+          "kind" : "field",
+          "name" : "collect_code_land_use",
+          "type" : "code",
+          "label" : "Land use",
+          "code" : {
+            "layout" : "buttons",
+            "items" : [
+              {
+                "id" : 1398,
+                "code" : "F",
+                "label" : "Forest"
+              },
+              {
+                "id" : 1399,
+                "code" : "G",
+                "label" : "Grassland"
+              }
+            ]
+          }
+        },
+        {
+          "kind" : "field",
+          "name" : "collect_code_subdivision",
+          "type" : "code",
+          "label" : "Subdivision",
+          "code" : {
+            "layout" : "buttons",
+            "parent" : "collect_code_land_use",
+            "items" : [
+              {
+                "id" : 1400,
+                "code" : "F1",
+                "label" : "Natural forest",
+                "parentId" : 1398
+              },
+              {
+                "id" : 1401,
+                "code" : "G1",
+                "label" : "Pasture",
+                "parentId" : 1399
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id" : "tab_22",
+      "label" : "Second tab (CHANGE!)",
+      "items" : [
+        {
+          "kind" : "field",
+          "name" : "collect_date_demo_date",
+          "type" : "date",
+          "label" : "You can also collect dates and have multiple tabs so that the questionnaire is easier to fill or divided into topics!",
+          "description" : "You can collect dates an times (although this is usually not very useful). \nThis field is required only if you have chosen Option B in the previous questionnaire (code attribute)."
+        },
+        {
+          "kind" : "table",
+          "label" : "Cover",
+          "columns" : [
+            {
+              "label" : "Share"
+            },
+            {
+              "label" : "Kind"
+            }
+          ],
+          "rows" : [
+            {
+              "code" : "F",
+              "label" : "Forest",
+              "fields" : [
+                {
+                  "kind" : "field",
+                  "name" : "collect_entity_cover[F].integer_share",
+                  "type" : "integer",
+                  "label" : "Share"
+                },
+                {
+                  "kind" : "field",
+                  "name" : "collect_entity_cover[F].code_kind",
+                  "type" : "code",
+                  "label" : "Kind",
+                  "code" : {
+                    "layout" : "buttons",
+                    "items" : [
+                      {
+                        "id" : 1314,
+                        "code" : "A",
+                        "label" : "First Option A",
+                        "description" : "While the code for the option in the database is A, the user is shown the \"First Option A\" on the interface."
+                      },
+                      {
+                        "id" : 1315,
+                        "code" : "B",
+                        "label" : "Second Option B",
+                        "description" : "While the code for the option in the database is B, the user is shown the \"Second Option B\" on the interface."
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "code" : "G",
+              "label" : "Grassland",
+              "fields" : [
+                {
+                  "kind" : "field",
+                  "name" : "collect_entity_cover[G].integer_share",
+                  "type" : "integer",
+                  "label" : "Share"
+                },
+                {
+                  "kind" : "field",
+                  "name" : "collect_entity_cover[G].code_kind",
+                  "type" : "code",
+                  "label" : "Kind",
+                  "code" : {
+                    "layout" : "buttons",
+                    "items" : [
+                      {
+                        "id" : 1314,
+                        "code" : "A",
+                        "label" : "First Option A",
+                        "description" : "While the code for the option in the database is A, the user is shown the \"First Option A\" on the interface."
+                      },
+                      {
+                        "id" : 1315,
+                        "code" : "B",
+                        "label" : "Second Option B",
+                        "description" : "While the code for the option in the database is B, the user is shown the \"Second Option B\" on the interface."
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "unsupported" : [ ]
+}

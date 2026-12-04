@@ -1,0 +1,117 @@
+<?xml version='1.0' encoding='UTF-8' standalone='yes' ?>
+<!-- What the form shows that the nine designer surveys do not have: units, ranges, a yes-only answer, several texts, values
+     from the plot file shown read-only or in the header, a field never shown, a qualifiable item, a sub-list, a group, a
+     table with a total in a unit, a species, a tab with no label. Only for SurveyFormModelFilesTest and the cloud's
+     test/formModel.test.ts. -->
+<survey lastId="100" collect:target="CE" xmlns="http://www.openforis.org/idml/3.0" xmlns:collect="http://www.openforis.org/collect/3.0/collect" xmlns:ui="http://www.openforis.org/collect/3.0/ui" xmlns:collectearth="http://www.openforis.org/collect/3.0/collectearth">
+  <project xml:lang="en">Extras</project>
+  <uri>http://www.openforis.org/idm/form_model_extras</uri>
+  <language>en</language>
+  <language>es</language>
+  <applicationOptions>
+    <options type="ui">
+      <ui:tabSet name="plot_tab_set" xmlns:ui="http://www.openforis.org/collect/3.0/ui">
+        <ui:tab name="plot_tab">
+          <ui:label xml:lang="en">Plot</ui:label>
+          <ui:label xml:lang="es">Parcela</ui:label>
+          <ui:tab name="nested_tab">
+            <ui:label xml:lang="en">Nested</ui:label>
+            <ui:label xml:lang="es">Anidada</ui:label>
+          </ui:tab>
+        </ui:tab>
+        <ui:tab name="more_tab">
+          <ui:label xml:lang="en">More</ui:label>
+        </ui:tab>
+        <ui:tab name="unnamed_tab" />
+      </ui:tabSet>
+    </options>
+  </applicationOptions>
+  <codeLists>
+    <list id="10" name="kinds">
+      <items>
+        <item id="11"><code>A</code><label xml:lang="en">Kind A</label><label xml:lang="es">Tipo A</label></item>
+        <item id="12" qualifiable="true"><code>other</code><label xml:lang="en">Other</label><description xml:lang="en">Say which</description></item>
+      </items>
+    </list>
+    <list id="20" name="land_uses">
+      <hierarchy>
+        <level name="use" />
+        <level name="subdivision" />
+      </hierarchy>
+      <items>
+        <item id="21">
+          <code>F</code><label xml:lang="en">Forest</label>
+          <item id="22"><code>F1</code><label xml:lang="en">Natural forest</label></item>
+          <item id="23"><code>F2</code><label xml:lang="en">Plantation</label></item>
+        </item>
+        <item id="24">
+          <code>G</code><label xml:lang="en">Grassland</label>
+          <item id="25"><code>G1</code><label xml:lang="en">Pasture</label></item>
+        </item>
+      </items>
+    </list>
+  </codeLists>
+  <units>
+    <unit id="30" name="ha" dimension="area" conversionFactor="10000">
+      <label xml:lang="en">hectares</label>
+      <label xml:lang="es">hect&#225;reas</label>
+      <abbreviation xml:lang="en">ha</abbreviation>
+    </unit>
+    <unit id="31" name="percent" dimension="ratio">
+      <label xml:lang="en">percent</label>
+      <label xml:lang="es">por ciento</label>
+    </unit>
+  </units>
+  <schema>
+    <entity id="1" name="plot" ui:tab="plot_tab" ui:tabSet="plot_tab_set">
+      <label type="instance" xml:lang="en">Plot</label>
+      <text id="2" name="id" required="true" key="true" type="short"><label type="instance" xml:lang="en">Plot id</label></text>
+      <coordinate id="3" name="location"><label type="instance" xml:lang="en">Location</label></coordinate>
+      <text id="4" name="operator" type="short"><label type="instance" xml:lang="en">Operator</label></text>
+      <boolean id="5" name="actively_saved"><label type="instance" xml:lang="en">Saved</label></boolean>
+      <date id="6" name="actively_saved_on" relevant="false()"><label type="instance" xml:lang="en">Saved on</label></date>
+      <text id="7" name="plot_file" relevant="false()" type="short"><label type="instance" xml:lang="en">Plot file</label></text>
+      <text id="40" name="country" relevant="false()" collectearth:includeinheader="true" collectearth:fromcsv="true" type="short">
+        <label type="instance" xml:lang="en">Country</label>
+        <label type="instance" xml:lang="es">Pa&#237;s</label>
+      </text>
+      <text id="41" name="region" collectearth:fromcsv="true" collectearth:showreadonlyfield="true" type="short">
+        <label type="instance" xml:lang="en">Region</label>
+      </text>
+      <number id="42" name="area" type="real">
+        <label type="instance" xml:lang="en">Area</label>
+        <precision unit="ha" default="true" decimalDigits="2" />
+      </number>
+      <range id="43" name="height" type="integer"><label type="instance" xml:lang="en">Height</label></range>
+      <range id="44" name="depth">
+        <label type="instance" xml:lang="en">Depth</label>
+        <precision unit="percent" />
+      </range>
+      <boolean id="45" name="burnt" affirmativeOnly="true"><label type="instance" xml:lang="en">Burnt</label></boolean>
+      <text id="46" name="notes" multiple="true" type="short"><label type="instance" xml:lang="en">Notes</label></text>
+      <text id="47" name="never_shown" relevant="false()" type="short"><label type="instance" xml:lang="en">Never shown</label></text>
+      <code id="48" name="kind" list="kinds"><label type="instance" xml:lang="en">Kind</label></code>
+      <code id="49" name="land_use" ui:tab="more_tab" list="land_uses" ui:layoutType="dropdown"><label type="instance" xml:lang="en">Land use</label></code>
+      <code id="50" name="land_use_sub" ui:tab="more_tab" list="land_uses" parent="land_use"><label type="instance" xml:lang="en">Sub-category</label></code>
+      <entity id="52" name="trees" ui:tab="nested_tab">
+        <label type="instance" xml:lang="en">Trees</label>
+        <description xml:lang="en">The trees seen</description>
+        <number id="53" name="count" type="integer"><label type="instance" xml:lang="en">Count</label></number>
+        <taxon id="51" name="species" taxonomy="trees"><label type="instance" xml:lang="en">Species</label></taxon>
+        <text id="54" name="hidden_note" ui:hide="true" type="short"><label type="instance" xml:lang="en">Hidden note</label></text>
+      </entity>
+      <entity id="60" name="cover" multiple="true" ui:tab="nested_tab" ui:layout="table" collect:enumerate="true">
+        <label type="instance" xml:lang="en">Cover</label>
+        <code id="61" name="cover_row" required="true" key="true" list="land_uses"><label type="instance" xml:lang="en">Land use</label></code>
+        <number id="62" name="share" type="real">
+          <label type="instance" xml:lang="en">Share</label>
+          <precision unit="percent" default="true" />
+          <check flag="warn" expr="sum(parent()/cover/share) &gt;= 90 and sum(parent()/cover/share) &lt;= 100" />
+        </number>
+        <code id="63" name="cover_sub" list="land_uses" parent="cover_row"><label type="instance" xml:lang="en">Sub-category</label></code>
+        <taxon id="64" name="cover_species" taxonomy="trees"><label type="instance" xml:lang="en">Main species</label></taxon>
+      </entity>
+      <text id="70" name="last_words" ui:tab="unnamed_tab" type="memo"><label type="instance" xml:lang="en">Last words</label></text>
+    </entity>
+  </schema>
+</survey>

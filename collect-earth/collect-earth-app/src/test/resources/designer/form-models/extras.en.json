@@ -1,0 +1,333 @@
+{
+  "survey" : null,
+  "language" : "en",
+  "keys" : [
+    "collect_text_id"
+  ],
+  "csvFields" : [
+    "collect_text_country",
+    "collect_text_region"
+  ],
+  "tabs" : [
+    {
+      "id" : "tab_2",
+      "label" : "Plot",
+      "items" : [
+        {
+          "kind" : "info",
+          "name" : "collect_text_country",
+          "label" : "Country"
+        },
+        {
+          "kind" : "field",
+          "name" : "collect_text_region",
+          "type" : "text",
+          "label" : "Region",
+          "readOnly" : true
+        },
+        {
+          "kind" : "field",
+          "name" : "collect_real_area",
+          "type" : "real",
+          "label" : "Area",
+          "unit" : "ha"
+        },
+        {
+          "kind" : "field",
+          "name" : "collect_integer_range_height",
+          "type" : "integerRange",
+          "label" : "Height"
+        },
+        {
+          "kind" : "field",
+          "name" : "collect_real_range_depth",
+          "type" : "realRange",
+          "label" : "Depth",
+          "unit" : "percent"
+        },
+        {
+          "kind" : "field",
+          "name" : "collect_boolean_burnt",
+          "type" : "boolean",
+          "label" : "Burnt",
+          "affirmativeOnly" : true
+        },
+        {
+          "kind" : "field",
+          "name" : "collect_text_notes",
+          "type" : "text",
+          "label" : "Notes",
+          "multiple" : true
+        },
+        {
+          "kind" : "field",
+          "name" : "collect_text_never_shown",
+          "type" : "text",
+          "label" : "Never shown"
+        },
+        {
+          "kind" : "field",
+          "name" : "collect_code_kind",
+          "type" : "code",
+          "label" : "Kind",
+          "code" : {
+            "layout" : "buttons",
+            "items" : [
+              {
+                "id" : 11,
+                "code" : "A",
+                "label" : "Kind A"
+              },
+              {
+                "id" : 12,
+                "code" : "other",
+                "label" : "Other",
+                "description" : "Say which",
+                "qualifiable" : true
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id" : "tab_18",
+      "label" : "Plot › Nested",
+      "items" : [
+        {
+          "kind" : "group",
+          "label" : "Trees",
+          "description" : "The trees seen",
+          "fields" : [
+            {
+              "kind" : "field",
+              "name" : "collect_entity_trees.integer_count",
+              "type" : "integer",
+              "label" : "Count"
+            }
+          ]
+        },
+        {
+          "kind" : "table",
+          "label" : "Cover",
+          "columns" : [
+            {
+              "label" : "Share"
+            },
+            {
+              "label" : "Sub-category"
+            },
+            {
+              "label" : "Main species"
+            }
+          ],
+          "rows" : [
+            {
+              "code" : "F",
+              "label" : "Forest",
+              "fields" : [
+                {
+                  "kind" : "field",
+                  "name" : "collect_entity_cover[F].real_share",
+                  "type" : "real",
+                  "label" : "Share",
+                  "unit" : "percent"
+                },
+                {
+                  "kind" : "field",
+                  "name" : "collect_entity_cover[F].code_cover_sub",
+                  "type" : "code",
+                  "label" : "Sub-category",
+                  "code" : {
+                    "layout" : "buttons",
+                    "parent" : "collect_entity_cover[F].code_cover_row",
+                    "items" : [
+                      {
+                        "id" : 22,
+                        "code" : "F1",
+                        "label" : "Natural forest",
+                        "parentId" : 21
+                      },
+                      {
+                        "id" : 23,
+                        "code" : "F2",
+                        "label" : "Plantation",
+                        "parentId" : 21
+                      },
+                      {
+                        "id" : 25,
+                        "code" : "G1",
+                        "label" : "Pasture",
+                        "parentId" : 24
+                      }
+                    ]
+                  }
+                },
+                {
+                  "kind" : "field",
+                  "name" : "collect_entity_cover[F].cover_species",
+                  "type" : "unsupported",
+                  "label" : "Main species"
+                }
+              ]
+            },
+            {
+              "code" : "G",
+              "label" : "Grassland",
+              "fields" : [
+                {
+                  "kind" : "field",
+                  "name" : "collect_entity_cover[G].real_share",
+                  "type" : "real",
+                  "label" : "Share",
+                  "unit" : "percent"
+                },
+                {
+                  "kind" : "field",
+                  "name" : "collect_entity_cover[G].code_cover_sub",
+                  "type" : "code",
+                  "label" : "Sub-category",
+                  "code" : {
+                    "layout" : "buttons",
+                    "parent" : "collect_entity_cover[G].code_cover_row",
+                    "items" : [
+                      {
+                        "id" : 22,
+                        "code" : "F1",
+                        "label" : "Natural forest",
+                        "parentId" : 21
+                      },
+                      {
+                        "id" : 23,
+                        "code" : "F2",
+                        "label" : "Plantation",
+                        "parentId" : 21
+                      },
+                      {
+                        "id" : 25,
+                        "code" : "G1",
+                        "label" : "Pasture",
+                        "parentId" : 24
+                      }
+                    ]
+                  }
+                },
+                {
+                  "kind" : "field",
+                  "name" : "collect_entity_cover[G].cover_species",
+                  "type" : "unsupported",
+                  "label" : "Main species"
+                }
+              ]
+            }
+          ],
+          "totals" : [
+            {
+              "label" : "Share",
+              "unit" : "percent",
+              "fields" : [
+                "collect_entity_cover[F].real_share",
+                "collect_entity_cover[G].real_share"
+              ],
+              "rules" : [
+                {
+                  "op" : ">=",
+                  "value" : 90.0,
+                  "flag" : "warning"
+                },
+                {
+                  "op" : "<=",
+                  "value" : 100.0,
+                  "flag" : "warning"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id" : "tab_28",
+      "label" : "More",
+      "items" : [
+        {
+          "kind" : "field",
+          "name" : "collect_code_land_use",
+          "type" : "code",
+          "label" : "Land use",
+          "code" : {
+            "layout" : "dropdown",
+            "items" : [
+              {
+                "id" : 21,
+                "code" : "F",
+                "label" : "Forest"
+              },
+              {
+                "id" : 24,
+                "code" : "G",
+                "label" : "Grassland"
+              }
+            ]
+          }
+        },
+        {
+          "kind" : "field",
+          "name" : "collect_code_land_use_sub",
+          "type" : "code",
+          "label" : "Sub-category",
+          "code" : {
+            "layout" : "buttons",
+            "parent" : "collect_code_land_use",
+            "items" : [
+              {
+                "id" : 22,
+                "code" : "F1",
+                "label" : "Natural forest",
+                "parentId" : 21
+              },
+              {
+                "id" : 23,
+                "code" : "F2",
+                "label" : "Plantation",
+                "parentId" : 21
+              },
+              {
+                "id" : 25,
+                "code" : "G1",
+                "label" : "Pasture",
+                "parentId" : 24
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id" : "tab_31",
+      "label" : "Tab 4",
+      "items" : [
+        {
+          "kind" : "field",
+          "name" : "collect_text_last_words",
+          "type" : "memo",
+          "label" : "Last words"
+        }
+      ]
+    }
+  ],
+  "unsupported" : [
+    {
+      "name" : "species",
+      "reason" : "attribute type"
+    },
+    {
+      "name" : "cover_species",
+      "reason" : "attribute type"
+    },
+    {
+      "name" : "cover_species",
+      "reason" : "attribute type"
+    }
+  ]
+}

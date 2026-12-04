@@ -1,0 +1,62 @@
+{
+  "survey" : null,
+  "language" : "en",
+  "keys" : [
+    "collect_text_id"
+  ],
+  "csvFields" : [
+    "collect_integer_elevation",
+    "collect_real_slope",
+    "collect_real_aspect"
+  ],
+  "tabs" : [
+    {
+      "id" : "tab_2",
+      "label" : "Plot",
+      "items" : [
+        {
+          "kind" : "field",
+          "name" : "collect_code_land_use",
+          "type" : "code",
+          "label" : "Land use",
+          "code" : {
+            "layout" : "buttons",
+            "items" : [
+              {
+                "id" : 1398,
+                "code" : "F",
+                "label" : "Forest land"
+              },
+              {
+                "id" : 1399,
+                "code" : "C",
+                "label" : "Cropland"
+              },
+              {
+                "id" : 1400,
+                "code" : "G",
+                "label" : "Grassland"
+              },
+              {
+                "id" : 1401,
+                "code" : "W",
+                "label" : "Wetlands"
+              },
+              {
+                "id" : 1402,
+                "code" : "S",
+                "label" : "Settlements"
+              },
+              {
+                "id" : 1403,
+                "code" : "O",
+                "label" : "Other land"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "unsupported" : [ ]
+}

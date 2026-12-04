@@ -1,0 +1,1192 @@
+{
+  "survey" : null,
+  "language" : "es",
+  "keys" : [
+    "collect_text_id",
+    "collect_code_round"
+  ],
+  "csvFields" : [
+    "collect_integer_elevation",
+    "collect_real_slope",
+    "collect_real_aspect",
+    "collect_code_climate",
+    "collect_code_soil",
+    "collect_code_gez",
+    "collect_text_country",
+    "collect_text_province",
+    "collect_text_district"
+  ],
+  "tabs" : [
+    {
+      "id" : "tab_2",
+      "label" : "LU <AÑO FINAL>",
+      "items" : [
+        {
+          "kind" : "table",
+          "label" : "Usos de la tierra en la parcela 2024",
+          "description" : "Interpretación con contexto: El intérprete\nexamina el paisaje que rodea la muestra y delimita mentalmente un\nárea homogénea que intersecta la muestra. Luego aplica la definición\noperacional a este nivel para clasificar el área delimitada. A\ncontinuación, se utiliza el protocolo de etiquetado para asignar una\netiqueta a la muestra e informar esta información aquí (por ejemplo,\npara una muestra puntual, la clase de uso de la tierra que intersecta\nla muestra).",
+          "columns" : [ ],
+          "rows" : [
+            {
+              "code" : "F",
+              "label" : "Forest",
+              "fields" : [ ]
+            },
+            {
+              "code" : "C",
+              "label" : "Cropland",
+              "fields" : [ ]
+            },
+            {
+              "code" : "G",
+              "label" : "Grassland",
+              "fields" : [ ]
+            },
+            {
+              "code" : "S",
+              "label" : "Settlement",
+              "fields" : [ ]
+            },
+            {
+              "code" : "W",
+              "label" : "Wetland",
+              "fields" : [ ]
+            },
+            {
+              "code" : "O",
+              "label" : "Otherland",
+              "fields" : [ ]
+            }
+          ]
+        },
+        {
+          "kind" : "field",
+          "name" : "collect_code_lu_t2",
+          "type" : "code",
+          "label" : "Uso del suelo",
+          "code" : {
+            "layout" : "buttons",
+            "items" : [
+              {
+                "id" : 2070602,
+                "code" : "F",
+                "label" : "Forest"
+              },
+              {
+                "id" : 2070610,
+                "code" : "C",
+                "label" : "Cropland"
+              },
+              {
+                "id" : 2070615,
+                "code" : "G",
+                "label" : "Grassland"
+              },
+              {
+                "id" : 2070617,
+                "code" : "S",
+                "label" : "Settlement"
+              },
+              {
+                "id" : 2070621,
+                "code" : "W",
+                "label" : "Wetland"
+              },
+              {
+                "id" : 2070624,
+                "code" : "O",
+                "label" : "Otherland"
+              }
+            ]
+          }
+        },
+        {
+          "kind" : "field",
+          "name" : "collect_code_sub_t2",
+          "type" : "code",
+          "label" : "Subdivisión de UT",
+          "code" : {
+            "layout" : "buttons",
+            "parent" : "collect_code_lu_t2",
+            "items" : [
+              {
+                "id" : 2070603,
+                "code" : "Forest_type1",
+                "label" : "<Forest type I>",
+                "description" : "Semi-deciduous moist dense forest and dense dry forest > 80% tree cover",
+                "parentId" : 2070602
+              },
+              {
+                "id" : 2070604,
+                "code" : "Forest_type2",
+                "label" : "<Forest type II>",
+                "description" : "Open forest and wooded savanna. Open forest is forest with spaced trees and a sparse canopy, with a tree cover between 30% and 80%. Wooded savanna has a significant but not dense tree cover, a mix of trees and open grassy areas, also with a tree cover between 30% and 80%.",
+                "parentId" : 2070602
+              },
+              {
+                "id" : 2070608,
+                "code" : "Plantation",
+                "label" : "Forest plantation",
+                "parentId" : 2070602
+              },
+              {
+                "id" : 2070611,
+                "code" : "Annual_crop",
+                "label" : "Annual Crop",
+                "parentId" : 2070610
+              },
+              {
+                "id" : 2070612,
+                "code" : "Perennial_crop",
+                "label" : "Perennial Crop",
+                "parentId" : 2070610
+              },
+              {
+                "id" : 2070616,
+                "code" : "Grassland_type1",
+                "label" : "<Grassland Type I>",
+                "description" : "Grassy savanna: savanna dominated mainly by grasses, with very few or no trees or shrubs and a tree cover under 10%.",
+                "parentId" : 2070615
+              },
+              {
+                "id" : 2078583,
+                "code" : "Grassland_type2",
+                "label" : "<Grassland Type II>",
+                "parentId" : 2070615
+              },
+              {
+                "id" : 2078584,
+                "code" : "Grassland_type3",
+                "label" : "<Grassland Type III>",
+                "parentId" : 2070615
+              },
+              {
+                "id" : 2070618,
+                "code" : "Settlement_type1",
+                "label" : "<Settlement type I>",
+                "parentId" : 2070617
+              },
+              {
+                "id" : 2070619,
+                "code" : "Settlement_type2",
+                "label" : "<Settlement type II>",
+                "description" : "Road network, airports, markets, etc.",
+                "parentId" : 2070617
+              },
+              {
+                "id" : 2070620,
+                "code" : "Settlement_other",
+                "label" : "Other",
+                "parentId" : 2070617
+              },
+              {
+                "id" : 2070622,
+                "code" : "Water_body",
+                "label" : "Water body",
+                "description" : "Ponds, dams, lakes: any closed body of water where the water does not flow.",
+                "parentId" : 2070621
+              },
+              {
+                "id" : 2070623,
+                "code" : "Wetland_type1",
+                "label" : "<Wetland Type I>",
+                "description" : "Seasonal or permanent streams and rivers.",
+                "parentId" : 2070621
+              },
+              {
+                "id" : 2079117,
+                "code" : "Wetland_type2",
+                "label" : "<Wetland Type II>",
+                "parentId" : 2070621
+              },
+              {
+                "id" : 2070625,
+                "code" : "Other_land_type1",
+                "label" : "<Other land type I>",
+                "parentId" : 2070624
+              },
+              {
+                "id" : 2070626,
+                "code" : "Other_land_type2",
+                "label" : "<Other land type II>",
+                "description" : "Beach.",
+                "parentId" : 2070624
+              },
+              {
+                "id" : 2070627,
+                "code" : "Other_land_type3",
+                "label" : "<Other land type III>",
+                "parentId" : 2070624
+              }
+            ]
+          }
+        },
+        {
+          "kind" : "field",
+          "name" : "collect_code_cyclical_system",
+          "type" : "code",
+          "label" : "Sistema cíclico",
+          "code" : {
+            "layout" : "dropdown",
+            "items" : [
+              {
+                "id" : 2035279,
+                "code" : "1",
+                "label" : "< período I>"
+              },
+              {
+                "id" : 2035280,
+                "code" : "2",
+                "label" : "< período II>"
+              },
+              {
+                "id" : 2035281,
+                "code" : "3",
+                "label" : "No cíclico"
+              }
+            ]
+          }
+        },
+        {
+          "kind" : "field",
+          "name" : "collect_boolean_grassland_management",
+          "type" : "boolean",
+          "label" : "Gestión de pastizales"
+        },
+        {
+          "kind" : "field",
+          "name" : "collect_boolean_temporarily_unstocked",
+          "type" : "boolean",
+          "label" : "Temporalmente sin existencias"
+        },
+        {
+          "kind" : "field",
+          "name" : "collect_code_canopy_cover",
+          "type" : "code",
+          "label" : "Cobertura del dosel",
+          "code" : {
+            "layout" : "dropdown",
+            "items" : [
+              {
+                "id" : 2079807,
+                "code" : "10",
+                "label" : "10"
+              },
+              {
+                "id" : 2079808,
+                "code" : "20",
+                "label" : "20"
+              },
+              {
+                "id" : 2079809,
+                "code" : "30",
+                "label" : "30"
+              },
+              {
+                "id" : 2079810,
+                "code" : "40",
+                "label" : "40"
+              },
+              {
+                "id" : 2079811,
+                "code" : "50",
+                "label" : "50"
+              },
+              {
+                "id" : 2079812,
+                "code" : "60",
+                "label" : "60"
+              },
+              {
+                "id" : 2079813,
+                "code" : "70",
+                "label" : "70"
+              },
+              {
+                "id" : 2079814,
+                "code" : "80",
+                "label" : "80"
+              },
+              {
+                "id" : 2079815,
+                "code" : "90",
+                "label" : "90"
+              },
+              {
+                "id" : 2079816,
+                "code" : "100",
+                "label" : "100"
+              }
+            ]
+          }
+        },
+        {
+          "kind" : "field",
+          "name" : "collect_code_patch_size",
+          "type" : "code",
+          "label" : "Tamaño del parche forestal",
+          "description" : "Se refiere al parche que intersecta/cae sobre la muestra.",
+          "code" : {
+            "layout" : "dropdown",
+            "items" : [
+              {
+                "id" : 2079271,
+                "code" : "less_XX",
+                "label" : "< < XX ha>"
+              },
+              {
+                "id" : 2079272,
+                "code" : "more_XX",
+                "label" : "< > XX ha>"
+              }
+            ]
+          }
+        },
+        {
+          "kind" : "field",
+          "name" : "collect_boolean_presence_trees",
+          "type" : "boolean",
+          "label" : "Presencia de árboles"
+        },
+        {
+          "kind" : "field",
+          "name" : "collect_code_trees_outside",
+          "type" : "code",
+          "label" : "Cobertura del dosel (Árboles fuera del bosque)",
+          "code" : {
+            "layout" : "dropdown",
+            "items" : [
+              {
+                "id" : 2079807,
+                "code" : "10",
+                "label" : "10"
+              },
+              {
+                "id" : 2079808,
+                "code" : "20",
+                "label" : "20"
+              },
+              {
+                "id" : 2079809,
+                "code" : "30",
+                "label" : "30"
+              },
+              {
+                "id" : 2079810,
+                "code" : "40",
+                "label" : "40"
+              },
+              {
+                "id" : 2079811,
+                "code" : "50",
+                "label" : "50"
+              },
+              {
+                "id" : 2079812,
+                "code" : "60",
+                "label" : "60"
+              },
+              {
+                "id" : 2079813,
+                "code" : "70",
+                "label" : "70"
+              },
+              {
+                "id" : 2079814,
+                "code" : "80",
+                "label" : "80"
+              },
+              {
+                "id" : 2079815,
+                "code" : "90",
+                "label" : "90"
+              },
+              {
+                "id" : 2079816,
+                "code" : "100",
+                "label" : "100"
+              }
+            ]
+          }
+        },
+        {
+          "kind" : "field",
+          "name" : "collect_boolean_native_spss",
+          "type" : "boolean",
+          "label" : "Especies nativas"
+        },
+        {
+          "kind" : "field",
+          "name" : "collect_boolean_commercial_use",
+          "type" : "boolean",
+          "label" : "Uso comercial"
+        }
+      ]
+    },
+    {
+      "id" : "tab_17",
+      "label" : "Cambio",
+      "items" : [
+        {
+          "kind" : "multiple",
+          "entity" : "change",
+          "label" : "Cambio",
+          "fields" : [
+            {
+              "kind" : "field",
+              "name" : "collect_entity_change[$index].integer_change_num",
+              "type" : "integer",
+              "label" : "Número de cambio"
+            },
+            {
+              "kind" : "field",
+              "name" : "collect_entity_change[$index].code_previous_label",
+              "type" : "code",
+              "label" : "Uso de la tierra 2024",
+              "description" : "Calculado automáticamente por\nCollect utilizando los porcentajes de los diferentes Usos del\nSuelo en la parcela (en caso de múltiples LU). Verifique\n\"Calculate Value Expressions\" para conocer la lógica del cálculo.",
+              "readOnly" : true,
+              "calculated" : true,
+              "code" : {
+                "layout" : "buttons",
+                "items" : [
+                  {
+                    "id" : 2070602,
+                    "code" : "F",
+                    "label" : "Forest"
+                  },
+                  {
+                    "id" : 2070610,
+                    "code" : "C",
+                    "label" : "Cropland"
+                  },
+                  {
+                    "id" : 2070615,
+                    "code" : "G",
+                    "label" : "Grassland"
+                  },
+                  {
+                    "id" : 2070617,
+                    "code" : "S",
+                    "label" : "Settlement"
+                  },
+                  {
+                    "id" : 2070621,
+                    "code" : "W",
+                    "label" : "Wetland"
+                  },
+                  {
+                    "id" : 2070624,
+                    "code" : "O",
+                    "label" : "Otherland"
+                  }
+                ]
+              }
+            },
+            {
+              "kind" : "field",
+              "name" : "collect_entity_change[$index].code_change_yr",
+              "type" : "code",
+              "label" : "Año del cambio",
+              "description" : "Después de haber identificado la clase\nde UT, observe e informe cualquier cambio observado a lo largo\ndel tiempo, comenzando por el más reciente.",
+              "code" : {
+                "layout" : "dropdown",
+                "items" : [
+                  {
+                    "id" : 2111207,
+                    "code" : "2024",
+                    "label" : "2024"
+                  },
+                  {
+                    "id" : 2111208,
+                    "code" : "2023",
+                    "label" : "2024"
+                  },
+                  {
+                    "id" : 2111209,
+                    "code" : "2022",
+                    "label" : "2022"
+                  },
+                  {
+                    "id" : 2111210,
+                    "code" : "2021",
+                    "label" : "2021"
+                  },
+                  {
+                    "id" : 2111211,
+                    "code" : "2020",
+                    "label" : "2020"
+                  },
+                  {
+                    "id" : 2111212,
+                    "code" : "2019",
+                    "label" : "2019"
+                  },
+                  {
+                    "id" : 2111213,
+                    "code" : "2018",
+                    "label" : "2018"
+                  },
+                  {
+                    "id" : 2111214,
+                    "code" : "2017",
+                    "label" : "2017"
+                  },
+                  {
+                    "id" : 2111215,
+                    "code" : "2016",
+                    "label" : "2016"
+                  },
+                  {
+                    "id" : 2111216,
+                    "code" : "2015",
+                    "label" : "2015"
+                  },
+                  {
+                    "id" : 2111217,
+                    "code" : "2014",
+                    "label" : "2014"
+                  },
+                  {
+                    "id" : 2111218,
+                    "code" : "2013",
+                    "label" : "2013"
+                  },
+                  {
+                    "id" : 2111219,
+                    "code" : "2012",
+                    "label" : "2012"
+                  },
+                  {
+                    "id" : 2111220,
+                    "code" : "2011",
+                    "label" : "2011"
+                  },
+                  {
+                    "id" : 2111221,
+                    "code" : "2010",
+                    "label" : "2010"
+                  }
+                ]
+              }
+            },
+            {
+              "kind" : "field",
+              "name" : "collect_entity_change[$index].code_lu_change_type",
+              "type" : "code",
+              "label" : "Cambio",
+              "code" : {
+                "layout" : "buttons",
+                "items" : [
+                  {
+                    "id" : 2094910,
+                    "code" : "lu_change",
+                    "label" : "Cambio de UT o subdivisión"
+                  },
+                  {
+                    "id" : 2094911,
+                    "code" : "disturbance",
+                    "label" : "Perturbación forestal"
+                  },
+                  {
+                    "id" : 2094912,
+                    "code" : "recovery",
+                    "label" : "Recuperación forestal"
+                  }
+                ]
+              }
+            },
+            {
+              "kind" : "field",
+              "name" : "collect_entity_change[$index].code_from_lu",
+              "type" : "code",
+              "label" : "UT anterior",
+              "code" : {
+                "layout" : "buttons",
+                "items" : [
+                  {
+                    "id" : 2070602,
+                    "code" : "F",
+                    "label" : "Forest"
+                  },
+                  {
+                    "id" : 2070610,
+                    "code" : "C",
+                    "label" : "Cropland"
+                  },
+                  {
+                    "id" : 2070615,
+                    "code" : "G",
+                    "label" : "Grassland"
+                  },
+                  {
+                    "id" : 2070617,
+                    "code" : "S",
+                    "label" : "Settlement"
+                  },
+                  {
+                    "id" : 2070621,
+                    "code" : "W",
+                    "label" : "Wetland"
+                  },
+                  {
+                    "id" : 2070624,
+                    "code" : "O",
+                    "label" : "Otherland"
+                  }
+                ]
+              }
+            },
+            {
+              "kind" : "field",
+              "name" : "collect_entity_change[$index].boolean_disturbance_within",
+              "type" : "boolean",
+              "label" : "Perturbación dentro del buffer"
+            },
+            {
+              "kind" : "field",
+              "name" : "collect_entity_change[$index].code_from_sub",
+              "type" : "code",
+              "label" : "Subdivisión de UT anterior",
+              "code" : {
+                "layout" : "dropdown",
+                "parent" : "collect_entity_change[$index].code_from_lu_actual",
+                "items" : [
+                  {
+                    "id" : 2070603,
+                    "code" : "Forest_type1",
+                    "label" : "<Forest type I>",
+                    "description" : "Semi-deciduous moist dense forest and dense dry forest > 80% tree cover",
+                    "parentId" : 2070602
+                  },
+                  {
+                    "id" : 2070604,
+                    "code" : "Forest_type2",
+                    "label" : "<Forest type II>",
+                    "description" : "Open forest and wooded savanna. Open forest is forest with spaced trees and a sparse canopy, with a tree cover between 30% and 80%. Wooded savanna has a significant but not dense tree cover, a mix of trees and open grassy areas, also with a tree cover between 30% and 80%.",
+                    "parentId" : 2070602
+                  },
+                  {
+                    "id" : 2070608,
+                    "code" : "Plantation",
+                    "label" : "Forest plantation",
+                    "parentId" : 2070602
+                  },
+                  {
+                    "id" : 2070611,
+                    "code" : "Annual_crop",
+                    "label" : "Annual Crop",
+                    "parentId" : 2070610
+                  },
+                  {
+                    "id" : 2070612,
+                    "code" : "Perennial_crop",
+                    "label" : "Perennial Crop",
+                    "parentId" : 2070610
+                  },
+                  {
+                    "id" : 2070616,
+                    "code" : "Grassland_type1",
+                    "label" : "<Grassland Type I>",
+                    "description" : "Grassy savanna: savanna dominated mainly by grasses, with very few or no trees or shrubs and a tree cover under 10%.",
+                    "parentId" : 2070615
+                  },
+                  {
+                    "id" : 2078583,
+                    "code" : "Grassland_type2",
+                    "label" : "<Grassland Type II>",
+                    "parentId" : 2070615
+                  },
+                  {
+                    "id" : 2078584,
+                    "code" : "Grassland_type3",
+                    "label" : "<Grassland Type III>",
+                    "parentId" : 2070615
+                  },
+                  {
+                    "id" : 2070618,
+                    "code" : "Settlement_type1",
+                    "label" : "<Settlement type I>",
+                    "parentId" : 2070617
+                  },
+                  {
+                    "id" : 2070619,
+                    "code" : "Settlement_type2",
+                    "label" : "<Settlement type II>",
+                    "description" : "Road network, airports, markets, etc.",
+                    "parentId" : 2070617
+                  },
+                  {
+                    "id" : 2070620,
+                    "code" : "Settlement_other",
+                    "label" : "Other",
+                    "parentId" : 2070617
+                  },
+                  {
+                    "id" : 2070622,
+                    "code" : "Water_body",
+                    "label" : "Water body",
+                    "description" : "Ponds, dams, lakes: any closed body of water where the water does not flow.",
+                    "parentId" : 2070621
+                  },
+                  {
+                    "id" : 2070623,
+                    "code" : "Wetland_type1",
+                    "label" : "<Wetland Type I>",
+                    "description" : "Seasonal or permanent streams and rivers.",
+                    "parentId" : 2070621
+                  },
+                  {
+                    "id" : 2079117,
+                    "code" : "Wetland_type2",
+                    "label" : "<Wetland Type II>",
+                    "parentId" : 2070621
+                  },
+                  {
+                    "id" : 2070625,
+                    "code" : "Other_land_type1",
+                    "label" : "<Other land type I>",
+                    "parentId" : 2070624
+                  },
+                  {
+                    "id" : 2070626,
+                    "code" : "Other_land_type2",
+                    "label" : "<Other land type II>",
+                    "description" : "Beach.",
+                    "parentId" : 2070624
+                  },
+                  {
+                    "id" : 2070627,
+                    "code" : "Other_land_type3",
+                    "label" : "<Other land type III>",
+                    "parentId" : 2070624
+                  }
+                ]
+              }
+            },
+            {
+              "kind" : "field",
+              "name" : "collect_entity_change[$index].boolean_native_spss",
+              "type" : "boolean",
+              "label" : "Especies nativas"
+            },
+            {
+              "kind" : "field",
+              "name" : "collect_entity_change[$index].boolean_commercial_use",
+              "type" : "boolean",
+              "label" : "Uso comercial"
+            },
+            {
+              "kind" : "field",
+              "name" : "collect_entity_change[$index].boolean_temporary_lu",
+              "type" : "boolean",
+              "label" : "Cambio temporal (sistema cíclico)"
+            },
+            {
+              "kind" : "field",
+              "name" : "collect_entity_change[$index].code_canopy_cover",
+              "type" : "code",
+              "label" : "Cobertura del dosel antes",
+              "code" : {
+                "layout" : "dropdown",
+                "items" : [
+                  {
+                    "id" : 2079807,
+                    "code" : "10",
+                    "label" : "10"
+                  },
+                  {
+                    "id" : 2079808,
+                    "code" : "20",
+                    "label" : "20"
+                  },
+                  {
+                    "id" : 2079809,
+                    "code" : "30",
+                    "label" : "30"
+                  },
+                  {
+                    "id" : 2079810,
+                    "code" : "40",
+                    "label" : "40"
+                  },
+                  {
+                    "id" : 2079811,
+                    "code" : "50",
+                    "label" : "50"
+                  },
+                  {
+                    "id" : 2079812,
+                    "code" : "60",
+                    "label" : "60"
+                  },
+                  {
+                    "id" : 2079813,
+                    "code" : "70",
+                    "label" : "70"
+                  },
+                  {
+                    "id" : 2079814,
+                    "code" : "80",
+                    "label" : "80"
+                  },
+                  {
+                    "id" : 2079815,
+                    "code" : "90",
+                    "label" : "90"
+                  },
+                  {
+                    "id" : 2079816,
+                    "code" : "100",
+                    "label" : "100"
+                  }
+                ]
+              }
+            },
+            {
+              "kind" : "field",
+              "name" : "collect_entity_change[$index].code_forest_size",
+              "type" : "code",
+              "label" : "Tamaño del parche forestal",
+              "code" : {
+                "layout" : "dropdown",
+                "items" : [
+                  {
+                    "id" : 2079271,
+                    "code" : "less_XX",
+                    "label" : "< < XX ha>"
+                  },
+                  {
+                    "id" : 2079272,
+                    "code" : "more_XX",
+                    "label" : "< > XX ha>"
+                  }
+                ]
+              }
+            },
+            {
+              "kind" : "field",
+              "name" : "collect_entity_change[$index].code_change_size",
+              "type" : "code",
+              "label" : "Tamaño del cambio",
+              "code" : {
+                "layout" : "dropdown",
+                "items" : [
+                  {
+                    "id" : 2079271,
+                    "code" : "less_XX",
+                    "label" : "< < XX ha>"
+                  },
+                  {
+                    "id" : 2079272,
+                    "code" : "more_XX",
+                    "label" : "< > XX ha>"
+                  }
+                ]
+              }
+            },
+            {
+              "kind" : "field",
+              "name" : "collect_entity_change[$index].boolean_extension",
+              "type" : "boolean",
+              "label" : "Extensión de un cambio anterior",
+              "description" : "El cambio se trata como una extensión\nde una perturbación anterior (más antigua)"
+            },
+            {
+              "kind" : "field",
+              "name" : "collect_entity_change[$index].code_how_long_was_non_forest_before",
+              "type" : "code",
+              "label" : "¿Cuánto tiempo fue no forestal antes?",
+              "code" : {
+                "layout" : "buttons",
+                "items" : [
+                  {
+                    "id" : 2047372,
+                    "code" : "more",
+                    "label" : "=> 5 años"
+                  },
+                  {
+                    "id" : 2047373,
+                    "code" : "less",
+                    "label" : "< 5 años"
+                  }
+                ]
+              }
+            },
+            {
+              "kind" : "field",
+              "name" : "collect_entity_change[$index].boolean_was_forest",
+              "type" : "boolean",
+              "label" : "¿Era bosque antes del período no forestal?"
+            },
+            {
+              "kind" : "field",
+              "name" : "collect_entity_change[$index].code_cyclical_system",
+              "type" : "code",
+              "label" : "Sistema cíclico",
+              "code" : {
+                "layout" : "dropdown",
+                "items" : [
+                  {
+                    "id" : 2035279,
+                    "code" : "1",
+                    "label" : "< período I>"
+                  },
+                  {
+                    "id" : 2035280,
+                    "code" : "2",
+                    "label" : "< período II>"
+                  },
+                  {
+                    "id" : 2035281,
+                    "code" : "3",
+                    "label" : "No cíclico"
+                  }
+                ]
+              }
+            },
+            {
+              "kind" : "field",
+              "name" : "collect_entity_change[$index].boolean_temporarily_unstocked",
+              "type" : "boolean",
+              "label" : "Temporalmente sin existencias"
+            },
+            {
+              "kind" : "field",
+              "name" : "collect_entity_change[$index].boolean_grassland_management",
+              "type" : "boolean",
+              "label" : "Gestión de pastizales"
+            },
+            {
+              "kind" : "field",
+              "name" : "collect_entity_change[$index].boolean_anthropogenic_cause",
+              "type" : "boolean",
+              "label" : "Causa antrópica"
+            },
+            {
+              "kind" : "field",
+              "name" : "collect_entity_change[$index].code_antro_driver",
+              "type" : "code",
+              "label" : "Factor",
+              "code" : {
+                "layout" : "buttons",
+                "items" : [
+                  {
+                    "id" : 2089108,
+                    "code" : "driver_1",
+                    "label" : "<factor I>"
+                  },
+                  {
+                    "id" : 2089109,
+                    "code" : "driver_2",
+                    "label" : "<factor II>"
+                  },
+                  {
+                    "id" : 2089110,
+                    "code" : "driver_3",
+                    "label" : "<factor III>"
+                  },
+                  {
+                    "id" : 2089111,
+                    "code" : "fire",
+                    "label" : "Fuego"
+                  },
+                  {
+                    "id" : 2089346,
+                    "code" : "unknown",
+                    "label" : "Desconocido"
+                  }
+                ]
+              }
+            },
+            {
+              "kind" : "field",
+              "name" : "collect_entity_change[$index].code_nat_driver",
+              "type" : "code",
+              "label" : "Factor",
+              "code" : {
+                "layout" : "buttons",
+                "items" : [
+                  {
+                    "id" : 2089189,
+                    "code" : "driver_1",
+                    "label" : "<factor I>"
+                  },
+                  {
+                    "id" : 2089190,
+                    "code" : "driver_2",
+                    "label" : "<factor II>"
+                  },
+                  {
+                    "id" : 2089191,
+                    "code" : "driver_3",
+                    "label" : "<factor III>"
+                  },
+                  {
+                    "id" : 2089192,
+                    "code" : "fire",
+                    "label" : "Fuego"
+                  },
+                  {
+                    "id" : 2089345,
+                    "code" : "unknown",
+                    "label" : "Desconocido"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id" : "tab_70",
+      "label" : "Calidad de datos",
+      "items" : [
+        {
+          "kind" : "field",
+          "name" : "collect_code_difficulty_interpretation",
+          "type" : "code",
+          "label" : "Dificultad de interpretación",
+          "description" : "Evaluación de la calidad de la\ninterpretación visual para esta muestra específica",
+          "code" : {
+            "layout" : "buttons",
+            "items" : [
+              {
+                "id" : 2101532,
+                "code" : "easy",
+                "label" : "Fácil"
+              },
+              {
+                "id" : 2101533,
+                "code" : "medium",
+                "label" : "Medio"
+              },
+              {
+                "id" : 2101534,
+                "code" : "hard",
+                "label" : "Difícil"
+              }
+            ]
+          }
+        },
+        {
+          "kind" : "field",
+          "name" : "collect_code_reason_for_difficulty",
+          "type" : "code",
+          "label" : "Razón de la dificultad",
+          "code" : {
+            "layout" : "buttons",
+            "items" : [
+              {
+                "id" : 2102145,
+                "code" : "Heterogeneous",
+                "label" : "Paisaje heterogéneo"
+              },
+              {
+                "id" : 2102146,
+                "code" : "Missing_imagery",
+                "label" : "Imágenes faltantes"
+              },
+              {
+                "id" : 2102147,
+                "code" : "Mixed_lu",
+                "label" : "UT mixto sobre la muestra"
+              },
+              {
+                "id" : 2102148,
+                "code" : "year",
+                "label" : "Año(s) reportado(s)"
+              },
+              {
+                "id" : 2102301,
+                "code" : "other",
+                "label" : "Otro"
+              }
+            ]
+          }
+        },
+        {
+          "kind" : "field",
+          "name" : "collect_code_most_useful_imagery",
+          "type" : "code",
+          "label" : "Imágenes más útiles",
+          "code" : {
+            "layout" : "buttons",
+            "items" : [
+              {
+                "id" : 2102836,
+                "code" : "GE_kml",
+                "label" : "GE KML"
+              },
+              {
+                "id" : 2102837,
+                "code" : "Planet",
+                "label" : "Planet"
+              },
+              {
+                "id" : 2102838,
+                "code" : "Landsat_sentinel",
+                "label" : "Landsat/Sentinel"
+              },
+              {
+                "id" : 2102839,
+                "code" : "CEO_Mapbox",
+                "label" : "CEO Mapbox"
+              }
+            ]
+          }
+        },
+        {
+          "kind" : "field",
+          "name" : "collect_text_further_comments",
+          "type" : "memo",
+          "label" : "Comentarios",
+          "description" : "Si esta parcela fue difícil de\nevaluar, debe dejar un comentario aquí para que los revisores\npuedan entender el razonamiento de la clasificación."
+        },
+        {
+          "kind" : "field",
+          "name" : "collect_code_landscape",
+          "type" : "code",
+          "label" : "Paisaje",
+          "code" : {
+            "layout" : "buttons",
+            "items" : [
+              {
+                "id" : 2104665,
+                "code" : "homogeneous",
+                "label" : "Homogéneo"
+              },
+              {
+                "id" : 2104666,
+                "code" : "heterogeneous",
+                "label" : "Heterogéneo"
+              }
+            ]
+          }
+        },
+        {
+          "kind" : "field",
+          "name" : "collect_code_sample_location",
+          "type" : "code",
+          "label" : "Ubicación de la muestra",
+          "code" : {
+            "layout" : "buttons",
+            "items" : [
+              {
+                "id" : 2104897,
+                "code" : "borders",
+                "label" : "Cerca de los límites de UT"
+              },
+              {
+                "id" : 2104898,
+                "code" : "center",
+                "label" : "Centro de la unidad de UT"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "unsupported" : [ ]
+}

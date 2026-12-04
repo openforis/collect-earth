@@ -1,0 +1,62 @@
+{
+  "survey" : null,
+  "language" : "es",
+  "keys" : [
+    "collect_text_id"
+  ],
+  "csvFields" : [
+    "collect_integer_elevation",
+    "collect_real_slope",
+    "collect_real_aspect"
+  ],
+  "tabs" : [
+    {
+      "id" : "tab_2",
+      "label" : "Parcela",
+      "items" : [
+        {
+          "kind" : "field",
+          "name" : "collect_code_land_use",
+          "type" : "code",
+          "label" : "Uso de la tierra",
+          "code" : {
+            "layout" : "buttons",
+            "items" : [
+              {
+                "id" : 1398,
+                "code" : "F",
+                "label" : "Tierras forestales"
+              },
+              {
+                "id" : 1399,
+                "code" : "C",
+                "label" : "Tierras de cultivo"
+              },
+              {
+                "id" : 1400,
+                "code" : "G",
+                "label" : "Pastizales"
+              },
+              {
+                "id" : 1401,
+                "code" : "W",
+                "label" : "Humedales"
+              },
+              {
+                "id" : 1402,
+                "code" : "S",
+                "label" : "Asentamientos"
+              },
+              {
+                "id" : 1403,
+                "code" : "O",
+                "label" : "Otras tierras"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "unsupported" : [ ]
+}

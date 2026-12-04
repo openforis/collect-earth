@@ -1,0 +1,112 @@
+{
+  "survey" : null,
+  "language" : "es",
+  "keys" : [
+    "collect_text_id"
+  ],
+  "csvFields" : [
+    "collect_integer_elevation",
+    "collect_real_slope",
+    "collect_real_aspect"
+  ],
+  "tabs" : [
+    {
+      "id" : "tab_2",
+      "label" : "Primera pestaña con preguntas CAMBIALO!",
+      "items" : [
+        {
+          "kind" : "field",
+          "name" : "collect_text_short_text_demo",
+          "type" : "text",
+          "label" : "Demo - pregunta de texto (no obligatorio | > 5 caracteres)",
+          "description" : "Este atributo te permite escribir lo que quieras. No lo use a menos que sea totalmente necesario; por lo general, es mejor usar atributos de código para estandarizar las respuestas en lugar de que los usuarios escriban lo que quieran (hace que el análisis de datos sea más difícil)"
+        },
+        {
+          "kind" : "field",
+          "name" : "collect_code_code_demo",
+          "type" : "code",
+          "label" : "Demo - Atributo de código - Múltiples opciones (obligatorio)",
+          "description" : "Ofrece al usuario un conjunto de opciones entre las que puede elegir.\nModifique la lista de códigos \"demo_codelist\" para agregar, eliminar opciones.",
+          "code" : {
+            "layout" : "buttons",
+            "items" : [
+              {
+                "id" : 1315,
+                "code" : "B",
+                "label" : "Segunda Opción B",
+                "description" : "While the code for the option in the database is B, the user is shown the \"Second Option B\" on the interface."
+              },
+              {
+                "id" : 1404,
+                "code" : "C",
+                "label" : "Third"
+              }
+            ]
+          }
+        },
+        {
+          "kind" : "field",
+          "name" : "collect_boolean_yes_no_demo",
+          "type" : "boolean",
+          "label" : "Demo - pregunta Sí/No (mostrar comentarios si la respuesta es SÍ)",
+          "description" : "Muestra una pregunta Sí/No.\nEste tipo de preguntas son útiles para presentar al usuario otras preguntas basadas en las respuestas."
+        },
+        {
+          "kind" : "field",
+          "name" : "collect_boolean_is_there_water",
+          "type" : "boolean",
+          "label" : "Is there water?"
+        },
+        {
+          "kind" : "field",
+          "name" : "collect_code_which_water",
+          "type" : "code",
+          "label" : "Which water?",
+          "multiple" : true,
+          "code" : {
+            "layout" : "buttons",
+            "items" : [
+              {
+                "id" : 1399,
+                "code" : "river",
+                "label" : "River"
+              },
+              {
+                "id" : 1400,
+                "code" : "lake",
+                "label" : "Lake"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id" : "tab_20",
+      "label" : "Segunda pestaña (¡CAMBIO!)",
+      "items" : [
+        {
+          "kind" : "field",
+          "name" : "collect_date_demo_date",
+          "type" : "date",
+          "label" : "¡También puede recopilar fechas y tener múltiples pestañas para que el cuestionario sea más fácil de completar o dividir en temas!",
+          "description" : "Puede recopilar fechas y horas (aunque esto no suele ser muy útil).\nEste campo es obligatorio solo si ha elegido la opción B en el cuestionario anterior (atributo de código)."
+        },
+        {
+          "kind" : "field",
+          "name" : "collect_real_depth",
+          "type" : "real",
+          "label" : "Depth"
+        },
+        {
+          "kind" : "field",
+          "name" : "collect_integer_integer_demo",
+          "type" : "integer",
+          "label" : "Demo - número entero (obligatorio | >5 y <20)",
+          "description" : "Este es un atributo numérico de tipo Entero (también puede ser un número Real con decimales).\nIncluye una regla de validación que solo aprueba datos entre 5 y 20."
+        }
+      ]
+    }
+  ],
+  "unsupported" : [ ]
+}
