@@ -73,9 +73,9 @@ that script's source is at hand to port; the first version leaves the column out
 
 ### Cloud server (`collect-earth-cloud`)
 
-- Two settings: the Explorer server's address, and the shared key (kept with the other secret settings,
-  `src/cepSecrets.ts` `SECRET_SETTINGS`). No address: the picker and the tick box are hidden. Address without key:
-  the picker shows, the tick box does not.
+- Two settings, environment variables read in `src/config.ts` like the server's other keys: the Explorer server's
+  address, and the shared key. No address: the picker and the tick box are hidden. Address without key: the picker
+  shows, the tick box does not. The server info the dashboard reads says which are available, never the key.
 - The dashboard never calls the Explorer's server itself. The cloud server does, so the key stays on the server and
   the usual project permissions apply (only who may design plots can cause a call).
 - A filler takes the designed plots and sets their `columns` (`DesignedPlot.columns`, which `plotFileCsv` already

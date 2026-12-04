@@ -190,13 +190,14 @@ Then update `collect-earth-explorer/CLAUDE.md` (the endpoints list and one short
 
 ## Stages 2-4 (outline; tasks written after stage 1's measurements)
 
-**Stage 2, cloud server (`collect-earth-cloud`):** two settings (the Explorer server's address; the key, added to
-`src/cepSecrets.ts` `SECRET_SETTINGS`); server info tells the dashboard whether the picker and the fill are
-available; routes that pass the boundaries through (list, outline) for the project's coordinators; a filler
+**Stage 2, cloud server (`collect-earth-cloud`):** two settings, environment variables in `src/config.ts` (the
+Explorer server's address; the key); server info (`/v1/server-info`) tells the dashboard whether the picker and the
+fill are available, never the key; routes that pass the boundaries through (list, outline) for the project's coordinators; a filler
 (batches of 2,000, three at a time, two retries of a retryable 429/503, timeout or network error, all or nothing)
 that sets `DesignedPlot.columns` only for the survey's matching extra columns and only where the cell is empty or 0;
 used by the design route (`src/routes/plotDesign.ts`), the SIGRID route and the plot-file upload. Inside the request
-or as a job, by the measured time.
+or as a job, by the measured time; a job would follow the existing step-by-step pattern of
+`src/routes/ceoShapes.ts` (the dashboard asks again and each call does a time-boxed part).
 
 **Stage 3, dashboard (`collect-earth-cloud/web`):** the country / province / district picker in
 `web/src/project/PlotDesign.tsx`; the tick box and its notice in Plot design, `SigridDesign` and the upload; the
