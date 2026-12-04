@@ -409,6 +409,8 @@ export function SurveyDesignCards({ projectId }: { projectId: string }) {
   /** An attribute or entity to show in the designer, chosen in the preview */
   const [openNode, setOpenNode] = useState<{ id: number; at: number } | null>(null);
   const [leaving, setLeaving] = useState<string | null>(null);
+  /** Discarded so many times: the panel shown starts again, without what was typed in its add forms */
+  const [discards, setDiscards] = useState(0);
   const [textsRead, setTextsRead] = useState<
     | { count: number; languages: string[]; unknown: number; samples: Array<{ before: string; after: string }>; windows: boolean }
     | { unreadable: true }
@@ -587,7 +589,7 @@ export function SurveyDesignCards({ projectId }: { projectId: string }) {
     setOthersSaved(null);
     setDroppedTexts(0);
     setTextsRead(null);
-    setEditing(false);
+    setDiscards((n) => n + 1);
   };
 
   const afterChange = (next: SurveyDesignAnswer) => {
@@ -933,6 +935,7 @@ export function SurveyDesignCards({ projectId }: { projectId: string }) {
       {w && editing && (
         <Designer
           w={w}
+          discards={discards}
           openNode={openNode}
           onLanguage={setChosen}
           addLanguage={addLanguage}
@@ -1012,6 +1015,10 @@ export function SurveyDesignCards({ projectId }: { projectId: string }) {
                   })()
                 }
                 onDiscard={discard}
+                onClose={() => {
+                  discard();
+                  setEditing(false);
+                }}
               >
                 {undoGone && (
                   <Alert severity="info" sx={{ flexBasis: "100%" }} onClose={() => setUndoGone(false)}>
@@ -1904,8 +1911,10 @@ function TranslationsPanel({ w, rows, ai, onLanguage, addLanguage, spreadsheet }
  * The designer, on a page of its own over the dashboard (which is put out of reach meanwhile): the outline on the
  * left, the settings of what is chosen on the right, the languages and the preview above, what is saved below.
  */
-function Designer({ w, openNode, onLanguage, addLanguage, onPreview, intro, bar, ai, spreadsheet }: {
+function Designer({ w, discards, openNode, onLanguage, addLanguage, onPreview, intro, bar, ai, spreadsheet }: {
   w: Words;
+  /** Changed by each Discard: the panel shown is made again */
+  discards: number;
   /** An attribute or entity to choose, from the preview (a new one each time it is asked) */
   openNode: { id: number; at: number } | null;
   onLanguage: (language: string) => void;
@@ -2050,6 +2059,7 @@ function Designer({ w, openNode, onLanguage, addLanguage, onPreview, intro, bar,
                 )}
               </Typography>
               <DesignerPanel
+                key={discards}
                 w={w}
                 selected={selected}
                 onSelect={select}
@@ -2089,7 +2099,7 @@ function StaleAlert({ onReadAgain, change = false, dialog = false }: { onReadAga
  * The bar under the survey while it is edited: the changes not saved, Discard (asked first) or Done, Save, and how
  * the last save went. It follows the texts typed itself, so typing re-renders it and the field only.
  */
-function ChangeBar({ drafts, design, added, saving, saved, undo, onUndo, onSave, onDiscard, children }: {
+function ChangeBar({ drafts, design, added, saving, saved, undo, onUndo, onSave, onDiscard, onClose, children }: {
   /** Items typed in an add form but not added yet: Done would lose them too */
   drafts: number;
   design: SurveyDesign;
@@ -2100,7 +2110,9 @@ function ChangeBar({ drafts, design, added, saving, saved, undo, onUndo, onSave,
   undo: Saved | null;
   onUndo: () => void;
   onSave: () => void;
+  /** The texts not saved dropped, the designer left open */
   onDiscard: () => void;
+  onClose: () => void;
   children: ReactNode;
 }) {
   const t = useT();
@@ -2160,7 +2172,7 @@ function ChangeBar({ drafts, design, added, saving, saved, undo, onUndo, onSave,
           </span>
         </Tooltip>
       )}
-      <Button size="small" onClick={() => (count + drafts > 0 ? setAsking(true) : onDiscard())} disabled={saving} sx={{ minWidth: 0 }}>
+      <Button size="small" onClick={() => (count + drafts > 0 ? setAsking(true) : onClose())} disabled={saving} sx={{ minWidth: 0 }}>
         {count + drafts > 0 ? t("survey.edit.discard") : t("survey.designer.close")}
       </Button>
       <Button size="small" variant="contained" onClick={onSave} disabled={saving || count === 0 || tooLong > 0 || nameless > 0}>
