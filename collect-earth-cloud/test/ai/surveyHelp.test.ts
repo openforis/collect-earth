@@ -268,6 +268,27 @@ describe('POST /survey/help', () => {
     }
   });
 
+  it('takes a label already used under another item, never one used beside it; codes stay new in the whole list', async () => {
+    await setUp();
+    const read = (await ctx.app.inject({ method: 'GET', url: `/v1/projects/${pid}/survey/design`, headers: bearer(owner.token) })).json() as SurveyDesignAnswer;
+    const saved = await ctx.app.inject({
+      method: 'POST',
+      url: `/v1/projects/${pid}/survey/design`,
+      headers: bearer(owner.token),
+      payload: { revision: read.revision, operations: [{ op: 'addItem', list: 'demo_codelist', under: 'A', item: { code: 'other_a', label: { en: 'Other' } } }] },
+    });
+    expect(saved.statusCode, saved.body).toBe(200);
+    const other = (code: string, label = 'Other') => ({ code, label });
+    client = scripted([
+      answer({ why: '', items: [other('other_b'), other('other_b2', ' other '), other('other_a'), other('B_NS', 'Not sure')] }),
+      answer({ why: '', items: [other('other_a2')] }),
+    ]);
+    // Under B: "Other" is new among B's items; given twice there, the second is dropped; other_a is A's item's code
+    expect((await help({ task: 'suggestItems', list: 'demo_codelist', under: 'B', language: 'en' })).json().items).toEqual([other('other_b'), other('B_NS', 'Not sure')]);
+    // Under A, which has an "Other" already
+    expect((await help({ task: 'suggestItems', list: 'demo_codelist', under: 'A', language: 'en' })).json().items).toEqual([]);
+  });
+
   it("reviews a list in words, naming only the list's codes", async () => {
     await setUp();
     client = scripted([answer({ findings: [{ text: 'A and B overlap.', codes: ['A', 'B', 'Z', 'A'] }, { text: 'No “Other”.', codes: [] }, { text: '', codes: ['A'] }] })]);

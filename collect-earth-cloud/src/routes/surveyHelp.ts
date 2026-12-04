@@ -328,7 +328,8 @@ export async function registerSurveyHelpRoutes(app: FastifyInstance, store: Stor
         const json = out.json as { items?: unknown; why?: unknown };
         // Each item added as a coordinator's typed one, after those before it: its code valid and new in the list
         const edit = new SurveyEdit(survey);
-        const labels = new Set(listItems.flatMap((i) => Object.values(i.label)).map(sameText));
+        // A label is new among its siblings only ("Other" under each item is usual); a code in the whole list (SurveyEdit)
+        const labels = new Set((under ? under.items : list.items).flatMap((i) => Object.values(i.label)).map(sameText));
         const items: SuggestedItem[] = [];
         for (const raw of Array.isArray(json.items) ? json.items : []) {
           if (items.length >= MAX_ITEM_SUGGESTIONS) break;

@@ -278,11 +278,8 @@ function suggestItems(req: AiRequest): unknown {
   const items = !under && (existing.length === 0 || asked.includes('ipcc')) ? IPCC : CATCH_ALL;
   return {
     why: `${PREFIX}items made from a fixed list.`,
-    items: items.map(([code, label, description], n) => ({
-      code: numbers ? String(next + n) : under ? `${under}_${code}` : code,
-      label: under ? `${label} (${under})` : label,
-      description: `${PREFIX}${description}`,
-    })),
+    // Codes are unique in the whole list, labels only among siblings: "Other" again under an item, with a code of its own
+    items: items.map(([code, label, description], n) => ({ code: numbers ? String(next + n) : under ? `${under}_${code}` : code, label, description: `${PREFIX}${description}` })),
   };
 }
 

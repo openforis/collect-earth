@@ -443,7 +443,7 @@ export function itemsSystem(lang: AiLanguage, surveyLanguage: string): string {
   return [
     ...designCommon(lang, surveyLanguage),
     'Propose items for one code list of the survey, from the questions using it (their labels and descriptions), the list\'s name, the items it has and the rest of the survey: each with a code, a label and, when it helps, a description (what the item means and what it looks like on imagery, one or two sentences).',
-    `Codes: short, made of letters, digits, _, . or - only (no space), in the style of the list's codes (numbers when they are numbers, letters or abbreviations when they are), each new in the list. Never an item whose code or label the list has already. At most ${MAX_ITEM_SUGGESTIONS} items, in the order a form would list them; a catch-all ("Other", "Not sure") last, when the list lacks one where one is usual.`,
+    `Codes: short, made of letters, digits, _, . or - only (no space), in the style of the list's codes (numbers when they are numbers, letters or abbreviations when they are), each new in the whole list, at every level: under different items write distinct codes (other_forest, other_cropland). A label must be new only among the items it is added beside (the same level under the same item): an "Other" under each item is fine. At most ${MAX_ITEM_SUGGESTIONS} items, in the order a form would list them; a catch-all ("Other", "Not sure") last, when the list lacks one where one is usual.`,
     'When the coordinator says what the list should hold, follow it (the six IPCC land use categories, the forest types of a classification). When nothing sensible can be proposed, give no item and say why in "why".',
   ].join('\n');
 }
