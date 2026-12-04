@@ -22,6 +22,8 @@ import Typography from "@mui/material/Typography";
 import { ThemeProvider } from "@mui/material/styles";
 import { StrictMode, useEffect, useMemo, useState } from "react";
 import { QueryClientProvider } from "@tanstack/react-query";
+import { CrashPage } from "./components/CrashPage";
+import { rootErrorOptions, startErrorReports } from "./telemetry";
 import { createRoot } from "react-dom/client";
 import type { ServerInfo, StandaloneAnalysis } from "./api";
 import { AppContext, type AppState } from "./appContext";
@@ -133,10 +135,14 @@ function Standalone() {
   );
 }
 
-createRoot(document.getElementById("root")!).render(
+// A file opened from the disk, with no server: it reports nothing, but a part that fails to draw still leaves a page
+void startErrorReports(null);
+createRoot(document.getElementById("root")!, rootErrorOptions).render(
   <StrictMode>
-    <QueryClientProvider client={queryClient}>
-      <Standalone />
-    </QueryClientProvider>
+    <CrashPage>
+      <QueryClientProvider client={queryClient}>
+        <Standalone />
+      </QueryClientProvider>
+    </CrashPage>
   </StrictMode>,
 );

@@ -124,6 +124,8 @@ public class LocalDashboardServiceTest {
 		assertEquals(new File(dashboard, "web").getAbsolutePath(), launch.environment.get("WEB_DIR"));
 		assertEquals("Ana María", launch.environment.get("LOCAL_USER"));
 		assertEquals("Forest survey", launch.environment.get("LOCAL_PROJECT_NAME"));
+		// its pages report to Collect Earth's Sentry project, with the public DSN only
+		assertEquals(org.openforis.collect.earth.app.ErrorReports.PUBLIC_SENTRY_DSN, launch.environment.get("LOCAL_SENTRY_DSN"));
 		assertEquals(LocalDashboardService.projectIdFor(SURVEY_URI), launch.environment.get("LOCAL_PROJECT_ID"));
 		assertEquals(new File(user, "dashboard.log"), launch.log);
 

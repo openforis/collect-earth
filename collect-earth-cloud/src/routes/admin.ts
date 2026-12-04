@@ -168,7 +168,8 @@ export async function registerAdminRoutes(
         signupDomains: null,
         mapTiles: config.mapTiles ?? OSM_TILES,
         mapSatellite: config.mapSatellite === undefined ? SATELLITE_TILES : config.mapSatellite,
-        telemetry: null,
+        // The pages report their errors to Collect Earth's Sentry project when the desktop gives it (LOCAL_SENTRY_DSN)
+        telemetry: config.localTelemetry ?? null,
         dashboardBuild: options.dashboardBuild ?? null,
       } satisfies ServerInfo);
     }

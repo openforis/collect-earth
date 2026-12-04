@@ -156,7 +156,7 @@ export function App() {
   const refreshInfo = useCallback(async () => {
     const loaded = await getServerInfo();
     setInfo(loaded);
-    void startErrorReports(loaded.telemetry);
+    void startErrorReports(loaded.telemetry, loaded.localMode);
   }, []);
 
   const refreshMe = useCallback(async () => {

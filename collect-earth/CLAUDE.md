@@ -562,7 +562,13 @@ The application supports 5 languages through resource bundles:
 
 - **Log4j2 Configuration**: `collect-earth-app/src/main/resources/log4j2.xml`
 - **Log File Location**: `${collectEarth.userFolder}/earth_error.log` (rolling file appender)
-- **Error Tracking**: Sentry integration for crash reports (DSN configured in code)
+- **Error Tracking**: Sentry integration for crash reports (the DSN in `ErrorReports`, and in `log4j2.xml` for the
+  log's appender): every ERROR of the log, the imagery window's faults (`ImageryErrorReporter`), and the errors of the
+  pages (`src/main/frontend/src/errorReports.ts`): what nothing caught, a promise nobody waited for, a part that failed
+  to draw, which then shows a page offering to load it again (`PageCrash`). The pages post them to
+  `/api/page-errors`, and `PageErrorReporter` sends each once per session (30 at most) as a JavaScript error, tag
+  `app` `desktop-page`, logged as a warning and not through the log (whose ERROR would open the error dialog). The
+  local dashboard's pages report to the same project (`LOCAL_SENTRY_DSN`, `LocalDashboardService`)
 - **Analytics**: Google Analytics integration via `GALogger` for usage tracking
 
 ## Dependencies and Version Management

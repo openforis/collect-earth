@@ -61,6 +61,7 @@ import org.springframework.beans.factory.BeanCreationNotAllowedException;
 import org.springframework.web.context.WebApplicationContext;
 
 
+import org.openforis.collect.earth.app.ErrorReports;
 import io.sentry.Sentry;
 import io.sentry.protocol.User;
 
@@ -201,7 +202,7 @@ public class EarthApp {
 			String releaseName = UpdateIniUtils.getVersionNameInstalled();
 
 			Sentry.init(options -> {
-				options.setDsn( "https://24dd6a90c1e4461484712db99c3b3bb7:831e42661c5c4ff3aa5eca270db3f619@sentry.io/299626");
+				options.setDsn( ErrorReports.SENTRY_DSN );
 				options.setRelease(releaseName);
 				} );
 			if (!StringUtils.isEmpty(UpdateIniUtils.getVersionReleaseDateInstalled())) {
