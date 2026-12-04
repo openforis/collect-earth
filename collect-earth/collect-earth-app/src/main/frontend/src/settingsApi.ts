@@ -1,5 +1,6 @@
 import { apiGet, apiPost } from "./apiClient";
 import type { Project, SampleFileCheck, Settings, Validation, Values } from "./settings";
+import type { CorrectionInfo } from "@shared/form/store";
 
 /** The calls of the settings page (SettingsController, ProjectsController, FilesController, ActionsController). */
 
@@ -106,28 +107,6 @@ export const openCorrections = () => apiPost<Corrections>("cloud/corrections/ope
 /** Back to the person's plots */
 export const closeCorrections = () => apiPost<Corrections>("cloud/corrections/close", {});
 
-/** One answer of a plot to correct, as the server listed it (its XML left out) */
-export interface CorrectionAnswerInfo { operator: string; recordKey: string; assessment: "main" | "check" | "other" | string; submitted: boolean; modifiedOn: number; summary: Record<string, string> }
-/** A question on which the answers differ: each answer's value, labelled as the survey says it */
-export interface CorrectionDifferenceInfo { key: string; question: string; values: { operator: string; value: string; label: string }[] }
 /** What the form of a plot to correct shows beside it (GET cloud/corrections/plot) */
-export interface CorrectionInfo {
-  plot: string;
-  placemarkId: string;
-  comment: string | null;
-  decidedBy: string | null;
-  decidedAt: number;
-  /** The person answered it themselves: said, never refused */
-  own: boolean;
-  correctedAt: number | null;
-  answers: CorrectionAnswerInfo[];
-  differences: CorrectionDifferenceInfo[];
-  /** Here: NONE, DRAFT, PENDING (submitted, not sent yet), SENT, REFUSED */
-  state: CorrectionState;
-  /** Why the server would not take it */
-  reason: string | null;
-}
-export type CorrectionState = "NONE" | "DRAFT" | "PENDING" | "SENT" | "REFUSED";
-
 export const correctionOf = (placemarkId: string, signal?: AbortSignal) =>
   apiGet<CorrectionInfo>("cloud/corrections/plot?id=" + encodeURIComponent(placemarkId), signal);

@@ -22,7 +22,7 @@ import SkipNextIcon from "@mui/icons-material/SkipNext";
 import type { MapController, UiState } from "../controller";
 import { countPeriods, countStatuses, matchesElsewhere, plotLabel, visibleIds, type PeriodView } from "../plots";
 import { useT } from "../i18n";
-import { HANDS_FOCUS } from "../shortcuts";
+import { HANDS_FOCUS } from "@shared/form/shortcuts";
 import { PERIOD_FILTERS, type ListFilter, type PeriodFilter, type PlotStatus } from "../types";
 import { Kbd, StatusDot } from "./common";
 import { useUiScale } from "../uiScale";

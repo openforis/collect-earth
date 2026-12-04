@@ -5,7 +5,7 @@ import { byId, changedAfterSubmit, type FormMessage, indexPlots, leftUnsubmitted
 import { imageryForNumber, reconcileImagery, sameImageryStatus, type ImageryExpectation } from "./imagery";
 import { loadPrefs, savePrefs, type Prefs } from "./prefs";
 import { closeCorrections, openCorrections } from "./settingsApi";
-import { formWindow, isFormMessage } from "./shortcuts";
+import { formWindow, isFormMessage } from "@shared/form/shortcuts";
 import type { ImagerySource, ImageryStatus, LatLng, ListFilter, MapConfig, PeriodAnswer, PeriodFilter, PlotFeature, PlotStatus } from "./types";
 
 const POLL_MILLIS = 5000;

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { MessageKey, Translate } from "./i18n";
-import type { SaveState } from "./form/store";
+import type { SaveState } from "@shared/form/store";
+import type { RecordSync } from "@shared/form/saveView";
 import { APP_INFO_CHANGED } from "./notices";
 import { formatPercent } from "./project";
 import { cloudState, recordSync } from "./projectApi";
@@ -34,8 +35,7 @@ export interface CloudSync {
   needsSignIn: boolean;
 }
 export interface CloudState { project: CloudProject; sync: CloudSync | null; accounts: CloudAccount[] }
-/** Where a record is (GET /api/cloud/recordSync) */
-export type RecordSync = "local" | "pending" | "sent" | "failed";
+export type { RecordSync };
 
 /** How often the app bar reads the state of a cloud project while the window is shown */
 export const CLOUD_STATE_POLL_MILLIS = 15000;
@@ -198,23 +198,6 @@ export function useCloudState(cloud: boolean): [CloudState | null, () => void, (
     };
   }, [cloud, refresh]);
   return [state, refresh, setState];
-}
-
-export type SaveIcon = "saving" | "edit" | "saved" | "waiting" | "sent" | "notSent" | "error";
-export interface SaveView { key: MessageKey; icon: SaveIcon; color: "default" | "success" | "warning" | "error" }
-
-/**
- * The save message of the form. Saved is "on this computer" until the cloud's sending says more: waiting, sent (the only
- * state that says "sent", and the only cloud-done icon), or not sent yet. `cloud` null: the project's mode is not known.
- */
-export function saveView(state: SaveState, retrying: boolean, cloud: boolean | null, sync: RecordSync | null): SaveView {
-  if (state === "saving") return { key: "entry.save.saving", icon: "saving", color: "default" };
-  if (state === "error") return { key: retrying ? "entry.save.retrying" : "entry.save.error", icon: "error", color: "error" };
-  if (state !== "saved") return { key: state === "unsaved" ? "entry.save.unsaved" : "entry.save.idle", icon: "edit", color: "default" };
-  if (cloud && sync === "sent") return { key: "entry.save.sent", icon: "sent", color: "success" };
-  if (cloud && sync === "failed") return { key: "entry.save.notSent", icon: "notSent", color: "warning" };
-  if (cloud && sync !== null) return { key: "entry.save.waiting", icon: "waiting", color: "default" };
-  return { key: "entry.save.saved", icon: "saved", color: "success" };
 }
 
 /** Whether the form stops asking about the record: it has an answer that will not change by itself */

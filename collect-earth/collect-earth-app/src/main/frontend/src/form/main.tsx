@@ -10,20 +10,28 @@ import { createRoot } from "react-dom/client";
 import CssBaseline from "@mui/material/CssBaseline";
 import GlobalStyles from "@mui/material/GlobalStyles";
 import { ThemeProvider } from "@mui/material/styles";
-import { I18nContext, translator } from "../i18n";
-import { formTheme } from "./formTheme";
-import { FormApp } from "./FormApp";
-import { FormStore } from "./store";
+import { I18nContext, translator } from "@shared/form/i18n";
+import { formTheme } from "@shared/form/formTheme";
+import { FormApp } from "@shared/form/FormApp";
+import { type FormServer, FormStore } from "@shared/form/store";
+import { earthBase } from "../api";
+import { useRecordSync } from "../cloud";
 import { uiScaleStyles } from "../uiScale";
 
 // Its errors go to Collect Earth, and from there to Sentry: from now on
 const rootOptions = startErrorReports("form");
 
+// The form (collect-earth-cloud/web/src/shared/form) loads and saves through Collect Earth's server
+const server: FormServer = {
+  fetch: (path, init) => fetch(earthBase() + path, init),
+  sendBeacon: (path, body) => navigator.sendBeacon(earthBase() + path, body),
+};
+
 // /earth/form?id=<placemark id>&lang=<UI language>[&training=1][&correction=1]: the plots map opens it in its panel, in Google Earth Web
 const params = new URLSearchParams(window.location.search);
 const language = params.get("lang") ?? "en";
 document.documentElement.lang = language;
-const store = new FormStore(params.get("id") ?? "", params.get("training") === "1", params.get("correction") === "1");
+const store = new FormStore(server, params.get("id") ?? "", params.get("training") === "1", params.get("correction") === "1");
 window.addEventListener("pagehide", store.saveOnLeave);
 // the plots map tells the form the answers of the plot submitted before
 window.addEventListener("message", store.receive);
@@ -38,7 +46,7 @@ createRoot(document.getElementById("root")!, rootOptions).render(
       <CssBaseline />
       <GlobalStyles styles={uiScaleStyles} />
       <I18nContext.Provider value={translator(language)}>
-        <FormApp store={store} />
+        <FormApp store={store} useRecordSync={useRecordSync} />
       </I18nContext.Provider>
     </ThemeProvider>
     </PageCrash>

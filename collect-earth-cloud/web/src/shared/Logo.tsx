@@ -1,7 +1,7 @@
 import Box from "@mui/material/Box";
 import type { SxProps, Theme } from "@mui/material/styles";
-import logo from "@shared/collect-earth-logo.png";
-import logoWhite from "@shared/collect-earth-logo-white.png";
+import logo from "./collect-earth-logo.png";
+import logoWhite from "./collect-earth-logo-white.png";
 
 /**
  * The Collect Earth logo, with its white-text version in the dark scheme, which follows the system's (theme.ts,

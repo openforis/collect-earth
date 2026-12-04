@@ -8,7 +8,7 @@ import Box from "@mui/material/Box";
 import CssBaseline from "@mui/material/CssBaseline";
 import Typography from "@mui/material/Typography";
 import { keyframes, ThemeProvider } from "@mui/material/styles";
-import { Logo } from "../components/Logo";
+import { Logo } from "@shared/Logo";
 import { translator } from "../i18n";
 import { theme } from "../theme";
 

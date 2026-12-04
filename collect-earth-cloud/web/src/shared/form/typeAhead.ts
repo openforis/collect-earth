@@ -2,7 +2,7 @@
 // FormApp), kept apart from React so that what becomes of them is unit tested (typeAhead.test.ts).
 
 import type { FocusTarget } from "./model";
-import { type KeyPress, isTypeAheadKey } from "../shortcuts";
+import { type KeyPress, isTypeAheadKey } from "./shortcuts";
 
 /**
  * Once the change of the state just made is rendered: React renders a change of the store at once, in a microtask, so a

@@ -1,8 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FieldInfo, FormModel } from "./model";
-import { CLICK_DELAY, FormStore, MAX_AUTO_RETRIES, MAX_RETRY_DELAY, previousOf, retryDelay } from "./store";
+import { CLICK_DELAY, type FormServer, FormStore, MAX_AUTO_RETRIES, MAX_RETRY_DELAY, previousOf, retryDelay } from "./store";
 
 // The store in node: the form's page and Collect Earth's answers stood in for, the saves held (fake timers)
+
+/** Collect Earth's server, as its form page hands it in (collect-earth-app's src/form/main.tsx) */
+const server: FormServer = {
+  fetch: (path, init) => fetch(window.location.origin + "/earth/" + path, init),
+  sendBeacon: (path, body) => navigator.sendBeacon(window.location.origin + "/earth/" + path, body),
+};
 
 const model: FormModel = {
   survey: "s", language: "en", keys: [], csvFields: [], unsupported: [],
@@ -63,7 +69,7 @@ const answered = { collect_code_lu: { value: "F" }, collect_boolean_trees: { val
 
 async function opened(activelySaved: boolean, infos: Record<string, FieldInfo>, training = false): Promise<FormStore> {
   serve({ activelySaved, infos });
-  const store = new FormStore("p1", training);
+  const store = new FormStore(server, "p1", training);
   await store.load();
   return store;
 }
@@ -146,7 +152,7 @@ describe("a plot with no record", () => {
   it("opens with nothing saved and nothing changed: the plots map is not told it is started", async () => {
     serve(null);
     saved = { collect_code_lu: {}, collect_boolean_trees: {} };
-    const store = new FormStore("p1");
+    const store = new FormStore(server, "p1");
     await store.load();
     expect(store.getState()).toMatchObject({ phase: "ready", saveState: "idle" });
     expect(store.getState().infos).toHaveProperty("collect_code_lu");
@@ -177,7 +183,7 @@ describe("a save that failed", () => {
   }
 
   async function answered(): Promise<FormStore> {
-    const store = new FormStore("p1");
+    const store = new FormStore(server, "p1");
     await store.load();
     store.setValue("collect_code_lu", "F");
     await vi.advanceTimersByTimeAsync(CLICK_DELAY);
@@ -300,7 +306,7 @@ describe("a save that failed", () => {
 
   it("a row that could not be added says why, as an error of Collect Earth, not as Collect Earth not answering", async () => {
     serveSaves("error");
-    const store = new FormStore("p1");
+    const store = new FormStore(server, "p1");
     await store.load();
     await store.addEntity("tree");
     expect(store.getState()).toMatchObject({ serverDown: false,
@@ -385,7 +391,7 @@ describe("a submit on its way", () => {
         answer: (r) => resolve({ ok: r.success, status: r.success ? 200 : 500,
           json: async () => ({ ...r, message: r.success ? undefined : "locked", inputFieldInfoByParameterName: answered }) }) }));
     }));
-    const store = new FormStore("p1");
+    const store = new FormStore(server, "p1");
     await store.load();
     return store;
   }
@@ -608,7 +614,7 @@ describe("a plot to correct (correction=1)", () => {
 
   it("loads and saves through the correction calls, never the local database's, and says where the correction is", async () => {
     serveCorrection("SENT");
-    const store = new FormStore("p1", false, true);
+    const store = new FormStore(server, "p1", false, true);
     await store.load();
     await vi.waitFor(() => expect(store.getState().correction?.info?.comment).toBe("look at the trees"));
     expect(store.getState().correction?.info?.own).toBe(true);
@@ -630,7 +636,7 @@ describe("a plot to correct (correction=1)", () => {
 
   it("does not count the time on it as the person's plot's", async () => {
     serveCorrection("DRAFT");
-    const store = new FormStore("p1", false, true);
+    const store = new FormStore(server, "p1", false, true);
     await store.load();
     const win = { addEventListener: () => undefined, removeEventListener: () => undefined, setInterval: (f: () => void, ms: number) => setInterval(f, ms),
       clearInterval: (id: number) => clearInterval(id), document: { visibilityState: "visible" } } as unknown as Window;

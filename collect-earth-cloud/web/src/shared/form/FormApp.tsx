@@ -35,10 +35,10 @@ import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
 import ErrorOutlineIcon from "@mui/icons-material/ErrorOutlineOutlined";
 import SendIcon from "@mui/icons-material/Send";
 import WarningAmberOutlinedIcon from "@mui/icons-material/WarningAmberOutlined";
-import { type SaveIcon, type SaveView, saveView, useRecordSync } from "../cloud";
-import { type MessageKey, useT } from "../i18n";
-import { escapeBlurs, isCopyKey, isTyping, mayAdvance, mayTakeFocus, panelKey, questionKey, submitOnKey } from "../shortcuts";
-import { Logo } from "../components/Logo";
+import { type RecordSync, type SaveIcon, type SaveView, saveView } from "./saveView";
+import { type MessageKey, useT } from "./i18n";
+import { escapeBlurs, isCopyKey, isTyping, mayAdvance, mayTakeFocus, panelKey, questionKey, submitOnKey } from "./shortcuts";
+import { Logo } from "../Logo";
 import { Answered, AnsweredByKey, Copied, ErrorLine, FieldView, errorText, shownError } from "./fields";
 import {
   type Field, type FocusTarget, type FormModel, type GroupItem, type InfoItem, type Item, type MultipleItem, type Step,
@@ -80,7 +80,13 @@ function within(promise: Promise<void>, ms: number): Promise<void> {
     .finally(() => window.clearTimeout(timer));
 }
 
-export function FormApp({ store }: { store: FormStore }) {
+/**
+ * Whether the project is a cloud one (null until known) and where the record of plot `key` is: handed in by the page
+ * around the form (in Collect Earth, cloud.ts), for the save message
+ */
+export type UseRecordSync = (key: string, saveState: SaveState) => { cloud: boolean | null; sync: RecordSync | null };
+
+export function FormApp({ store, useRecordSync }: { store: FormStore; useRecordSync: UseRecordSync }) {
   const state = useSyncExternalStore(store.subscribe, store.getState);
   const t = useT();
   useEffect(() => { void store.load(); }, [store]);
@@ -102,10 +108,10 @@ export function FormApp({ store }: { store: FormStore }) {
       </Box>
     );
   }
-  return <ReadyForm store={store} state={state} model={state.model} />;
+  return <ReadyForm store={store} state={state} model={state.model} useRecordSync={useRecordSync} />;
 }
 
-function ReadyForm({ store, state, model }: { store: FormStore; state: FormState; model: FormModel }) {
+function ReadyForm({ store, state, model, useRecordSync }: { store: FormStore; state: FormState; model: FormModel; useRecordSync: UseRecordSync }) {
   const t = useT();
   const content = useRef<HTMLDivElement>(null);
   // What the footer says of the save: on this computer, and in a cloud project whether the plot was sent (cloud.ts)
@@ -809,7 +815,7 @@ const SAVE_ICONS: Record<SaveIcon, ReactElement> = {
 };
 
 /**
- * The save state (cloud.ts, saveView): an icon and its words, only the icon when the room left between the step buttons
+ * The save state (saveView.ts): an icon and its words, only the icon when the room left between the step buttons
  * is too narrow for the words (a container query on its box, in rem, so it follows the scale of the UI), with the words
  * in its tooltip.
  */

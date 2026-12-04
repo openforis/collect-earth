@@ -2,7 +2,7 @@
 // SurveyFormModelBuilder.java) and the pure logic around the balloon save protocol
 // (placemark-info-expanded / save-data-expanded), kept apart from React so it can be unit tested.
 
-import type { MessageKey } from "../i18n";
+import type { MessageKey } from "./i18n";
 
 export type FieldType = "boolean" | "code" | "coordinate" | "date" | "time" | "integer" | "real" | "integerRange" | "realRange"
   | "text" | "memo" | "unsupported";

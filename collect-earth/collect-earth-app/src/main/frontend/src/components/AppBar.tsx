@@ -26,7 +26,7 @@ import PersonIcon from "@mui/icons-material/Person";
 import PowerSettingsNewIcon from "@mui/icons-material/PowerSettingsNew";
 import SettingsOutlinedIcon from "@mui/icons-material/SettingsOutlined";
 import SyncProblemOutlinedIcon from "@mui/icons-material/SyncProblemOutlined";
-import { Logo } from "./Logo";
+import { Logo } from "@shared/Logo";
 import { apiPut } from "../apiClient";
 import type { AppInfo } from "../appInfo";
 import { actionOf, errorText, operatorRequired, quitServer, type AppAction } from "../appBar";

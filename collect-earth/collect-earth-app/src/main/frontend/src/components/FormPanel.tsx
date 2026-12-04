@@ -15,7 +15,7 @@ import SearchIcon from "@mui/icons-material/Search";
 import type { MapController, UiState } from "../controller";
 import { countStatuses, plotLabel } from "../plots";
 import { useT } from "../i18n";
-import { HANDS_FOCUS } from "../shortcuts";
+import { HANDS_FOCUS } from "@shared/form/shortcuts";
 import { ImageryBar } from "./ImageryBar";
 import type { PlotStatus } from "../types";
 

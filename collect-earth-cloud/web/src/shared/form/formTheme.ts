@@ -1,5 +1,5 @@
 import { createTheme } from "@mui/material/styles";
-import { collectEarthTypography } from "@shared/collectEarthTheme";
+import { collectEarthTypography } from "../collectEarthTheme";
 
 /**
  * The colours of the Collect Earth balloon (Bootstrap 3 + jQuery Steps, earth.css): blue step tabs, cyan

@@ -20,8 +20,8 @@ import CheckIcon from "@mui/icons-material/Check";
 import CloseIcon from "@mui/icons-material/Close";
 import ErrorOutlineIcon from "@mui/icons-material/ErrorOutlineOutlined";
 import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
-import { type MessageKey, type Translate, useT } from "../i18n";
-import { type PressedKey, choiceKey, focusMovedByKey, isKeyboardClick } from "../shortcuts";
+import { type MessageKey, type Translate, useT } from "./i18n";
+import { type PressedKey, choiceKey, focusMovedByKey, isKeyboardClick } from "./shortcuts";
 import {
   type CodeItem, type Field, type FieldInfo, clickCode, codeControl, coordinateFromInput, coordinateProblem, coordinateToInput, dateFromInput,
   dateToInput, normalizeNumber, numberProblem, parseCodes, plainMessage, qualify, rangeDraft, rangeFromInput, rangeToInput, requiredMessage,

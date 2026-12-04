@@ -17,7 +17,7 @@ import { windowTitle } from "./appBar";
 import { serverText } from "./serverTexts";
 import { AppBar } from "./components/AppBar";
 import { useServerTexts } from "./serverTexts";
-import { formWindow, imageryKey, imageryNumber, isFormMessage, keyOfMessage, type PanelKey } from "./shortcuts";
+import { formWindow, imageryKey, imageryNumber, isFormMessage, keyOfMessage, type PanelKey } from "@shared/form/shortcuts";
 import { SettingsPage } from "./components/settings/SettingsPage";
 import { Intro, type IntroAsk } from "./components/intro/Intro";
 import { operatorRequired } from "./appBar";

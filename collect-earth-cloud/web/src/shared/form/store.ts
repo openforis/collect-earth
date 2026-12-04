@@ -1,10 +1,42 @@
-import { earthBase } from "../api";
-import type { PanelKey } from "../shortcuts";
-import type { MessageKey } from "../i18n";
+import type { PanelKey } from "./shortcuts";
+import type { MessageKey } from "./i18n";
 import { ACTIVELY_SAVED, type Field, type FieldError, type FieldInfo, type FormModel, type LoadResult, answersToRemember, draftErrors,
   errorList, fieldsByName, isTabVisible, mergeInfos, saveBody, updateRequired } from "./model";
 import { PERIOD_STATUS_FIELD, toPlotPeriods, withoutPeriodStatus, type PeriodStatus, type PlotPeriods } from "./period";
-import type { CorrectionInfo, CorrectionState } from "../settingsApi";
+
+/**
+ * Where the form loads and saves, handed in by the page around it: in Collect Earth its embedded server (/earth/). The
+ * store makes every request (its path, headers, body and time limit); the server only carries it.
+ */
+export interface FormServer {
+  /** A request, as fetch makes it, to `path` on the form's server */
+  fetch(path: string, init?: RequestInit): Promise<Response>;
+  /** A request that outlives the page (navigator.sendBeacon): whether it was taken */
+  sendBeacon(path: string, body: URLSearchParams): boolean;
+}
+
+/** One answer of a plot to correct, as the server listed it (its XML left out) */
+export interface CorrectionAnswerInfo { operator: string; recordKey: string; assessment: "main" | "check" | "other" | string; submitted: boolean; modifiedOn: number; summary: Record<string, string> }
+/** A question on which the answers differ: each answer's value, labelled as the survey says it */
+export interface CorrectionDifferenceInfo { key: string; question: string; values: { operator: string; value: string; label: string }[] }
+/** What the form of a plot to correct shows beside it (GET cloud/corrections/plot) */
+export interface CorrectionInfo {
+  plot: string;
+  placemarkId: string;
+  comment: string | null;
+  decidedBy: string | null;
+  decidedAt: number;
+  /** The person answered it themselves: said, never refused */
+  own: boolean;
+  correctedAt: number | null;
+  answers: CorrectionAnswerInfo[];
+  differences: CorrectionDifferenceInfo[];
+  /** Here: NONE, DRAFT, PENDING (submitted, not sent yet), SENT, REFUSED */
+  state: CorrectionState;
+  /** Why the server would not take it */
+  reason: string | null;
+}
+export type CorrectionState = "NONE" | "DRAFT" | "PENDING" | "SENT" | "REFUSED";
 
 const REQUEST_TIMEOUT = 20000;
 /** Collect Earth's JSON API (server.api, under /earth/api) answers only requests that say they are its pages' (ApiHeaderFilter) */
@@ -183,27 +215,27 @@ export function previousOf(data: unknown, ownId: string, survey: string | null):
   return valid.length ? { plotId: message.plotId, answers: Object.fromEntries(valid) } : null;
 }
 
-async function fetchWithTimeout(url: string, init?: RequestInit, timeout = REQUEST_TIMEOUT): Promise<Response> {
+async function fetchWithTimeout(server: FormServer, path: string, init?: RequestInit, timeout = REQUEST_TIMEOUT): Promise<Response> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeout);
   try {
-    return await fetch(url, { ...init, signal: controller.signal });
+    return await server.fetch(path, { ...init, signal: controller.signal });
   } finally {
     clearTimeout(timer);
   }
 }
 
-async function getJson<T>(url: string): Promise<T> {
-  const r = await fetchWithTimeout(url, { headers: { Accept: "application/json" } });
-  if (!r.ok) throw new Error(`${url.replace(earthBase(), "")} HTTP ${r.status}`);
+async function getJson<T>(server: FormServer, path: string): Promise<T> {
+  const r = await fetchWithTimeout(server, path, { headers: { Accept: "application/json" } });
+  if (!r.ok) throw new Error(`${path} HTTP ${r.status}`);
   return r.json() as Promise<T>;
 }
 
 /** Collect Earth answered, with an error: not the same as a request that never reached it */
 export class ServerError extends Error {}
 
-async function postForm(path: string, body: URLSearchParams): Promise<LoadResult> {
-  const r = await fetchWithTimeout(earthBase() + path, {
+async function postForm(server: FormServer, path: string, body: URLSearchParams): Promise<LoadResult> {
+  const r = await fetchWithTimeout(server, path, {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8", Accept: "application/json" },
     body: body.toString(),
@@ -273,7 +305,7 @@ export class FormStore {
    * training: the plot is a training set's (training=1 in the page's address): only its submit asks for the feedback.
    * correction: a plot others answered, which the person corrects (correction=1): its record is kept apart (formPath)
    */
-  constructor(placemarkId: string, private readonly training = false, private readonly correcting = false) {
+  constructor(private readonly server: FormServer, placemarkId: string, private readonly training = false, private readonly correcting = false) {
     this.state = {
       phase: "loading", failure: null, model: null, placemarkId, infos: {}, pending: {}, tab: 0, saveState: "idle",
       serverDown: false, saveError: null, retrying: false, submitted: false, alreadyFilled: false, unsubmitted: false, submitErrors: null, submitting: false, attempted: false, training: null, trainingLoading: false,
@@ -323,7 +355,7 @@ export class FormStore {
       const id = this.state.placemarkId;
       // a plot to correct is no plot of the person's: its time is not theirs
       if (!id || this.correcting || this.state.phase !== "ready" || !stillWorking(now(), lastInput, win.document.visibilityState === "visible")) return;
-      void fetchWithTimeout(earthBase() + "plot-activity?id=" + encodeURIComponent(id), { method: "POST" }).catch(() => undefined);
+      void fetchWithTimeout(this.server, "plot-activity?id=" + encodeURIComponent(id), { method: "POST" }).catch(() => undefined);
     }, ACTIVITY_PING_MS);
     return () => {
       win.clearInterval(timer);
@@ -342,8 +374,8 @@ export class FormStore {
     let model: FormModel;
     try {
       const [m, plot] = await Promise.all([
-        getJson<FormModel>(earthBase() + "surveyForm"),
-        getJson<{ values: Record<string, string> }>(earthBase() + "surveyForm/plot?id=" + encodeURIComponent(id)),
+        getJson<FormModel>(this.server, "surveyForm"),
+        getJson<{ values: Record<string, string> }>(this.server, "surveyForm/plot?id=" + encodeURIComponent(id)),
       ]);
       // A repeat survey's period status is asked in the plot's header, never among the questions (see period.ts)
       const stripped = withoutPeriodStatus(m);
@@ -359,7 +391,7 @@ export class FormStore {
     }
     try {
       if (this.correcting) void this.loadCorrection(id);
-      const result = await getJson<LoadResult>(earthBase() + formPath("placemark-info-expanded", this.correcting) + "?id=" + encodeURIComponent(id));
+      const result = await getJson<LoadResult>(this.server, formPath("placemark-info-expanded", this.correcting) + "?id=" + encodeURIComponent(id));
       if (result.success) {
         const infos = mergeInfos({}, result, true);
         this.set({ model, infos }, true);
@@ -464,7 +496,7 @@ export class FormStore {
     const values: Record<string, string> = { ...this.plotValues };
     for (const name of names) values[name] = this.state.pending[name] ?? this.state.infos[name]?.value ?? "";
     values[ACTIVELY_SAVED] = "false";
-    if (navigator.sendBeacon(earthBase() + formPath("save-data-expanded", this.correcting), saveBody(this.state.placemarkId, values, this.state.tab, true))) {
+    if (this.server.sendBeacon(formPath("save-data-expanded", this.correcting), saveBody(this.state.placemarkId, values, this.state.tab, true))) {
       this.dirty.clear();
     }
   };
@@ -487,7 +519,7 @@ export class FormStore {
     let result: LoadResult | null = null;
     const request = (async () => {
       try {
-        result = await postForm(formPath("save-data-expanded", this.correcting), saveBody(this.state.placemarkId, values, this.state.tab, !full));
+        result = await postForm(this.server, formPath("save-data-expanded", this.correcting), saveBody(this.state.placemarkId, values, this.state.tab, !full));
       } catch (e) {
         // Collect Earth answered with an error, or did not answer at all (null)
         result = e instanceof ServerError ? { success: false, message: e.message } as LoadResult : null;
@@ -664,7 +696,7 @@ export class FormStore {
   loadCorrection = async (id: string): Promise<void> => {
     let info: CorrectionInfo | null = null;
     try {
-      const r = await fetchWithTimeout(`${earthBase()}api/cloud/corrections/plot?id=${encodeURIComponent(id)}`, { headers: LOCAL_API_HEADERS }, 20000);
+      const r = await fetchWithTimeout(this.server, `api/cloud/corrections/plot?id=${encodeURIComponent(id)}`, { headers: LOCAL_API_HEADERS }, 20000);
       if (r.ok) info = (await r.json()) as CorrectionInfo;
     } catch {
       info = null;
@@ -678,7 +710,7 @@ export class FormStore {
   checkPeriods = async (id: string): Promise<void> => {
     let period: PlotPeriods | null = null;
     try {
-      const r = await fetchWithTimeout(`${earthBase()}api/cloud/plot-periods?plot=${encodeURIComponent(id)}`, { headers: LOCAL_API_HEADERS }, 20000);
+      const r = await fetchWithTimeout(this.server, `api/cloud/plot-periods?plot=${encodeURIComponent(id)}`, { headers: LOCAL_API_HEADERS }, 20000);
       if (r.ok) period = toPlotPeriods(await r.json());
     } catch {
       period = null;
@@ -702,7 +734,7 @@ export class FormStore {
     this.set({ trainingLoading: true });
     let training: TrainingFeedback | null = null;
     try {
-      const r = await fetchWithTimeout(`${earthBase()}api/cloud/training-feedback?plot=${encodeURIComponent(id)}`, { headers: LOCAL_API_HEADERS }, 20000);
+      const r = await fetchWithTimeout(this.server, `api/cloud/training-feedback?plot=${encodeURIComponent(id)}`, { headers: LOCAL_API_HEADERS }, 20000);
       if (r.ok) training = toTrainingFeedback(await r.json());
     } catch {
       training = null;
@@ -729,7 +761,7 @@ export class FormStore {
     const body = saveBody(this.state.placemarkId, { ...this.plotValues }, this.state.tab, true);
     body.append("entityName", entity);
     // in the queue of the saves: one waiting goes after it, and their answers are taken in order
-    const request = postForm(path, body);
+    const request = postForm(this.server, path, body);
     const gate = request.then(() => undefined, () => undefined);
     this.inFlight = gate;
     try {
