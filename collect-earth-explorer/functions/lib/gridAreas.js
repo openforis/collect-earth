@@ -1,6 +1,5 @@
 const { BadRequest } = require("./errors");
 
-const TOLERANCES_M = [100, 400, 1600];
 // A Firestore document holds at most 1 MiB, and the outline is cached as JSON text.
 const MAX_OUTLINE_CHARS = 900_000;
 
@@ -17,13 +16,13 @@ function polygonsOnly(geometry) {
   return { type: "MultiPolygon", coordinates };
 }
 
-/** `simplified(toleranceM)` at each tolerance in turn until the outline fits the cache. */
-async function outlineWithin(simplified) {
-  for (const toleranceM of TOLERANCES_M) {
-    const geometry = polygonsOnly(await simplified(toleranceM));
+/** Tries `steps` (`[[toleranceM, () => geometry promise], ...]`) in turn until the outline fits the cache. */
+async function outlineWithin(steps) {
+  for (const [toleranceM, outline] of steps) {
+    const geometry = polygonsOnly(await outline());
     if (JSON.stringify(geometry).length <= MAX_OUTLINE_CHARS) return { geometry, toleranceM };
   }
   throw new BadRequest("this area's outline is too detailed; upload its boundary instead");
 }
 
-module.exports = { areaList, polygonsOnly, outlineWithin, TOLERANCES_M };
+module.exports = { areaList, polygonsOnly, outlineWithin };

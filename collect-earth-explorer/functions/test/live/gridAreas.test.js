@@ -31,6 +31,14 @@ test("a district's outline is a polygon simplified at 100 m", live, async () => 
   assert.match(f.geometry.type, /^(Multi)?Polygon$/);
 });
 
+test("a country's outline comes from the 500 m boundaries", live, async () => {
+  await eeAuth();
+  const f = await gridOutline(0, SPAIN);
+  assert.equal(f.properties.name, "Spain");
+  assert.ok([500, 1600].includes(f.properties.toleranceM), String(f.properties.toleranceM));
+  assert.match(f.geometry.type, /^(Multi)?Polygon$/);
+});
+
 test("an unknown code is a NotFound", live, async () => {
   await eeAuth();
   await assert.rejects(gridAreas(1, 9_999_999), { status: 404 });
