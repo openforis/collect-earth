@@ -687,6 +687,9 @@ Use the PREVIEW button on the bottom of the page to view the form as you edit it
           <label xml:lang="fr">Première Option A</label>
           <label xml:lang="pt">Primeira Opção A</label>
           <description>While the code for the option in the database is A, the user is shown the "First Option A" on the interface.</description>
+          <description xml:lang="es">Aunque el código de la opción en la base de datos es A, la persona ve «Primera Opción A» en la interfaz.</description>
+          <description xml:lang="fr">Bien que le code de l'option dans la base de données soit A, la personne voit « Première Option A » dans l'interface.</description>
+          <description xml:lang="pt">Embora o código da opção na base de dados seja A, a pessoa vê “Primeira Opção A” na interface.</description>
         </item>
         <item id="1315">
           <code>B</code>
@@ -695,6 +698,9 @@ Use the PREVIEW button on the bottom of the page to view the form as you edit it
           <label xml:lang="fr">Deuxième Option B</label>
           <label xml:lang="pt">Segunda Opção B</label>
           <description>While the code for the option in the database is B, the user is shown the "Second Option B" on the interface.</description>
+          <description xml:lang="es">Aunque el código de la opción en la base de datos es B, la persona ve «Segunda Opción B» en la interfaz.</description>
+          <description xml:lang="fr">Bien que le code de l'option dans la base de données soit B, la personne voit « Deuxième Option B » dans l'interface.</description>
+          <description xml:lang="pt">Embora o código da opção na base de dados seja B, a pessoa vê “Segunda Opção B” na interface.</description>
         </item>
       </items>
     </list>
