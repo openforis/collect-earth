@@ -952,6 +952,9 @@ You can modify the labels if they do not fit your language. DO NOT MODIFY THE CA
     <list id="222129" name="land_use_conversions">
       <label type="item" xml:lang="en">IPCC Land Use representation Categories/Conversions</label>
       <label type="list" xml:lang="en">Sub-Categories</label>
+      <label type="item" xml:lang="fr">Représentation des terres du GIEC : catégories et conversions</label>
+      <label type="item" xml:lang="es">Representación de las tierras del IPCC: categorías y conversiones</label>
+      <label type="item" xml:lang="pt">Representação das terras do IPCC: categorias e conversões</label>
       <description xml:lang="en">Two-level codelist compliant with the IPCC Consistent Land Representation guidelines. 
 
 This codelist represents the Categories and Conversions (the land uses are defined in the land_uses codelist ) necessary to classify the LU transitions. 
@@ -2935,6 +2938,9 @@ Código script GEE:
     </list>
     <list id="2012498" name="drivers">
       <label type="item" xml:lang="es">Agentes de deforestación</label>
+      <label type="item" xml:lang="en">Deforestation drivers</label>
+      <label type="item" xml:lang="fr">Facteurs de déforestation</label>
+      <label type="item" xml:lang="pt">Agentes de desmatamento</label>
       <codingScheme scope="local" />
       <items>
         <item id="2012534">
@@ -2965,7 +2971,10 @@ Código script GEE:
       </items>
     </list>
     <list id="2012503" name="forest_dynamics">
-      <label type="item" xml:lang="es">Dinamica forestal</label>
+      <label type="item" xml:lang="es">Dinámica forestal</label>
+      <label type="item" xml:lang="en">Forest dynamics</label>
+      <label type="item" xml:lang="fr">Dynamique forestière</label>
+      <label type="item" xml:lang="pt">Dinâmica florestal</label>
       <codingScheme scope="local" />
       <hierarchy>
         <level name="dinamica" />
@@ -3062,6 +3071,9 @@ Código script GEE:
             <label xml:lang="pt">Antropogénica</label>
             <label xml:lang="es">Antropogénica</label>
             <description xml:lang="es">Incentivos INAB, Prácticas de Conservación en Áreas Protegidas, Proyectos REDD+</description>
+            <description xml:lang="en">INAB incentives, conservation practices in protected areas, REDD+ projects</description>
+            <description xml:lang="fr">Incitations de l'INAB, pratiques de conservation dans les aires protégées, projets REDD+</description>
+            <description xml:lang="pt">Incentivos do INAB, práticas de conservação em áreas protegidas, projetos REDD+</description>
           </item>
         </item>
       </items>
@@ -3283,6 +3295,9 @@ NÃO REMOVA!</description>
         <label type="reporting" xml:lang="pt">UT - Subdivisão de Uso da Terra 2026</label>
         <label type="instance" xml:lang="es">Subdivisión de UT en 2026</label>
         <description xml:lang="en">Country specific Land Use</description>
+        <description xml:lang="fr">Utilisation des terres propre au pays</description>
+        <description xml:lang="es">Uso de la tierra propio del país</description>
+        <description xml:lang="pt">Uso da terra específico do país</description>
       </code>
       <boolean id="1064" name="land_use_subdivision_change" relevant="land_use_category_has_changed!=true()" required="true" ui:hideWhenNotRelevant="true" ui:tab="plot_tab">
         <label type="instance" xml:lang="en">Land use subdivision changed 2000/2026</label>
@@ -3352,10 +3367,15 @@ NÃO REMOVA!</description>
           <label type="instance" xml:lang="es">Cobertura</label>
           <label type="instance" xml:lang="pt">Cobertura</label>
           <description xml:lang="en">Number of points that fall within a Land Cover element</description>
+          <description xml:lang="fr">Nombre de points qui tombent dans un élément de couverture terrestre</description>
+          <description xml:lang="es">Número de puntos que caen dentro de un elemento de cobertura terrestre</description>
+          <description xml:lang="pt">Número de pontos que caem dentro de um elemento de cobertura da terra</description>
           <default value="na" />
           <check flag="error" expr="sum(parent()/land_cover/percentage)&gt;=80">
-            <message xml:lang="es">La suma de los puntos de cobertura debe ser 100%</message>
-            <message xml:lang="fr">La somme des points de contrôle doit être au moins 45-49</message>
+            <message xml:lang="es">La cobertura de los elementos de cobertura terrestre debe sumar al menos el 80%</message>
+            <message xml:lang="fr">La couverture des éléments de couverture terrestre doit totaliser au moins 80 %</message>
+            <message xml:lang="en">The coverage of the land cover elements must add up to at least 80%</message>
+            <message xml:lang="pt">A cobertura dos elementos de cobertura da terra deve somar pelo menos 80%</message>
           </check>
         </code>
         <number id="1000121" name="percentage" relevant="false()" ui:hide="true" calculated="true" type="integer">
@@ -3398,8 +3418,10 @@ NÃO REMOVA!</description>
         <label type="instance" xml:lang="es">Subcategoría de uso de suelo anterior</label>
         <label type="instance" xml:lang="pt">Subcategoria de uso da terra anterior</label>
         <check flag="error" if="land_use_subdivision_change" expr="land_use_subdivision != land_use_initial_subdivision">
-          <message>There is no change recorded, same subdivision as in the 2019 Land Use Subdivision</message>
-          <message xml:lang="fr">Il n'y a pas de changement enregistré, même subdivision que dans l'Utilisation du sol de 2019</message>
+          <message>No change recorded: the subdivision is the same as the current land use subdivision</message>
+          <message xml:lang="fr">Aucun changement enregistré : la subdivision est la même que la subdivision actuelle de l'utilisation des terres</message>
+          <message xml:lang="es">No se ha registrado ningún cambio: la subdivisión es la misma que la subdivisión actual del uso de la tierra</message>
+          <message xml:lang="pt">Nenhuma mudança registrada: a subdivisão é a mesma que a subdivisão atual do uso da terra</message>
         </check>
       </code>
       <boolean id="20122" name="land_use_change_once" ui:hide="true" collect:includeInDataExport="false" calculated="true">
@@ -3433,6 +3455,9 @@ NÃO REMOVA!</description>
         <label type="reporting" xml:lang="pt">UT Mudança de uso - UT mais antigo</label>
         <label type="instance" xml:lang="pt">Uso de terra mais antigo</label>
         <description xml:lang="en">What is the precedent Land Use? In the case that the plot has gone from Forest to Cropland and then Settlement the oldest land use would be Forest.</description>
+        <description xml:lang="fr">Quelle était l'utilisation des terres précédente ? Si la parcelle est passée de la forêt aux terres cultivées puis à un établissement, l'utilisation des terres la plus ancienne est la forêt.</description>
+        <description xml:lang="es">¿Cuál era el uso de la tierra anterior? Si la parcela pasó de bosque a tierras de cultivo y luego a asentamiento, el uso de la tierra más antiguo es el bosque.</description>
+        <description xml:lang="pt">Qual era o uso da terra anterior? Se a parcela passou de floresta para terra agrícola e depois para assentamento, o uso da terra mais antigo é a floresta.</description>
       </code>
       <code id="20118" name="second_lu_conversion_year" relevant="second_lu_change" required="true" ui:hideWhenNotRelevant="true" ui:tab="plot_tab" ui:layoutType="dropdown" list="years">
         <label type="instance" xml:lang="es">Año de conversion anterior al último cambio</label>
@@ -3448,7 +3473,10 @@ NÃO REMOVA!</description>
         <description xml:lang="pt">Se a dinâmica for: Foresta -&gt; 2005, Pastagem -&gt;2010 Asentamento, então aqui você definiria 2005.</description>
         <description xml:lang="es">Si la dinámica es: Bosque -&gt; 2005, Pastizales -&gt; Asentamiento 2010, aquí debería poner 2005.</description>
         <compare flag="error" if="land_use_category_has_changed" lt="land_use_subcategory_year_of_change" gt="1980">
-          <message xml:lang="es">El año delcambio ha de ser anterior al primer año de cambio registrado</message>
+          <message xml:lang="es">El año de este cambio debe ser anterior al año del primer cambio registrado</message>
+          <message xml:lang="en">The year of this change must be before the year of the first change recorded</message>
+          <message xml:lang="fr">L'année de ce changement doit être antérieure à l'année du premier changement enregistré</message>
+          <message xml:lang="pt">O ano desta mudança deve ser anterior ao ano da primeira mudança registrada</message>
         </compare>
         <compare flag="error" if="land_use_subdivision_change" lt="land_use_subdivision_year_of_change" gt="1980" />
       </code>
@@ -3473,8 +3501,14 @@ NÃO REMOVA!</description>
         <label type="reporting" xml:lang="pt">UT Cambio de Uso - Subdivisão de uso da terra mais antiga</label>
         <label type="instance" xml:lang="pt">Subdivisão de uso da terra mais antiga</label>
         <description xml:lang="en">If the Land Use conversion has been from Forest to Cropland to Settlement here we need to put the type of Forest that this plot initially was.</description>
+        <description xml:lang="fr">Si la conversion a été de la forêt aux terres cultivées puis à un établissement, indiquez ici le type de forêt que la parcelle était au départ.</description>
+        <description xml:lang="es">Si la conversión fue de bosque a tierras de cultivo y luego a asentamiento, indique aquí el tipo de bosque que era la parcela al principio.</description>
+        <description xml:lang="pt">Se a conversão foi de floresta para terra agrícola e depois para assentamento, indique aqui o tipo de floresta que a parcela era no início.</description>
         <check flag="error" expr="$this != land_use_initial_subdivision">
           <message>The oldest land use subdivision must be different than the first change</message>
+          <message xml:lang="fr">La subdivision la plus ancienne doit être différente de celle du premier changement</message>
+          <message xml:lang="es">La subdivisión más antigua debe ser distinta de la del primer cambio</message>
+          <message xml:lang="pt">A subdivisão mais antiga deve ser diferente da subdivisão da primeira mudança</message>
         </check>
       </code>
       <boolean id="31" name="actively_saved" ui:tab="tab_2012574">
@@ -3718,9 +3752,10 @@ The GAUL data might be inadequate if the Administrative Units of the country hav
           <description xml:lang="fr">Comptez le nombre de points dans la parcelle qui tombent sur chaque couverture terrestre.</description>
           <default value="na" />
           <check flag="error" if="coverage!='na' and lu='S'" expr="(&#10;  parent()/land_cover[element='bareSoil']/percentage +   parent()/land_cover[element='infrastucture']/percentage +   parent()/land_cover[element='housing']/percentage +   parent()/land_cover[element='tof']/percentage +   parent()/land_cover[element='grass']/percentage&#10; ) &gt; 0">
-            <message xml:lang="fr">Vous devez spécifier la couverture terrestre de la zone de règlement</message>
+            <message xml:lang="fr">Vous devez indiquer la couverture terrestre de la zone d'établissement</message>
             <message>You must specify the land coverage of the settlement area</message>
             <message xml:lang="es">Debe especificar la cobertura terrestre del área de asentamiento</message>
+            <message xml:lang="pt">Você deve especificar a cobertura da terra da área de assentamento</message>
           </check>
           <check flag="error" if="lu = 'F'  and coverage!='na'" expr="percentage &gt;= &#10;parent()/land_cover[element='trees']/percentage">
             <message xml:lang="fr">Le couvert forestier doit être au moins aussi grand que le couvert arboré</message>
@@ -3868,10 +3903,16 @@ The GAUL data might be inadequate if the Administrative Units of the country hav
         <description xml:lang="pt">Tenha cuidado para não considerar a sazonalidade da vegetação (uma imagem da estação chuvosa pode aparecer como um aumento na cobertura do dossel). Queremos levar em consideração aqui apenas o impacto da degradação florestal na cobertura arbórea</description>
         <description xml:lang="es">Tenga cuidado de no considerar la estacionalidad de la vegetación (una imagen de temporada de lluvias puede aparecer como un aumento en la cobertura del dosel). Queremos tener en cuenta aquí solo el impacto de la degradación forestal en la cubierta arbórea.</description>
         <check flag="error" if="forest_dynamics= 'degradation'" expr="percentage_previous_tree_cover &gt;= land_cover[ element='trees' ]/percentage">
-          <message xml:lang="es">Si hubo degradación debería de haber perdida de cobertura forestal</message>
+          <message xml:lang="es">Si hubo degradación, la cobertura arbórea debe haber disminuido</message>
+          <message xml:lang="en">If there was degradation, the tree cover must have decreased</message>
+          <message xml:lang="fr">S'il y a eu dégradation, le couvert arboré doit avoir diminué</message>
+          <message xml:lang="pt">Se houve degradação, a cobertura arbórea deve ter diminuído</message>
         </check>
         <check flag="error" if="forest_dynamics = 'reforestation'" expr="percentage_previous_tree_cover &lt;= land_cover[ element='trees' ]/percentage">
-          <message xml:lang="es">Si hubo reforestación debería haber aumentado la cobertura forestal</message>
+          <message xml:lang="es">Si hubo reforestación, la cobertura arbórea debe haber aumentado</message>
+          <message xml:lang="en">If there was reforestation, the tree cover must have increased</message>
+          <message xml:lang="fr">S'il y a eu reboisement, le couvert arboré doit avoir augmenté</message>
+          <message xml:lang="pt">Se houve reflorestamento, a cobertura arbórea deve ter aumentado</message>
         </check>
       </code>
       <number id="2012550" name="percentage_previous_tree_cover" relevant="false()" ui:hide="true" collect:includeInDataExport="false" ui:tab="tab_2012497" calculated="true" type="integer">
@@ -4888,7 +4929,16 @@ The GAUL data might be inadequate if the Administrative Units of the country hav
         <label type="instance" xml:lang="es">Uso del suelo (parcela completa)</label>
         <description xml:lang="en">This is the Land Use that covers the whole of the plot, used when the plot is in an area where no other Land Uses are present.
 
-Remember that a plot can be wholly in a Forest even if the canopy cover is low ( FAO forest definition is only 10% of canopy over)</description>
+Remember that a plot can be wholly in a Forest even if the canopy cover is low (the FAO forest definition needs only 10% of canopy cover).</description>
+        <description xml:lang="fr">C'est l'utilisation des terres qui couvre toute la parcelle, utilisée quand la parcelle se trouve dans une zone sans autre utilisation des terres.
+
+Une parcelle peut être entièrement en forêt même si le couvert de la canopée est faible (la définition de la forêt de la FAO ne demande que 10 % de couvert).</description>
+        <description xml:lang="es">Es el uso de la tierra que cubre toda la parcela, usado cuando la parcela está en una zona sin otros usos de la tierra.
+
+Una parcela puede estar enteramente en un bosque aunque la cobertura del dosel sea baja (la definición de bosque de la FAO solo pide un 10% de cobertura).</description>
+        <description xml:lang="pt">É o uso da terra que cobre toda a parcela, usado quando a parcela está numa área sem outros usos da terra.
+
+Uma parcela pode estar inteiramente numa floresta mesmo que a cobertura do dossel seja baixa (a definição de floresta da FAO pede apenas 10% de cobertura).</description>
       </code>
     </entity>
   </schema>
