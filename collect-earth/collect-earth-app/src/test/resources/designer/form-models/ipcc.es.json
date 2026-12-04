@@ -28,7 +28,7 @@
           "columns" : [
             {
               "label" : "Cobertura",
-              "description" : "Number of points that fall within a Land Cover element"
+              "description" : "Número de puntos que caen dentro de un elemento de cobertura terrestre"
             }
           ],
           "rows" : [
@@ -41,7 +41,7 @@
                   "name" : "collect_entity_land_cover[trees].code_coverage",
                   "type" : "code",
                   "label" : "Cobertura",
-                  "description" : "Number of points that fall within a Land Cover element",
+                  "description" : "Número de puntos que caen dentro de un elemento de cobertura terrestre",
                   "code" : {
                     "layout" : "dropdown",
                     "items" : [
@@ -129,7 +129,7 @@
                   "name" : "collect_entity_land_cover[tof].code_coverage",
                   "type" : "code",
                   "label" : "Cobertura",
-                  "description" : "Number of points that fall within a Land Cover element",
+                  "description" : "Número de puntos que caen dentro de un elemento de cobertura terrestre",
                   "code" : {
                     "layout" : "dropdown",
                     "items" : [
@@ -218,7 +218,7 @@
                   "name" : "collect_entity_land_cover[crops].code_coverage",
                   "type" : "code",
                   "label" : "Cobertura",
-                  "description" : "Number of points that fall within a Land Cover element",
+                  "description" : "Número de puntos que caen dentro de un elemento de cobertura terrestre",
                   "code" : {
                     "layout" : "dropdown",
                     "items" : [
@@ -307,7 +307,7 @@
                   "name" : "collect_entity_land_cover[grass].code_coverage",
                   "type" : "code",
                   "label" : "Cobertura",
-                  "description" : "Number of points that fall within a Land Cover element",
+                  "description" : "Número de puntos que caen dentro de un elemento de cobertura terrestre",
                   "code" : {
                     "layout" : "dropdown",
                     "items" : [
@@ -396,7 +396,7 @@
                   "name" : "collect_entity_land_cover[shrubs].code_coverage",
                   "type" : "code",
                   "label" : "Cobertura",
-                  "description" : "Number of points that fall within a Land Cover element",
+                  "description" : "Número de puntos que caen dentro de un elemento de cobertura terrestre",
                   "code" : {
                     "layout" : "dropdown",
                     "items" : [
@@ -485,7 +485,7 @@
                   "name" : "collect_entity_land_cover[housing].code_coverage",
                   "type" : "code",
                   "label" : "Cobertura",
-                  "description" : "Number of points that fall within a Land Cover element",
+                  "description" : "Número de puntos que caen dentro de un elemento de cobertura terrestre",
                   "code" : {
                     "layout" : "dropdown",
                     "items" : [
@@ -574,7 +574,7 @@
                   "name" : "collect_entity_land_cover[infrastucture].code_coverage",
                   "type" : "code",
                   "label" : "Cobertura",
-                  "description" : "Number of points that fall within a Land Cover element",
+                  "description" : "Número de puntos que caen dentro de un elemento de cobertura terrestre",
                   "code" : {
                     "layout" : "dropdown",
                     "items" : [
@@ -663,7 +663,7 @@
                   "name" : "collect_entity_land_cover[water_body].code_coverage",
                   "type" : "code",
                   "label" : "Cobertura",
-                  "description" : "Number of points that fall within a Land Cover element",
+                  "description" : "Número de puntos que caen dentro de un elemento de cobertura terrestre",
                   "code" : {
                     "layout" : "dropdown",
                     "items" : [
@@ -752,7 +752,7 @@
                   "name" : "collect_entity_land_cover[bareSoil].code_coverage",
                   "type" : "code",
                   "label" : "Cobertura",
-                  "description" : "Number of points that fall within a Land Cover element",
+                  "description" : "Número de puntos que caen dentro de un elemento de cobertura terrestre",
                   "code" : {
                     "layout" : "dropdown",
                     "items" : [
@@ -1527,7 +1527,7 @@
           "name" : "collect_code_land_use_whole_plot",
           "type" : "code",
           "label" : "Uso del suelo (parcela completa)",
-          "description" : "This is the Land Use that covers the whole of the plot, used when the plot is in an area where no other Land Uses are present.\n\nRemember that a plot can be wholly in a Forest even if the canopy cover is low ( FAO forest definition is only 10% of canopy over)",
+          "description" : "Es el uso de la tierra que cubre toda la parcela, usado cuando la parcela está en una zona sin otros usos de la tierra.\n\nUna parcela puede estar enteramente en un bosque aunque la cobertura del dosel sea baja (la definición de bosque de la FAO solo pide un 10% de cobertura).",
           "code" : {
             "layout" : "buttons",
             "items" : [
@@ -1999,7 +1999,7 @@
           "name" : "collect_code_land_use_subdivision",
           "type" : "code",
           "label" : "Subdivisión de UT en 2026",
-          "description" : "Country specific Land Use",
+          "description" : "Uso de la tierra propio del país",
           "code" : {
             "layout" : "buttons",
             "parent" : "collect_code_land_use_category",
@@ -2861,7 +2861,7 @@
           "name" : "collect_code_second_lu_conversion",
           "type" : "code",
           "label" : "Conversión UT anterior al último cambio",
-          "description" : "What is the precedent Land Use? In the case that the plot has gone from Forest to Cropland and then Settlement the oldest land use would be Forest.",
+          "description" : "¿Cuál era el uso de la tierra anterior? Si la parcela pasó de bosque a tierras de cultivo y luego a asentamiento, el uso de la tierra más antiguo es el bosque.",
           "code" : {
             "layout" : "buttons",
             "items" : [
@@ -3056,7 +3056,7 @@
           "name" : "collect_code_second_lu_subdivision",
           "type" : "code",
           "label" : "Subdivision UT inicial",
-          "description" : "If the Land Use conversion has been from Forest to Cropland to Settlement here we need to put the type of Forest that this plot initially was.",
+          "description" : "Si la conversión fue de bosque a tierras de cultivo y luego a asentamiento, indique aquí el tipo de bosque que era la parcela al principio.",
           "code" : {
             "layout" : "dropdown",
             "parent" : "collect_code_second_lu_conversion",

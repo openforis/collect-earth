@@ -1527,7 +1527,7 @@
           "name" : "collect_code_land_use_whole_plot",
           "type" : "code",
           "label" : "Land Use (Whole Plot)",
-          "description" : "This is the Land Use that covers the whole of the plot, used when the plot is in an area where no other Land Uses are present.\n\nRemember that a plot can be wholly in a Forest even if the canopy cover is low ( FAO forest definition is only 10% of canopy over)",
+          "description" : "This is the Land Use that covers the whole of the plot, used when the plot is in an area where no other Land Uses are present.\n\nRemember that a plot can be wholly in a Forest even if the canopy cover is low (the FAO forest definition needs only 10% of canopy cover).",
           "code" : {
             "layout" : "buttons",
             "items" : [
@@ -3529,6 +3529,7 @@
                 "id" : 2012549,
                 "code" : "antropogenic",
                 "label" : "Anthropogenic",
+                "description" : "INAB incentives, conservation practices in protected areas, REDD+ projects",
                 "parentId" : 2012547
               }
             ]

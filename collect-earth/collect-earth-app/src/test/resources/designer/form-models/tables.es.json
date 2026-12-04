@@ -34,13 +34,13 @@
                 "id" : 1314,
                 "code" : "A",
                 "label" : "Primera Opción A",
-                "description" : "While the code for the option in the database is A, the user is shown the \"First Option A\" on the interface."
+                "description" : "Aunque el código de la opción en la base de datos es A, la persona ve «Primera Opción A» en la interfaz."
               },
               {
                 "id" : 1315,
                 "code" : "B",
                 "label" : "Segunda Opción B",
-                "description" : "While the code for the option in the database is B, the user is shown the \"Second Option B\" on the interface."
+                "description" : "Aunque el código de la opción en la base de datos es B, la persona ve «Segunda Opción B» en la interfaz."
               }
             ]
           }
@@ -158,13 +158,13 @@
                         "id" : 1314,
                         "code" : "A",
                         "label" : "Primera Opción A",
-                        "description" : "While the code for the option in the database is A, the user is shown the \"First Option A\" on the interface."
+                        "description" : "Aunque el código de la opción en la base de datos es A, la persona ve «Primera Opción A» en la interfaz."
                       },
                       {
                         "id" : 1315,
                         "code" : "B",
                         "label" : "Segunda Opción B",
-                        "description" : "While the code for the option in the database is B, the user is shown the \"Second Option B\" on the interface."
+                        "description" : "Aunque el código de la opción en la base de datos es B, la persona ve «Segunda Opción B» en la interfaz."
                       }
                     ]
                   }
@@ -193,13 +193,13 @@
                         "id" : 1314,
                         "code" : "A",
                         "label" : "Primera Opción A",
-                        "description" : "While the code for the option in the database is A, the user is shown the \"First Option A\" on the interface."
+                        "description" : "Aunque el código de la opción en la base de datos es A, la persona ve «Primera Opción A» en la interfaz."
                       },
                       {
                         "id" : 1315,
                         "code" : "B",
                         "label" : "Segunda Opción B",
-                        "description" : "While the code for the option in the database is B, the user is shown the \"Second Option B\" on the interface."
+                        "description" : "Aunque el código de la opción en la base de datos es B, la persona ve «Segunda Opción B» en la interfaz."
                       }
                     ]
                   }
