@@ -220,6 +220,9 @@
   <h3>The AI assistant</h3>
   <p>Off unless you set it up. It needs the Vertex AI service turned on in your project, then <span class="ui">Allow the AI assistant on this server</span> in the server settings, and each coordinator who wants it turns it on in their project. It sends Google's Gemini the choice and number answers, the questions and the quality figures, never coordinates, plot ids, comments or names. Limits per project (by default 5 reviews a day and 2 million tokens a month) keep the cost small. Steps: DEPLOY.md, "AI assistant (optional)".</p>
 
+  <h3>Areas by name and columns from Earth Engine</h3>
+  <p>Off unless you set it up. With the address of a Collect Earth Explorer server (<code>EXPLORER_API_URL</code>), plot design can take its area by country, province or district. With a key from that server's operator as well (<code>EXPLORER_GRID_KEY</code>), the dashboard can fill a plot file's elevation, slope, climate, soil and area-name columns from Google Earth Engine: it asks each time, and only after a yes sends the plots' coordinates, and nothing else, through the Explorer's server. Neither server keeps them or writes them in a log. Steps: DEPLOY.md, "Areas by name and columns from Earth Engine (optional)".</p>
+
   <h3 id="size">A bigger database, more memory</h3>
   <ul>
     <li><strong>For a new server</strong>, choose the machine when you install: <code>bash deploy/gcp/deploy.sh --db-tier db-g1-small</code> (1.7 GB of memory) or <code>--db-tier db-custom-1-3840</code> (1 dedicated vCPU, 3.75 GB).</li>
