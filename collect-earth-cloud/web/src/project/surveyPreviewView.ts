@@ -1,7 +1,7 @@
 // The survey's preview (docs/plans/2026-11-18-survey-designer.md, stage 6, "Preview" 1): the form as a person
-// collecting meets it, reacting to the answers typed in it. The conditions and rules the builder can say (rows,
-// ranges, lengths, totals) are evaluated here, as the server's impact does on the records (src/survey/impact.ts); an
-// advanced one is not (its question counts as shown, its rule as passed), and calculated values are not calculated.
+// collecting meets it, reacting to the answers typed in it (its server in the browser: previewFormServer.ts). The
+// conditions and rules the builder can say (rows, ranges, lengths, totals) are evaluated here, as the server's impact
+// does on the records (src/survey/impact.ts); an advanced one is not (its question counts as shown, its rule as passed).
 
 import type { ConditionPart, DesignCondition, DesignItem, DesignListItem, DesignQuestion, DesignRule, DesignTable, SurveyDesign } from "../api";
 
