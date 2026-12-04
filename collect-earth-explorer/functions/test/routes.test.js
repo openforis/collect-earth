@@ -617,3 +617,64 @@ test("computations, not cache hits, are limited per client address (the last X-F
     if (saved !== undefined) process.env.EE_KEY = saved;
   }
 });
+
+/** App with the given cache and grid key (never the Firestore cache or process.env.GRID_KEY). */
+const gridApp = (cache, gridKey) => createApp((app) => registerRoutes(app, { cache, gridKey }));
+
+test("grid/areas and grid/outline check the body before the cache, then reach it with their request as extras", async () => {
+  for (const [path, body] of [["/api/grid/areas", { level: 3 }], ["/api/grid/areas", { level: 0, parent: 1 }], ["/api/grid/outline", { level: 1 }]]) {
+    const cache = fakeCache();
+    let res;
+    const logged = await quietly(async () => { res = await request(gridApp(cache)).post(path).send(body); });
+    assert400(res, /level|parent|code/, cache);
+    assert.equal(logged.length, 0);
+  }
+  const areas = { areas: [{ code: 229, name: "Spain" }] };
+  for (const [path, body, endpoint] of [["/api/grid/areas", { level: 1, parent: 229 }, "grid/areas"], ["/api/grid/outline", { level: 0, code: 229 }, "grid/outline"]]) {
+    const cache = fakeCache(areas);
+    const res = await request(gridApp(cache)).post(path).send(body);
+    assert.equal(res.status, 200);
+    assert.deepEqual(res.body, { ...areas, cached: true });
+    assert.deepEqual(cache.calls, [{ endpoint, parsed: { plot: null, start: null, end: null }, extras: body, ttlSeconds: TTL.series }]);
+  }
+});
+
+test("grid/columns refuses a missing, wrong or unconfigured key with 401, logging nothing", async () => {
+  const body = { points: [[1, 2]], columns: ["elevation"] };
+  for (const [sent, configured] of [[undefined, "k3y"], ["wrong", "k3y"], ["k3y", undefined], ["k3y", ""]]) {
+    const cache = fakeCache();
+    let res;
+    const logged = await quietly(async () => {
+      const req = request(gridApp(cache, configured)).post("/api/grid/columns");
+      res = await (sent === undefined ? req : req.set("x-grid-key", sent)).send(body);
+    });
+    assert.equal(res.status, 401);
+    assert.deepEqual(res.body, { error: { code: "unauthorized", message: "a valid key is required", retryable: false } });
+    assert.equal(logged.length, 0);
+    assert.deepEqual(cache.calls, []);
+  }
+});
+
+test("grid/columns with the right key checks the body (400, logging nothing) and never uses the cache", async () => {
+  const cache = fakeCache({ rows: [] });
+  let res;
+  const logged = await quietly(async () => {
+    res = await request(gridApp(cache, "k3y")).post("/api/grid/columns").set("x-grid-key", "k3y").send({ points: [[12.3456, 200]], columns: ["elevation"] });
+  });
+  assert400(res, /point 0 is not a \[latitude, longitude\] pair/, cache);
+  assert.doesNotMatch(res.body.error.message, /12\.3456/);
+  assert.equal(logged.length, 0);
+
+  const saved = process.env.EE_KEY;
+  delete process.env.EE_KEY;
+  try {
+    const logged = await quietly(async () => {
+      res = await request(gridApp(cache, "k3y")).post("/api/grid/columns").set("x-grid-key", "k3y").send({ points: [[1, 2]], columns: ["elevation"] });
+    });
+    // A valid request goes past the cache straight to EE auth (no key here: 500).
+    assertEeKeyMissing500(res, logged);
+    assert.deepEqual(cache.calls, []);
+  } finally {
+    if (saved !== undefined) process.env.EE_KEY = saved;
+  }
+});
