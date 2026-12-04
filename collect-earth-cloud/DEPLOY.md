@@ -57,7 +57,7 @@ managed Postgres (Option B).
 | `MAP_SATELLITE_ATTRIBUTION_URL` | no | | Where that text links to (https) |
 | `MAP_SATELLITE_MAX_ZOOM` | no | `18` | That source's deepest zoom (1-22) |
 | `VITE_EXPLORER_URL` | no | `https://explorer.example.org` | Read when the dashboard is built, not at run time: put it in `web/.env.production` before building the image. The Explorer whose catalogue the Imagery card reads to summarise a project's Explorer window, and whose setup page (`/configure`) its Customize dialog frames. Default `https://explorer.collectearth.org` |
-| `EXPLORER_API_URL` | no | `https://explorer.collectearth.org` | The Explorer's server (https) that gives plot design its areas by name (countries, provinces, districts) and, with `EXPLORER_GRID_KEY`, fills a plot file's columns from Earth Engine. Unset: neither is offered. See "Areas by name and columns from Earth Engine (optional)" |
+| `EXPLORER_API_URL` | no | `https://europe-west1-collectearth.cloudfunctions.net/api` | The Explorer's server (https), by its own address, not the Explorer's web page, that gives plot design its areas by name (countries, provinces, districts) and, with `EXPLORER_GRID_KEY`, fills a plot file's columns from Earth Engine. Unset: neither is offered. See "Areas by name and columns from Earth Engine (optional)" |
 | `EXPLORER_GRID_KEY` | no | (secret) | The key the Explorer's operator gives for its plot columns (its `GRID_KEY`). Without it the dashboard never offers to fill columns. A secret: never sent to the dashboard nor logged |
 | `LINK_SECRET` | **required with `SMTP_URL`** (32+ characters) | `<random 32+ chars>` | Signs the Collect Earth backup's one-minute download links (without it: a key worked out from `DATABASE_URL`, the same on every instance; with the memory store, a random key per process) and the weekly emails' unsubscribe and confirmation links, which never use the `DATABASE_URL` key (a database password change would break links in mails already sent): the server does not start with `SMTP_URL` and no `LINK_SECRET` |
 | `TWO_FACTOR_KEY` | recommended (32+ characters; `deploy.sh` creates it) | `<random 32+ chars>` | The key of two-step sign-in's secrets, and of nothing else: set once and **never changed**, so that changing `LINK_SECRET` or the database address locks nobody out. The keys used before it (from `LINK_SECRET`, else `DATABASE_URL`) still read the secrets saved under them, which are saved again under `TWO_FACTOR_KEY` at their owner's next sign-in. At start the server reads the 50 latest secrets and alerts the owner when one cannot be read (its key was lost: put the old `TWO_FACTOR_KEY` back). Without it, the key comes from `LINK_SECRET`, else `DATABASE_URL`, as before |
@@ -825,9 +825,13 @@ gcloud secrets add-iam-policy-binding ce-explorer-grid-key --project=<PROJECT> \
   --member=serviceAccount:ce-cloud-run@<PROJECT>.iam.gserviceaccount.com \
   --role=roles/secretmanager.secretAccessor --condition=None
 gcloud run services update collect-earth-cloud --region=<REGION> --project=<PROJECT> \
-  --update-env-vars=EXPLORER_API_URL=https://explorer.collectearth.org \
+  --update-env-vars=EXPLORER_API_URL=https://europe-west1-collectearth.cloudfunctions.net/api \
   --update-secrets=EXPLORER_GRID_KEY=ce-explorer-grid-key:latest
 ```
+
+The address is the server's own (the function's), not `https://explorer.collectearth.org`: the web page's address
+forwards to the same server but gives up after 60 seconds, and three batches of plots at once, or the outline of a
+large country, can take longer.
 
 `deploy.sh` keeps them when run again. Collect Earth's own dashboard (the local mode) never offers either.
 
