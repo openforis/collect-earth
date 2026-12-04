@@ -13,7 +13,7 @@ dashboard never does. Design: `docs/plans/2026-12-04-grid-generator-design.md`.
 **Tech Stack:** Node 22, Express 5, `@google/earthengine`, Firestore cache, `node:test` + supertest (Explorer);
 Fastify, TypeScript, vitest (cloud server); React (dashboard).
 
-**Stages:** 1 (below, in full) is the Explorer's server and ends with measurements. Stages 2-4 are outlined at the
+**Stages:** 1 is the Explorer's server (built), 2 the cloud server, 3 the dashboard and its documents.
 end; their tasks are written after stage 1, because its timings decide whether the fill runs inside the request or
 as a background job.
 
@@ -188,21 +188,129 @@ Then update `collect-earth-explorer/CLAUDE.md` (the endpoints list and one short
 
 ---
 
-## Stages 2-4 (outline; tasks written after stage 1's measurements)
+## Stage 1 results (measured 4 December 2026)
 
-**Stage 2, cloud server (`collect-earth-cloud`):** two settings, environment variables in `src/config.ts`:
-`EXPLORER_API_URL` (the Explorer server's address, e.g. `https://api-tyubmt7hlq-ew.a.run.app`, no trailing `/api`)
-and `EXPLORER_GRID_KEY` (the key, trimmed when read: the same value as the Explorer's `GRID_KEY` secret); server info (`/v1/server-info`) tells the dashboard whether the picker and the
-fill are available, never the key; routes that pass the boundaries through (list, outline) for the project's coordinators; a filler
-(batches of 2,000, three at a time, two retries of a retryable 429/503, timeout or network error, all or nothing)
-that sets `DesignedPlot.columns` only for the survey's matching extra columns and only where the cell is empty or 0;
-used by the design route (`src/routes/plotDesign.ts`), the SIGRID route and the plot-file upload. Inside the request
-or as a job, by the measured time; a job would follow the existing step-by-step pattern of
-`src/routes/ceoShapes.ts` (the dashboard asks again and each call does a time-boxed part).
+- One batch of 2,000 points, all ten columns: 21 s the first time, 11 s repeated; three at once: 36 to 55 s each;
+  25 batches three at a time (50,000 plots): 270 s, one batch failed with "Earth Engine memory capacity exceeded."
+  (now answered as busy, to be retried).
+- The names by a join take about 10 s a batch; from a rasterised code 28 to 42 s. The join is kept.
+- Outlines from the full boundaries: Spain 2 s (100 m), Norway 16 s, Russia 31 s, Indonesia 73 s (all 1,600 m),
+  Canada never. Countries now start from Earth Engine's ready-simplified 500 m boundaries.
+- All four `users/...` images are readable by the Explorer's account.
 
-**Stage 3, dashboard (`collect-earth-cloud/web`):** the country / province / district picker in
-`web/src/project/PlotDesign.tsx`; the tick box and its notice in Plot design, `SigridDesign` and the upload; the
-failure notice with "try again" and "save without"; texts in en/es/fr/pt/tr.
+So: the fill cannot run inside one request. It runs in the dashboard, batch by batch (design, "How the fill runs").
 
-**Stage 4, documents:** `collect-earth-cloud/DATA-AGREEMENT.md`, `SELF-HOSTING.md`, `DEPLOY.md` (the two settings,
-the Firebase secret), the user guide.
+---
+
+## Stage 2: the cloud server (`collect-earth-cloud`)
+
+Read `collect-earth-cloud/CLAUDE.md` first. Commands: `npm test` (vitest; on this machine add
+`-- --maxWorkers=6`), one file `npx vitest run test/<file>`, `npm run typecheck`.
+
+### Task 7: the two settings
+
+**Files:** `src/config.ts`, its test.
+
+`EXPLORER_API_URL` → `config.explorerApiUrl`: trimmed, a trailing `/` dropped; must be an `https://` address
+(or `http://localhost` / `http://127.0.0.1` for tests), else the server refuses to start with a message naming
+the variable, as the other settings do. `EXPLORER_GRID_KEY` → `config.explorerGridKey`: trimmed, empty is unset.
+Neither is read in local mode (`LOCAL_MODE=1`): Collect Earth's own dashboard never sends coordinates anywhere.
+
+### Task 8: server info
+
+**Files:** `src/routes/admin.ts` (`/v1/server-info`), the `ServerInfo` wire type, the web's copy of it.
+
+Two booleans: `gridAreas` (the address is set) and `gridColumns` (the address and the key are set). Both false in
+local mode. Never the address's key. Test both, and that the key's value is nowhere in the answer.
+
+### Task 9: the three routes (`src/routes/grid.ts`)
+
+Coordinators only (`requireProjectMembership(store, 'admin')`, as `src/routes/plotDesign.ts`):
+
+| Route | Passed on to |
+|---|---|
+| `POST /v1/projects/:pid/grid/areas` `{ level, parent? }` | `<address>/api/grid/areas` |
+| `POST /v1/projects/:pid/grid/outline` `{ level, code }` | `<address>/api/grid/outline` |
+| `POST /v1/projects/:pid/grid/columns` `{ points, columns }` | `<address>/api/grid/columns`, with header `x-grid-key` |
+
+- Not an open relay: build the outgoing body from the known fields only, after a light check of their shape
+  (levels 0 to 2, whole-number codes, at most 2,000 `[lat, lng]` number pairs, column names as strings). The
+  Explorer's server does the full check; its 400 comes back as a 400 with its message.
+- `fetch` with `redirect: 'error'` and a time limit (`AbortSignal.timeout`): 60 s for areas, 280 s for an outline,
+  150 s for columns. `fetch` is injectable for tests, the way the existing routes that call outside services are
+  tested (see `src/routes/sigrid.ts`, `src/routes/ceoShapes.ts` and their tests).
+- Answers: the Explorer's JSON as it is on success. Its errors are `{ error: { code, message, retryable } }`:
+  - 400 → 400 `{ error: 'bad_request', reason: message }`; 404 → 404 `{ error: 'not_found', reason }`;
+  - `retryable: true` (429, 503), a timeout or a network failure → 503 `{ error: 'explorer_busy', retryable: true, reason }`;
+  - 401 (the keys differ) and anything else → 502 `{ error: 'explorer_failed', retryable: false }`, logged without
+    the key and without the body.
+  - A setting missing → 404 `{ error: 'not_available' }`.
+- **No coordinate and no key in any log line.** Check what the server logs for a request by default and keep the
+  body out of it.
+- Register in `src/server.ts` next to `registerPlotDesignRoutes`. Not registered in local mode, or answering
+  `not_available` there: whichever the code base does for other cloud-only routes.
+
+**Tests** (fake `fetch`): a collector is refused (403); the key header goes only to the columns call; the body sent
+on holds only the known fields; each error mapping above; a timeout is a retryable 503; with no address every route
+is `not_available` and `fetch` is never called; the log holds no coordinate.
+
+---
+
+## Stage 3: the dashboard (`collect-earth-cloud/web`)
+
+Commands, from `collect-earth-cloud/web`: `npm test` (vitest), `npm run build` (type check and build).
+
+### Task 10: API functions
+
+`web/src/api/plotFiles.ts` (or where `generatePlotDesign` lives): `gridAreas(projectId, level, parent?)`,
+`gridOutline(projectId, level, code)`, `gridColumns(projectId, points, columns)`, using the existing transport.
+The thrown error must let the caller see `retryable`.
+
+### Task 11: filling a plot file (`web/src/project/fillColumns.ts`, pure, with tests)
+
+- `fillableColumns(header)` → for each header cell that can be filled, its index and the Explorer's column name.
+  Names without regard to case: `elevation`, `slope`, `aspect`, `climate`, `soil`, `gez`, `kapos`;
+  country: `country`, `adm0nm`, `adm0_name`; province: `province`, `adm1nm`, `adm1_name`; district: `district`,
+  `adm2nm`, `adm2_name` (`adm1nm`/`adm2nm` are what SIGRID writes, `ADMn_NAME` what the Earth Engine app wrote).
+- The file must have a header row naming its columns, with the latitude and longitude columns found the same way
+  the server finds them when it reads a plot file (`src/plots.ts`; `plotFileCsv` writes `YCoordinate`,
+  `XCoordinate`). Use the web's existing plot-file/CSV reading and writing if it has one; do not add a CSV library.
+  No header, or no fillable column, or no empty or 0 cell in them: nothing to fill, no question asked.
+- `fillPlotFile(csv, fetchBatch, { onProgress, signal, done })` → the new CSV text.
+  - Only rows that have at least one fillable cell empty or `0` are sent; a row whose coordinates are not numbers in
+    range is skipped and left as it is.
+  - Batches of 2,000, three at a time. A batch that fails with a retryable error is sent again after 2 s, then 5 s;
+    then the whole fill rejects with an error that says whether trying again makes sense.
+  - `done` is a map of finished batches the caller keeps: calling again with it sends only the missing ones.
+  - Only empty or `0` cells are written; every other cell, the row order, the header and the line endings stay.
+  - `onProgress(plotsDone, plotsTotal)`; `signal` stops it.
+- **Tests:** 4,500 rows make three calls; a busy answer twice then success fills; three busy answers reject and a
+  second call with the same `done` sends one batch only; a non-retryable error rejects at once; a cell with a value
+  is never replaced; a quoted cell with a comma survives; a file without header is left alone; a bad coordinate row
+  is skipped.
+
+### Task 12: the question before upload
+
+`web/src/project/PlotsTab.tsx` `uploadFiles` is where a designed file, a SIGRID grid and a dropped plot file all
+pass. When server info says `gridColumns` and a file has something to fill, ask before uploading, with the house
+dialog components: which columns, how many plots, the notice (the plots' coordinates are sent to Google Earth
+Engine through the Explorer's server; nothing else is sent, nothing is kept), and two buttons: "Fill the columns"
+and "Upload as it is". While filling: the count and a Cancel. On failure: the reason, "Try again" (only the missing
+batches) and "Upload without the columns". Several files in one drop: one question for all of them.
+
+### Task 13: the area picker
+
+`web/src/project/PlotDesign.tsx`, shown when server info says `gridAreas`: country, then province, then district
+(each list loaded when the one above is chosen; province and district optional), and a button that fetches the
+outline and uses it as the area exactly as a dropped GeoJSON is used (`readDesignArea` and what follows). A first
+outline of a large country can take a minute: show that it is working. When `toleranceM` is above 100, say that the
+outline was simplified to about that many metres and plots near the border may fall just outside. On failure, say
+so and point to uploading the boundary.
+
+### Task 14: texts and documents
+
+- Texts in en/es/fr/pt/tr in `web/src/i18n.ts`, real translations, terms as the existing texts use them.
+- `collect-earth-cloud/DEPLOY.md` (the two variables in the settings table, and the key in Secret Manager as the
+  AI key's steps show), `SELF-HOSTING.md` (the picker works with the address alone; the fill needs a key from the
+  Explorer's operator), `CLAUDE.md` (the routes, the fill in the dashboard), and a short paragraph for
+  `DATA-AGREEMENT.md` on the coordinates sent to Google Earth Engine after a yes.

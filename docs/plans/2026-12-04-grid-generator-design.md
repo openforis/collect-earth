@@ -1,6 +1,6 @@
 # Grid generator in the cloud dashboard — design
 
-Date: 4 December 2026. Branch `ce-2026-GEW`. **Status: design agreed; nothing built.**
+Date: 4 December 2026. Branch `ce-2026-GEW`. **Status: design agreed; stage 1 built (not deployed). Revised after stage 1's measurements, see "How the fill runs".**
 
 ## What is asked
 
@@ -29,8 +29,9 @@ Only for the columns.
 
 1. **Where it lives:** in the cloud dashboard's Plot design (`web/src/project/PlotDesign.tsx`, `SigridDesign`). No
    separate page, nothing in the desktop app.
-2. **Columns from Earth Engine are opt-in:** a tick box, off by default, with a notice that the plots' coordinates
-   are sent to Google Earth Engine through the Explorer's server.
+2. **Columns from Earth Engine are opt-in:** asked each time a plot file with fillable columns is added, with a
+   notice that the plots' coordinates are sent to Google Earth Engine through the Explorer's server. Nothing is sent
+   without a yes.
 3. **Area picker:** country, then province, then district. No drawing on a map and no asset id: the existing GeoJSON
    and shapefile inputs stay for any other area.
 4. **Where columns can be filled:** new designs, SIGRID grids, and a plot file at the moment it is uploaded. Not for
@@ -73,38 +74,46 @@ that script's source is at hand to port; the first version leaves the column out
 
 ### Cloud server (`collect-earth-cloud`)
 
-- Two settings, environment variables read in `src/config.ts` like the server's other keys: the Explorer server's
-  address, and the shared key. No address: the picker and the tick box are hidden. Address without key: the picker
-  shows, the tick box does not. The server info the dashboard reads says which are available, never the key.
-- The dashboard never calls the Explorer's server itself. The cloud server does, so the key stays on the server and
-  the usual project permissions apply (only who may design plots can cause a call).
-- A filler takes the designed plots and sets their `columns` (`DesignedPlot.columns`, which `plotFileCsv` already
-  writes by column name). It is used by the design route, the SIGRID route and the upload route.
+- Two settings, environment variables read in `src/config.ts` like the server's other keys: `EXPLORER_API_URL`
+  (the Explorer server's address) and `EXPLORER_GRID_KEY` (the shared key). No address: the picker and the fill are
+  hidden. Address without key: the picker shows, the fill does not. The server info the dashboard reads says which
+  are available, never the key. Collect Earth's local dashboard never has them.
+- Three routes for a project's coordinators that pass a request on to the Explorer's server: the areas, an outline,
+  and the columns of up to 2,000 points (the only one that adds the key). The dashboard never calls the Explorer's
+  server itself, so the key stays on the server and the project's permissions apply.
+- Nothing is stored and no coordinate is logged.
 
 ### Dashboard
 
-- Plot design gains the area picker next to the GeoJSON and shapefile inputs.
-- Plot design, SIGRID and the plot-file upload gain the tick box and its notice, shown only when the survey has at
-  least one column that can be filled.
+- Plot design gains the area picker next to the GeoJSON and shapefile inputs. The outline it gets is used as the
+  area exactly as an uploaded GeoJSON is; when it had to be simplified beyond 100 m the dashboard says so.
+- A designed file, a SIGRID grid and a dropped plot file all reach the server through the same upload
+  (`web/src/project/PlotsTab.tsx` `uploadFiles`). Just before it, when the server offers the fill and the file has
+  fillable columns with empty or 0 cells, the dashboard asks: fill them from Earth Engine, or upload as it is.
 - New texts in en/es/fr/pt/tr.
 
-## Limits and failures
+## How the fill runs
 
-- **Batches:** 2,000 points per call, three calls at a time. 50,000 plots are 25 calls.
-- **Access:** the columns endpoint refuses a request without the right key (sent in a header, compared in constant
-  time). The boundaries endpoints are open: public data, cached.
-- **Retry:** a batch that fails with an error the Explorer's server marks `retryable` (Earth Engine busy), a timeout
-  or a network error is sent again up to two more times, with a pause. Other batches are not repeated. An error that
-  is not retryable is not retried.
-- **All or nothing:** if a batch still fails, nothing is stored. The dashboard shows a notice with two choices: try
-  again, or save without the filled columns. A half-filled file is never stored. For an upload the choice is the
-  same: upload unfilled, or try again.
-- **Waiting:** the dialog shows that columns are being filled. How long 50,000 plots take is not known. Stage 1
-  measures it; over about a minute, the fill runs as a background job with a count instead of inside the request.
+Stage 1 measured a batch of 2,000 points at 20 to 45 seconds and 50,000 plots at about four and a half minutes:
+too long for one request. A designed file is in the browser before it is uploaded, so the dashboard runs the fill
+itself, batch by batch, through the cloud server. No job is kept on the server and no half-filled file can be stored,
+because the file is uploaded only once every batch is in.
+
+- **Batches:** 2,000 points per call, three calls at a time. 50,000 plots are 25 calls. The dashboard shows a count.
+- **Access:** the Explorer's columns endpoint refuses a request without the right key (sent in a header, compared
+  in constant time). The boundaries endpoints are open: public data, cached. The cloud server's routes need a
+  coordinator of the project.
+- **Retry:** a batch that fails with an error marked retryable (Earth Engine busy or out of memory, too many
+  requests), a timeout or a network error is sent again up to two more times, after 2 and 5 seconds. Other batches
+  are not repeated. An error that is not retryable is not retried.
+- **If a batch still fails:** the dashboard shows a notice with two choices: try again, which sends only the batches
+  still missing, or upload without the filled columns.
+- **Only empty or 0 cells** of the matching columns are written. A row whose coordinates cannot be read is left
+  as it is.
 
 ## Privacy
 
-Plot locations are confidential. With the tick box off, nothing leaves the cloud server, as today. With it on, the
+Plot locations are confidential. Unless the coordinator answers yes, nothing leaves the cloud server, as today. After a yes, the
 coordinates (and nothing else) go to the Explorer's server and from there to Google Earth Engine, are not cached
 and not logged. The notice says so, and `collect-earth-cloud/DATA-AGREEMENT.md` and `SELF-HOSTING.md` are updated.
 
@@ -115,18 +124,17 @@ and not logged. The notice says so, and `collect-earth-cloud/DATA-AGREEMENT.md` 
   Earth Engine tests: a few known points (a mountain, a lowland, the sea) give plausible values, and a country's
   outline comes back.
 - **Cloud server:** the filler against a fake Explorer: 4,500 points make three calls; a busy answer is retried
-  twice and then fails; a refused request is not retried; one failed batch stores nothing; only empty or 0 cells of
-  matching columns change. Route tests for design, SIGRID and upload, with and without the tick box, and with the
-  settings empty.
-- **Dashboard:** the picker and the tick box are hidden when the server reports the feature off; the notice shows.
+  twice and then fails; a refused request is not retried; only empty or 0 cells of matching columns change; "try
+  again" sends only the missing batches. Route tests for the three routes: coordinators only, the key added only
+  to the columns call, the settings empty, the Explorer's errors passed on with whether they can be retried.
+- **Dashboard:** the picker and the question are absent when the server reports the feature off; the notice shows.
 - **By hand:** one real country end to end against the live Explorer, and the timing of a 50,000-plot design.
 
 ## Stages
 
-1. Explorer's server: the two endpoints, their tests, the live check, and the timing that settles the batch size and
-   whether the fill runs inside the request or as a job.
-2. Cloud server: the settings, the filler, and its use in design, SIGRID and upload.
-3. Dashboard: the picker, the tick box, the notices, the texts.
+1. Explorer's server: the endpoints, their tests, the live check and the timings. Done.
+2. Cloud server: the settings and the three routes.
+3. Dashboard: the picker, the fill before upload, the notices, the texts.
 4. Documents: the data agreement, self-hosting, and the user guide.
 
 ## Open points
@@ -134,6 +142,6 @@ and not logged. The notice says so, and `collect-earth-cloud/DATA-AGREEMENT.md` 
 - The four `users/...` images must be readable by the Explorer's Earth Engine service account. If one is not, it has
   to be shared or copied first.
 - The simplified outline moves the border slightly, so plots within the simplification distance of a border can fall
-  on the wrong side. The tolerance is set in stage 1 from real outline sizes.
+  on the wrong side: 100 m for provinces and districts, 500 m or 1,600 m for countries and very large provinces.
 - Column names: the survey's columns are matched by name without regard to case. The exact accepted names for the
   administrative columns (`adm1nm` and `adm2nm` as SIGRID writes them, and the GAUL names) are fixed in the plan.
