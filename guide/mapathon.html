@@ -158,17 +158,17 @@
   <p><strong>Ask only what the results need.</strong> Every question costs seconds on every plot. Start from the indicators of section 1, and from one of Collect Earth's templates (demonstration, multipurpose or IPCC) when it fits.</p>
   <p><strong>Build it in the dashboard.</strong> In Collect Earth Cloud, create the project with <span class="ui">New survey</span>, then <span class="ui">Setup › Survey form › Edit the survey</span> (see <a href="coordinators.html#designer">Running a cloud project</a>):</p>
   <ul>
-    <li>Group the questions on cards in the order an interpreter looks at a plot.</li>
+    <li>Group the questions on cards in the order an interpreter looks at a plot. The designer calls a question an attribute, and a list of answers a code list, as Collect's Survey Designer does.</li>
     <li>Prefer lists of answers to free text, with an “Other” answer where needed: free text made the data slow to clean in the Indian case (FAO and WRI, p.&nbsp;37, 40).</li>
-    <li>Make the key questions <span class="ui">Required</span>, show questions only when they apply, and add rules that stop contradictions (forest with 0% tree cover) (p.&nbsp;37, 62).</li>
+    <li>Make the key questions <span class="ui">Required</span>, show questions only when they apply, and add checks that stop contradictions (forest with 0% tree cover) (p.&nbsp;37, 62).</li>
     <li>Consider a “how sure are you?” question on hard plots, as Ethiopia did, so they can be checked first (p.&nbsp;38–39).</li>
     <li>Use the official national definitions, word for word, in the questions' help texts.</li>
-    <li>Add the team's languages, in the dashboard or with <span class="ui">Download the texts</span> for translators.</li>
+    <li>Add the team's languages in the designer's <span class="ui">Translations</span>: it shows what each language still lacks, and the AI assistant can write drafts to correct. Or use <span class="ui">Download the texts</span> for translators.</li>
   </ul>
   <p><strong>Pilot it.</strong> Have two or three people, some new to Collect Earth, assess 10 to 20 real plots each. Note the time per plot: it sets the length of the event (section 11). Fix what confused them (p.&nbsp;53–54).</p>
   <p><strong>Freeze it before training.</strong> Agree a version and change it only for errors found during training. <span class="ui">Earlier versions</span> keeps each version; a later change shows what it does to the plots already collected, and every Collect Earth from 2.0 offers the new survey within ten minutes.</p>
 
-  <figure><img src="../img/screens/survey-designer.png" alt="Editing the survey in the dashboard" loading="lazy" width="1440" height="900"><figcaption>The survey designer in the dashboard: cards, questions, when each is shown, required answers and rules.</figcaption></figure>
+  <figure><img src="../img/screens/survey-designer.png" alt="The survey designer: the outline on the left and the attribute Land use on the right" loading="lazy" width="1440" height="900"><figcaption>The survey designer in the dashboard: the outline of cards, attributes and code lists on the left; on the right, the attribute chosen, with its texts, its code list, when it is relevant, whether it is required, and its checks.</figcaption></figure>
 
   <h2 id="sampling">3. Sampling design</h2>
   <p>The sample decides how precise the results can be and how much work the Mapathon is. Choose the number of plots from the precision you need and the effort the team can give (section 11). <a href="sampling.html">Designing the sample</a> explains each tool.</p>
@@ -176,9 +176,9 @@
     <table>
       <thead><tr><th>Design</th><th>When to use it</th><th>How to make it</th></tr></thead>
       <tbody>
-        <tr><td>Systematic grid</td><td>National and landscape assessments; most Collect Earth projects. Even coverage, easy to repeat, plots can be shown as a map</td><td>SIGRID in the dashboard, or the Grid Generator on Earth Engine</td></tr>
+        <tr><td>Systematic grid</td><td>National and landscape assessments; most Collect Earth projects. Even coverage, easy to repeat, plots can be shown as a map</td><td>SIGRID or <span class="ui">Design the plots › On a grid</span> in the dashboard, or the Grid Generator on Earth Engine</td></tr>
         <tr><td>Random</td><td>A quick estimate or a validation sample</td><td><span class="ui">Design the plots › At random</span>, or the Grid Generator</td></tr>
-        <tr><td>Stratified random</td><td>More plots where it matters: rare classes, restoration sites, districts. Ethiopia used at least 30 plots per district (FAO and WRI, p.&nbsp;46)</td><td><span class="ui">At random within strata</span>, the same number in each or shared by area</td></tr>
+        <tr><td>Stratified random</td><td>More plots where it matters: rare classes, restoration sites, districts. Ethiopia used at least 30 plots per district (FAO and WRI, p.&nbsp;46)</td><td><span class="ui">Design the plots › At random within strata</span> over your own area file, the same number in each or shared by area</td></tr>
       </tbody>
     </table>
   </div>
@@ -186,7 +186,7 @@
     <li><strong>Reuse what exists.</strong> A national forest inventory grid, or an earlier Collect Earth assessment, gives comparable results and trained people (p.&nbsp;44). SIGRID plots keep their ids when the grid is made finer later.</li>
     <li><strong>Plot size</strong> follows the national forest definition: 0.5&nbsp;ha matches FAO's Forest Resources Assessment; Rwanda used 0.25&nbsp;ha (p.&nbsp;44). Set it once for everyone in <span class="ui">Setup › Plot layout &amp; imagery</span>, with the sampling points and the imagery windows, before training.</li>
     <li><strong>A map as an output?</strong> Decide it now: it calls for a denser systematic grid (p.&nbsp;48).</li>
-    <li><strong>Extra columns.</strong> District, elevation, slope or ecological zone in the plot file let the results be summarised by them without GIS work (p.&nbsp;37); the Grid Generator adds them.</li>
+    <li><strong>Extra columns.</strong> District, elevation, slope or ecological zone in the plot file let the results be summarised by them without GIS work (p.&nbsp;37). The dashboard fills them from Earth Engine when it adds the plot file, if you say yes; the Grid Generator on Earth Engine adds them too, and land productivity.</li>
     <li><strong>The plot file</strong> has one row per plot, coordinates in WGS84 decimal degrees only, a text plot id for SIGRID ids, and the same columns in every file of the project.</li>
     <li><strong>Areas.</strong> Give the area of each stratum, or one total, in <span class="ui">Setup › Areas</span>, so the analysis turns plots into hectares.</li>
   </ul>

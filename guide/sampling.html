@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&display=swap">
 <title>Designing the sample · Collect Earth</title>
-<meta name="description" content="How to make the plot file of a Collect Earth survey: SIGRID, Collect Earth Grid Generator on Google Earth Engine, and the dashboard's plot design.">
+<meta name="description" content="How to make the plot file of a Collect Earth survey: SIGRID, the dashboard's grid generator with columns from Earth Engine, and Collect Earth Grid Generator on Google Earth Engine for what the dashboard does not do.">
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
 <link rel="icon" href="../favicon.ico" sizes="any">
 <link rel="stylesheet" href="../style.css">
@@ -47,7 +47,7 @@
   <div class="box">
     <p class="crumb"><a href="../">Collect Earth</a> › <a href="../#guides">Guides</a></p>
     <h1>Designing the sample</h1>
-    <p class="lead">Before anyone assesses a plot, you decide where the plots are: the sampling design. Collect Earth reads it from a plot file, a CSV with one row per plot. This guide shows three ways to make one: SIGRID, the global systematic grid; Collect Earth Grid Generator on Google Earth Engine; and the dashboard's own <span class="ui">Design the plots</span>.</p>
+    <p class="lead">Before anyone assesses a plot, you decide where the plots are: the sampling design. Collect Earth reads it from a plot file, a CSV with one row per plot. This guide shows three ways to make one: SIGRID, the global systematic grid; the dashboard's own grid generator, <span class="ui">Design the plots</span>, for a cloud project; and Collect Earth Grid Generator on Google Earth Engine, for what the dashboard does not do.</p>
   </div>
 </div>
 <div class="doc">
@@ -58,8 +58,8 @@
       <li><a href="#plot-file">What a plot file holds</a></li>
       <li><a href="#which">Which design?</a></li>
       <li><a href="#sigrid">SIGRID, the global systematic grid</a></li>
+      <li><a href="#dashboard">The grid generator on the dashboard</a></li>
       <li><a href="#gee">The Grid Generator on Google Earth Engine</a></li>
-      <li><a href="#dashboard">Design the plots on the dashboard</a></li>
       <li><a href="#use">Using the plot file</a></li>
     </ol>
   </div>
@@ -78,16 +78,18 @@
   </ul>
   <div class="table-wrap">
     <table>
-      <thead><tr><th></th><th>SIGRID</th><th>Grid Generator (Earth Engine)</th><th>Design the plots (dashboard)</th></tr></thead>
+      <thead><tr><th></th><th>SIGRID</th><th>Design the plots (dashboard)</th><th>Grid Generator (Earth Engine)</th></tr></thead>
       <tbody>
-        <tr><td><strong>Designs</strong></td><td>Systematic, 1 to 100 km apart</td><td>Systematic (from 100 m) or random</td><td>Random, systematic, stratified random</td></tr>
-        <tr><td><strong>Area</strong></td><td>A country, its provinces or districts, optionally clipped to your own area</td><td>A country, province or district, your own asset, a drawn polygon or pasted GeoJSON</td><td>Your own area file (GeoJSON or a zipped shapefile), or a country, province or district by name</td></tr>
-        <tr><td><strong>Extra columns</strong></td><td>Province and district (when the survey has <code>adm1nm</code> and <code>adm2nm</code> columns); elevation, slope and aspect are 0 unless the dashboard fills them</td><td>Elevation, slope, aspect, soil, climate, ecological zone, mountain class, land productivity, administrative units, columns of your own layers</td><td>Elevation, slope, aspect, soil, climate, ecological zone, mountain class and administrative units, filled from Earth Engine if you say yes; otherwise none (elevation, slope and aspect are 0)</td></tr>
-        <tr><td><strong>Plot ids</strong></td><td>Permanent, the same worldwide</td><td>Numbered for this grid</td><td>Numbered after the project's other plots</td></tr>
-        <tr><td><strong>Needs</strong></td><td>A cloud project (on the dashboard), or nothing (download)</td><td>A Google account with Earth Engine</td><td>A cloud project</td></tr>
+        <tr><td><strong>Designs</strong></td><td>Systematic, 1 to 100 km apart</td><td>Random, systematic, stratified random</td><td>Systematic (from 100 m) or random</td></tr>
+        <tr><td><strong>Area</strong></td><td>A country, its provinces or districts, optionally clipped to your own area</td><td>A country, province or district by name, or your own area file (GeoJSON or a zipped shapefile)</td><td>A country, province or district, your own Earth Engine asset, a polygon drawn on the map or pasted GeoJSON</td></tr>
+        <tr><td><strong>Projection</strong></td><td>None to choose: the same distance between plots at any latitude</td><td>None to choose: the distance is kept in metres at each latitude</td><td>The one you choose (an EPSG code)</td></tr>
+        <tr><td><strong>Extra columns</strong></td><td>Province and district (when the survey has <code>adm1nm</code> and <code>adm2nm</code> columns); elevation, slope and aspect are 0 unless the dashboard fills them</td><td>Elevation, slope, aspect, soil, climate, ecological zone, mountain class, country, province and district, filled from Earth Engine if you say yes; otherwise empty (elevation, slope and aspect are 0)</td><td>The same, plus land productivity and columns of your own layers</td></tr>
+        <tr><td><strong>Plot ids</strong></td><td>Permanent, the same worldwide</td><td>Numbered after the project's other plots</td><td>Numbered for this grid</td></tr>
+        <tr><td><strong>Needs</strong></td><td>A cloud project (on the dashboard), or nothing (download)</td><td>A cloud project; areas by name and columns from Earth Engine only on a server set up for them</td><td>A Google account with Earth Engine</td></tr>
       </tbody>
     </table>
   </div>
+  <p>In a cloud project, start with the dashboard: it lays out the plots over an area chosen by name or your own file, and fills the usual columns from Earth Engine when you ask. Use the Grid Generator on Earth Engine when you need what the dashboard does not do: a projection of your choice, your own Earth Engine assets, a polygon drawn on the map, land productivity or columns from your own layers. It is also the way to make a grid without a cloud project.</p>
 
   <h2 id="sigrid">SIGRID, the global systematic grid</h2>
   <p><a href="https://github.com/herrtunante/SIGRID">SIGRID</a> (Systematic Iterative GRID) is one grid for the whole world, with plots 1 km apart. Other grids made in degrees squeeze together towards the poles; in SIGRID the distance between plots stays about the same at any latitude, because each row works out how many degrees of longitude make 1,000 metres at its own latitude. Rows run from 85°N to 85°S.</p>
@@ -103,8 +105,33 @@
   <figure><img src="../img/screens/design-sigrid.png" alt="Making a plot file from SIGRID on the dashboard" loading="lazy"><figcaption>A SIGRID grid for a country, at the spacing you choose.</figcaption></figure>
   <div class="note">SIGRID ids look like <code>8344_20552</code>, so the survey's plot id must be text, not a number. A 1 km grid of a whole country can hold millions of plots: choose the spacing that gives the number of plots your team can assess. The dashboard makes at most 50,000 plots per file; for more, download the SIGRID package.</div>
 
+  <h2 id="dashboard">The grid generator on the dashboard</h2>
+  <p>In a cloud project, <span class="ui">Design the plots</span> in <span class="ui">Setup › Plots</span> is the dashboard's own grid generator. It lays plots out over an area, chosen by name or given as a file, without leaving the dashboard, and it can fill the plot file's usual columns from Google Earth Engine before the file is added. Collect Earth's own dashboard, on a computer without a server, offers neither the areas by name nor the columns.</p>
+  <ol class="steps">
+    <li>Under <span class="ui">Design the plots</span>, choose <span class="ui">From an area</span>.</li>
+    <li>Choose the area by name: a <span class="ui">Country</span> and, if you wish, a <span class="ui">Province</span> and a <span class="ui">District</span> (GAUL 2015 boundaries), then press <span class="ui">Use this area</span>. A whole country can take a few minutes. Or drop your own GeoJSON file, or a shapefile of polygons in a <code>.zip</code>, in latitude and longitude.</li>
+    <li>Choose <span class="ui">How to lay out the plots</span>:
+      <ul>
+        <li><span class="ui">At random</span>: the <span class="ui">Number of plots</span>.</li>
+        <li><span class="ui">On a grid</span>: the <span class="ui">Distance between plots (metres)</span>, optionally with <span class="ui">Start the grid at a random place</span>.</li>
+        <li><span class="ui">At random within strata</span>: the <span class="ui">Field with the strata</span> in your area file, and the <span class="ui">Plots per stratum</span>: <span class="ui">The same number in each</span>, or <span class="ui">Shared by area</span>. An area chosen by name has no strata: for this design, drop your own file.</li>
+      </ul>
+    </li>
+    <li>The dashboard says how many plots the design makes, and per stratum how many plots and how many km². Give the <span class="ui">Name of the plot file</span> and press <span class="ui">Create the plot file</span>. It is added to the project as if you had uploaded it, with the columns of the project's other plot files, and its plots numbered after theirs.</li>
+  </ol>
+  <p>An outline chosen by name is simplified so that it stays small: a province's or a district's to about 100 m, a country's to about 500 m (1,600 m for the largest), and the dashboard says so when it is more than 100 m. Plots that close to the border may fall just outside it. Canada and its territory Nunavut cannot be chosen by name: upload their boundary as a file.</p>
+  <figure><img src="../img/screens/design-area.png" alt="Design the plots: Spain, Comunidad de Madrid and the district of Madrid chosen by name, and a grid of plots 4,000 metres apart that makes 500 plots" loading="lazy"><figcaption>An area chosen by name, the district of Madrid, with plots laid out on a grid 4 km apart.</figcaption></figure>
+  <h3 id="columns">Columns from Earth Engine</h3>
+  <p>A plot file can have its columns filled just before it is added: one designed here, a SIGRID grid, or a CSV you drag in. When its first row names columns called <code>elevation</code>, <code>slope</code>, <code>aspect</code>, <code>climate</code>, <code>soil</code>, <code>gez</code> (ecological zone), <code>kapos</code> (mountain class), or <code>country</code>, <code>province</code> and <code>district</code> (also <code>adm0nm</code>, <code>adm1nm</code>, <code>adm2nm</code>), and some of their cells are empty or 0, the dashboard asks <span class="ui">Fill the columns from Earth Engine?</span>, with how many plots and which columns. It asks every time, and only on a server set up for it.</p>
+  <ul>
+    <li><span class="ui">Fill the columns</span> sends the plots' coordinates (latitude and longitude), and nothing else, to Google Earth Engine through the Collect Earth Explorer's server. Nothing is kept there. Cells that already have a value are not changed. A count shows how far it is; a file of tens of thousands of plots takes a few minutes, so keep the page open.</li>
+    <li><span class="ui">Upload as it is</span> sends nothing outside your server: the columns stay as they are, with elevation, slope and aspect at 0.</li>
+  </ul>
+  <p>If Earth Engine is busy the dashboard tries again by itself. If it still fails, <span class="ui">Try again</span> sends only the plots still missing, and <span class="ui">Upload without the columns</span> adds the file as it was; nothing is uploaded half filled. Land productivity and columns from your own layers are not filled here: for those, use the Grid Generator on Earth Engine. A server of your own offers the areas by name and the columns only when it is set up for them (<a href="own-server.html#options">Optional settings</a>).</p>
+  <figure><img src="../img/screens/design-fill-columns.png" alt="The question Fill the columns from Earth Engine?, for 500 plots with empty elevation, slope, aspect, climate, soil, gez, country, province and district, with the buttons Upload as it is and Fill the columns" loading="lazy"><figcaption>Before the plot file is added: fill its empty columns from Earth Engine, or upload it as it is.</figcaption></figure>
+
   <h2 id="gee">The Grid Generator on Google Earth Engine</h2>
-  <p>The <a href="https://collectearth.users.earthengine.app/view/collect-earth-grid-generator">Collect Earth Grid Generator</a> makes a systematic or random grid for any area and adds data from Google Earth Engine to every plot, ready for Collect Earth. There is a <a href="https://www.youtube.com/watch?v=Nad3gPLV9DU">video tutorial</a>.</p>
+  <p>The <a href="https://collectearth.users.earthengine.app/view/collect-earth-grid-generator">Collect Earth Grid Generator</a>, an app on Google Earth Engine, does what the dashboard does not: a projection of your choice, your own Earth Engine assets, a polygon drawn on the map, land productivity, and columns from your own layers. It needs no cloud project. It makes a systematic or random grid and adds data from Earth Engine to every plot, ready for Collect Earth. There is a <a href="https://www.youtube.com/watch?v=Nad3gPLV9DU">video tutorial</a>.</p>
   <figure><img src="../img/screens/gee.png" alt="Collect Earth Grid Generator on Google Earth Engine" loading="lazy"><figcaption>The Grid Generator: choose the area, the grid and the data to add.</figcaption></figure>
   <ol class="steps">
     <li><strong>Select AOI</strong>, the area of interest: a country, then a province or district (GAUL 2015 administrative boundaries); or your own polygons uploaded to Earth Engine as an asset (it must be shared or public); or a polygon drawn on the map; or GeoJSON pasted as text (made with mapshaper.org, QGIS or ogr2ogr).</li>
@@ -123,23 +150,6 @@
     <li>Press <span class="ui">Generate grids</span>, then click the download link to get the CSV.</li>
   </ol>
   <p>The address in the browser changes with every choice: copy it to make the same grid again later, or to share the exact design with a colleague. If the download link times out, the grid is too large for the app: follow its link to run the same script in the Earth Engine Code Editor, which exports the file to your Google Drive. The app also links to a test project file (<code>.cep</code>) that reads its standard extra columns, and to the area of each province and district, handy for turning plot counts into hectares.</p>
-
-  <h2 id="dashboard">Design the plots on the dashboard</h2>
-  <p>In a cloud project, <span class="ui">Setup › Plots</span> can lay plots out over your own area without leaving the dashboard. Under <span class="ui">Design the plots</span>, choose <span class="ui">From an area</span> and drop a GeoJSON file, or a shapefile of polygons in a <code>.zip</code>, in latitude and longitude. Or choose the area by name: a country and, if you wish, one of its provinces and districts (GAUL 2015 boundaries), then <span class="ui">Use this area</span>. A country's outline is simplified to about 500 m (1,600 m for the largest countries), so plots close to its border may fall just outside it. The outlines of Canada and of its territory Nunavut cannot be fetched: upload their boundary as a file. Then choose <span class="ui">How to lay out the plots</span>:</p>
-  <ul>
-    <li><span class="ui">At random</span>: the <span class="ui">Number of plots</span>.</li>
-    <li><span class="ui">On a grid</span>: the <span class="ui">Distance between plots (metres)</span>, optionally starting the grid at a random place.</li>
-    <li><span class="ui">At random within strata</span>: the <span class="ui">Field with the strata</span> in your area file, and the plots per stratum: <span class="ui">The same number in each</span>, or <span class="ui">Shared by area</span>.</li>
-  </ul>
-  <p>The dashboard shows how many plots the design makes, and per stratum how many plots and how many km². <span class="ui">Create the plot file</span> adds it to the project as if you had uploaded it, with the columns of the project's other plot files, and its plots numbered after theirs.</p>
-  <h3>Columns from Earth Engine</h3>
-  <p>A plot file can have its columns filled before it is uploaded: one designed here, a SIGRID grid, or a CSV you drag in. When its first row names columns called <code>elevation</code>, <code>slope</code>, <code>aspect</code>, <code>climate</code>, <code>soil</code>, <code>gez</code> (ecological zone), <code>kapos</code> (mountain class), or <code>country</code>, <code>province</code> and <code>district</code> (also <code>adm0nm</code>, <code>adm1nm</code>, <code>adm2nm</code>), and some of their cells are empty or 0, the dashboard asks <span class="ui">Fill the columns from Earth Engine?</span></p>
-  <ul>
-    <li><span class="ui">Fill the columns</span> sends the plots' coordinates (latitude and longitude), and nothing else, to Google Earth Engine through the Collect Earth Explorer's server. Nothing is kept there. Cells that already have a value are not changed. A count shows how far it is; a file of tens of thousands of plots takes a few minutes, so keep the page open.</li>
-    <li><span class="ui">Upload as it is</span> sends nothing outside your server: elevation, slope and aspect stay at 0.</li>
-  </ul>
-  <p>If Earth Engine is busy the dashboard tries again by itself; if it still fails, <span class="ui">Try again</span> sends only the plots that are still missing, and nothing is uploaded half filled. Land productivity and columns from your own layers are not filled here: for those, use the Grid Generator. A server of your own offers this only when it is set up for it (<a href="own-server.html#options">Optional settings</a>).</p>
-  <figure><img src="../img/screens/design-area.png" alt="Designing plots over an area on the dashboard" loading="lazy"><figcaption>Plots laid out over your own area, at random, on a grid or within strata.</figcaption></figure>
 
   <h2 id="use">Using the plot file</h2>
   <ul>
