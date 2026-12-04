@@ -19,7 +19,7 @@
   "tabs" : [
     {
       "id" : "tab_2",
-      "label" : "LU <AÑO FINAL>",
+      "label" : "UT 2024",
       "items" : [
         {
           "kind" : "table",
@@ -29,32 +29,32 @@
           "rows" : [
             {
               "code" : "F",
-              "label" : "Forest",
+              "label" : "Tierras forestales",
               "fields" : [ ]
             },
             {
               "code" : "C",
-              "label" : "Cropland",
+              "label" : "Tierras de cultivo",
               "fields" : [ ]
             },
             {
               "code" : "G",
-              "label" : "Grassland",
+              "label" : "Pastizales",
               "fields" : [ ]
             },
             {
               "code" : "S",
-              "label" : "Settlement",
+              "label" : "Asentamientos",
               "fields" : [ ]
             },
             {
               "code" : "W",
-              "label" : "Wetland",
+              "label" : "Humedales",
               "fields" : [ ]
             },
             {
               "code" : "O",
-              "label" : "Otherland",
+              "label" : "Otras tierras",
               "fields" : [ ]
             }
           ]
@@ -70,32 +70,32 @@
               {
                 "id" : 2070602,
                 "code" : "F",
-                "label" : "Forest"
+                "label" : "Tierras forestales"
               },
               {
                 "id" : 2070610,
                 "code" : "C",
-                "label" : "Cropland"
+                "label" : "Tierras de cultivo"
               },
               {
                 "id" : 2070615,
                 "code" : "G",
-                "label" : "Grassland"
+                "label" : "Pastizales"
               },
               {
                 "id" : 2070617,
                 "code" : "S",
-                "label" : "Settlement"
+                "label" : "Asentamientos"
               },
               {
                 "id" : 2070621,
                 "code" : "W",
-                "label" : "Wetland"
+                "label" : "Humedales"
               },
               {
                 "id" : 2070624,
                 "code" : "O",
-                "label" : "Otherland"
+                "label" : "Otras tierras"
               }
             ]
           }
@@ -112,110 +112,110 @@
               {
                 "id" : 2070603,
                 "code" : "Forest_type1",
-                "label" : "<Forest type I>",
-                "description" : "Semi-deciduous moist dense forest and dense dry forest > 80% tree cover",
+                "label" : "Bosque denso",
+                "description" : "Bosque denso húmedo semicaducifolio y bosque denso seco, cobertura arbórea > 80%",
                 "parentId" : 2070602
               },
               {
                 "id" : 2070604,
                 "code" : "Forest_type2",
-                "label" : "<Forest type II>",
-                "description" : "Open forest and wooded savanna. Open forest is forest with spaced trees and a sparse canopy, with a tree cover between 30% and 80%. Wooded savanna has a significant but not dense tree cover, a mix of trees and open grassy areas, also with a tree cover between 30% and 80%.",
+                "label" : "Bosque abierto y sabana arbolada",
+                "description" : "Bosque abierto y sabana arbolada. El bosque abierto tiene árboles espaciados y un dosel ralo, con una cobertura arbórea entre el 30% y el 80%. La sabana arbolada tiene una cobertura arbórea importante pero no densa, una mezcla de árboles y zonas herbáceas abiertas, también con una cobertura arbórea entre el 30% y el 80%.",
                 "parentId" : 2070602
               },
               {
                 "id" : 2070608,
                 "code" : "Plantation",
-                "label" : "Forest plantation",
+                "label" : "Plantación forestal",
                 "parentId" : 2070602
               },
               {
                 "id" : 2070611,
                 "code" : "Annual_crop",
-                "label" : "Annual Crop",
+                "label" : "Cultivo anual",
                 "parentId" : 2070610
               },
               {
                 "id" : 2070612,
                 "code" : "Perennial_crop",
-                "label" : "Perennial Crop",
+                "label" : "Cultivo perenne",
                 "parentId" : 2070610
               },
               {
                 "id" : 2070616,
                 "code" : "Grassland_type1",
-                "label" : "<Grassland Type I>",
-                "description" : "Grassy savanna: savanna dominated mainly by grasses, with very few or no trees or shrubs and a tree cover under 10%.",
+                "label" : "Sabana herbácea",
+                "description" : "Sabana herbácea: sabana dominada sobre todo por hierbas, con muy pocos o ningún árbol o arbusto y una cobertura arbórea inferior al 10%.",
                 "parentId" : 2070615
               },
               {
                 "id" : 2078583,
                 "code" : "Grassland_type2",
-                "label" : "<Grassland Type II>",
+                "label" : "<Tipo de pastizal II>",
                 "parentId" : 2070615
               },
               {
                 "id" : 2078584,
                 "code" : "Grassland_type3",
-                "label" : "<Grassland Type III>",
+                "label" : "<Tipo de pastizal III>",
                 "parentId" : 2070615
               },
               {
                 "id" : 2070618,
                 "code" : "Settlement_type1",
-                "label" : "<Settlement type I>",
+                "label" : "Zona urbanizada",
                 "parentId" : 2070617
               },
               {
                 "id" : 2070619,
                 "code" : "Settlement_type2",
-                "label" : "<Settlement type II>",
-                "description" : "Road network, airports, markets, etc.",
+                "label" : "Infraestructura",
+                "description" : "Red de carreteras, aeropuertos, mercados, etc.",
                 "parentId" : 2070617
               },
               {
                 "id" : 2070620,
                 "code" : "Settlement_other",
-                "label" : "Other",
+                "label" : "Otro",
                 "parentId" : 2070617
               },
               {
                 "id" : 2070622,
                 "code" : "Water_body",
-                "label" : "Water body",
-                "description" : "Ponds, dams, lakes: any closed body of water where the water does not flow.",
+                "label" : "Cuerpo de agua",
+                "description" : "Charcas, presas, lagos: cualquier masa de agua cerrada donde el agua no corre.",
                 "parentId" : 2070621
               },
               {
                 "id" : 2070623,
                 "code" : "Wetland_type1",
-                "label" : "<Wetland Type I>",
-                "description" : "Seasonal or permanent streams and rivers.",
+                "label" : "Cursos de agua",
+                "description" : "Arroyos y ríos estacionales o permanentes.",
                 "parentId" : 2070621
               },
               {
                 "id" : 2079117,
                 "code" : "Wetland_type2",
-                "label" : "<Wetland Type II>",
+                "label" : "<Tipo de humedal II>",
                 "parentId" : 2070621
               },
               {
                 "id" : 2070625,
                 "code" : "Other_land_type1",
-                "label" : "<Other land type I>",
+                "label" : "Superficie rocosa o con coraza",
                 "parentId" : 2070624
               },
               {
                 "id" : 2070626,
                 "code" : "Other_land_type2",
-                "label" : "<Other land type II>",
-                "description" : "Beach.",
+                "label" : "Superficie arenosa",
+                "description" : "Playa.",
                 "parentId" : 2070624
               },
               {
                 "id" : 2070627,
                 "code" : "Other_land_type3",
-                "label" : "<Other land type III>",
+                "label" : "Suelo erosionado y desnudo",
                 "parentId" : 2070624
               }
             ]
@@ -452,32 +452,32 @@
                   {
                     "id" : 2070602,
                     "code" : "F",
-                    "label" : "Forest"
+                    "label" : "Tierras forestales"
                   },
                   {
                     "id" : 2070610,
                     "code" : "C",
-                    "label" : "Cropland"
+                    "label" : "Tierras de cultivo"
                   },
                   {
                     "id" : 2070615,
                     "code" : "G",
-                    "label" : "Grassland"
+                    "label" : "Pastizales"
                   },
                   {
                     "id" : 2070617,
                     "code" : "S",
-                    "label" : "Settlement"
+                    "label" : "Asentamientos"
                   },
                   {
                     "id" : 2070621,
                     "code" : "W",
-                    "label" : "Wetland"
+                    "label" : "Humedales"
                   },
                   {
                     "id" : 2070624,
                     "code" : "O",
-                    "label" : "Otherland"
+                    "label" : "Otras tierras"
                   }
                 ]
               }
@@ -606,32 +606,32 @@
                   {
                     "id" : 2070602,
                     "code" : "F",
-                    "label" : "Forest"
+                    "label" : "Tierras forestales"
                   },
                   {
                     "id" : 2070610,
                     "code" : "C",
-                    "label" : "Cropland"
+                    "label" : "Tierras de cultivo"
                   },
                   {
                     "id" : 2070615,
                     "code" : "G",
-                    "label" : "Grassland"
+                    "label" : "Pastizales"
                   },
                   {
                     "id" : 2070617,
                     "code" : "S",
-                    "label" : "Settlement"
+                    "label" : "Asentamientos"
                   },
                   {
                     "id" : 2070621,
                     "code" : "W",
-                    "label" : "Wetland"
+                    "label" : "Humedales"
                   },
                   {
                     "id" : 2070624,
                     "code" : "O",
-                    "label" : "Otherland"
+                    "label" : "Otras tierras"
                   }
                 ]
               }
@@ -654,110 +654,110 @@
                   {
                     "id" : 2070603,
                     "code" : "Forest_type1",
-                    "label" : "<Forest type I>",
-                    "description" : "Semi-deciduous moist dense forest and dense dry forest > 80% tree cover",
+                    "label" : "Bosque denso",
+                    "description" : "Bosque denso húmedo semicaducifolio y bosque denso seco, cobertura arbórea > 80%",
                     "parentId" : 2070602
                   },
                   {
                     "id" : 2070604,
                     "code" : "Forest_type2",
-                    "label" : "<Forest type II>",
-                    "description" : "Open forest and wooded savanna. Open forest is forest with spaced trees and a sparse canopy, with a tree cover between 30% and 80%. Wooded savanna has a significant but not dense tree cover, a mix of trees and open grassy areas, also with a tree cover between 30% and 80%.",
+                    "label" : "Bosque abierto y sabana arbolada",
+                    "description" : "Bosque abierto y sabana arbolada. El bosque abierto tiene árboles espaciados y un dosel ralo, con una cobertura arbórea entre el 30% y el 80%. La sabana arbolada tiene una cobertura arbórea importante pero no densa, una mezcla de árboles y zonas herbáceas abiertas, también con una cobertura arbórea entre el 30% y el 80%.",
                     "parentId" : 2070602
                   },
                   {
                     "id" : 2070608,
                     "code" : "Plantation",
-                    "label" : "Forest plantation",
+                    "label" : "Plantación forestal",
                     "parentId" : 2070602
                   },
                   {
                     "id" : 2070611,
                     "code" : "Annual_crop",
-                    "label" : "Annual Crop",
+                    "label" : "Cultivo anual",
                     "parentId" : 2070610
                   },
                   {
                     "id" : 2070612,
                     "code" : "Perennial_crop",
-                    "label" : "Perennial Crop",
+                    "label" : "Cultivo perenne",
                     "parentId" : 2070610
                   },
                   {
                     "id" : 2070616,
                     "code" : "Grassland_type1",
-                    "label" : "<Grassland Type I>",
-                    "description" : "Grassy savanna: savanna dominated mainly by grasses, with very few or no trees or shrubs and a tree cover under 10%.",
+                    "label" : "Sabana herbácea",
+                    "description" : "Sabana herbácea: sabana dominada sobre todo por hierbas, con muy pocos o ningún árbol o arbusto y una cobertura arbórea inferior al 10%.",
                     "parentId" : 2070615
                   },
                   {
                     "id" : 2078583,
                     "code" : "Grassland_type2",
-                    "label" : "<Grassland Type II>",
+                    "label" : "<Tipo de pastizal II>",
                     "parentId" : 2070615
                   },
                   {
                     "id" : 2078584,
                     "code" : "Grassland_type3",
-                    "label" : "<Grassland Type III>",
+                    "label" : "<Tipo de pastizal III>",
                     "parentId" : 2070615
                   },
                   {
                     "id" : 2070618,
                     "code" : "Settlement_type1",
-                    "label" : "<Settlement type I>",
+                    "label" : "Zona urbanizada",
                     "parentId" : 2070617
                   },
                   {
                     "id" : 2070619,
                     "code" : "Settlement_type2",
-                    "label" : "<Settlement type II>",
-                    "description" : "Road network, airports, markets, etc.",
+                    "label" : "Infraestructura",
+                    "description" : "Red de carreteras, aeropuertos, mercados, etc.",
                     "parentId" : 2070617
                   },
                   {
                     "id" : 2070620,
                     "code" : "Settlement_other",
-                    "label" : "Other",
+                    "label" : "Otro",
                     "parentId" : 2070617
                   },
                   {
                     "id" : 2070622,
                     "code" : "Water_body",
-                    "label" : "Water body",
-                    "description" : "Ponds, dams, lakes: any closed body of water where the water does not flow.",
+                    "label" : "Cuerpo de agua",
+                    "description" : "Charcas, presas, lagos: cualquier masa de agua cerrada donde el agua no corre.",
                     "parentId" : 2070621
                   },
                   {
                     "id" : 2070623,
                     "code" : "Wetland_type1",
-                    "label" : "<Wetland Type I>",
-                    "description" : "Seasonal or permanent streams and rivers.",
+                    "label" : "Cursos de agua",
+                    "description" : "Arroyos y ríos estacionales o permanentes.",
                     "parentId" : 2070621
                   },
                   {
                     "id" : 2079117,
                     "code" : "Wetland_type2",
-                    "label" : "<Wetland Type II>",
+                    "label" : "<Tipo de humedal II>",
                     "parentId" : 2070621
                   },
                   {
                     "id" : 2070625,
                     "code" : "Other_land_type1",
-                    "label" : "<Other land type I>",
+                    "label" : "Superficie rocosa o con coraza",
                     "parentId" : 2070624
                   },
                   {
                     "id" : 2070626,
                     "code" : "Other_land_type2",
-                    "label" : "<Other land type II>",
-                    "description" : "Beach.",
+                    "label" : "Superficie arenosa",
+                    "description" : "Playa.",
                     "parentId" : 2070624
                   },
                   {
                     "id" : 2070627,
                     "code" : "Other_land_type3",
-                    "label" : "<Other land type III>",
+                    "label" : "Suelo erosionado y desnudo",
                     "parentId" : 2070624
                   }
                 ]

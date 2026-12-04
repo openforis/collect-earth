@@ -178,14 +178,14 @@
               {
                 "id" : 2070603,
                 "code" : "Forest_type1",
-                "label" : "<Forest type I>",
+                "label" : "Dense forest",
                 "description" : "Semi-deciduous moist dense forest and dense dry forest > 80% tree cover",
                 "parentId" : 2070602
               },
               {
                 "id" : 2070604,
                 "code" : "Forest_type2",
-                "label" : "<Forest type II>",
+                "label" : "Open forest and wooded savanna",
                 "description" : "Open forest and wooded savanna. Open forest is forest with spaced trees and a sparse canopy, with a tree cover between 30% and 80%. Wooded savanna has a significant but not dense tree cover, a mix of trees and open grassy areas, also with a tree cover between 30% and 80%.",
                 "parentId" : 2070602
               },
@@ -210,7 +210,7 @@
               {
                 "id" : 2070616,
                 "code" : "Grassland_type1",
-                "label" : "<Grassland Type I>",
+                "label" : "Grassy savanna",
                 "description" : "Grassy savanna: savanna dominated mainly by grasses, with very few or no trees or shrubs and a tree cover under 10%.",
                 "parentId" : 2070615
               },
@@ -229,13 +229,13 @@
               {
                 "id" : 2070618,
                 "code" : "Settlement_type1",
-                "label" : "<Settlement type I>",
+                "label" : "Built-up area",
                 "parentId" : 2070617
               },
               {
                 "id" : 2070619,
                 "code" : "Settlement_type2",
-                "label" : "<Settlement type II>",
+                "label" : "Infrastructure",
                 "description" : "Road network, airports, markets, etc.",
                 "parentId" : 2070617
               },
@@ -255,7 +255,7 @@
               {
                 "id" : 2070623,
                 "code" : "Wetland_type1",
-                "label" : "<Wetland Type I>",
+                "label" : "Streams and rivers",
                 "description" : "Seasonal or permanent streams and rivers.",
                 "parentId" : 2070621
               },
@@ -268,20 +268,20 @@
               {
                 "id" : 2070625,
                 "code" : "Other_land_type1",
-                "label" : "<Other land type I>",
+                "label" : "Rocky or hardpan surface",
                 "parentId" : 2070624
               },
               {
                 "id" : 2070626,
                 "code" : "Other_land_type2",
-                "label" : "<Other land type II>",
+                "label" : "Sandy surface",
                 "description" : "Beach.",
                 "parentId" : 2070624
               },
               {
                 "id" : 2070627,
                 "code" : "Other_land_type3",
-                "label" : "<Other land type III>",
+                "label" : "Eroded bare soil",
                 "parentId" : 2070624
               }
             ]
@@ -775,14 +775,14 @@
                   {
                     "id" : 2070603,
                     "code" : "Forest_type1",
-                    "label" : "<Forest type I>",
+                    "label" : "Dense forest",
                     "description" : "Semi-deciduous moist dense forest and dense dry forest > 80% tree cover",
                     "parentId" : 2070602
                   },
                   {
                     "id" : 2070604,
                     "code" : "Forest_type2",
-                    "label" : "<Forest type II>",
+                    "label" : "Open forest and wooded savanna",
                     "description" : "Open forest and wooded savanna. Open forest is forest with spaced trees and a sparse canopy, with a tree cover between 30% and 80%. Wooded savanna has a significant but not dense tree cover, a mix of trees and open grassy areas, also with a tree cover between 30% and 80%.",
                     "parentId" : 2070602
                   },
@@ -807,7 +807,7 @@
                   {
                     "id" : 2070616,
                     "code" : "Grassland_type1",
-                    "label" : "<Grassland Type I>",
+                    "label" : "Grassy savanna",
                     "description" : "Grassy savanna: savanna dominated mainly by grasses, with very few or no trees or shrubs and a tree cover under 10%.",
                     "parentId" : 2070615
                   },
@@ -826,13 +826,13 @@
                   {
                     "id" : 2070618,
                     "code" : "Settlement_type1",
-                    "label" : "<Settlement type I>",
+                    "label" : "Built-up area",
                     "parentId" : 2070617
                   },
                   {
                     "id" : 2070619,
                     "code" : "Settlement_type2",
-                    "label" : "<Settlement type II>",
+                    "label" : "Infrastructure",
                     "description" : "Road network, airports, markets, etc.",
                     "parentId" : 2070617
                   },
@@ -852,7 +852,7 @@
                   {
                     "id" : 2070623,
                     "code" : "Wetland_type1",
-                    "label" : "<Wetland Type I>",
+                    "label" : "Streams and rivers",
                     "description" : "Seasonal or permanent streams and rivers.",
                     "parentId" : 2070621
                   },
@@ -865,20 +865,20 @@
                   {
                     "id" : 2070625,
                     "code" : "Other_land_type1",
-                    "label" : "<Other land type I>",
+                    "label" : "Rocky or hardpan surface",
                     "parentId" : 2070624
                   },
                   {
                     "id" : 2070626,
                     "code" : "Other_land_type2",
-                    "label" : "<Other land type II>",
+                    "label" : "Sandy surface",
                     "description" : "Beach.",
                     "parentId" : 2070624
                   },
                   {
                     "id" : 2070627,
                     "code" : "Other_land_type3",
-                    "label" : "<Other land type III>",
+                    "label" : "Eroded bare soil",
                     "parentId" : 2070624
                   }
                 ]
