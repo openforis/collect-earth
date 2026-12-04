@@ -297,12 +297,15 @@ describe('the second review', () => {
 
   it('makes the multipurpose template\'s texts read as written for the years chosen', () => {
     expect(tidyTemplateText('LU <END YEAR>', 'label', 2020)).toBe('LU 2020');
+    expect(tidyTemplateText('UT <ANNÉE DE FIN>', 'label', 2020)).toBe('UT 2020');
+    expect(tidyTemplateText('UT <AÑO FINAL>', 'label', 2020)).toBe('UT 2020');
+    expect(tidyTemplateText('UT <ANO FINAL>', 'label', 2020)).toBe('UT 2020');
     expect(tidyTemplateText('Uso de la tierra 2023\r\n\t\t\t', 'label', 2020)).toBe('Uso de la tierra 2020');
     expect(tidyTemplateText('Disturbance within <DISTANCE> buffer', 'label', null)).toBe('Disturbance within the buffer');
     expect(tidyTemplateText('One line\r\n\t\tand another', 'help', null)).toBe('One line\nand another');
     const { survey } = newSurvey({ template: 'multipurpose', title: 'T', language: 'es', projectId: 'abcdef12', years: { first: 2010, last: 2020 } });
     const text = JSON.stringify(surveyDesign(survey));
-    expect(text).not.toMatch(/<END YEAR>|<ANO FINAL>|<DISTANCE>|\\t/);
+    expect(text).not.toMatch(/<END YEAR>|<ANNÉE DE FIN>|<AÑO FINAL>|<ANO FINAL>|<DISTANCE>|\\t/);
     expect(text).not.toContain('2023');
   });
 });
