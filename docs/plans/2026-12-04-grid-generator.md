@@ -190,8 +190,9 @@ Then update `collect-earth-explorer/CLAUDE.md` (the endpoints list and one short
 
 ## Stages 2-4 (outline; tasks written after stage 1's measurements)
 
-**Stage 2, cloud server (`collect-earth-cloud`):** two settings, environment variables in `src/config.ts` (the
-Explorer server's address; the key); server info (`/v1/server-info`) tells the dashboard whether the picker and the
+**Stage 2, cloud server (`collect-earth-cloud`):** two settings, environment variables in `src/config.ts`:
+`EXPLORER_API_URL` (the Explorer server's address, e.g. `https://api-tyubmt7hlq-ew.a.run.app`, no trailing `/api`)
+and `EXPLORER_GRID_KEY` (the key, trimmed when read: the same value as the Explorer's `GRID_KEY` secret); server info (`/v1/server-info`) tells the dashboard whether the picker and the
 fill are available, never the key; routes that pass the boundaries through (list, outline) for the project's coordinators; a filler
 (batches of 2,000, three at a time, two retries of a retryable 429/503, timeout or network error, all or nothing)
 that sets `DesignedPlot.columns` only for the survey's matching extra columns and only where the cell is empty or 0;
