@@ -165,7 +165,7 @@ export function PlotDesign({ projectId, busy, onFile, defaultOpen = true }: { pr
         {area && picked?.simplifiedM && <Alert severity="info">{t("grid.simplified", { name: picked.name, metres: formatNumber(picked.simplifiedM, language) })}</Alert>}
         {area && (
           <>
-            <Typography>{t("design.area", { name: area.name, features: formatNumber(area.facts.features, language), area: km2(area.facts.areaKm2, language) })}</Typography>
+            <Typography>{t(area.facts.features === 1 ? "design.areaOne" : "design.area", { name: area.name, features: formatNumber(area.facts.features, language), area: km2(area.facts.areaKm2, language) })}</Typography>
             <Stack direction={{ xs: "column", sm: "row" }} spacing={2} useFlexGap sx={{ flexWrap: "wrap" }}>
               <TextField select size="small" label={t("design.method")} value={form.method} onChange={(e) => set({ method: e.target.value as DesignForm["method"] })} sx={{ minWidth: 240 }}
                 helperText={area.facts.fields.length === 0 ? t("design.stratifiedNeedsField") : undefined}>
