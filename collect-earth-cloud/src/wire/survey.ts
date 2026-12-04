@@ -555,7 +555,19 @@ export type SurveyHelpInput =
    */
   | { task: 'translateTexts'; texts: Array<{ id: string; text: string }>; from: string; to: string; language: string }
   /** A question's advanced condition (shown when, required when), rule or formula, in plain words */
-  | { task: 'explain'; question: number; which: 'shownWhen' | 'required' | 'rule' | 'formula'; index?: number; language: string };
+  | { task: 'explain'; question: number; which: 'shownWhen' | 'required' | 'rule' | 'formula'; index?: number; language: string }
+  /** When a question or table (by its id) is shown, described in the coordinator's words (added 4 December 2026) */
+  | { task: 'describeRelevance'; question: number; text: string; language: string; surveyLanguage: string }
+  /** Questions always shown that look as if they should be shown only sometimes */
+  | { task: 'suggestRelevance'; language: string; surveyLanguage: string }
+  /** Items for a list (`under`: the item whose own items they are), from the survey and what the coordinator asks (`text`) */
+  | { task: 'suggestItems'; list: string; under?: string; text?: string; language: string; surveyLanguage: string }
+  /** A list's overlapping or ambiguous items, a missing catch-all, inconsistent codes: in words, nothing changed */
+  | { task: 'reviewList'; list: string; language: string; surveyLanguage: string }
+  /** A question's description (help text) drafted in the survey language */
+  | { task: 'writeDescription'; question: number; language: string; surveyLanguage: string }
+  /** A description drafted for each item of a list that has none in the survey language */
+  | { task: 'describeItems'; list: string; language: string; surveyLanguage: string };
 
 /** A rule the assistant proposes, checked as a coordinator's and tried on the plots collected */
 export interface SuggestedRule {
@@ -575,7 +587,35 @@ export type SurveyHelpAnswer =
   | { task: 'translate'; translations: Record<string, string> }
   /** By the id of each text; one the model left out or gave back empty is absent */
   | { task: 'translateTexts'; translations: Record<string, string> }
-  | { task: 'explain'; text: string };
+  | { task: 'explain'; text: string }
+  /** when null: it cannot be said with the builder's rows, or did not pass the checks; `hidden` as SuggestedRelevance's */
+  | { task: 'describeRelevance'; when: ConditionRows | null; why: string; hidden: number }
+  | { task: 'suggestRelevance'; suggestions: SuggestedRelevance[] }
+  /** Each item's code valid and new in the list, its label new too (in the survey language); why: when there is none */
+  | { task: 'suggestItems'; items: SuggestedItem[]; why: string }
+  /** Each finding names the codes of the items concerned (none for an item missing) */
+  | { task: 'reviewList'; findings: Array<{ text: string; codes: string[] }> }
+  /** In the survey language; "" when the assistant wrote none */
+  | { task: 'writeDescription'; text: string }
+  /** By item code, in the survey language; one the model left out is absent */
+  | { task: 'describeItems'; descriptions: Record<string, string> };
+
+/** When a question should be shown, as the assistant proposes it, checked as a coordinator's */
+export interface SuggestedRelevance {
+  question: number;
+  questionName: string;
+  when: ConditionRows;
+  why: string;
+  /** The plots collected with an answer to it the condition would hide */
+  hidden: number;
+}
+
+/** An item of a list the assistant proposes */
+export interface SuggestedItem {
+  code: string;
+  label: string;
+  description?: string;
+}
 
 /** The surveys a new project can start from: Collect's Collect Earth templates, or a blank one */
 export type SurveyTemplate = 'blank' | 'basic' | 'multipurpose' | 'ipcc';

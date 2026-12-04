@@ -1,5 +1,7 @@
 // The survey designer's help from the AI assistant (docs/plans/2026-11-18-survey-designer.md, stage 4b): a rule
-// described in words, rules suggested, a message translated, an advanced condition or formula explained. The model is
+// described in words, rules suggested, a message translated, an advanced condition or formula explained; since
+// 4 December 2026 also show-whens (from words, suggested), a list's items (suggested, reviewed, described) and a
+// question's description. The model is
 // sent the survey's structure only (src/ai/surveyHelp.ts); every rule it answers is checked as a coordinator's
 // (SurveyEdit) and tried on the plots collected (surveyImpact) before the coordinator sees it, and is only offered:
 // nothing is saved here.
@@ -8,21 +10,49 @@ import { aiAvailable } from '../ai/available.js';
 import { AI_LANGUAGES, type AiLanguage } from '../ai/prompts.js';
 import type { AiRunService } from '../ai/service.js';
 import {
+  conditionOfModel,
   DESCRIBE_SCHEMA,
   describeSystem,
   describeTurn,
+  DESCRIPTION_SCHEMA,
+  descriptionSystem,
+  descriptionTurn,
   EXPLAIN_SCHEMA,
   explainSystem,
   explainTurn,
+  helpList,
+  helpQuestion,
   helpStructure,
+  ITEM_DESCRIPTIONS_SCHEMA,
+  itemDescriptionsSystem,
+  itemDescriptionsTurn,
+  ITEMS_SCHEMA,
+  itemsSystem,
+  itemsTurn,
+  MAX_CODE_LENGTH,
+  MAX_DESCRIPTION,
   MAX_EXPLAIN,
+  MAX_ITEM_DESCRIPTION,
+  MAX_ITEM_LABEL,
+  MAX_ITEM_SUGGESTIONS,
+  MAX_ITEMS_DESCRIBED,
   MAX_REQUEST,
   MAX_SUGGESTIONS,
   MAX_TEXTS_CHARS,
   MAX_TEXTS_PER_CALL,
   MAX_WHY_TEXT,
   plain,
+  RELEVANCE_SCHEMA,
+  relevanceSystem,
+  relevanceTurn,
+  REVIEW_SCHEMA,
+  reviewSystem,
+  reviewTurn,
   ruleOfModel,
+  SUGGEST_RELEVANCE_SCHEMA,
+  suggestRelevanceSystem,
+  suggestRelevanceTurn,
+  translatedText,
   SUGGEST_SCHEMA,
   suggestSystem,
   suggestTurn,
@@ -42,7 +72,21 @@ import { checkSurvey, newProblems } from '../survey/check.js';
 import { surveyDesign } from '../survey/design.js';
 import { MAX_TEXT, SurveyEdit, SurveyEditError } from '../survey/edit.js';
 import { surveyImpact, type ImpactRecord } from '../survey/impact.js';
-import type { DesignQuestion, NewRule, SuggestedRule, SurveyDesign, SurveyHelpAnswer } from '../wire/survey.js';
+import type {
+  ConditionRows,
+  DesignList,
+  DesignListItem,
+  DesignQuestion,
+  DesignTable,
+  NewRule,
+  SuggestedItem,
+  SuggestedRelevance,
+  SuggestedRule,
+  SurveyDesign,
+  SurveyEffect,
+  SurveyHelpAnswer,
+  SurveyOperation,
+} from '../wire/survey.js';
 import { NOT_ENABLED, SESSION_REQUIRED, sendOneCallRefusal, UNAVAILABLE } from './ai.js';
 
 const bad = (reason: string) => ({ error: 'bad_request', reason });
@@ -59,20 +103,39 @@ function questionsOf(design: SurveyDesign): DesignQuestion[] {
   ];
 }
 
-/** A rule checked as a coordinator's on the survey, and tried on the plots collected; the reason when it fails */
-function tried(survey: Buffer, id: number, rule: NewRule, records: readonly ImpactRecord[]): { flagged: number; checked: number } | string {
+/** A change checked as a coordinator's on the survey, and what it does to the plots collected; the reason when it fails */
+function tried(survey: Buffer, op: SurveyOperation, records: readonly ImpactRecord[]): SurveyEffect[] | string {
   try {
     const edit = new SurveyEdit(survey);
-    edit.putRule(id, rule);
+    edit.apply(op);
     // Only problems it brings: a survey uploaded with known ones takes rules as the save does
     if (newProblems(checkSurvey(survey), edit.problems()).length > 0) return 'The survey check refuses it.';
-    const effect = surveyImpact(survey, [{ op: 'addRule', id, rule }], records, edit.bytes()).effects.find((e) => e.kind === 'ruleFlags');
-    return effect && effect.kind === 'ruleFlags' ? { flagged: effect.flagged, checked: effect.checked } : { flagged: 0, checked: 0 };
+    return surveyImpact(survey, [op], records, edit.bytes()).effects;
   } catch (err) {
     if (err instanceof SurveyEditError) return err.message;
     throw err;
   }
 }
+
+/** A rule tried: the plots it would flag, of those where it applies */
+function triedRule(survey: Buffer, id: number, rule: NewRule, records: readonly ImpactRecord[]): { flagged: number; checked: number } | string {
+  const effects = tried(survey, { op: 'addRule', id, rule }, records);
+  if (typeof effects === 'string') return effects;
+  const effect = effects.find((e) => e.kind === 'ruleFlags');
+  return effect?.kind === 'ruleFlags' ? { flagged: effect.flagged, checked: effect.checked } : { flagged: 0, checked: 0 };
+}
+
+/** A show-when tried: the plots with an answer it would hide (the same count the save's confirmation gives) */
+function triedRelevance(survey: Buffer, id: number, when: ConditionRows, records: readonly ImpactRecord[]): number | string {
+  const effects = tried(survey, { op: 'setShownWhen', id, when }, records);
+  if (typeof effects === 'string') return effects;
+  const effect = effects.find((e) => e.kind === 'hiddenAnswers');
+  return effect?.kind === 'hiddenAnswers' ? effect.answered : 0;
+}
+
+/** A list's items at every level */
+const allItems = (items: readonly DesignListItem[]): DesignListItem[] => items.flatMap((i) => [i, ...allItems(i.items)]);
+const sameText = (s: string) => s.trim().toLocaleLowerCase();
 
 export async function registerSurveyHelpRoutes(app: FastifyInstance, store: Store, config: Config, options: { runs: AiRunService }): Promise<void> {
   const admin = { preHandler: requireProjectMembership(store, 'admin') };
@@ -112,6 +175,18 @@ export async function registerSurveyHelpRoutes(app: FastifyInstance, store: Stor
     const call = (system: string, turn: string, schema: object, maxOutputTokens: number) =>
       runs.surveyHelp(projectId, userId, { system, turn, schema, maxOutputTokens }, settings);
     const records = async () => (await store.listRecordSummaries(projectId)) as ImpactRecord[];
+    const send = (answer: SurveyHelpAnswer) => reply.header('cache-control', 'no-store').send(answer);
+    // What the form shows and a coordinator can give a show-when: tables, and questions nobody fills by themselves
+    const shownNodes = new Map<number, DesignQuestion | DesignTable>();
+    const asked = (q: DesignQuestion) => !q.fixed && !q.formulas && !q.hidden;
+    for (const item of design.pages.flatMap((p) => p.items)) {
+      if (item.kind === 'question' && asked(item)) shownNodes.set(item.id, item);
+      if (item.kind === 'table') for (const c of [item, ...item.columns.filter(asked)]) shownNodes.set(c.id, c);
+    }
+    // The list the request names (never one of a lookup table, whose items are not the survey's)
+    const list = typeof body.list === 'string' ? design.lists.find((l) => l.name === body.list && !l.external) : undefined;
+    const listItems = list ? allItems(list.items) : [];
+    const listFor = (l: DesignList) => helpList(design, l, questions.filter((q) => q.list === l.name), surveyLanguage);
 
     switch (body.task) {
       case 'describe': {
@@ -123,7 +198,7 @@ export async function registerSurveyHelpRoutes(app: FastifyInstance, store: Stor
         const why = plain(json.why, MAX_WHY_TEXT);
         const rule = json.possible === true ? ruleOfModel(json.rule, surveyLanguage) : null;
         if (!rule) return reply.header('cache-control', 'no-store').send({ task: 'describe', rule: null, why, flagged: 0, checked: 0 } satisfies SurveyHelpAnswer);
-        const result = tried(survey, q.id, rule, await records());
+        const result = triedRule(survey, q.id, rule, await records());
         if (typeof result === 'string') {
           return reply.header('cache-control', 'no-store').send({ task: 'describe', rule: null, why: `${why} ${result}`.trim(), flagged: 0, checked: 0 } satisfies SurveyHelpAnswer);
         }
@@ -146,7 +221,7 @@ export async function registerSurveyHelpRoutes(app: FastifyInstance, store: Stor
           if (seen.has(key)) continue;
           seen.add(key);
           // What does not pass the coordinator's checks is not offered
-          const result = tried(survey, q.id, rule, collected);
+          const result = triedRule(survey, q.id, rule, collected);
           if (typeof result === 'string') continue;
           suggestions.push({ question: q.id, questionName: q.name, rule, why: plain(s.why, MAX_WHY_TEXT), ...result });
         }
@@ -213,8 +288,106 @@ export async function registerSurveyHelpRoutes(app: FastifyInstance, store: Stor
         if (!out.ok) return sendOneCallRefusal(reply, out, settings);
         return reply.header('cache-control', 'no-store').send({ task: 'explain', text: plain((out.json as { text?: unknown }).text, MAX_EXPLAIN) } satisfies SurveyHelpAnswer);
       }
+      case 'describeRelevance': {
+        const node = Number.isInteger(body.question) ? shownNodes.get(body.question as number) : undefined;
+        if (!node || !isString(body.text, MAX_REQUEST)) return reply.code(400).send(bad(`question must be the id of a question or table of the form, text at most ${MAX_REQUEST} characters`));
+        const out = await call(relevanceSystem(language, surveyLanguage), relevanceTurn(structure(), node.name, plain(body.text, MAX_REQUEST)), RELEVANCE_SCHEMA, 2048);
+        if (!out.ok) return sendOneCallRefusal(reply, out, settings);
+        const json = out.json as { possible?: unknown; why?: unknown; when?: unknown };
+        const why = plain(json.why, MAX_WHY_TEXT);
+        const when = json.possible === true ? conditionOfModel(json.when) : null;
+        const hidden = when ? triedRelevance(survey, node.id, when, await records()) : '';
+        if (!when || typeof hidden === 'string') return send({ task: 'describeRelevance', when: null, why: `${why} ${hidden}`.trim(), hidden: 0 });
+        return send({ task: 'describeRelevance', when, why, hidden });
+      }
+      case 'suggestRelevance': {
+        const out = await call(suggestRelevanceSystem(language, surveyLanguage), suggestRelevanceTurn(structure()), SUGGEST_RELEVANCE_SCHEMA, 6144);
+        if (!out.ok) return sendOneCallRefusal(reply, out, settings);
+        const proposed = (out.json as { suggestions?: unknown }).suggestions;
+        const collected = await records();
+        const suggestions: SuggestedRelevance[] = [];
+        for (const raw of Array.isArray(proposed) ? proposed : []) {
+          if (suggestions.length >= MAX_SUGGESTIONS) break;
+          const s = (raw ?? {}) as { question?: unknown; why?: unknown; when?: unknown };
+          const q = typeof s.question === 'string' ? byName.get(s.question) : undefined;
+          // Only a question shown always, once
+          if (!q || !shownNodes.has(q.id) || q.shownWhen || suggestions.some((x) => x.question === q.id)) continue;
+          const when = conditionOfModel(s.when);
+          const hidden = when ? triedRelevance(survey, q.id, when, collected) : '';
+          if (!when || typeof hidden === 'string') continue;
+          suggestions.push({ question: q.id, questionName: q.name, when, why: plain(s.why, MAX_WHY_TEXT), hidden });
+        }
+        return send({ task: 'suggestRelevance', suggestions });
+      }
+      case 'suggestItems': {
+        const under = body.under === undefined ? null : listItems.find((i) => i.code === body.under);
+        const request = body.text === undefined || body.text === '' ? '' : isString(body.text, MAX_REQUEST) ? plain(body.text, MAX_REQUEST) : null;
+        if (!list || under === undefined || request === null) return reply.code(400).send(bad(`list must be a code list of the survey, under one of its codes, text at most ${MAX_REQUEST} characters`));
+        const out = await call(itemsSystem(language, surveyLanguage), itemsTurn(structure(), listFor(list), under?.code ?? null, request), ITEMS_SCHEMA, 4096);
+        if (!out.ok) return sendOneCallRefusal(reply, out, settings);
+        const json = out.json as { items?: unknown; why?: unknown };
+        // Each item added as a coordinator's typed one, after those before it: its code valid and new in the list
+        const edit = new SurveyEdit(survey);
+        const labels = new Set(listItems.flatMap((i) => Object.values(i.label)).map(sameText));
+        const items: SuggestedItem[] = [];
+        for (const raw of Array.isArray(json.items) ? json.items : []) {
+          if (items.length >= MAX_ITEM_SUGGESTIONS) break;
+          const i = (raw ?? {}) as { code?: unknown; label?: unknown; description?: unknown };
+          const code = typeof i.code === 'string' ? i.code.trim() : '';
+          const label = translatedText(i.label, MAX_ITEM_LABEL).replace(/\s+/g, ' ');
+          if (!code || code.length > MAX_CODE_LENGTH || !label || labels.has(sameText(label))) continue;
+          try {
+            edit.apply({ op: 'addItem', list: list.name, item: { code, label: { [surveyLanguage]: label } }, ...(under ? { under: under.code } : {}) });
+          } catch (err) {
+            if (err instanceof SurveyEditError) continue;
+            throw err;
+          }
+          labels.add(sameText(label));
+          const description = translatedText(i.description, MAX_ITEM_DESCRIPTION);
+          items.push({ code, label, ...(description ? { description } : {}) });
+        }
+        return send({ task: 'suggestItems', items, why: plain(json.why, MAX_WHY_TEXT) });
+      }
+      case 'reviewList': {
+        if (!list) return reply.code(400).send(bad('list must be a code list of the survey'));
+        const out = await call(reviewSystem(language, surveyLanguage), reviewTurn(structure(), listFor(list)), REVIEW_SCHEMA, 3072);
+        if (!out.ok) return sendOneCallRefusal(reply, out, settings);
+        const codes = new Set(listItems.map((i) => i.code));
+        const findings: Array<{ text: string; codes: string[] }> = [];
+        for (const raw of Array.isArray((out.json as { findings?: unknown }).findings) ? (out.json as { findings: unknown[] }).findings : []) {
+          if (findings.length >= MAX_SUGGESTIONS) break;
+          const f = (raw ?? {}) as { text?: unknown; codes?: unknown };
+          const text = plain(f.text, MAX_WHY_TEXT);
+          if (text) findings.push({ text, codes: [...new Set(Array.isArray(f.codes) ? f.codes.filter((c): c is string => typeof c === 'string' && codes.has(c)) : [])] });
+        }
+        return send({ task: 'reviewList', findings });
+      }
+      case 'writeDescription': {
+        const q = Number.isInteger(body.question) ? shownNodes.get(body.question as number) : undefined;
+        if (!q || q.kind !== 'question') return reply.code(400).send(bad("question must be a question's id"));
+        const used = q.list ? design.lists.find((l) => l.name === q.list) : undefined;
+        const question = { ...helpQuestion(design, q, surveyLanguage), ...(used ? { list: listFor(used) } : {}) };
+        const out = await call(descriptionSystem(language, surveyLanguage), descriptionTurn(structure(), question), DESCRIPTION_SCHEMA, 1536);
+        if (!out.ok) return sendOneCallRefusal(reply, out, settings);
+        return send({ task: 'writeDescription', text: translatedText((out.json as { text?: unknown }).text, MAX_DESCRIPTION) });
+      }
+      case 'describeItems': {
+        if (!list) return reply.code(400).send(bad('list must be a code list of the survey'));
+        const missing = listItems.filter((i) => !(i.help[surveyLanguage] ?? '').trim()).slice(0, MAX_ITEMS_DESCRIBED);
+        if (missing.length === 0) return send({ task: 'describeItems', descriptions: {} });
+        const out = await call(itemDescriptionsSystem(language, surveyLanguage), itemDescriptionsTurn(structure(), listFor(list), missing.map((i) => i.code)), ITEM_DESCRIPTIONS_SCHEMA, 6144);
+        if (!out.ok) return sendOneCallRefusal(reply, out, settings);
+        const wanted = new Set(missing.map((i) => i.code));
+        const descriptions: Record<string, string> = {};
+        for (const raw of Array.isArray((out.json as { descriptions?: unknown }).descriptions) ? (out.json as { descriptions: unknown[] }).descriptions : []) {
+          const d = (raw ?? {}) as { code?: unknown; text?: unknown };
+          const text = translatedText(d.text, MAX_ITEM_DESCRIPTION);
+          if (typeof d.code === 'string' && wanted.has(d.code) && !(d.code in descriptions) && text) descriptions[d.code] = text;
+        }
+        return send({ task: 'describeItems', descriptions });
+      }
       default:
-        return reply.code(400).send(bad('task must be describe, suggest, translate, translateTexts or explain'));
+        return reply.code(400).send(bad('task must be describe, suggest, translate, translateTexts, explain, describeRelevance, suggestRelevance, suggestItems, reviewList, writeDescription or describeItems'));
     }
   });
 }

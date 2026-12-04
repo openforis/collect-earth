@@ -10,7 +10,7 @@ import { DESCRIBE_SCHEMA, helpStructure, ruleOfModel, SUGGEST_SCHEMA } from '../
 import { zipCep } from '../../src/cep.js';
 import { LOCAL_OFF_ROUTES } from '../../src/local.js';
 import { surveyDesign } from '../../src/survey/design.js';
-import type { SurveyDesignAnswer, SurveyHelpAnswer } from '../../src/wire/survey.js';
+import type { ConditionRows, SurveyDesignAnswer, SurveyHelpAnswer } from '../../src/wire/survey.js';
 import { FIXTURE_DATE, realDemoCep } from '../fixtures/cep.js';
 import { batchRequest, bearer, createProject, envelope, makeContext, setupPlatformAdmin, type TestContext } from '../helpers.js';
 import { aiResponse, scripted } from './fakeClient.js';
@@ -171,5 +171,157 @@ describe('POST /survey/help', () => {
     expect((await help({ task: 'suggest', language: 'en' })).json().suggestions.length).toBeGreaterThan(0);
     expect((await help({ task: 'nothing', language: 'en' })).statusCode).toBe(400);
     expect(LOCAL_OFF_ROUTES).toContain('POST /v1/projects/:pid/survey/help');
+  });
+
+  // Relevance, code lists and descriptions (added 4 December 2026)
+  const secrets = ['SECRET ANSWER', 'zorbagrill', 'Secret Forest Project', '987654'];
+  const answer = (json: object) => aiResponse({ text: JSON.stringify(json) });
+
+  it('writes a show-when from words, with the answers it would hide; refuses what the survey check refuses', async () => {
+    await setUp();
+    const when = (parts: object[]) => ({ possible: true, why: 'Only then.', when: { kind: 'any', parts } });
+    const fake = scripted([
+      answer(when([{ question: 'code_demo', test: 'is', value: 'A' }])),
+      answer(when([{ question: 'code_demo', test: 'is', value: 'Z' }])),
+      answer(when([{ question: 'made_up', test: 'answered' }])),
+      answer(when([{ question: 'short_text_demo', test: 'answered' }])),
+      // yes_no_demo already shows memo_text_demo: a circle
+      answer(when([{ question: 'memo_text_demo', test: 'answered' }])),
+      answer({ possible: false, why: 'A date of the image is not in the survey.' }),
+    ]);
+    client = fake;
+    const ask = (question: string, text = 'only for the first option') => help({ task: 'describeRelevance', question: id(question), text, language: 'tr', surveyLanguage: 'en' });
+    const res = await ask('short_text_demo');
+    expect(res.statusCode, res.body).toBe(200);
+    // Plot 1 answered the text with no answer to code_demo: the condition would hide it
+    expect(res.json()).toEqual({ task: 'describeRelevance', when: { kind: 'any', parts: [{ question: 'code_demo', test: 'is', value: 'A' }] }, why: 'Only then.', hidden: 1 } satisfies SurveyHelpAnswer);
+    const sent = JSON.stringify(fake.requests[0]);
+    expect(fake.requests[0].system).toContain('IPCC');
+    expect(sent).toContain('Turkish');
+    for (const secret of secrets) expect(sent).not.toContain(secret);
+    for (const refused of [await ask('short_text_demo'), await ask('short_text_demo'), await ask('short_text_demo'), await ask('yes_no_demo')]) {
+      expect(refused.json()).toMatchObject({ when: null, hidden: 0, why: expect.stringMatching(/^Only then\. ./) });
+    }
+    expect((await ask('short_text_demo')).json()).toEqual({ task: 'describeRelevance', when: null, why: 'A date of the image is not in the survey.', hidden: 0 });
+    // A calculated value, a value of the plot file and a field Collect Earth fills are not shown: no show-when for them
+    for (const q of [design.calculated[0].id, design.fromPlotFile[0].id, 999999]) {
+      expect((await help({ task: 'describeRelevance', question: q, text: 'x', language: 'en' })).statusCode).toBe(400);
+    }
+    expect((await help({ task: 'describeRelevance', question: id('integer_demo'), text: 'x'.repeat(601), language: 'en' })).statusCode).toBe(400);
+  });
+
+  it('suggests show-whens only for questions shown always, each checked', async () => {
+    await setUp();
+    const yes: ConditionRows = { kind: 'all', parts: [{ question: 'yes_no_demo', test: 'is', value: true }] };
+    client = scripted([
+      answer({
+        suggestions: [
+          { question: 'integer_demo', why: 'A follow-up.', when: yes },
+          { question: 'integer_demo', why: 'Twice.', when: yes },
+          { question: 'memo_text_demo', why: 'Has one.', when: yes },
+          { question: 'elevation', why: 'Plot file.', when: yes },
+          { question: 'made_up', why: 'x', when: yes },
+          { question: 'short_text_demo', why: 'Bad code.', when: { kind: 'all', parts: [{ question: 'code_demo', test: 'is', value: 'Z' }] } },
+        ],
+      }),
+    ]);
+    const res = await help({ task: 'suggestRelevance', language: 'en' });
+    expect(res.statusCode, res.body).toBe(200);
+    // Both plots answered integer_demo and neither yes_no_demo
+    expect(res.json()).toEqual({ task: 'suggestRelevance', suggestions: [{ question: id('integer_demo'), questionName: 'integer_demo', when: yes, why: 'A follow-up.', hidden: 2 }] } satisfies SurveyHelpAnswer);
+  });
+
+  it('suggests items with valid new codes and new labels only, under an item too', async () => {
+    await setUp();
+    const fake = scripted([
+      answer({
+        why: '',
+        items: [
+          { code: 'C', label: '  Third   option ', description: 'The third < 10 %.' },
+          { code: 'A', label: 'Code taken' },
+          { code: 'D', label: 'first option a' },
+          { code: 'E E', label: 'A space in the code' },
+          { code: 'C', label: 'Code given twice' },
+          { code: 'x'.repeat(41), label: 'Code too long' },
+          { code: 'F', label: 'Y'.repeat(300) },
+          { code: 'G', label: '' },
+        ],
+      }),
+      answer({ why: '', items: [{ code: 'A1', label: 'Under A' }] }),
+    ]);
+    client = fake;
+    const res = await help({ task: 'suggestItems', list: 'demo_codelist', text: 'the third option', language: 'en', surveyLanguage: 'en' });
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.json()).toEqual({
+      task: 'suggestItems',
+      items: [{ code: 'C', label: 'Third option', description: 'The third < 10 %.' }, { code: 'F', label: 'Y'.repeat(200) }],
+      why: '',
+    } satisfies SurveyHelpAnswer);
+    const sent = JSON.stringify(fake.requests[0]);
+    expect(sent).toContain('First Option A');
+    expect(sent).toContain('the third option');
+    for (const secret of secrets) expect(sent).not.toContain(secret);
+    expect((await help({ task: 'suggestItems', list: 'demo_codelist', under: 'A', language: 'en' })).json().items).toEqual([{ code: 'A1', label: 'Under A' }]);
+    expect(JSON.stringify(fake.requests[1])).toContain('under the item \\"A\\"');
+    for (const bad of [{ list: 'made_up' }, { list: 'demo_codelist', under: 'Z' }, { list: 'demo_codelist', text: 'x'.repeat(601) }]) {
+      expect((await help({ task: 'suggestItems', language: 'en', ...bad })).statusCode).toBe(400);
+    }
+  });
+
+  it("reviews a list in words, naming only the list's codes", async () => {
+    await setUp();
+    client = scripted([answer({ findings: [{ text: 'A and B overlap.', codes: ['A', 'B', 'Z', 'A'] }, { text: 'No “Other”.', codes: [] }, { text: '', codes: ['A'] }] })]);
+    const res = await help({ task: 'reviewList', list: 'demo_codelist', language: 'en' });
+    expect(res.json()).toEqual({ task: 'reviewList', findings: [{ text: 'A and B overlap.', codes: ['A', 'B'] }, { text: 'No “Other”.', codes: [] }] } satisfies SurveyHelpAnswer);
+    expect((await help({ task: 'reviewList', list: 'made_up', language: 'en' })).statusCode).toBe(400);
+  });
+
+  it('drafts a description, and the missing descriptions of items in the survey language', async () => {
+    await setUp();
+    const fake = scripted([
+      answer({ text: 'Look at the plot.\n\nChoose one. '.padEnd(700, 'x') }),
+      answer({ descriptions: [{ code: 'A', text: 'La primera.' }, { code: 'A', text: 'Twice.' }, { code: 'Z', text: 'Unknown.' }, { code: 'B', text: '' }] }),
+    ]);
+    client = fake;
+    const described = (await help({ task: 'writeDescription', question: id('code_demo'), language: 'en', surveyLanguage: 'es' })).json();
+    expect(described.text).toMatch(/^Look at the plot\.\n\nChoose one\. x+$/);
+    expect(described.text).toHaveLength(600);
+    expect(JSON.stringify(fake.requests[0])).toContain('First Option A');
+    expect((await help({ task: 'describeItems', list: 'demo_codelist', language: 'en', surveyLanguage: 'es' })).json()).toEqual({ task: 'describeItems', descriptions: { A: 'La primera.' } });
+    expect(JSON.parse(fake.requests[1].turns[0].text!.split('\n').at(-1)!)).toEqual({ codes: ['A', 'B'] });
+    for (const req of fake.requests) for (const secret of secrets) expect(JSON.stringify(req)).not.toContain(secret);
+    // In English every item has its description: the model is not asked (the scripted client has nothing left)
+    expect((await help({ task: 'describeItems', list: 'demo_codelist', language: 'en', surveyLanguage: 'en' })).json()).toEqual({ task: 'describeItems', descriptions: {} });
+    expect((await help({ task: 'writeDescription', question: design.calculated[0].id, language: 'en' })).statusCode).toBe(400);
+  });
+
+  it('answers the new kinds with the development fake', async () => {
+    await setUp();
+    const ok = async (payload: object) => {
+      const res = await help({ language: 'en', ...payload });
+      expect(res.statusCode, res.body).toBe(200);
+      return res.json();
+    };
+    expect((await ok({ task: 'describeRelevance', question: id('integer_demo'), text: 'only when it is the Second Option B' })).when).toEqual({ kind: 'any', parts: [{ question: 'code_demo', test: 'is', value: 'B' }] });
+    expect((await ok({ task: 'suggestRelevance' })).suggestions.length).toBeGreaterThan(0);
+    expect((await ok({ task: 'suggestItems', list: 'demo_codelist' })).items.map((i: { code: string }) => i.code)).toEqual(['OTH', 'NS']);
+    expect((await ok({ task: 'reviewList', list: 'demo_codelist' })).findings.length).toBeGreaterThan(0);
+    expect((await ok({ task: 'writeDescription', question: id('integer_demo') })).text).toMatch(/^Test assistant/);
+    expect(Object.keys((await ok({ task: 'describeItems', list: 'demo_codelist', surveyLanguage: 'es' })).descriptions)).toEqual(['A', 'B']);
+  });
+
+  it('follows the switches and the limits for the new kinds, and refuses a person collecting', async () => {
+    await setUp(false);
+    const ask = (token = owner.token) => help({ task: 'reviewList', list: 'demo_codelist', language: 'en' }, token);
+    expect((await ask()).json().error).toBe('ai_not_enabled');
+    await ctx.app.inject({ method: 'PUT', url: `/v1/projects/${pid}/ai`, headers: bearer(owner.token), payload: { enabled: true } });
+    expect((await ctx.app.inject({ method: 'PUT', url: '/v1/admin/settings', headers: bearer(owner.token), payload: { aiFollowUpsPerDay: 1 } })).statusCode).toBe(200);
+    expect((await ask()).statusCode).toBe(200);
+    expect((await ask()).json()).toMatchObject({ error: 'ai_daily_limit' });
+    const collector = await ctx.store.createUser({ username: 'collector', passwordHash: 'x', email: null });
+    await ctx.store.addMembership(pid, collector.id, 'operator');
+    expect((await ask(await ctx.store.createSession(collector.id))).statusCode).toBe(403);
+    await ctx.app.inject({ method: 'PUT', url: '/v1/admin/settings', headers: bearer(owner.token), payload: { aiEnabled: false } });
+    expect((await ask()).json().error).toBe('ai_unavailable');
   });
 });

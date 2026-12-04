@@ -11,7 +11,21 @@ import type { AiCall, AiClient, AiRequest, AiResponse } from './client.js';
 import { ANSWER_CHECK_SYSTEM, TOPIC_CHECK_SYSTEM } from './prompts.js';
 import { ANSWER_SCHEMA, REPORT_SCHEMA } from './run.js';
 import { VIEWS_SCHEMA, type AnalysisStructure } from './analysisViews.js';
-import { DESCRIBE_SCHEMA, EXPLAIN_SCHEMA, SUGGEST_SCHEMA, TRANSLATE_SCHEMA, TRANSLATE_TEXTS_SCHEMA, type HelpStructure } from './surveyHelp.js';
+import {
+  DESCRIBE_SCHEMA,
+  DESCRIPTION_SCHEMA,
+  EXPLAIN_SCHEMA,
+  ITEM_DESCRIPTIONS_SCHEMA,
+  ITEMS_SCHEMA,
+  RELEVANCE_SCHEMA,
+  REVIEW_SCHEMA,
+  SUGGEST_RELEVANCE_SCHEMA,
+  SUGGEST_SCHEMA,
+  TRANSLATE_SCHEMA,
+  TRANSLATE_TEXTS_SCHEMA,
+  type HelpList,
+  type HelpStructure,
+} from './surveyHelp.js';
 
 export interface FakeClientOptions {
   /** Waited before each answer, so the panel's progress can be seen (0 in tests). */
@@ -74,6 +88,12 @@ function respond(req: AiRequest): { text: string | null; calls: AiCall[] } {
   if (req.responseSchema === TRANSLATE_SCHEMA) return json(translate(req));
   if (req.responseSchema === TRANSLATE_TEXTS_SCHEMA) return json(translateTexts(req));
   if (req.responseSchema === EXPLAIN_SCHEMA) return json(explain(req));
+  if (req.responseSchema === RELEVANCE_SCHEMA) return json(describeRelevance(req));
+  if (req.responseSchema === SUGGEST_RELEVANCE_SCHEMA) return json(suggestRelevance(req));
+  if (req.responseSchema === ITEMS_SCHEMA) return json(suggestItems(req));
+  if (req.responseSchema === REVIEW_SCHEMA) return json(reviewList(req));
+  if (req.responseSchema === DESCRIPTION_SCHEMA) return json(describeQuestion(req));
+  if (req.responseSchema === ITEM_DESCRIPTIONS_SCHEMA) return json(describeItems(req));
   // The tool loop: call the tools once, then say it is done.
   if (req.turns.some((t) => t.role === 'tool')) return { text: 'I have read what I need.', calls: [] };
   const finding = findingOf(req);
@@ -181,6 +201,106 @@ function explain(req: AiRequest): unknown {
   const expression = (JSON.parse(lines.find((l) => l.startsWith('{"expression"')) ?? '{"expression":""}') as { expression: string }).expression;
   const named = structure.questions.filter((q) => new RegExp(`\\b${q.name}\\b`).test(expression)).map((q) => `${q.label} (${q.name})`);
   return { text: `${PREFIX}it depends on ${named.length > 0 ? named.join(', ') : 'no question of the survey'}.` };
+}
+
+/** What a line of the turn holds under its one key ({"code_list": …}) */
+function jsonLine<T>(lines: string[], key: string): T | undefined {
+  const line = lines.find((l) => l.startsWith(`{"${key}"`));
+  return line ? (JSON.parse(line) as Record<string, T>)[key] : undefined;
+}
+
+/** From the words: items of a list named by their labels ("Forest or Wetland"), a yes/no named, a number above or below */
+function describeRelevance(req: AiRequest): unknown {
+  const { structure, lines } = helpTurn(req);
+  const name = /^The question or table the condition is for: "([^"]+)"/.exec(lines.find((l) => l.startsWith('The question or table')) ?? '')?.[1];
+  const words = (jsonLine<string>(lines, 'description') ?? '').toLowerCase();
+  const others = structure.questions.filter((q) => q.name !== name);
+  for (const q of others) {
+    const named = (structure.lists.find((l) => l.name === q.list)?.codes ?? []).filter((c) => c.label.length > 2 && words.includes(c.label.toLowerCase()));
+    if (named.length > 0) {
+      return {
+        possible: true,
+        why: `${PREFIX}shown when ${q.label} is ${named.map((c) => c.label).join(' or ')}.`,
+        when: { kind: 'any', parts: named.map((c) => ({ question: q.name, test: 'is', value: c.code })) },
+      };
+    }
+  }
+  const number = /-?\d+(\.\d+)?/.exec(words)?.[0];
+  for (const q of others.filter((x) => words.includes(x.label.toLowerCase()))) {
+    if (q.type === 'yesNo') return { possible: true, why: `${PREFIX}shown after ${q.label}.`, when: { kind: 'all', parts: [{ question: q.name, test: 'is', value: !/\b(no|not)\b/.test(words) }] } };
+    if ((q.type === 'integer' || q.type === 'decimal') && number !== undefined) {
+      const test = /below|under|less|menos|moins|altında/.test(words) ? 'lt' : 'gt';
+      return { possible: true, why: `${PREFIX}a number of the description.`, when: { kind: 'all', parts: [{ question: q.name, test, value: Number(number) }] } };
+    }
+  }
+  return { possible: false, why: `${PREFIX}this cannot be said with the builder's conditions.` };
+}
+
+/** The question after a yes/no or a choice, shown only when it is yes or the list's first item */
+function suggestRelevance(req: AiRequest): unknown {
+  const { structure } = helpTurn(req);
+  const asked = structure.questions.filter((q) => !q.calculated && !q.fromPlotFile);
+  const out: Array<{ question: string; why: string; when: unknown }> = [];
+  asked.forEach((c, i) => {
+    const next = asked.slice(i + 1).find((q) => !q.shownWhen && q.place === c.place && !out.some((o) => o.question === q.name));
+    if (!next || out.length >= 2) return;
+    if (c.type === 'yesNo') {
+      out.push({ question: next.name, why: `${PREFIX}${next.label} looks like a follow-up of ${c.label}.`, when: { kind: 'all', parts: [{ question: c.name, test: 'is', value: true }] } });
+    } else if (c.type === 'choice') {
+      const code = structure.lists.find((l) => l.name === c.list)?.codes[0];
+      if (code) out.push({ question: next.name, why: `${PREFIX}${next.label} may matter only when ${c.label} is ${code.label}.`, when: { kind: 'all', parts: [{ question: c.name, test: 'is', value: code.code }] } });
+    }
+  });
+  return { suggestions: out };
+}
+
+const IPCC = [
+  ['FL', 'Forest land', 'Land with trees over 5 m and a canopy cover over 10 % on more than 0.5 ha.'],
+  ['CL', 'Cropland', 'Land with crops, fields in rows or bare between seasons.'],
+  ['GL', 'Grassland', 'Pastures and rangelands, grass or shrubs below the forest thresholds.'],
+  ['WL', 'Wetlands', 'Land covered or saturated by water for all or part of the year.'],
+  ['SL', 'Settlements', 'Buildings, roads and other built-up land.'],
+  ['OL', 'Other land', 'Bare soil, rock, ice and land in none of the other categories.'],
+];
+const CATCH_ALL = [
+  ['OTH', 'Other', 'None of the items above.'],
+  ['NS', 'Not sure', 'The imagery does not allow a decision.'],
+];
+
+/** The six IPCC categories for an empty list or one asked for so, else a catch-all; numbers after numbers */
+function suggestItems(req: AiRequest): unknown {
+  const { lines } = helpTurn(req);
+  const existing = jsonLine<HelpList>(lines, 'code_list')?.items ?? [];
+  const asked = (jsonLine<string>(lines, 'description') ?? '').toLowerCase();
+  const under = /^Propose items under the item "([^"]+)"/.exec(lines.find((l) => l.startsWith('Propose items under')) ?? '')?.[1];
+  const numbers = existing.length > 0 && existing.every((i) => /^\d+$/.test(i.code));
+  const next = numbers ? Math.max(...existing.map((i) => Number(i.code))) + 1 : 0;
+  const items = !under && (existing.length === 0 || asked.includes('ipcc')) ? IPCC : CATCH_ALL;
+  return {
+    why: `${PREFIX}items made from a fixed list.`,
+    items: items.map(([code, label, description], n) => ({ code: numbers ? String(next + n) : under ? `${under}_${code}` : code, label, description: `${PREFIX}${description}` })),
+  };
+}
+
+function reviewList(req: AiRequest): unknown {
+  const items = jsonLine<HelpList>(helpTurn(req).lines, 'code_list')?.items ?? [];
+  const findings: Array<{ text: string; codes: string[] }> = [];
+  if (!items.some((i) => /other|otr|autre|outr|diğer|sure|unknown/i.test(i.label))) findings.push({ text: `${PREFIX}the list has no catch-all item such as “Other”.`, codes: [] });
+  const words = items.filter((i) => !/^\d+$/.test(i.code));
+  if (words.length > 0 && words.length < items.length) findings.push({ text: `${PREFIX}some codes are numbers and others are not.`, codes: words.map((i) => i.code) });
+  return { findings };
+}
+
+function describeQuestion(req: AiRequest): unknown {
+  const q = jsonLine<{ label: string }>(helpTurn(req).lines, 'question');
+  return { text: `${PREFIX}Look at the plot on the most recent very high resolution image and choose what best describes ${q?.label ?? 'it'}. When the images disagree, use the latest clear one.` };
+}
+
+function describeItems(req: AiRequest): unknown {
+  const { lines } = helpTurn(req);
+  const items = jsonLine<HelpList>(lines, 'code_list')?.items ?? [];
+  const codes = jsonLine<string[]>(lines, 'codes') ?? [];
+  return { descriptions: codes.map((code) => ({ code, text: `${PREFIX}${items.find((i) => i.code === code)?.label ?? code} covers most of the plot on the most recent image.` })) };
 }
 
 function firstText(req: AiRequest): string {
