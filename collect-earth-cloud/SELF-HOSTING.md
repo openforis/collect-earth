@@ -189,6 +189,13 @@ database is never recreated. People using it at that moment do not notice.
 
 The dashboard sets up the Explorer window with the Explorer at `https://explorer.collectearth.org`. To use your own, write `VITE_EXPLORER_URL=https://your-explorer-address` in the file `web/.env.production` before running the command.
 
+Plot design can also pick its area by country, province or district, and fill a plot file's elevation, slope, climate,
+soil and area-name columns from Google Earth Engine. Both are off until you set them (DEPLOY.md, "Areas by name and
+columns from Earth Engine (optional)"): the Explorer's address (`EXPLORER_API_URL`) alone turns on the area picker; the
+fill also needs a key, which you ask the Explorer's operator for (`EXPLORER_GRID_KEY`). With the fill on, the plots'
+coordinates go to Google Earth Engine each time a coordinator says yes: say so in your projects' data agreements
+(DATA-AGREEMENT.md).
+
 ## Your own address (optional)
 
 The dashboard address given by Google looks like

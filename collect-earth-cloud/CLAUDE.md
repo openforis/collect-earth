@@ -74,6 +74,12 @@ npm run smoke:pg:sampling -- 55481
   `qualityWorker.ts` runs in a worker thread (bundled separately by `build:local`).
 - **AI assistant** (`src/ai/`): Gemini on Vertex AI; `AI_FAKE=1` uses a development fake.
 - **Mail** (`mail.ts`, `routes/mail.ts`): optional, `SMTP_URL`; nothing is sent without it.
+- **Grid generator** (`routes/grid.ts`): coordinators' `POST .../grid/areas`, `.../grid/outline` and `.../grid/columns`
+  pass a request on to the Explorer's server (`EXPLORER_API_URL`; the columns add `EXPLORER_GRID_KEY` as `x-grid-key`),
+  with known fields only; server-info's `gridAreas`/`gridColumns` say which are offered (never in local mode). The fill
+  runs in the dashboard (`web/src/project/fillColumns.ts`, asked in `PlotsTab` before an upload): 2,000 points a call,
+  three at once, busy answers retried, only empty or 0 cells written. Plot locations are confidential: no body,
+  coordinate or key in a log line or error.
 - **Local mode** (`LOCAL_MODE=1`, `src/local.ts`): the server run by Collect Earth on the user's
   machine. 127.0.0.1 only, memory store, one account + one project created at start, prints one
   JSON `{"ready":true,...}` line on stdout (logs go to stderr). Routes about other people or the
