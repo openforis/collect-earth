@@ -113,6 +113,7 @@
 			<label type="item" xml:lang="fr">Utilisation des terres</label>
 			<label type="list">Land Uses</label>
 			<label type="item" xml:lang="es">Usos de la tierra</label>
+			<label type="item" xml:lang="pt">Usos da terra</label>
 			<label type="item">IPCC Land Use representation
 				Categories/Subdivisions
 			</label>
@@ -2478,42 +2479,72 @@
 				<item id="2079807">
 					<code>10</code>
 					<label>10</label>
+					<label xml:lang="fr">10</label>
+					<label xml:lang="es">10</label>
+					<label xml:lang="pt">10</label>
 				</item>
 				<item id="2079808">
 					<code>20</code>
 					<label>20</label>
+					<label xml:lang="fr">20</label>
+					<label xml:lang="es">20</label>
+					<label xml:lang="pt">20</label>
 				</item>
 				<item id="2079809">
 					<code>30</code>
 					<label>30</label>
+					<label xml:lang="fr">30</label>
+					<label xml:lang="es">30</label>
+					<label xml:lang="pt">30</label>
 				</item>
 				<item id="2079810">
 					<code>40</code>
 					<label>40</label>
+					<label xml:lang="fr">40</label>
+					<label xml:lang="es">40</label>
+					<label xml:lang="pt">40</label>
 				</item>
 				<item id="2079811">
 					<code>50</code>
 					<label>50</label>
+					<label xml:lang="fr">50</label>
+					<label xml:lang="es">50</label>
+					<label xml:lang="pt">50</label>
 				</item>
 				<item id="2079812">
 					<code>60</code>
 					<label>60</label>
+					<label xml:lang="fr">60</label>
+					<label xml:lang="es">60</label>
+					<label xml:lang="pt">60</label>
 				</item>
 				<item id="2079813">
 					<code>70</code>
 					<label>70</label>
+					<label xml:lang="fr">70</label>
+					<label xml:lang="es">70</label>
+					<label xml:lang="pt">70</label>
 				</item>
 				<item id="2079814">
 					<code>80</code>
 					<label>80</label>
+					<label xml:lang="fr">80</label>
+					<label xml:lang="es">80</label>
+					<label xml:lang="pt">80</label>
 				</item>
 				<item id="2079815">
 					<code>90</code>
 					<label>90</label>
+					<label xml:lang="fr">90</label>
+					<label xml:lang="es">90</label>
+					<label xml:lang="pt">90</label>
 				</item>
 				<item id="2079816">
 					<code>100</code>
 					<label>100</label>
+					<label xml:lang="fr">100</label>
+					<label xml:lang="es">100</label>
+					<label xml:lang="pt">100</label>
 				</item>
 			</items>
 		</list>
@@ -2710,7 +2741,7 @@
 			</items>
 		</list>
 		<list id="2102835" name="useful_imagery">
-			<label type="item">useful_imagery</label>
+			<label type="item">Useful imagery</label>
 			<label type="item" xml:lang="fr">Images utiles</label>
 			<label type="item" xml:lang="es">Imágenes útiles</label>
 			<label type="item" xml:lang="pt">Imagens úteis</label>
@@ -2719,18 +2750,30 @@
 				<item id="2102836">
 					<code>GE_kml</code>
 					<label>GE KML</label>
+					<label xml:lang="fr">GE KML</label>
+					<label xml:lang="es">GE KML</label>
+					<label xml:lang="pt">GE KML</label>
 				</item>
 				<item id="2102837">
 					<code>Planet</code>
 					<label>Planet</label>
+					<label xml:lang="fr">Planet</label>
+					<label xml:lang="es">Planet</label>
+					<label xml:lang="pt">Planet</label>
 				</item>
 				<item id="2102838">
 					<code>Landsat_sentinel</code>
 					<label>Landsat/Sentinel</label>
+					<label xml:lang="fr">Landsat/Sentinel</label>
+					<label xml:lang="es">Landsat/Sentinel</label>
+					<label xml:lang="pt">Landsat/Sentinel</label>
 				</item>
 				<item id="2102839">
 					<code>CEO_Mapbox</code>
 					<label>CEO Mapbox</label>
+					<label xml:lang="fr">CEO Mapbox</label>
+					<label xml:lang="es">CEO Mapbox</label>
+					<label xml:lang="pt">CEO Mapbox</label>
 				</item>
 			</items>
 		</list>
