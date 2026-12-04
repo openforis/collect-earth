@@ -77,9 +77,9 @@
 				xmlns:n0="http://www.openforis.org/collect/3.0/ui">
 				<n0:tab name="tab_63365">
 					<n0:label>LU &lt;END YEAR&gt;</n0:label>
-					<n0:label xml:lang="fr">LU &lt;ANN&#201;E DE FIN&gt;</n0:label>
-					<n0:label xml:lang="es">LU &lt;A&#209;O FINAL&gt;</n0:label>
-					<n0:label xml:lang="pt">LU &lt;ANO FINAL&gt;</n0:label>
+					<n0:label xml:lang="fr">UT &lt;ANN&#201;E DE FIN&gt;</n0:label>
+					<n0:label xml:lang="es">UT &lt;A&#209;O FINAL&gt;</n0:label>
+					<n0:label xml:lang="pt">UT &lt;ANO FINAL&gt;</n0:label>
 				</n0:tab>
 				<n0:tab name="tab_2066549">
 					<n0:label>Change</n0:label>
@@ -194,18 +194,27 @@
 					<code>F</code>
 					<label>Forest</label>
 					<label xml:lang="fr">Terres forestières</label>
+					<label xml:lang="es">Tierras forestales</label>
+					<label xml:lang="pt">Terras florestais</label>
 					<item id="2070603">
 						<code>Forest_type1</code>
-						<label>&lt;Forest type I&gt;</label>
+						<label>Dense forest</label>
 						<label xml:lang="fr">Forêt dense</label>
+						<label xml:lang="es">Bosque denso</label>
+						<label xml:lang="pt">Floresta densa</label>
 						<description>Semi-deciduous moist dense forest and dense dry forest &gt; 80% tree cover</description>
 						<description xml:lang="fr">Forêt dense humide semi-décidue
 							et forêt dense sèche &gt; 80% de couverture arborée</description>
+						<description xml:lang="es">Bosque denso húmedo semicaducifolio y bosque denso seco, cobertura arbórea &gt; 80%</description>
+						<description xml:lang="pt">Floresta densa úmida semidecídua e floresta densa seca, cobertura arbórea &gt; 80%</description>
 					</item>
 					<item id="2070604">
 						<code>Forest_type2</code>
-						<label>&lt;Forest type II&gt;</label>
+						<label>Open forest and wooded savanna</label>
 						<label xml:lang="fr">Forêt claire et savane boisée </label>
+						<label xml:lang="es">Bosque abierto y sabana arbolada</label>
+						<label xml:lang="pt">Floresta aberta e savana arborizada</label>
+						<description>Open forest and wooded savanna. Open forest is forest with spaced trees and a sparse canopy, with a tree cover between 30% and 80%. Wooded savanna has a significant but not dense tree cover, a mix of trees and open grassy areas, also with a tree cover between 30% and 80%.</description>
 						<description xml:lang="fr">Forêt claire désigne une forêt
 							ouverte avec des arbres espacés et une canopée clairsemée avec un
 							couvert arboré compris entre 30 % et 80 %. Savane boisée décrit
@@ -213,117 +222,177 @@
 							dense, créant un mélange d'arbres et de zones herbeuses ouvertes
 							où coexistent les deux types de végétation, avec un couvert
 							arboré également compris entre 30 % et 80 %.</description>
+						<description xml:lang="es">Bosque abierto y sabana arbolada. El bosque abierto tiene árboles espaciados y un dosel ralo, con una cobertura arbórea entre el 30% y el 80%. La sabana arbolada tiene una cobertura arbórea importante pero no densa, una mezcla de árboles y zonas herbáceas abiertas, también con una cobertura arbórea entre el 30% y el 80%.</description>
+						<description xml:lang="pt">Floresta aberta e savana arborizada. A floresta aberta tem árvores espaçadas e um dossel esparso, com cobertura arbórea entre 30% e 80%. A savana arborizada tem uma cobertura arbórea significativa mas não densa, uma mistura de árvores e áreas abertas de capim, também com cobertura arbórea entre 30% e 80%.</description>
 					</item>
 					<item id="2070608">
 						<code>Plantation</code>
 						<label>Forest plantation</label>
 						<label xml:lang="fr">Plantation forestière </label>
+						<label xml:lang="es">Plantación forestal</label>
+						<label xml:lang="pt">Plantação florestal</label>
 					</item>
 				</item>
 				<item id="2070610">
 					<code>C</code>
 					<label>Cropland</label>
 					<label xml:lang="fr">Terres cultivées</label>
+					<label xml:lang="es">Tierras de cultivo</label>
+					<label xml:lang="pt">Terras agrícolas</label>
 					<item id="2070611">
 						<code>Annual_crop</code>
 						<label>Annual Crop</label>
-						<label xml:lang="fr">Plantation fruitière </label>
+						<label xml:lang="fr">Culture annuelle</label>
+						<label xml:lang="es">Cultivo anual</label>
+						<label xml:lang="pt">Cultura anual</label>
 					</item>
 					<item id="2070612">
 						<code>Perennial_crop</code>
 						<label>Perennial Crop</label>
-						<label xml:lang="fr">Culture et jachère </label>
+						<label xml:lang="fr">Culture pérenne</label>
+						<label xml:lang="es">Cultivo perenne</label>
+						<label xml:lang="pt">Cultura perene</label>
 					</item>
 				</item>
 				<item id="2070615">
 					<code>G</code>
 					<label>Grassland</label>
 					<label xml:lang="fr">Prairies</label>
+					<label xml:lang="es">Pastizales</label>
+					<label xml:lang="pt">Pastagens</label>
 					<item id="2070616">
 						<code>Grassland_type1</code>
-						<label>&lt;Grassland Type I&gt;</label>
+						<label>Grassy savanna</label>
 						<label xml:lang="fr">Savane herbeuse  </label>
+						<label xml:lang="es">Sabana herbácea</label>
+						<label xml:lang="pt">Savana herbácea</label>
+						<description>Grassy savanna: savanna dominated mainly by grasses, with very few or no trees or shrubs and a tree cover under 10%.</description>
 						<description xml:lang="fr">Savane herbeuse désigne un type
 							de savane dominée principalement par des herbes, avec très peu ou
 							pas d'arbres ou d'arbustes et un couvert arboré de moins de 10%.
 						</description>
+						<description xml:lang="es">Sabana herbácea: sabana dominada sobre todo por hierbas, con muy pocos o ningún árbol o arbusto y una cobertura arbórea inferior al 10%.</description>
+						<description xml:lang="pt">Savana herbácea: savana dominada sobretudo por capins, com muito poucas ou nenhuma árvore ou arbusto e cobertura arbórea inferior a 10%.</description>
 					</item>
 					<item id="2078583">
 						<code>Grassland_type2</code>
 						<label>&lt;Grassland Type II&gt;</label>
+						<label xml:lang="fr">&lt;Type de prairie II&gt;</label>
+						<label xml:lang="es">&lt;Tipo de pastizal II&gt;</label>
+						<label xml:lang="pt">&lt;Tipo de pastagem II&gt;</label>
 					</item>
 					<item id="2078584">
 						<code>Grassland_type3</code>
 						<label>&lt;Grassland Type III&gt;</label>
+						<label xml:lang="fr">&lt;Type de prairie III&gt;</label>
+						<label xml:lang="es">&lt;Tipo de pastizal III&gt;</label>
+						<label xml:lang="pt">&lt;Tipo de pastagem III&gt;</label>
 					</item>
 				</item>
 				<item id="2070617">
 					<code>S</code>
 					<label>Settlement</label>
-					<label xml:lang="fr">Etablissements</label>
+					<label xml:lang="fr">Établissements</label>
+					<label xml:lang="es">Asentamientos</label>
+					<label xml:lang="pt">Assentamentos</label>
 					<item id="2070618">
 						<code>Settlement_type1</code>
-						<label>&lt;Settlement type I&gt;</label>
+						<label>Built-up area</label>
 						<label xml:lang="fr">Agglomération</label>
+						<label xml:lang="es">Zona urbanizada</label>
+						<label xml:lang="pt">Área urbanizada</label>
 					</item>
 					<item id="2070619">
 						<code>Settlement_type2</code>
-						<label>&lt;Settlement type II&gt;</label>
+						<label>Infrastructure</label>
 						<label xml:lang="fr">Infrastructure</label>
+						<label xml:lang="es">Infraestructura</label>
+						<label xml:lang="pt">Infraestrutura</label>
+						<description>Road network, airports, markets, etc.</description>
 						<description xml:lang="fr">réseau routier, aéroport,
 							marches, etc.
 						</description>
+						<description xml:lang="es">Red de carreteras, aeropuertos, mercados, etc.</description>
+						<description xml:lang="pt">Rede rodoviária, aeroportos, mercados, etc.</description>
 					</item>
 					<item id="2070620">
 						<code>Settlement_other</code>
 						<label>Other</label>
-						<label xml:lang="fr">Site minier/carrière</label>
+						<label xml:lang="fr">Autre</label>
+						<label xml:lang="es">Otro</label>
+						<label xml:lang="pt">Outro</label>
 					</item>
 				</item>
 				<item id="2070621">
 					<code>W</code>
 					<label>Wetland</label>
 					<label xml:lang="fr">Terres humides</label>
+					<label xml:lang="es">Humedales</label>
+					<label xml:lang="pt">Zonas úmidas</label>
 					<item id="2070622">
 						<code>Water_body</code>
 						<label>Water body</label>
 						<label xml:lang="fr">Plan d’eau fermé</label>
+						<label xml:lang="es">Cuerpo de agua</label>
+						<label xml:lang="pt">Corpo d'água</label>
+						<description>Ponds, dams, lakes: any closed body of water where the water does not flow.</description>
 						<description xml:lang="fr">Mares, barrages, lacs, toute
 							retenue d’eau fermee ou l’eau ne coule pas
 						</description>
+						<description xml:lang="es">Charcas, presas, lagos: cualquier masa de agua cerrada donde el agua no corre.</description>
+						<description xml:lang="pt">Lagoas, barragens, lagos: qualquer corpo de água fechado onde a água não corre.</description>
 					</item>
 					<item id="2070623">
 						<code>Wetland_type1</code>
-						<label>&lt;Wetland Type I&gt;</label>
+						<label>Streams and rivers</label>
 						<label xml:lang="fr">Cours d’eau</label>
+						<label xml:lang="es">Cursos de agua</label>
+						<label xml:lang="pt">Cursos d'água</label>
+						<description>Seasonal or permanent streams and rivers.</description>
 						<description xml:lang="fr">Cours d’eau/rivieres saisonniers
 							ou permanents
 						</description>
+						<description xml:lang="es">Arroyos y ríos estacionales o permanentes.</description>
+						<description xml:lang="pt">Córregos e rios sazonais ou permanentes.</description>
 					</item>
 					<item id="2079117">
 						<code>Wetland_type2</code>
 						<label>&lt;Wetland Type II&gt;</label>
+						<label xml:lang="fr">&lt;Type de terre humide II&gt;</label>
+						<label xml:lang="es">&lt;Tipo de humedal II&gt;</label>
+						<label xml:lang="pt">&lt;Tipo de zona úmida II&gt;</label>
 					</item>
 				</item>
 				<item id="2070624">
 					<code>O</code>
 					<label>Otherland</label>
 					<label xml:lang="fr">Autres terres</label>
+					<label xml:lang="es">Otras tierras</label>
+					<label xml:lang="pt">Outras terras</label>
 					<item id="2070625">
 						<code>Other_land_type1</code>
-						<label>&lt;Other land type I&gt;</label>
+						<label>Rocky or hardpan surface</label>
 						<label xml:lang="fr">Surface rocheuse ou cuirassée </label>
+						<label xml:lang="es">Superficie rocosa o con coraza</label>
+						<label xml:lang="pt">Superfície rochosa ou couraçada</label>
 					</item>
 					<item id="2070626">
 						<code>Other_land_type2</code>
-						<label>&lt;Other land type II&gt;</label>
+						<label>Sandy surface</label>
 						<label xml:lang="fr">Surface sableuse  </label>
+						<label xml:lang="es">Superficie arenosa</label>
+						<label xml:lang="pt">Superfície arenosa</label>
+						<description>Beach.</description>
 						<description xml:lang="fr">Plage</description>
+						<description xml:lang="es">Playa.</description>
+						<description xml:lang="pt">Praia.</description>
 					</item>
 					<item id="2070627">
 						<code>Other_land_type3</code>
-						<label>&lt;Other land type III&gt;</label>
+						<label>Eroded bare soil</label>
 						<label xml:lang="fr">Sol érodé, dénudé</label>
+						<label xml:lang="es">Suelo erosionado y desnudo</label>
+						<label xml:lang="pt">Solo erodido e exposto</label>
 					</item>
 				</item>
 			</items>
@@ -3360,6 +3429,7 @@
 					</label>
 					<label type="instance" xml:lang="es">Uso de la tierra 2023</label>
 					<label type="instance" xml:lang="pt">Uso da terra 2023</label>
+					<description>Calculated automatically by Collect from the percentages of the different land uses in the plot (when there are several). See the "Calculate Value Expressions" for how it is worked out.</description>
 					<description xml:lang="pt">Calculado automaticamente por
 						Collect usando as percentagens dos diferentes Usos do Solo na
 						parcela (no caso de múltiplos LU). Verifique o "Calculate Value
@@ -3403,6 +3473,7 @@
 					</label>
 					<label type="instance" xml:lang="es">Uso de la tierra 2023</label>
 					<label type="instance" xml:lang="pt">Uso da terra 2023</label>
+					<description>Calculated automatically by Collect from the percentages of the different land uses in the plot (when there are several). See the "Calculate Value Expressions" for how it is worked out.</description>
 					<description xml:lang="pt">Calculado automaticamente por
 						Collect usando as percentagens dos diferentes Usos do Solo na
 						parcela (no caso de múltiplos LU). Verifique o "Calculate Value
@@ -3459,6 +3530,7 @@
 					</label>
 					<label type="instance" xml:lang="es">Uso de la tierra 2023</label>
 					<label type="instance" xml:lang="pt">Uso da terra 2023</label>
+					<description>Calculated automatically by Collect from the percentages of the different land uses in the plot (when there are several). See the "Calculate Value Expressions" for how it is worked out.</description>
 					<description xml:lang="pt">Calculado automaticamente por
 						Collect usando as percentagens dos diferentes Usos do Solo na
 						parcela (no caso de múltiplos LU). Verifique o "Calculate Value
@@ -3500,12 +3572,18 @@
 					</description>
 					<check flag="error" expr="change_yr &lt; parent()/base_year">
 						<message>The year of the change is out of range</message>
+						<message xml:lang="fr">L'année du changement est hors de la plage</message>
+						<message xml:lang="es">El año del cambio está fuera del intervalo</message>
+						<message xml:lang="pt">O ano da mudança está fora do intervalo</message>
 					</check>
 					<check flag="error" if="change_num &gt; 1"
 						expr="$this &lt; parent()/change[idm:position($context) - 1]/change_yr">
 						<message>The year of the change must be less than the year of the
 							previous one
 						</message>
+						<message xml:lang="fr">L'année du changement doit être antérieure à celle du précédent</message>
+						<message xml:lang="es">El año del cambio debe ser anterior al del cambio previo</message>
+						<message xml:lang="pt">O ano da mudança deve ser anterior ao da mudança anterior</message>
 					</check>
 				</code>
 				<code id="2094989" name="lu_change_type" required="true"
@@ -3517,6 +3595,9 @@
 					<check flag="error" if="to_lu != 'F'"
 						expr="lu_change_type != 'disturbance' and lu_change_type != 'recovery'">
 						<message>Previously selected land use must be forest</message>
+						<message xml:lang="fr">L'utilisation des terres choisie auparavant doit être la forêt</message>
+						<message xml:lang="es">El uso de la tierra elegido antes debe ser bosque</message>
+						<message xml:lang="pt">O uso da terra escolhido antes deve ser floresta</message>
 					</check>
 				</code>
 				<code id="2093388" name="from_lu_no_lu_change"
@@ -3575,6 +3656,9 @@
 						<message>Subdivision cannot be equal to the one previously
 							selected
 						</message>
+						<message xml:lang="fr">La subdivision ne peut pas être la même que celle choisie auparavant</message>
+						<message xml:lang="es">La subdivisión no puede ser la misma que la elegida antes</message>
+						<message xml:lang="pt">A subdivisão não pode ser a mesma escolhida antes</message>
 					</check>
 				</code>
 				<code id="2108933" name="from_sub_actual" ui:hide="true"
@@ -3792,6 +3876,7 @@
 				<label type="instance" xml:lang="fr">Commentaires</label>
 				<label type="instance" xml:lang="es">Comentarios</label>
 				<label type="instance" xml:lang="pt">Comentários</label>
+				<description>If this plot was difficult to assess you should leave a comment here so the reviewers might understand the reasoning for the classification.</description>
 				<description xml:lang="fr">Si cette parcelle était difficile
 					à évaluer, vous devez laisser un commentaire ici afin que les
 					examinateurs puissent comprendre le raisonnement de la

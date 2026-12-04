@@ -113,13 +113,14 @@ const MULTIPURPOSE_LAST_YEAR = '2023';
 /**
  * A template's text as people should read it: the layout of its file taken out (a label on one line; help with its
  * line breaks, not the file's indentation), its placeholders filled where the answer is known (the last year of the
- * multipurpose template's years, written <END YEAR>, <ANO FINAL> or 2023) and taken out where it is not (<DISTANCE>)
+ * multipurpose template's years, written <END YEAR>, <ANNÉE DE FIN>, <AÑO FINAL>, <ANO FINAL> or 2023) and taken out where
+ * it is not (<DISTANCE>)
  */
 export function tidyTemplateText(text: string, kind: 'label' | 'help', lastYear: number | null): string {
   let t = kind === 'label' ? text.replace(/\s*\r?\n\s*/g, ' ').trim() : text.replace(/[ \t]*\r?\n[ \t]*/g, '\n').trim();
   t = t.replace(/ ?<DISTANCE> ?/g, ' ').replace(/within buffer/g, 'within the buffer').replace(/ {2,}/g, ' ').trim();
   if (lastYear !== null) {
-    t = t.replace(/<END YEAR>|<ANO FINAL>/g, String(lastYear)).replace(new RegExp(`\\b${MULTIPURPOSE_LAST_YEAR}\\b`, 'g'), String(lastYear));
+    t = t.replace(/<END YEAR>|<ANNÉE DE FIN>|<AÑO FINAL>|<ANO FINAL>/g, String(lastYear)).replace(new RegExp(`\\b${MULTIPURPOSE_LAST_YEAR}\\b`, 'g'), String(lastYear));
   }
   return t;
 }
