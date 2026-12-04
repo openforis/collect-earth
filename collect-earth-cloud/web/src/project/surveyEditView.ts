@@ -672,10 +672,20 @@ export function changeWords(t: Translate, design: SurveyDesign, language: string
     };
     return text(find(design.lists.find((l) => l.name === listName)?.items ?? [])?.label) || code;
   };
+  // One text: what it belongs to, by the label it had
+  const oneText = (op: Extract<SurveyOperation, { op: "setText" }>): string => {
+    const target = op.target;
+    if (target.kind === "title") return t("survey.undo.textTitle");
+    if (target.kind === "rule") return t("survey.undo.textMessage", { what: node(target.node) });
+    const what =
+      target.kind === "page" ? page(target.name) : target.kind === "list" ? list(target.name) : target.kind === "item" ? item(target.list, target.code) : node(target.id);
+    return t(op.part === "help" ? "survey.undo.textDescription" : op.part === "message" ? "survey.undo.textMessage" : "survey.undo.textLabel", { what });
+  };
   const main = MAIN_OPS.map((kind) => ops.find((o) => o.op === kind)).find((o) => o !== undefined);
   if (!main) {
-    const texts = ops.filter((o) => o.op === "setText").length;
-    if (texts > 0) return t("survey.undo.texts", { count: texts });
+    const texts = ops.filter((o) => o.op === "setText");
+    if (texts.length === 1) return oneText(texts[0]);
+    if (texts.length > 1) return t("survey.undo.texts", { count: texts.length });
     const added = ops.find((o) => o.op === "addLanguage");
     return added ? t("survey.undo.language", { language: languageName(added.language) }) : t("survey.undo.changes", { count: ops.length });
   }

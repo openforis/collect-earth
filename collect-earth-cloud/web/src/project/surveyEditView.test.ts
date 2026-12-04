@@ -388,7 +388,15 @@ describe("a change saved, in words, for Undo", () => {
       ),
     ).toBe("Added “Colour”");
     const text = { op: "setText" as const, target: { kind: "title" as const }, part: "label" as const, language: "en", text: "x" };
-    expect(say(text, text)).toBe("Saved texts (2)");
+    expect(say(text, text)).toBe("Changed 2 texts");
+    expect(say(text)).toBe("Changed the survey's title");
+    const set = (target: Extract<Parameters<typeof changeWords>[3][number], { op: "setText" }>["target"], part: "label" | "help" | "message" = "label") =>
+      say({ op: "setText", target, part, language: "en", text: "x" });
+    expect(set({ kind: "node", id: integer.id })).toBe(`Changed the label of “${integer.label.en}”`);
+    expect(set({ kind: "node", id: integer.id }, "help")).toBe(`Changed the description of “${integer.label.en}”`);
+    expect(set({ kind: "rule", node: integer.id, index: 0 }, "message")).toBe(`Changed the message of a check on “${integer.label.en}”`);
+    expect(set({ kind: "item", list: "demo_codelist", code: "A" })).toMatch(/^Changed the label of “.+”$/);
+    expect(set({ kind: "page", name: basic.pageOrder[0] })).toMatch(/^Changed the label of “.+”$/);
     expect(changeWords(t, basic, "en", [{ op: "addLanguage", language: "sw" }], () => "Swahili")).toBe("Added the language Swahili");
   });
 });

@@ -27,7 +27,8 @@ import type { Theme } from "@mui/material/styles";
 import EditOutlined from "@mui/icons-material/EditOutlined";
 import { useId, useMemo, useState, type ReactNode } from "react";
 import type { DesignQuestion, DesignTable } from "../api";
-import { ruleWords, textIn, type Words } from "./surveyDesignView";
+import { useApp } from "../appContext";
+import { languageNames, ruleWords, textFrom, textIn, type Words } from "./surveyDesignView";
 import { answerOf, brokenRules, columnTotal, isRequired, isShown, noAnswers, optionsOf, typesOf, type Answer, type Answers, type Place } from "./surveyPreviewView";
 
 /** At most so many answers of a list as buttons; more in a list to pick from */
@@ -51,6 +52,18 @@ function Opens({ label, onOpen, t, children }: { label: string; onOpen?: () => v
         </IconButton>
       </Tooltip>
     </Box>
+  );
+}
+
+/** Said after a text found only in another language than the one previewed: the form in that language shows none */
+function Elsewhere({ w, from }: { w: Words; from?: string }) {
+  const { language: uiLanguage } = useApp();
+  const name = useMemo(() => languageNames(uiLanguage), [uiLanguage]);
+  if (!from) return null;
+  return (
+    <Typography component="span" variant="caption" color="warning.dark" sx={{ ml: 0.75, fontWeight: 400, fontStyle: "italic", whiteSpace: "nowrap" }}>
+      {w.t("survey.preview.elsewhere", { language: name(from), shown: name(w.language) })}
+    </Typography>
   );
 }
 
@@ -127,10 +140,14 @@ function PreviewTable({ w, table, answers, field, onOpen }: {
   const rows = table.rowsList ? (w.lists.get(table.rowsList)?.items ?? []) : [];
   const columns = table.columns.filter((c) => !c.key && !c.hidden && !c.formulas);
   const totals = columns.filter((c) => c.rules.some((r) => r.kind === "total"));
+  const tableLabel = textFrom(table.label, w.language, design.languages);
   return (
     <Box>
-      <Opens t={t} label={textIn(table.label, w.language, design.languages) || table.name} onOpen={onOpen}>
-        <Typography sx={{ fontWeight: 600 }}>{textIn(table.label, w.language, design.languages) || table.name}</Typography>
+      <Opens t={t} label={tableLabel.text || table.name} onOpen={onOpen}>
+        <Typography sx={{ fontWeight: 600 }}>
+          {tableLabel.text || table.name}
+          <Elsewhere w={w} from={tableLabel.from} />
+        </Typography>
       </Opens>
       {table.layout === "group" || rows.length === 0 ? (
         <Stack spacing={1.5} sx={{ mt: 1 }}>{columns.map((c) => field(c, { table, row: "" }, true))}</Stack>
@@ -171,8 +188,10 @@ function PreviewField({ w, q, place, answers, typeOf, compact, onChange, onOpen 
   const { t, design } = w;
   if (q.hidden || q.formulas || q.key) return null;
   if (!isShown(q, answers, place, typeOf)) return null;
-  const label = textIn(q.label, w.language, design.languages) || q.name;
-  const help = textIn(q.help, w.language, design.languages);
+  const labelText = textFrom(q.label, w.language, design.languages);
+  const label = labelText.text || q.name;
+  const helpText = textFrom(q.help, w.language, design.languages);
+  const help = helpText.text;
   const value = answerOf(answers, q.name, place);
   const required = isRequired(q, answers, place, typeOf);
   const missing = required && (value === undefined || (Array.isArray(value) ? value.length === 0 : value.trim() === ""));
@@ -248,12 +267,14 @@ function PreviewField({ w, q, place, answers, typeOf, compact, onChange, onOpen 
         <Opens t={t} label={label} onOpen={onOpen}>
           <Typography variant={compact ? "body2" : "body1"} sx={{ fontWeight: compact ? 400 : 600 }}>
             {shownLabel}
+            <Elsewhere w={w} from={labelText.from} />
           </Typography>
         </Opens>
       </Box>
       {help && !compact && (
         <Typography variant="body2" color="text.secondary" sx={{ mb: 0.5, whiteSpace: "pre-line" }}>
           {help}
+          <Elsewhere w={w} from={helpText.from} />
         </Typography>
       )}
       {input}
@@ -265,6 +286,7 @@ function PreviewField({ w, q, place, answers, typeOf, compact, onChange, onOpen 
       {broken.map((r, i) => (
         <Alert key={i} severity={r.flag === "warning" ? "warning" : "error"} sx={{ mt: 0.5, py: 0 }}>
           {textIn(r.message, w.language, design.languages) || ruleWords(w, r, q)}
+          <Elsewhere w={w} from={textFrom(r.message, w.language, design.languages).from} />
         </Alert>
       ))}
     </Box>

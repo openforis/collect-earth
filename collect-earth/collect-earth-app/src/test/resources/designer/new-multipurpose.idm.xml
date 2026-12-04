@@ -198,6 +198,7 @@ et for&#234;t dense s&#232;che &gt; 80% de couverture arbor&#233;e</description>
 						<code>Forest_type2</code>
 						<label>&lt;Forest type II&gt;</label>
 						<label xml:lang="fr">For&#234;t claire et savane bois&#233;e</label>
+						<description>Open forest and wooded savanna. Open forest is forest with spaced trees and a sparse canopy, with a tree cover between 30% and 80%. Wooded savanna has a significant but not dense tree cover, a mix of trees and open grassy areas, also with a tree cover between 30% and 80%.</description>
 						<description xml:lang="fr">For&#234;t claire d&#233;signe une for&#234;t
 ouverte avec des arbres espac&#233;s et une canop&#233;e clairsem&#233;e avec un
 couvert arbor&#233; compris entre 30 % et 80 %. Savane bois&#233;e d&#233;crit
@@ -235,6 +236,7 @@ arbor&#233; &#233;galement compris entre 30 % et 80 %.</description>
 						<code>Grassland_type1</code>
 						<label>&lt;Grassland Type I&gt;</label>
 						<label xml:lang="fr">Savane herbeuse</label>
+						<description>Grassy savanna: savanna dominated mainly by grasses, with very few or no trees or shrubs and a tree cover under 10%.</description>
 						<description xml:lang="fr">Savane herbeuse d&#233;signe un type
 de savane domin&#233;e principalement par des herbes, avec tr&#232;s peu ou
 pas d'arbres ou d'arbustes et un couvert arbor&#233; de moins de 10%.</description>
@@ -261,6 +263,7 @@ pas d'arbres ou d'arbustes et un couvert arbor&#233; de moins de 10%.</descripti
 						<code>Settlement_type2</code>
 						<label>&lt;Settlement type II&gt;</label>
 						<label xml:lang="fr">Infrastructure</label>
+						<description>Road network, airports, markets, etc.</description>
 						<description xml:lang="fr">r&#233;seau routier, a&#233;roport,
 marches, etc.</description>
 					</item>
@@ -278,6 +281,7 @@ marches, etc.</description>
 						<code>Water_body</code>
 						<label>Water body</label>
 						<label xml:lang="fr">Plan d’eau fermé</label>
+						<description>Ponds, dams, lakes: any closed body of water where the water does not flow.</description>
 						<description xml:lang="fr">Mares, barrages, lacs, toute
 retenue d&#8217;eau fermee ou l&#8217;eau ne coule pas</description>
 					</item>
@@ -285,6 +289,7 @@ retenue d&#8217;eau fermee ou l&#8217;eau ne coule pas</description>
 						<code>Wetland_type1</code>
 						<label>&lt;Wetland Type I&gt;</label>
 						<label xml:lang="fr">Cours d’eau</label>
+						<description>Seasonal or permanent streams and rivers.</description>
 						<description xml:lang="fr">Cours d&#8217;eau/rivieres saisonniers
 ou permanents</description>
 					</item>
@@ -306,6 +311,7 @@ ou permanents</description>
 						<code>Other_land_type2</code>
 						<label>&lt;Other land type II&gt;</label>
 						<label xml:lang="fr">Surface sableuse</label>
+						<description>Beach.</description>
 						<description xml:lang="fr">Plage</description>
 					</item>
 					<item id="2070627">
@@ -3168,6 +3174,7 @@ visual para esta amostra espec&#237;fica</description>
 					<label type="reporting" xml:lang="es">UT - Uso de la tierra 2024</label>
 					<label type="instance" xml:lang="es">Uso de la tierra 2024</label>
 					<label type="instance" xml:lang="pt">Uso da terra 2024</label>
+					<description>Calculated automatically by Collect from the percentages of the different land uses in the plot (when there are several). See the "Calculate Value Expressions" for how it is worked out.</description>
 					<description xml:lang="pt">Calculado automaticamente por
 Collect usando as percentagens dos diferentes Usos do Solo na
 parcela (no caso de m&#250;ltiplos LU). Verifique o "Calculate Value
@@ -3205,6 +3212,7 @@ Suelo en la parcela (en caso de m&#250;ltiples LU). Verifique
 					<label type="reporting" xml:lang="es">UT - Uso de la tierra 2024</label>
 					<label type="instance" xml:lang="es">Uso de la tierra 2024</label>
 					<label type="instance" xml:lang="pt">Uso da terra 2024</label>
+					<description>Calculated automatically by Collect from the percentages of the different land uses in the plot (when there are several). See the "Calculate Value Expressions" for how it is worked out.</description>
 					<description xml:lang="pt">Calculado automaticamente por
 Collect usando as percentagens dos diferentes Usos do Solo na
 parcela (no caso de m&#250;ltiplos LU). Verifique o "Calculate Value
@@ -3255,6 +3263,7 @@ Suelo en la parcela (en caso de m&#250;ltiples LU). Verifique
 					<label type="reporting" xml:lang="es">UT - Uso de la tierra 2024</label>
 					<label type="instance" xml:lang="es">Uso de la tierra 2024</label>
 					<label type="instance" xml:lang="pt">Uso da terra 2024</label>
+					<description>Calculated automatically by Collect from the percentages of the different land uses in the plot (when there are several). See the "Calculate Value Expressions" for how it is worked out.</description>
 					<description xml:lang="pt">Calculado automaticamente por
 Collect usando as percentagens dos diferentes Usos do Solo na
 parcela (no caso de m&#250;ltiplos LU). Verifique o "Calculate Value
@@ -3571,6 +3580,7 @@ sample.</description>
 				<label type="instance" xml:lang="fr">Commentaires</label>
 				<label type="instance" xml:lang="es">Comentarios</label>
 				<label type="instance" xml:lang="pt">Comentários</label>
+				<description>If this plot was difficult to assess you should leave a comment here so the reviewers might understand the reasoning for the classification.</description>
 				<description xml:lang="fr">Si cette parcelle &#233;tait difficile
 &#224; &#233;valuer, vous devez laisser un commentaire ici afin que les
 examinateurs puissent comprendre le raisonnement de la
