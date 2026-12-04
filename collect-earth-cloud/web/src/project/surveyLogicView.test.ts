@@ -221,4 +221,11 @@ describe("a check of a code attribute's items", () => {
     expect(ruleWords(w, rule)).toBe("Check: $this != 'R' and $this != 'G'");
     expect(ruleWords(w, rule, trees)).toBe("Check: $this != 'R' and $this != 'G'");
   });
+
+  it("words a warning's default message as a warning, without saying it is one", () => {
+    const rule = { flag: "warning" as const, message: {}, when: null, kind: "advanced" as const, text: "$this != 'R'", expression: true };
+    expect(ruleWords(w, rule, colour, true)).toBe("The answer should not be “Red”");
+    expect(ruleWords(w, { ...rule, flag: "error" }, colour, true)).toBe("The answer cannot be “Red”");
+    expect(ruleWords(w, { flag: "warning", message: {}, when: null, kind: "total", test: "atMost", total: 100 }, undefined, true)).toBe("The column should add up to at most 100");
+  });
 });
