@@ -19,7 +19,7 @@ async function gridAreas(level, parent) {
 /**
  * One area's outline as a GeoJSON Feature, simplified enough to be cached (lib/gridAreas.js outlineWithin): a province
  * or district from the full GAUL at 100 m, else GAUL's ready-simplified 500 m copy as it is, else that at 1,600 m.
- * Countries skip the full GAUL: Canada's does not simplify within the function's 300 s.
+ * Countries skip the full GAUL (slow for the large ones); a step that is late is given up for the next.
  */
 async function gridOutline(level, code) {
   const areas = gaul(level).filter(ee.Filter.eq(CODE[level], code));

@@ -35,3 +35,10 @@ test("outlineWithin refuses an outline too large at every step", async () => {
     status: 400, message: "this area's outline is too detailed; upload its boundary instead",
   });
 });
+
+test("outlineWithin gives up a step that does not answer in time and takes the next", async () => {
+  const never = () => new Promise(() => {});
+  const r = await outlineWithin([[100, never], [500, async () => geometry(10)]], 20);
+  assert.equal(r.toleranceM, 500);
+  await assert.rejects(outlineWithin([[500, never], [1600, never]], 20), { status: 400 });
+});

@@ -16,10 +16,20 @@ function polygonsOnly(geometry) {
   return { type: "MultiPolygon", coordinates };
 }
 
-/** Tries `steps` (`[[toleranceM, () => geometry promise], ...]`) in turn until the outline fits the cache. */
-async function outlineWithin(steps) {
+// GAUL's Canada never answers: a step this late is given up, so the caller hears "upload" within the function's 300 s.
+const STEP_MS = 60_000;
+
+/**
+ * Tries `steps` (`[[toleranceM, () => geometry promise], ...]`) in turn until an outline comes within `stepMs` and
+ * fits the cache.
+ */
+async function outlineWithin(steps, stepMs = STEP_MS) {
   for (const [toleranceM, outline] of steps) {
-    const geometry = polygonsOnly(await outline());
+    let timer;
+    const late = new Promise((resolve) => { timer = setTimeout(resolve, stepMs); });
+    const answer = await Promise.race([outline(), late]).finally(() => clearTimeout(timer));
+    if (!answer) continue;
+    const geometry = polygonsOnly(answer);
     if (JSON.stringify(geometry).length <= MAX_OUTLINE_CHARS) return { geometry, toleranceM };
   }
   throw new BadRequest("this area's outline is too detailed; upload its boundary instead");
