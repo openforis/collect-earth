@@ -129,6 +129,29 @@ export interface DesignQuestion {
   notExported: boolean;
   /** One of the fields Collect Earth or the server needs (the plot's keys, who and where, the round...): kept */
   fixed: boolean;
+  /** A field of the plot: its page and its place among the plot's fields, also when it is not shown (src/survey/formModel.ts) */
+  place?: Place;
+  // What the form shows that the designer does not change, when the survey has it (src/survey/formModel.ts)
+  /** Left off the form (ui:hide); `hidden` also counts a question never shown (relevant false()), which the form has */
+  uiHide?: true;
+  /** Several answers (a choice's are its type) */
+  multiple?: true;
+  /** A range of whole numbers (else of decimals) */
+  integerRange?: true;
+  /** A yes/no answered only yes (a box to tick) */
+  affirmativeOnly?: true;
+  /** The unit of a number: its default precision's */
+  unit?: { label: Localized; abbreviation: Localized };
+  /** From the plot file and shown read-only (collectearth:showreadonlyfield) */
+  showReadOnly?: true;
+  /** From the plot file and shown as a line of the form's header (collectearth:includeinheader) */
+  inHeader?: true;
+}
+
+/** Where a field or table of the plot is in the form: its page (tab) and its index among the plot's children */
+export interface Place {
+  page: string;
+  index: number;
 }
 
 /** A group of questions asked once per item of a list (a table), or once in all (a group) */
@@ -144,6 +167,7 @@ export interface DesignTable {
   layout: 'table' | 'block' | 'group';
   shownWhen: DesignCondition | null;
   columns: DesignQuestion[];
+  place?: Place;
 }
 
 export type DesignItem = DesignQuestion | DesignTable;
@@ -155,7 +179,11 @@ export interface DesignPage {
 }
 
 export interface DesignListItem {
+  /** Collect's id of the item (the form links a sub-list's items to their parent by it) */
+  id?: number;
   code: string;
+  /** Asks for a text with the code ("other: …") */
+  qualifiable?: boolean;
   label: Localized;
   help: Localized;
   /** The second level (a sub-list's items) */

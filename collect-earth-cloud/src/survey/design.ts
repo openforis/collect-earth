@@ -114,18 +114,20 @@ class DesignReader {
     const fromPlotFile: DesignQuestion[] = [];
     const calculated: DesignQuestion[] = [];
     const hidden: DesignQuestion[] = [];
+    let index = 0;
     for (const node of childElements(plot)) {
       if (node.name !== 'entity' && !ATTRIBUTE_TAGS.has(node.name)) continue;
       const tab = attrLocal(this.doc, node, 'tab', this.ui);
       const page = (tab !== undefined ? pages.get(tab) : undefined) ?? fallbackPage();
+      const place = { page: page.name, index: index++ };
       if (node.name === 'entity') {
-        const table = this.table(node, plot);
+        const table = { ...this.table(node, plot), place };
         // A hidden table is left off the form, as the desktop does (SurveyFormModelBuilder.addEntityItem)
         if (attrLocal(this.doc, node, 'hide', this.ui) === 'true' || table.shownWhen?.kind === 'never') hidden.push(...table.columns);
         else page.items.push(table);
         continue;
       }
-      const q = this.question(node, plot);
+      const q = { ...this.question(node, plot), place };
       if (q.formulas) calculated.push(q);
       else if (q.fromPlotFile) fromPlotFile.push(q);
       else if (q.hidden || q.key || BUILT_IN.has(q.name)) hidden.push(q);
@@ -278,7 +280,28 @@ class DesignReader {
       uses: isCalculated ? [...used] : [],
       notExported: attrLocal(this.doc, e, 'includeInDataExport', this.collect) === 'false',
       fixed: isFixed(attrValue(this.doc, e, 'name') ?? '', attrValue(this.doc, e, 'key') === 'true'),
+      ...this.formOnly(e),
     };
+  }
+
+  /** What only the form shows (DesignQuestion's last fields), as Collect reads it */
+  private formOnly(e: XmlElement): Partial<DesignQuestion> {
+    const out: Partial<DesignQuestion> = {};
+    if (attrLocal(this.doc, e, 'hide', this.ui) === 'true') out.uiHide = true;
+    if (attrValue(this.doc, e, 'multiple') === 'true') out.multiple = true;
+    if (e.name === 'range' && attrValue(this.doc, e, 'type') === 'integer') out.integerRange = true;
+    if (e.name === 'boolean' && attrValue(this.doc, e, 'affirmativeOnly') === 'true') out.affirmativeOnly = true;
+    if (attrLocal(this.doc, e, 'showreadonlyfield', this.earth) === 'true') out.showReadOnly = true;
+    if (attrLocal(this.doc, e, 'includeinheader', this.earth) === 'true') out.inHeader = true;
+    // The default precision's unit, else the first precision's that has one (NumericAttributeDefinition.getDefaultUnit)
+    const precisions = childrenNamed(e, 'precision');
+    const unitName = [...precisions.filter((p) => attrValue(this.doc, p, 'default') === 'true'), ...precisions]
+      .map((p) => attrValue(this.doc, p, 'unit'))
+      .find((u) => u !== undefined);
+    const units = firstChild(this.doc.root, 'units');
+    const unit = unitName === undefined || !units ? undefined : childrenNamed(units, 'unit').find((u) => attrValue(this.doc, u, 'name') === unitName);
+    if (unit) out.unit = { label: this.localized(unit, 'label'), abbreviation: this.localized(unit, 'abbreviation') };
+    return out;
   }
 
   private rule(c: XmlElement, scope: XmlElement, plot: XmlElement): DesignRule {
@@ -354,7 +377,9 @@ class DesignReader {
       (parent ? childrenNamed(parent, 'item') : []).map((i) => {
         const code = textValue(this.doc, firstChild(i, 'code') ?? i).trim();
         return {
+          id: Number(attrValue(this.doc, i, 'id')),
           code,
+          ...(attrValue(this.doc, i, 'qualifiable') === 'true' ? { qualifiable: true } : {}),
           label: this.localized(i, 'label'),
           help: this.localized(i, 'description'),
           items: items(i, list),

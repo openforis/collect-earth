@@ -37,7 +37,7 @@ const refusal = (survey: Buffer, op: SurveyOperation) => {
 };
 const firstPage = (survey: Buffer) => surveyDesign(survey).pages[0].items.map((i) => i.name);
 /** A question as the designer shows it, but what tells it apart from its copy */
-const shape = (q: DesignQuestion) => ({ ...q, id: 0, name: '' });
+const shape = (q: DesignQuestion) => ({ ...q, id: 0, name: '', place: undefined });
 
 describe('copying a question', () => {
   it('copies a choice right below itself, with its list, texts, shown-when, required and rules', () => {
