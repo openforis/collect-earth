@@ -2559,7 +2559,8 @@ function QuestionList({ w, questions }: { w: Words; questions: DesignQuestion[] 
 /** A line under a question: what decides when it is shown, required, its rules */
 function Detail({ children, tone }: { children: ReactNode; tone?: "warning" }) {
   return (
-    <Typography variant="body2" color={tone === "warning" ? "warning.main" : "text.secondary"} sx={{ overflowWrap: "anywhere" }}>
+    // A div: while editing it holds a text field, which a <p> cannot
+    <Typography component="div" variant="body2" color={tone === "warning" ? "warning.main" : "text.secondary"} sx={{ overflowWrap: "anywhere" }}>
       {children}
     </Typography>
   );
