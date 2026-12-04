@@ -5,7 +5,7 @@ import Stack from "@mui/material/Stack";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import { useState } from "react";
-import { gridAreas, type GridAreas } from "../api";
+import { ApiError, gridAreas, type GridAreas } from "../api";
 import { ErrorAlert } from "../components/ErrorAlert";
 import { useT } from "../i18n";
 import { useLoad } from "../useLoad";
@@ -20,8 +20,11 @@ export function AreaPicker({ projectId, disabled, onPick }: { projectId: string;
   const [province, setProvince] = useState<Area | null>(null);
   const [district, setDistrict] = useState<Area | null>(null);
   const countries = useLoad(["project", projectId, "gridAreas", 0], () => gridAreas(projectId, 0));
-  const provinces = useLoad(["project", projectId, "gridAreas", 1, country?.code ?? null], () => (country ? gridAreas(projectId, 1, country.code) : Promise.resolve(NONE)));
-  const districts = useLoad(["project", projectId, "gridAreas", 2, province?.code ?? null], () => (province ? gridAreas(projectId, 2, province.code) : Promise.resolve(NONE)));
+  // The Explorer answers 404 for an area with no smaller areas in it: an empty list, not an error.
+  const within = (level: 1 | 2, parent: Area | null) =>
+    parent ? gridAreas(projectId, level, parent.code).catch((e: unknown) => (e instanceof ApiError && e.status === 404 ? NONE : Promise.reject(e))) : Promise.resolve(NONE);
+  const provinces = useLoad(["project", projectId, "gridAreas", 1, country?.code ?? null], () => within(1, country));
+  const districts = useLoad(["project", projectId, "gridAreas", 2, province?.code ?? null], () => within(2, province));
   const chosen: [0 | 1 | 2, Area] | null = district ? [2, district] : province ? [1, province] : country ? [0, country] : null;
 
   const select = (label: string, list: typeof countries, value: Area | null, onChange: (a: Area | null) => void, off: boolean, all = false) => (
