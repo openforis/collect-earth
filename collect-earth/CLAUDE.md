@@ -575,7 +575,9 @@ The application supports 5 languages through resource bundles:
 
 Key dependencies are managed in parent `pom.xml`:
 - Java release: 17, as Collect's (`java.release` in the root `pom.xml`, compiled with `<release>` so it is checked against the real Java 17 API; collect-core 4.0.111 is itself compiled for 17). The installers bundle Java 21
-- Spring: 5.3.39 — the last open source 5.3 release, and the one Collect uses: keep it the same as Collect's. Its remaining advisories, and the ones of Jetty 10.0.26 (the last open source 10.x), are only fixed in Spring 6 and Jetty 12 (the Jakarta servlet API), which Collect has to move to first
+- Spring: 5.3.39 — the last open source 5.3 release, and the one Collect uses: keep it the same as Collect's. Its remaining advisories, and the ones of Jetty 10.0.26 (the last open source 10.x), are only fixed in Spring 6 and Jetty 12 (the Jakarta servlet API), which Collect has to move to first. One is reported on GitHub (Dependabot, moderate): `jetty-server` 10.0.26, CVE-2026-6790, a request whose Host and
+  `:authority` differ accepted on HTTP/2 and HTTP/3. Collect Earth's server speaks HTTP/1.1 only (`ServerController`'s
+  connector, no `jetty-http2`/`http3` on the class path), where Jetty refuses that mismatch: keep it so
 - Collect Framework: 4.0.111 (provides survey schema and record management)
 - GeoTools: 24.7 (geospatial operations) - the last 24.x; 25 and later need Java 17
 - Jetty: 10.0.26 (embedded server)
