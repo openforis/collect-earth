@@ -39,7 +39,7 @@ import { type RecordSync, type SaveIcon, type SaveView, saveView } from "./saveV
 import { type MessageKey, useT } from "./i18n";
 import { escapeBlurs, isCopyKey, isTyping, mayAdvance, mayTakeFocus, panelKey, questionKey, submitOnKey } from "./shortcuts";
 import { Logo } from "../Logo";
-import { Answered, AnsweredByKey, Copied, ErrorLine, FieldView, errorText, shownError } from "./fields";
+import { Answered, AnsweredByKey, Copied, ErrorLine, FieldView, type LabelExtra, LabelExtraContext, errorText, shownError } from "./fields";
 import {
   type Field, type FocusTarget, type FormModel, type GroupItem, type InfoItem, type Item, type MultipleItem, type Step,
   type TableItem, type TableTotal, type TotalRule, advanceTarget, answeredWithKeys, answersToCopy, availableItems, columnFillTargets, columnTotal,
@@ -86,7 +86,12 @@ function within(promise: Promise<void>, ms: number): Promise<void> {
  */
 export type UseRecordSync = (key: string, saveState: SaveState) => { cloud: boolean | null; sync: RecordSync | null };
 
-export function FormApp({ store, useRecordSync }: { store: FormStore; useRecordSync: UseRecordSync }) {
+/**
+ * height: the form's, the window's unless the page puts it in a box of its own (the designer's preview, in a dialog);
+ * labelExtra: see LabelExtra
+ */
+export function FormApp({ store, useRecordSync, height = "100vh", labelExtra }: { store: FormStore; useRecordSync: UseRecordSync;
+  height?: string; labelExtra?: LabelExtra }) {
   const state = useSyncExternalStore(store.subscribe, store.getState);
   const t = useT();
   useEffect(() => { void store.load(); }, [store]);
@@ -94,7 +99,7 @@ export function FormApp({ store, useRecordSync }: { store: FormStore; useRecordS
 
   if (state.phase === "loading") {
     return (
-      <Stack spacing={2} sx={{ alignItems: "center", justifyContent: "center", height: "100vh" }} data-testid="entry-loading">
+      <Stack spacing={2} sx={{ alignItems: "center", justifyContent: "center", height }} data-testid="entry-loading">
         <CircularProgress />
         <Typography color="text.secondary">{t("entry.loading")}</Typography>
       </Stack>
@@ -108,10 +113,15 @@ export function FormApp({ store, useRecordSync }: { store: FormStore; useRecordS
       </Box>
     );
   }
-  return <ReadyForm store={store} state={state} model={state.model} useRecordSync={useRecordSync} />;
+  return (
+    <LabelExtraContext.Provider value={labelExtra ?? null}>
+      <ReadyForm store={store} state={state} model={state.model} useRecordSync={useRecordSync} height={height} />
+    </LabelExtraContext.Provider>
+  );
 }
 
-function ReadyForm({ store, state, model, useRecordSync }: { store: FormStore; state: FormState; model: FormModel; useRecordSync: UseRecordSync }) {
+function ReadyForm({ store, state, model, useRecordSync, height }: { store: FormStore; state: FormState; model: FormModel; useRecordSync: UseRecordSync;
+  height: string }) {
   const t = useT();
   const content = useRef<HTMLDivElement>(null);
   // What the footer says of the save: on this computer, and in a cloud project whether the plot was sent (cloud.ts)
@@ -568,7 +578,7 @@ function ReadyForm({ store, state, model, useRecordSync }: { store: FormStore; s
   }, [finished]);
 
   return (
-    <Stack sx={{ height: "100vh", bgcolor: "background.default" }} data-testid="entry-form">
+    <Stack sx={{ height, bgcolor: "background.default" }} data-testid="entry-form">
       {visibleTabs.length > 1 && (
         <Box sx={{ px: 1, pt: 1, [NARROW]: { px: 0.5, pt: 0.5 } }}>
           {/* The steps share the row; each says whether anything is left to answer on it */}
@@ -1046,10 +1056,14 @@ function BoundField({ store, state, field, dense, errorAt }: { store: FormStore;
 }
 const NO_ITEMS: never[] = [];
 
-function SectionTitle({ label, description }: { label: string; description?: string }) {
+/** "collect_entity_<name>" of a field of a table, group or list of entities (see LabelExtra) */
+const entityOf = (field: Field | undefined) => field?.name.replace(/[[.].*$/, "") ?? "";
+
+function SectionTitle({ label, description, entity }: { label: string; description?: string; entity: string }) {
+  const extra = useContext(LabelExtraContext);
   return (
     <Box>
-      <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>{label}</Typography>
+      <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>{label}{extra?.(entity)}</Typography>
       {description && <Typography variant="body2" color="text.secondary">{description}</Typography>}
     </Box>
   );
@@ -1061,7 +1075,7 @@ function Group({ store, state, item }: { store: FormStore; state: FormState; ite
     <Card variant="outlined">
       <CardContent sx={{ "&:last-child": { pb: 2 } }}>
         <Stack spacing={2}>
-          <SectionTitle label={item.label} description={item.description} />
+          <SectionTitle label={item.label} description={item.description} entity={entityOf(item.fields[0])} />
           {item.fields.map((f) => <BoundField key={f.name} store={store} state={state} field={f} />)}
         </Stack>
       </CardContent>
@@ -1086,10 +1100,11 @@ function EntityTable({ store, state, item }: { store: FormStore; state: FormStat
     .filter((f): f is Field => !!f && isVisible(state.infos, f.name))
     .map((f) => shownError(t, f, store.value(f.name), state.infos[f.name], isQuiet(store, state, f.name)))));
   const sharedId = (c: number) => (shared[c] ? `${tableId}-column-${c}-error` : undefined);
+  const extra = useContext(LabelExtraContext);
   if (!rows.length) return null;
   return (
     <Box>
-      <SectionTitle label={item.label} description={item.description} />
+      <SectionTitle label={item.label} description={item.description} entity={entityOf(item.rows[0]?.fields[0])} />
       <Box sx={{ overflowX: "auto", mt: 1, border: 1, borderColor: "divider", borderRadius: 2, bgcolor: "background.paper" }}>
         <Table size="small" sx={{ "& td, & th": { borderColor: "divider", py: 0.75 }, "& tr:last-child > *": { borderBottom: 0 },
           [NARROW]: { "& td, & th": { px: 1 } } }}>
@@ -1099,6 +1114,7 @@ function EntityTable({ store, state, item }: { store: FormStore; state: FormStat
               {item.columns.map((c, i) => (
                 <TableCell key={i} sx={{ fontWeight: 600, whiteSpace: "nowrap", [NARROW]: { whiteSpace: "normal" } }} title={c.description}>
                   {c.label}
+                  {extra?.(item.rows[0]?.fields[i]?.name ?? "")}
                   {calculated[i] && <Typography component="span" variant="caption" color="text.secondary" sx={{ display: "block", fontWeight: 400 }}>{t("entry.calculated")}</Typography>}
                   <FillColumn store={store} state={state} item={item} column={i} label={c.label} />
                   {shared[i] && (
@@ -1221,7 +1237,7 @@ function MultipleEntities({ store, state, item }: { store: FormStore; state: For
   };
   return (
     <Stack spacing={1.5} data-testid={`entry-multiple-${item.entity}`}>
-      <SectionTitle label={item.label} description={item.description} />
+      <SectionTitle label={item.label} description={item.description} entity={`collect_entity_${item.entity}`} />
       {count === 0 && <Typography variant="body2" color="text.secondary">{t("entry.noEntities")}</Typography>}
       {Array.from({ length: count }, (_, k) => k + 1).map((index) => (
         <Card key={index} variant="outlined">

@@ -1,5 +1,5 @@
 import {
-  type FocusEvent, type HTMLAttributes, type Key, type ReactElement, cloneElement, createContext, memo, useContext, useEffect, useRef,
+  type FocusEvent, type HTMLAttributes, type Key, type ReactElement, type ReactNode, cloneElement, createContext, memo, useContext, useEffect, useRef,
   useState,
 } from "react";
 import Autocomplete from "@mui/material/Autocomplete";
@@ -90,6 +90,13 @@ export const Answered = createContext<(name: string) => void>(() => {});
 /** The questions whose answers were just copied from the plot submitted before (see FieldProps.copied) */
 export const Copied = createContext<ReadonlySet<string>>(new Set());
 
+/**
+ * What the page around the form puts beside a label, given the field's name, or "collect_entity_<name>" for the title of
+ * a table, group or list of entities: the designer's preview, a pencil that opens it in the designer. Collect Earth, none.
+ */
+export type LabelExtra = (name: string) => ReactNode;
+export const LabelExtraContext = createContext<LabelExtra | null>(null);
+
 /** The key pressed last in the page, for focusMovedByKey */
 let lastKey: PressedKey | null = null;
 if (typeof window !== "undefined") {
@@ -139,6 +146,7 @@ export function ErrorLine({ id, text, testId = "entry-field-error" }: { id: stri
 /** Label, description, control and the error message of one field. */
 export const FieldView = memo(function FieldView(props: FieldProps) {
   const t = useT();
+  const extra = useContext(LabelExtraContext);
   const { field, info, value, dense, quiet, required, copied, errorAt } = props;
   if (info?.visible === false) return null;
   const error = shownError(t, field, value, info, quiet);
@@ -148,6 +156,7 @@ export const FieldView = memo(function FieldView(props: FieldProps) {
       <Box data-field={field.name} data-error={error ? "true" : undefined} sx={{ minWidth: 0 }}>
         <Stack direction="row" sx={{ alignItems: "baseline", flexWrap: "wrap", columnGap: 1.25, rowGap: 0.25 }}>
           <Typography variant="subtitle2" sx={{ fontWeight: 600, lineHeight: 1.3 }} title={field.description}>{field.label}</Typography>
+          {extra?.(field.name)}
           <ReadOnlyValue {...props} />
         </Stack>
         <ErrorMessage field={field} text={error} />
@@ -169,6 +178,7 @@ export const FieldView = memo(function FieldView(props: FieldProps) {
             </Tooltip>
           )}
           {copied && <CopiedBadge />}
+          {extra?.(field.name)}
         </Stack>
       )}
       <Control {...props} error={!!error} describedBy={error?.trim() ? errorAt ?? errorId(field) : undefined} />

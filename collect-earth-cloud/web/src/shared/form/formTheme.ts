@@ -1,4 +1,4 @@
-import { createTheme } from "@mui/material/styles";
+import { type ThemeOptions, createTheme } from "@mui/material/styles";
 import { collectEarthTypography } from "../collectEarthTheme";
 
 /**
@@ -30,7 +30,8 @@ declare module "@mui/material/styles" {
   interface PaletteOptions { balloon?: BalloonPalette }
 }
 
-export const formTheme = createTheme({
+/** Its options: the designer's preview makes the same theme of them, its CSS variables apart from the dashboard's page */
+export const formThemeOptions: ThemeOptions = {
   cssVariables: { colorSchemeSelector: "media" },
   colorSchemes: {
     light: {
@@ -87,4 +88,6 @@ export const formTheme = createTheme({
       },
     },
   },
-});
+};
+
+export const formTheme = createTheme(formThemeOptions);
