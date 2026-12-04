@@ -114,6 +114,8 @@ const SERVER_INFO: ServerInfo = {
   localMode: false,
   telemetry: null,
   dashboardBuild: "0a1b2c3d4e5f6a7b",
+  gridAreas: false,
+  gridColumns: false,
 };
 
 /** What a server answers to GET /v1/admin/settings (made-up). */

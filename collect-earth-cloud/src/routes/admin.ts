@@ -171,6 +171,8 @@ export async function registerAdminRoutes(
         // The pages report their errors to Collect Earth's Sentry project when the desktop gives it (LOCAL_SENTRY_DSN)
         telemetry: config.localTelemetry ?? null,
         dashboardBuild: options.dashboardBuild ?? null,
+        gridAreas: false,
+        gridColumns: false,
       } satisfies ServerInfo);
     }
     const settings = await store.getSettings();
@@ -197,6 +199,9 @@ export async function registerAdminRoutes(
       // The dashboard's error reports (Sentry), when the server sends them: its public DSN only.
       telemetry: telemetry.dashboardConfig(),
       dashboardBuild: options.dashboardBuild ?? null,
+      // What the Explorer's server offers plot design (src/routes/grid.ts); never its address or key.
+      gridAreas: config.explorerApiUrl !== undefined,
+      gridColumns: config.explorerApiUrl !== undefined && config.explorerGridKey !== undefined,
     } satisfies ServerInfo);
   });
 

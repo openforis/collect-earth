@@ -66,6 +66,10 @@ export interface ServerInfo {
    * files); null when it serves none. A page left open across an upgrade sees it change and offers to reload.
    */
   dashboardBuild: string | null;
+  /** Plot design can pick an area by country, province or district (the Explorer's server is set: EXPLORER_API_URL). */
+  gridAreas: boolean;
+  /** A plot file's columns can be filled from Earth Engine before upload (the Explorer's address and key are set). */
+  gridColumns: boolean;
 }
 
 // --- signing in and up ---

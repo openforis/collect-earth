@@ -134,6 +134,8 @@ describe('LOCAL_MODE server', () => {
     expect(info).toMatchObject({ localMode: true, needsSetup: false, signupOpen: false, projectCreation: 'platform-admins', aiAvailable: false, termsUrl: null, selfServiceReset: false });
     // The same fields as a cloud server's answer (ServerInfo, src/wire/account.ts)
     expect(info).toMatchObject({ minPasswordLength: 8, signupDomains: null, telemetry: null });
+    // The plots' coordinates never leave the desktop
+    expect(info).toMatchObject({ gridAreas: false, gridColumns: false });
   });
 
   it("server-info gives the pages Collect Earth's Sentry address when the desktop passed it", async () => {

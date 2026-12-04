@@ -57,7 +57,7 @@ describe('first-run setup and server info', () => {
     expect(res.json().mapTiles).toEqual(OSM_TILES);
     // Every field of the dashboard's ServerInfo (src/wire/account.ts), localMode included
     expect(Object.keys(res.json()).sort()).toEqual([
-      'aiAvailable', 'contactEmail', 'dashboardBuild', 'localMode', 'mapSatellite', 'mapTiles', 'minPasswordLength', 'needsSetup', 'projectCreation',
+      'aiAvailable', 'contactEmail', 'dashboardBuild', 'gridAreas', 'gridColumns', 'localMode', 'mapSatellite', 'mapTiles', 'minPasswordLength', 'needsSetup', 'projectCreation',
       'selfServiceReset', 'serverName', 'signupDomains', 'signupOpen', 'telemetry', 'termsUrl', 'version',
     ]);
     expect(res.json().localMode).toBe(false);
@@ -73,6 +73,22 @@ describe('first-run setup and server info', () => {
     const none = await makeContext({ mapSatellite: null });
     expect((await none.app.inject({ method: 'GET', url: '/v1/server-info' })).json().mapSatellite).toBeNull();
     await none.app.close();
+  });
+
+  it("says whether the Explorer's areas and columns are offered, never the key", async () => {
+    expect((await ctx.app.inject({ method: 'GET', url: '/v1/server-info' })).json()).toMatchObject({ gridAreas: false, gridColumns: false });
+    const areas = await makeContext({ explorerApiUrl: 'https://explorer.example.org' });
+    expect((await areas.app.inject({ method: 'GET', url: '/v1/server-info' })).json()).toMatchObject({ gridAreas: true, gridColumns: false });
+    await areas.app.close();
+    const both = await makeContext({ explorerApiUrl: 'https://explorer.example.org', explorerGridKey: 'the-grid-key-1234' });
+    const res = await both.app.inject({ method: 'GET', url: '/v1/server-info' });
+    expect(res.json()).toMatchObject({ gridAreas: true, gridColumns: true });
+    expect(res.body).not.toContain('the-grid-key-1234');
+    await both.app.close();
+    // A key alone offers nothing
+    const keyOnly = await makeContext({ explorerGridKey: 'the-grid-key-1234' });
+    expect((await keyOnly.app.inject({ method: 'GET', url: '/v1/server-info' })).json()).toMatchObject({ gridAreas: false, gridColumns: false });
+    await keyOnly.app.close();
   });
 
   it('rejects a wrong code, creates the admin with the right one, then refuses a second setup', async () => {
