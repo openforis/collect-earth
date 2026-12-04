@@ -5,7 +5,7 @@ import { formModel } from "../../../src/survey/formModel";
 import type { DesignQuestion, SurveyDesign } from "../api";
 import { translator } from "../i18n";
 import { FormStore } from "../shared/form/store";
-import { PREVIEW_PLOT, notTried, previewFormServer } from "./previewFormServer";
+import { PREVIEW_PLOT, nodesByParameter, notTried, previewFormServer } from "./previewFormServer";
 import { ruleWords, words } from "./surveyDesignView";
 
 const survey = (name: string) =>
@@ -124,13 +124,24 @@ describe("the preview's form server", () => {
     expect(store.getState().submitted).toBe(true);
   });
 
+  it("finds the attribute or table a name of the form stands for, for the pencil that opens it", () => {
+    const node = nodesByParameter(logic);
+    expect(node("collect_code_lu_t2")?.item.name).toBe("lu_t2");
+    expect(node("collect_entity_change")?.item).toMatchObject({ kind: "table", name: "change" });
+    expect(node("collect_entity_change[2].code_from_lu")).toMatchObject({ item: { name: "from_lu" }, place: { row: "2" } });
+    expect(node("collect_entity_land_use[F].integer_percentage")?.item.name).toBe("percentage");
+    expect(node("collect_text_nothing_of_the_kind")).toBeNull();
+  });
+
   it("gives a calculated value the builder says, and names what it does not try", async () => {
     const constant: DesignQuestion = { ...(tables.pages[0].items[0] as DesignQuestion), formulas: [{ value: "fixed", expression: null, when: null }] };
     const design: SurveyDesign = { ...tables, pages: [{ ...tables.pages[0], items: [constant, ...tables.pages[0].items.slice(1)] }, ...tables.pages.slice(1)] };
     const { info } = await open(design);
     expect(info(`collect_text_${constant.name}`)?.value).toBe("fixed");
     const names = notTried(logic).map((i) => i.name);
-    expect(names).toEqual(expect.arrayContaining(["change_yr", "lu_change_type", "cyclical_system", "to_lu", "from_sub"]));
+    expect(names).toEqual(expect.arrayContaining(["change_yr", "lu_change_type", "cyclical_system", "previous_label", "from_sub"]));
+    // not what the form shows nothing of (a hidden calculated value), nor what the builder says
+    expect(names).not.toContain("to_lu");
     expect(names).not.toContain("lu_t2");
     expect(notTried(design).map((i) => i.name)).not.toContain(constant.name);
   });

@@ -21,6 +21,29 @@ const ENTITY = /^collect_entity_([^.[]+)(?:\[([^\]]*)\])?\.(.+)$/;
 /** The question a parameter of the form names, and where it is read from */
 interface Target { q: DesignQuestion; place: Place }
 
+/**
+ * The design's attribute or table a name of the form stands for (a field's parameter name, or "collect_entity_<table>":
+ * see LabelExtra), with where an attribute is read from; null for what the design does not have
+ */
+export function nodesByParameter(design: SurveyDesign): (name: string) => { item: DesignItem; place: Place } | null {
+  const tables = new Map(design.pages.flatMap((p) => p.items).filter((i): i is DesignTable => i.kind === "table").map((t) => [t.name, t]));
+  const columns = new Set([...tables.values()].flatMap((t) => t.columns));
+  const plot = new Map(allQuestions(design).filter((q) => !columns.has(q)).map((q) => [q.name, q]));
+  return (name) => {
+    const table = tables.get(/^collect_entity_([^.[]+)$/.exec(name)?.[1] ?? "");
+    if (table) return { item: table, place: {} };
+    const entity = ENTITY.exec(name);
+    if (entity) {
+      const table = tables.get(entity[1]);
+      const column = PARAMETER.exec(entity[3])?.[2];
+      const q = table?.columns.find((c) => c.name === column);
+      return table && q ? { item: q, place: { table, row: entity[2] ?? "" } } : null;
+    }
+    const q = plot.get(PARAMETER.exec(name.replace(/^collect_/, ""))?.[2] ?? "");
+    return q ? { item: q, place: {} } : null;
+  };
+}
+
 /** A calculated value the builder can say: its first formula a value, always */
 function constantOf(q: DesignQuestion): string | null {
   const first = q.formulas?.[0];
@@ -39,10 +62,10 @@ function untried(item: DesignItem): boolean {
     || (r.kind === "range" && [r.min, r.max].some((l) => l && "expression" in l.bound)));
 }
 
-/** The attributes and tables whose behaviour the preview does not try, for the note that names them */
+/** The attributes the form shows and tables whose behaviour the preview does not try, for the note that names them */
 export function notTried(design: SurveyDesign): DesignItem[] {
   const tables = design.pages.flatMap((p) => p.items).filter((i): i is DesignTable => i.kind === "table");
-  return [...tables, ...allQuestions(design)].filter(untried);
+  return [...tables, ...allQuestions(design).filter((q) => !q.hidden)].filter(untried);
 }
 
 /** The answer of a question as the evaluation holds it, from the value the form sends */
@@ -60,8 +83,8 @@ export function previewFormServer(w: Words): FormServer {
   const { design } = w;
   const model: FormModel = formModel(design, w.language, PREVIEW_PLOT);
   const typeOf = typesOf(design);
-  const tables = new Map(design.pages.flatMap((p) => p.items).filter((i): i is DesignTable => i.kind === "table").map((t) => [t.name, t]));
-  const plotQuestions = new Map(allQuestions(design).filter((q) => ![...tables.values()].some((t) => t.columns.includes(q))).map((q) => [q.name, q]));
+  const tables = design.pages.flatMap((p) => p.items).filter((i): i is DesignTable => i.kind === "table");
+  const plotQuestions = allQuestions(design).filter((q) => !tables.some((t) => t.columns.includes(q)));
   /** The answers given, by parameter name, as the form sent them */
   const values = new Map<string, string>();
   /** The rows added to each multiple entity */
@@ -69,16 +92,10 @@ export function previewFormServer(w: Words): FormServer {
   let saved = false;
   let activelySaved = false;
 
+  const nodeOf = nodesByParameter(design);
   const targetOf = (name: string): Target | null => {
-    const entity = ENTITY.exec(name);
-    if (entity) {
-      const table = tables.get(entity[1]);
-      const column = PARAMETER.exec(entity[3])?.[2];
-      const q = table?.columns.find((c) => c.name === column);
-      return table && q ? { q, place: { table, row: entity[2] ?? "" } } : null;
-    }
-    const q = plotQuestions.get(PARAMETER.exec(name.replace(/^collect_/, ""))?.[2] ?? "");
-    return q ? { q, place: {} } : null;
+    const node = nodeOf(name);
+    return node?.item.kind === "question" ? { q: node.item, place: node.place } : null;
   };
 
   /** The fields the form has now: those of the multiple entities as many times as rows were added */
@@ -98,9 +115,9 @@ export function previewFormServer(w: Words): FormServer {
       if (!table) all.plot[target.q.name] = answer;
       else ((all.rows[table.name] ??= {})[row ?? ""] ??= {})[target.q.name] = answer;
     }
-    for (const q of plotQuestions.values()) if (!(q.name in all.plot) && constantOf(q) !== null) all.plot[q.name] = constantOf(q)!;
+    for (const q of plotQuestions) if (!(q.name in all.plot) && constantOf(q) !== null) all.plot[q.name] = constantOf(q)!;
     // A table's row holds its item's code in its key column, as Collect fills it
-    for (const table of tables.values()) {
+    for (const table of tables) {
       const key = table.columns.find((c) => c.key && c.list === table.rowsList);
       for (const item of key ? w.lists.get(table.rowsList!)?.items ?? [] : []) ((all.rows[table.name] ??= {})[item.code] ??= {})[key!.name] = item.code;
     }
