@@ -196,6 +196,13 @@ export interface Config {
   localTelemetry?: DashboardTelemetry | null;
   /** WEB_DIR: the built dashboard (index.html + assets); undefined = web/dist of this package. */
   webDir?: string;
+  /**
+   * EXPLORER_API_URL: the Explorer's server, which gives plot design its areas by name (and with the key, a plot file's
+   * columns from Earth Engine) through src/routes/grid.ts. Unset: neither is offered. Never read in the local mode.
+   */
+  explorerApiUrl?: string;
+  /** EXPLORER_GRID_KEY: the key of the Explorer's grid columns. A secret: never sent in a response nor logged. */
+  explorerGridKey?: string;
 }
 
 /** The only address the local mode listens on. */
@@ -282,6 +289,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     mapSatellite: mapSatelliteOf(env),
     ...mailConfigOf(env),
     ...latestVersionOf(env),
+    ...explorerOf(env),
     trustForwardedHost: env.TRUST_FORWARDED_HOST === 'true' || env.TRUST_FORWARDED_HOST === '1',
     webDir: webDirOf(env.WEB_DIR),
     telemetry: telemetryConfigOf(env),
@@ -395,6 +403,15 @@ function mailConfigOf(env: NodeJS.ProcessEnv): Pick<Config, 'smtpUrl' | 'mailFro
     throw new Error(`DIGEST_SECRET must be at least ${MIN_DIGEST_SECRET_LENGTH} characters (openssl rand -base64 32)`);
   }
   return { smtpUrl, mailFrom, digestSecret, ...(audience && email ? { digestOidc: { audience, email } } : {}) };
+}
+
+/** EXPLORER_API_URL (https, or http on this machine; no trailing /) and EXPLORER_GRID_KEY. */
+function explorerOf(env: NodeJS.ProcessEnv): Pick<Config, 'explorerApiUrl' | 'explorerGridKey'> {
+  const url = nonEmpty(env.EXPLORER_API_URL?.trim())?.replace(/\/$/, '');
+  if (url !== undefined && !isWebUrl(url)) {
+    throw new Error(`Invalid EXPLORER_API_URL "${url}" (expected the https address of the Explorer's server, such as https://explorer.example.org)`);
+  }
+  return { explorerApiUrl: url, explorerGridKey: nonEmpty(env.EXPLORER_GRID_KEY?.trim()) };
 }
 
 /** https, or http for a tile server on this machine. */
