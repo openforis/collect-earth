@@ -1,3 +1,5 @@
+import { startErrorReports } from "../errorReports";
+import { PageCrash } from "../components/PageCrash";
 import "@fontsource/poppins/400.css";
 import "../favicon";
 import { StrictMode } from "react";
@@ -9,6 +11,9 @@ import { keyframes, ThemeProvider } from "@mui/material/styles";
 import { Logo } from "../components/Logo";
 import { translator } from "../i18n";
 import { theme } from "../theme";
+
+// Its errors go to Collect Earth, and from there to Sentry: from now on
+const rootOptions = startErrorReports("waiting");
 
 // /earth/waiting?lang=<UI language>: the window of the other imagery sources shows it until the first plot is picked
 const language = new URLSearchParams(window.location.search).get("lang") ?? "en";
@@ -22,8 +27,9 @@ const breathe = keyframes`
 const fadeIn = keyframes`from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; }`;
 const still = { "@media (prefers-reduced-motion: reduce)": { animation: "none" } };
 
-createRoot(document.getElementById("root")!).render(
+createRoot(document.getElementById("root")!, rootOptions).render(
   <StrictMode>
+    <PageCrash>
     <ThemeProvider theme={theme}>
       <CssBaseline />
       <Box sx={{ minHeight: "100vh", display: "flex", flexDirection: "column", alignItems: "center",
@@ -35,5 +41,6 @@ createRoot(document.getElementById("root")!).render(
         </Typography>
       </Box>
     </ThemeProvider>
+    </PageCrash>
   </StrictMode>,
 );

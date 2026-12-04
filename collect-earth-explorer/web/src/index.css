@@ -153,3 +153,28 @@ input[type="radio"], input[type="checkbox"], input[type="range"] { accent-color:
 .welcome-help li { margin-bottom: 4px; }
 .welcome-help p { margin-top: 12px; }
 @media (max-width: 480px) { .welcome { padding: 16px; } .welcome-box { padding: 24px 20px; } }
+
+/* The page's last guard (components/CrashPage.tsx): a part failed to draw */
+.crash-page {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 24px;
+  text-align: center;
+}
+.crash-page strong {
+  font-size: 18px;
+}
+.crash-page button {
+  font: inherit;
+  font-weight: 600;
+  padding: 8px 20px;
+  border-radius: 8px;
+  border: 0;
+  background: #4f7c2a;
+  color: #fff;
+  cursor: pointer;
+}

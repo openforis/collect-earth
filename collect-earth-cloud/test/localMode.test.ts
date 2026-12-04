@@ -54,6 +54,18 @@ describe('LOCAL_MODE configuration', () => {
     expect(() => loadConfig({ LOCAL_MODE: 'yes' })).toThrow(/LOCAL_MODE/);
     expect(loadConfig({ LOCAL_MODE: '0' }).localMode).toBeUndefined();
   });
+
+  it("gives the pages Collect Earth's Sentry address when the desktop passes it, and nothing otherwise", () => {
+    expect(local().localTelemetry).toBeNull();
+    expect(local({ LOCAL_SENTRY_DSN: 'https://key@sentry.io/299626', LOCAL_RELEASE: '2.0.1' }).localTelemetry).toEqual({
+      sentryDsn: 'https://key@sentry.io/299626',
+      environment: 'production',
+      release: 'collect-earth@2.0.1',
+    });
+    expect(local({ LOCAL_SENTRY_DSN: 'https://key@sentry.io/1' }).localTelemetry?.release).toBe('collect-earth@unknown');
+    expect(() => local({ LOCAL_SENTRY_DSN: 'http://key@sentry.io/1' })).toThrow(/LOCAL_SENTRY_DSN/);
+    expect(() => local({ LOCAL_SENTRY_DSN: 'not a url' })).toThrow(/LOCAL_SENTRY_DSN/);
+  });
 });
 
 describe('localUsername', () => {
@@ -122,6 +134,14 @@ describe('LOCAL_MODE server', () => {
     expect(info).toMatchObject({ localMode: true, needsSetup: false, signupOpen: false, projectCreation: 'platform-admins', aiAvailable: false, termsUrl: null, selfServiceReset: false });
     // The same fields as a cloud server's answer (ServerInfo, src/wire/account.ts)
     expect(info).toMatchObject({ minPasswordLength: 8, signupDomains: null, telemetry: null });
+  });
+
+  it("server-info gives the pages Collect Earth's Sentry address when the desktop passed it", async () => {
+    const config: Config = { ...loadConfig({ LOCAL_MODE: '1', LOCAL_PROJECT_ID: PROJECT_ID, LOCAL_SENTRY_DSN: 'https://key@sentry.io/299626', LOCAL_RELEASE: '2.0.1' }), rateLimitPerMinute: 0 };
+    const otherStore = new InMemoryStore();
+    const other = await buildServer({ store: otherStore, config, local: await startLocal(otherStore, config), webDir: null });
+    expect((await other.inject({ method: 'GET', url: '/v1/server-info' })).json().telemetry).toEqual({ sentryDsn: 'https://key@sentry.io/299626', environment: 'production', release: 'collect-earth@2.0.1' });
+    await other.close();
   });
 
   it('every route about other people or the server answers 404, with or without the session', async () => {

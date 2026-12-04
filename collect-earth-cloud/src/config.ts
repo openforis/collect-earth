@@ -3,7 +3,7 @@ import { telemetryConfigOf, type TelemetryConfig } from './telemetry.js';
 import { resolve } from 'node:path';
 import { isUuid } from './accountRules.js';
 import { isMailFrom, parseSmtpUrl } from './mail.js';
-import type { MapTiles } from './wire/account.js';
+import type { DashboardTelemetry, MapTiles } from './wire/account.js';
 
 /** How long a request waits for a database connection by default before 503 busy (PG_CONNECT_TIMEOUT_MS) */
 export const DEFAULT_CONNECT_TIMEOUT_MS = 10_000;
@@ -188,6 +188,12 @@ export interface Config {
   localProjectId?: string;
   /** LOCAL_PROJECT_NAME: the project's name (default "My project"). */
   localProjectName?: string;
+  /**
+   * The local mode's error reports of the dashboard: LOCAL_SENTRY_DSN (the public DSN of Collect Earth's Sentry
+   * project, which the desktop passes) and LOCAL_RELEASE (Collect Earth's version). The local server itself loads no
+   * Sentry: only the pages get it, in server-info.
+   */
+  localTelemetry?: DashboardTelemetry | null;
   /** WEB_DIR: the built dashboard (index.html + assets); undefined = web/dist of this package. */
   webDir?: string;
 }
@@ -283,6 +289,21 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   };
 }
 
+/** The local dashboard's error reports: off unless the desktop gives a DSN, which must be an https one. */
+function localTelemetryOf(env: NodeJS.ProcessEnv): DashboardTelemetry | null {
+  const dsn = nonEmpty(env.LOCAL_SENTRY_DSN?.trim());
+  if (dsn === undefined) return null;
+  let ok = false;
+  try {
+    ok = new URL(dsn).protocol === 'https:';
+  } catch {
+    ok = false;
+  }
+  if (!ok) throw new Error(`Invalid LOCAL_SENTRY_DSN "${dsn}" (expected an https Sentry DSN)`);
+  const release = nonEmpty(env.LOCAL_RELEASE?.trim());
+  return { sentryDsn: dsn, environment: 'production', release: `collect-earth@${release ?? 'unknown'}` };
+}
+
 /**
  * The local mode's settings. Only what a single-person dashboard on the desktop uses is read; the
  * database, mail, AI, setup code and admin key are left unset whatever the environment says.
@@ -313,6 +334,7 @@ function loadLocalConfig(env: NodeJS.ProcessEnv): Config {
     localUser: nonEmpty(env.LOCAL_USER?.trim()),
     localProjectId: localProjectId?.toLowerCase(),
     localProjectName,
+    localTelemetry: localTelemetryOf(env),
     webDir: webDirOf(env.WEB_DIR),
     qualityWorkerMaxMb: qualityWorkerMaxMbOf(env.QUALITY_WORKER_MAX_MB),
     parsedCacheMb: wholeAtLeast('PARSED_FILES_CACHE_MB', env.PARSED_FILES_CACHE_MB, 8),

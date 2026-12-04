@@ -25,7 +25,7 @@ managed Postgres (Option B).
 | `TRUST_FORWARDED_HOST` | no | `true` | Use `X-Forwarded-Host` instead of `Host` for links derived from a request. Only behind a proxy that sets it itself; a client can write it (see below). `true` or `1`; default off |
 | `RENDER_EXTERNAL_URL` | no | `https://ce-cloud.onrender.com` | Honoured only as an environment fallback for the link base when `PUBLIC_BASE_URL` is unset (some hosts set it automatically) |
 | `RATE_LIMIT_PER_MINUTE` | no | `60` | Requests per minute per client IP on login, register, signup, setup and reset (429 `rate_limited` above it). Kept generous because a training room joins from one office IP (Collect Earth tells the people beyond it to wait a minute; for a room of more than 60 joining at once, raise it for the event); failed logins are also limited to 10 per minute per account. `0` disables both. Per instance, in memory |
-| `TELEMETRY` | no | `1` | Turns on Sentry error reports only, as the desktop app sends them (the cloud sends no usage events: Collect Earth counts plots when they are submitted). Off unless `1` or `true`, so a self-hosted server sends nothing by default. Nothing personal: Sentry gets no request body, header, query string, user nor link token (`src/telemetry.ts`) |
+| `TELEMETRY` | no | `1` | Turns on Sentry error reports only, as the desktop app sends them (the cloud sends no usage events: Collect Earth counts plots when they are submitted). Off unless `1` or `true`, so a self-hosted server sends nothing by default. Nothing personal: Sentry gets no request body, header, query string, user nor link token (`src/telemetry.ts`). The dashboard reports every error of its pages through the same switch: what nothing caught, a promise nobody waited for, and a part of a page that failed to draw (React's hooks of the root, `web/src/telemetry.ts`), which then shows a page that offers to load it again instead of going blank. Not the server's refusals or failures it already shows: the server reports its own 5xx |
 | `SENTRY_DSN` | no | `https://key@o1.ingest.sentry.io/2` | With `TELEMETRY`: where the server and the dashboard send error reports. Default: the desktop app's Sentry project |
 | `SENTRY_ENVIRONMENT` | no | `staging` | With `TELEMETRY`: the reports' environment (default `production`) |
 | `GOOGLE_CLOUD_PROJECT` | no | `collectearth` | The Google Cloud project the server runs in: each request's log lines name its trace there, so Cloud Logging shows them with Cloud Run's own line for the request (`src/cloudLog.ts`). `deploy/gcp/deploy.sh` sets it. Every log line also carries `severity` (Cloud Logging's name of its level), `message` (its text) and, for an error, `stack_trace`; a request's line has `projectId`, `userId` and `client` (the User-Agent) |
@@ -372,6 +372,10 @@ With `TELEMETRY=1`, run on the deployment, with its environment:
 ```bash
 npm run telemetry:check
 ```
+
+The local dashboard Collect Earth runs reports its pages' errors to Collect Earth's Sentry project, whose public DSN
+the desktop passes it (`LOCAL_SENTRY_DSN`, with `LOCAL_RELEASE`, its version: tag `dashboard.mode` `local`); the local
+server itself loads no Sentry.
 
 It sends one test error to Sentry, in the environment `telemetry-check` (resolve it there). It prints whether it
 worked and exits non-zero otherwise. The server needs outbound HTTPS to the Sentry host of the DSN.

@@ -6,6 +6,10 @@ import { getStoredLanguage } from "./storage";
 // The language comes from the browser, can be changed in the app bar, and is remembered.
 
 const en = {
+  "crash.title": "Something went wrong on this page",
+  "crash.text": "The error has been reported. Load the page again to continue: what was saved is kept.",
+  "crash.reload": "Load the page again",
+  "crash.home": "Go to my projects",
   "app.title": "Collect Earth Cloud",
   "footer.terms": "Terms of use",
   "footer.contact": "Contact: {email}",
@@ -4734,6 +4738,10 @@ export type MessageKey = keyof typeof en;
 type Catalogue = Record<MessageKey, string>;
 
 const es: Catalogue = {
+  "crash.title": "Algo salió mal en esta página",
+  "crash.text": "El error se ha notificado. Vuelva a cargar la página para continuar: lo guardado se conserva.",
+  "crash.reload": "Volver a cargar la página",
+  "crash.home": "Ir a mis proyectos",
   "app.title": "Collect Earth Cloud",
   "footer.terms": "Condiciones de uso",
   "footer.contact": "Contacto: {email}",
@@ -9459,6 +9467,10 @@ const es: Catalogue = {
 };
 
 const fr: Catalogue = {
+  "crash.title": "Un problème est survenu sur cette page",
+  "crash.text": "L’erreur a été signalée. Rechargez la page pour continuer : ce qui a été enregistré est conservé.",
+  "crash.reload": "Recharger la page",
+  "crash.home": "Aller à mes projets",
   "app.title": "Collect Earth Cloud",
   "footer.terms": "Conditions d'utilisation",
   "footer.contact": "Contact : {email}",
@@ -14184,6 +14196,10 @@ const fr: Catalogue = {
 };
 
 const pt: Catalogue = {
+  "crash.title": "Algo correu mal nesta página",
+  "crash.text": "O erro foi comunicado. Volte a carregar a página para continuar: o que foi guardado mantém-se.",
+  "crash.reload": "Voltar a carregar a página",
+  "crash.home": "Ir para os meus projetos",
   "app.title": "Collect Earth Cloud",
   "footer.terms": "Termos de uso",
   "footer.contact": "Contato: {email}",
@@ -18909,6 +18925,10 @@ const pt: Catalogue = {
 };
 
 const tr: Catalogue = {
+  "crash.title": "Bu sayfada bir sorun oluştu",
+  "crash.text": "Hata bildirildi. Devam etmek için sayfayı yeniden yükleyin: kaydedilenler korunur.",
+  "crash.reload": "Sayfayı yeniden yükle",
+  "crash.home": "Projelerime git",
   "app.title": "Collect Earth Cloud",
   "footer.terms": "Kullanım koşulları",
   "footer.contact": "İletişim: {email}",

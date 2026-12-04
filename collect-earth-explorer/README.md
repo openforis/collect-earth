@@ -55,6 +55,20 @@ production the web app therefore calls the function URL directly, with CORS:
   calls (`https://collectearth.web.app/api/health`, quick manual checks); it just
   cannot carry requests longer than 60 s.
 
+## Error reports
+
+The page reports its errors to Sentry (`web/src/lib/errorReports.ts`): what nothing caught, a promise nobody waited
+for, and a part of the page that failed to draw (React's hooks of the root, which also see what the charts' own error
+boundaries caught), which then shows a message offering to load the window again (`CrashPage`) instead of going
+blank. The DSN is `VITE_SENTRY_DSN` in `web/.env.production`: Collect Earth's Sentry project, the events tagged
+`app` `explorer` and `explorer.page` `viewer` or `configure`, the release `collect-earth-explorer@<commit>`. Empty or
+`off`, nothing is sent; the development server, the emulators and the tests never send any. Sentry loads in its own
+chunk once the page has loaded, and the errors of that moment wait for it.
+
+Nothing says where the plot is: the address's query and fragment (`geoJson`, `plot_id`) are taken out of every
+address, and no request body, user or console message is sent. The API's answers (`ApiFailure`) and a network that is
+gone are not reported: the page says them, and the function logs its own failures.
+
 ## Customizing per survey
 A survey can decide which imagery layers and charts the Explorer shows by adding a `config`
 parameter to the address: a URL-encoded JSON document. Without it the standard configuration is

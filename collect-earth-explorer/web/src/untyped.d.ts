@@ -1,3 +1,6 @@
+/** The commit the build was made from (vite.config.ts): the release of the error reports. */
+declare const __EXPLORER_RELEASE__: string;
+
 declare module "plotly.js-basic-dist-min";
 
 // Ships no types; this mirrors the API in its index.js / API.md.
