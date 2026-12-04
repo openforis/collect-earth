@@ -20,7 +20,7 @@ import Stack from "@mui/material/Stack";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import AutoAwesome from "@mui/icons-material/AutoAwesomeOutlined";
-import { createContext, useContext, useEffect, useId, useMemo, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import type { ConditionRows, DesignList, DesignListItem, DesignRule, NewRule, SuggestedRelevance, SuggestedRule, SurveyHelpAnswer, SurveyHelpInput, SurveyOperation } from "../api";
 import { ErrorAlert } from "../components/ErrorAlert";
 import { useApp } from "../appContext";
@@ -56,6 +56,17 @@ function useCall<T>() {
     }
   };
   return { busy, error, run };
+}
+
+/** Asks once, when the dialog opens: React's development double run would ask twice, and the second be refused as busy */
+function useAskOnce(ask: () => void) {
+  const asked = useRef(false);
+  useEffect(() => {
+    if (asked.current) return;
+    asked.current = true;
+    ask();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 }
 
 /** "Tried on the plots collected: …" */
@@ -174,7 +185,7 @@ export function SuggestRulesDialog({ w, kind = "rules", onClose, onAdd }: {
   const call = useCall<SurveyHelpAnswer>();
   const { t } = w;
   const keys = SUGGEST_KEYS[kind];
-  useEffect(() => {
+  useAskOnce(() => {
     if (!help) return;
     void call.run(() => help.ask({ task: kind === "rules" ? "suggest" : "suggestRelevance", language: help.language, surveyLanguage: w.language })).then((out) => {
       if (out?.task === "suggest") {
@@ -184,9 +195,7 @@ export function SuggestRulesDialog({ w, kind = "rules", onClose, onAdd }: {
         setSuggestions(out.suggestions.map((s: SuggestedRelevance) => ({ questionName: s.questionName, words: t("survey.shownWhen", { condition: conditionWords(w, s.when) }), why: s.why, effect: hidesWords(w, s.hidden), ops: [{ op: "setShownWhen", id: s.question, when: s.when }] })));
       }
     });
-    // Asked once, when the dialog opens
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  });
   const label = (name: string) => {
     const q = w.questions.get(name);
     return (q && textIn(q.label, w.language, w.design.languages)) || name;
@@ -244,13 +253,12 @@ export function TranslateDialog({ w, message, onClose, onApply }: {
   const { t } = w;
   const { language: uiLanguage } = useApp();
   const names = useMemo(() => languageNames(uiLanguage), [uiLanguage]);
-  useEffect(() => {
+  useAskOnce(() => {
     if (!help || !message[from]) return;
     void call.run(() => help.ask({ task: "translate", text: message[from], from, to, language: help.language })).then((out) => {
       if (out?.task === "translate") setTexts((before) => ({ ...before, ...out.translations }));
     });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  });
   return (
     <Dialog open onClose={submit.busy ? undefined : onClose} aria-labelledby={titleId} maxWidth="sm" fullWidth>
       <DialogTitle id={titleId}>{t("survey.help.translateTitle")}</DialogTitle>
@@ -413,7 +421,8 @@ function SuggestItemsDialog({ w, list, name, onClose, onSave }: { w: Words; list
           <TextField size="small" label={t("survey.help.itemsWhat")} value={text} onChange={(e) => setText(e.target.value)} helperText={t("survey.help.itemsWhatHelp")}
             slotProps={{ htmlInput: { maxLength: 600 } }} />
           {options.length > 0 && (
-            <TextField select size="small" label={t("survey.help.itemsWhere")} value={under} onChange={(e) => setUnder(e.target.value)}>
+            <TextField select size="small" label={t("survey.help.itemsWhere")} value={under} onChange={(e) => setUnder(e.target.value)}
+              slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }}>
               <MenuItem value="">{t("survey.help.itemsTop")}</MenuItem>
               {options.map((i) => (
                 <MenuItem key={i.code} value={i.code}>{t("survey.help.itemsUnder", { item: itemName(w, i) })}</MenuItem>
@@ -463,13 +472,11 @@ function ReviewListDialog({ w, list, name, onClose }: { w: Words; list: DesignLi
   const [findings, setFindings] = useState<Array<{ text: string; codes: string[] }> | null>(null);
   const call = useCall<SurveyHelpAnswer>();
   const { t } = w;
-  useEffect(() => {
+  useAskOnce(() => {
     void call.run(() => help.ask({ task: "reviewList", list: list.name, language: help.language, surveyLanguage: w.language })).then((out) => {
       if (out?.task === "reviewList") setFindings(out.findings);
     });
-    // Asked once, when the dialog opens
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  });
   const items = new Map(listOptions(list.items).map((i) => [i.code, i]));
   return (
     <Dialog open onClose={onClose} aria-labelledby={titleId} maxWidth="sm" fullWidth>
@@ -516,13 +523,11 @@ function ItemDescriptionsDialog({ w, list, name, onClose, onSave }: { w: Words; 
   const { t } = w;
   const { language: uiLanguage } = useApp();
   const names = useMemo(() => languageNames(uiLanguage), [uiLanguage]);
-  useEffect(() => {
+  useAskOnce(() => {
     void call.run(() => help.ask({ task: "describeItems", list: list.name, language: help.language, surveyLanguage: w.language })).then((out) => {
       if (out?.task === "describeItems") setTexts(out.descriptions);
     });
-    // Asked once, when the dialog opens
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  });
   const items = new Map(listOptions(list.items).map((i) => [i.code, i]));
   return (
     <Dialog open onClose={submit.busy ? undefined : onClose} aria-labelledby={titleId} maxWidth="md" fullWidth>
