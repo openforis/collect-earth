@@ -768,6 +768,14 @@ The analysis page's "Ask AI for more views" sends less: the survey's **structure
 only (its questions, code lists and labels, and which questions are years or dates),
 never a plot, an answer, a figure or a person.
 
+The survey designer's help (checks and relevance written from the coordinator's words or
+suggested, a code list's items suggested, reviewed or described, a description drafted,
+texts translated) sends the survey's **structure** only too: its attributes, code lists
+(codes, labels, descriptions), conditions and checks, and what the coordinator typed for
+it; never a plot, an answer or a person. What it proposes is checked by the server as a
+coordinator's own change and only offered: nothing is saved until the coordinator applies
+or saves it.
+
 **Where it is processed.** Vertex AI processes what is sent in the location the
 server asks for, and the project's Settings tab shows it to the coordinator:
 - with `AI_VERTEX_API_KEY`, the location is always `global`: Google may process a

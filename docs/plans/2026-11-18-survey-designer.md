@@ -592,6 +592,24 @@ text from the dashboard. Each request is a run of kind `survey` (migration 049),
 out of the AI tab; `AI_FAKE=1` answers all four for development. A rule on a value of the plot file is now refused
 (nobody answers it).
 
+*Added 4 December 2026: relevance, code lists and descriptions.* The relevance dialog has "Or describe when it is
+relevant in your words" beside the builder: the assistant answers the builder's rows (all/any, attribute, test,
+value), the server sets them on the survey as a coordinator's change would (`SurveyEdit`, the survey check) and counts
+the plots with an answer they would hide (the `hiddenAnswers` effect the save's confirmation shows), and the rows fill
+the builder for the coordinator to apply; what cannot be said comes back as why. "Suggest relevance", beside "Suggest
+checks", proposes up to 8 attributes shown always that look conditional, each checked and counted the same way and
+applied one by one. A code list's panel has "Suggest items" (up to 30, for the list or under one of its items, from
+what the coordinator asks, the attributes using the list and its items; each code added as a typed one would be, valid
+and new in the list, its label new too; ticked, then added in one save with their descriptions), "Review the code
+list" (findings in words naming the items, nothing changed) and "Write the missing descriptions" (drafts for the
+items with none in the language edited, each changed or unticked before it is kept). An attribute's Description has
+"Write the description" ("Rewrite" when it has one), put in the field as typed and waiting for Save. The requests'
+system instruction says what Collect Earth surveys are about (visual interpretation of imagery; land use, change, tree
+cover, disturbances; IPCC categories, FAO definitions) and to say plainly what such a survey cannot hold. Only the
+structure is sent, as before, with the list or attribute concerned and its descriptions; other languages stay with the
+Translations panel. The same route (`POST /survey/help`), six new kinds, the fake answering each
+(`test/ai/surveyHelp.test.ts`).
+
 **Stage 5, done (18 Nov), design the survey here.** Setup › Survey form of a project without a project file offers
 "Design the survey here": a blank survey, the demonstration (basic) template, the multipurpose one or the IPCC one, a
 title, the language it is written in (added when the template has not it), and for the multipurpose and IPCC
