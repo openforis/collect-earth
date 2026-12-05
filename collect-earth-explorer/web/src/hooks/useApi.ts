@@ -30,7 +30,8 @@ export function useApi<T>(
   deps: unknown[],
   { enabled = true }: ApiOptions = {},
 ): ApiState<T> {
-  const [state, setState] = useState<{ status: Status; data?: T; error?: Error }>({ status: "idle" });
+  // "loading" from the first render when the request is about to go: a card draws its Computing box at once, not one frame later.
+  const [state, setState] = useState<{ status: Status; data?: T; error?: Error }>({ status: enabled ? "loading" : "idle" });
   const [tick, setTick] = useState(0);
   const ctrl = useRef<AbortController | null>(null);
 

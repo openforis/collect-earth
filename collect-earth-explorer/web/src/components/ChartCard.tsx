@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 import type { ApiState } from "../hooks/useApi";
 import { errorText, isRetryable } from "../lib/api";
 import { t } from "../lib/i18n";
@@ -26,19 +26,20 @@ const icon = (d: string) => (
 );
 
 export default function ChartCard<T>({ title, tooltip, state, onDownload, controls, open = true, onToggle, children }: Props<T>) {
+  const titleId = useId();
   return (
     <section className="chart-card">
       <header className={open ? "chart-card-header" : "chart-card-header chart-card-collapsed"}>
-        <h3 title={tooltip}>{title}</h3>
+        <h2 id={titleId} title={tooltip}>{title}</h2>
         <div className="chart-card-actions">
           {open && controls}
           {open && state.status === "done" && onDownload && (
-            <button className="icon-button" aria-label={t("card.download")} title={t("card.downloadTitle")} onClick={onDownload}>
+            <button className="icon-button" aria-label={t("card.download")} aria-describedby={titleId} title={t("card.downloadTitle")} onClick={onDownload}>
               {icon(DOWNLOAD)}
             </button>
           )}
           {onToggle && (
-            <button className="icon-button chart-fold" aria-expanded={open} aria-label={t(open ? "card.fold" : "card.show")} title={t(open ? "card.fold" : "card.show")} onClick={onToggle}>
+            <button className="icon-button chart-fold" aria-expanded={open} aria-label={t(open ? "card.fold" : "card.show")} aria-describedby={titleId} title={t(open ? "card.fold" : "card.show")} onClick={onToggle}>
               {icon(CHEVRON)}
             </button>
           )}
@@ -48,7 +49,7 @@ export default function ChartCard<T>({ title, tooltip, state, onDownload, contro
         <>
           {state.status === "loading" && <div className="chart-placeholder"><span className="spinner" /> {t("card.computing")}</div>}
           {state.status === "error" && (
-            <div className="chart-placeholder chart-error">
+            <div className="chart-placeholder chart-error" role="alert">
               {errorText(state.error)}
               {isRetryable(state.error) && <button onClick={state.retry}>{t("retry")}</button>}
             </div>

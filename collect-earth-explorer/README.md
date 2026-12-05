@@ -66,7 +66,8 @@ blank. The DSN is `VITE_SENTRY_DSN` in `web/.env.production`: Collect Earth's Se
 chunk once the page has loaded, and the errors of that moment wait for it.
 
 Nothing says where the plot is: the address's query and fragment (`geoJson`, `plot_id`) are taken out of every
-address, and no request body, user or console message is sent. The API's answers (`ApiFailure`) and a network that is
+address, and no request body, user or console message is sent. Of the page's requests only those to its own API are
+listed in a report: a map tile's address (the background map's, Earth Engine's) says where the plot is. The API's answers (`ApiFailure`) and a network that is
 gone are not reported: the page says them, and the function logs its own failures.
 
 ## Customizing per survey

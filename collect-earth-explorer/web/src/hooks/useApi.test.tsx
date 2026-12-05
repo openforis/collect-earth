@@ -22,6 +22,16 @@ describe("useApi", () => {
     expect(fn).toHaveBeenCalledTimes(2);
   });
 
+  it("is loading from its very first render while enabled (a card shows its placeholder at once), idle while not", () => {
+    const first = (enabled: boolean) => {
+      const seen: string[] = [];
+      renderHook(() => seen.push(useApi(() => new Promise(() => {}), ["k"], { enabled }).status));
+      return seen[0];
+    };
+    expect(first(true)).toBe("loading");
+    expect(first(false)).toBe("idle");
+  });
+
   it("keeps the previous data while a retry is loading", async () => {
     const second = deferred<{ v: number }>();
     const fn = vi.fn().mockResolvedValueOnce({ v: 1 }).mockReturnValueOnce(second.promise);

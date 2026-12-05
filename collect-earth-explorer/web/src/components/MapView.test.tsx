@@ -34,7 +34,7 @@ describe("MapView", () => {
       act(() => void target.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, ...init })));
     press({ key: "r" });
     expect(map.fitBounds).not.toHaveBeenCalled(); // not loaded yet
-    act(() => map.fire("load"));
+    act(() => map.fire("style.load"));
     press({ key: "r", ctrlKey: true });
     press({ key: "r" }, document.querySelector("select")!);
     expect(map.fitBounds).not.toHaveBeenCalled();
@@ -54,12 +54,12 @@ describe("MapView", () => {
     expect(dead.removed).toBe(true);
     expect(live.removed).toBe(false);
 
-    // A late "load" on the removed map must be ignored (I1).
-    act(() => dead.fire("load"));
+    // A late "style.load" on the removed map must be ignored (I1).
+    act(() => dead.fire("style.load"));
     expect(dead.callsAfterRemove).toEqual([]);
     expect(dead.addSource).not.toHaveBeenCalled();
 
-    act(() => live.fire("load"));
+    act(() => live.fire("style.load"));
     expect(live.addSource).toHaveBeenCalledWith(
       IMAGERY_SOURCE,
       expect.objectContaining({ type: "raster", tiles: [URL_A], maxzoom: 17, attribution: expect.stringContaining("Google Earth Engine") }),
@@ -105,7 +105,17 @@ describe("MapView", () => {
     const [map] = FakeMap.instances;
     rerender(<MapView plot={plot} tileUrl={URL_B} />);
     expect(map.addSource).not.toHaveBeenCalled();
-    act(() => map.fire("load"));
+    act(() => map.fire("style.load"));
     expect(map.addSource).toHaveBeenCalledWith(IMAGERY_SOURCE, expect.objectContaining({ tiles: [URL_B] }));
+  });
+
+  it("adds the outline and imagery once the style is ready, without waiting for the background map's tiles", () => {
+    render(<MapView plot={plot} tileUrl={URL_A} />);
+    const [map] = FakeMap.instances;
+    act(() => map.fire("load"));
+    expect(map.addSource).not.toHaveBeenCalled();
+    act(() => map.fire("style.load"));
+    act(() => map.fire("style.load"));
+    expect(map.addSource.mock.calls.map(([id]) => id)).toEqual(["plot", IMAGERY_SOURCE]);
   });
 });

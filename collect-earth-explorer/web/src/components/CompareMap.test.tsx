@@ -65,17 +65,17 @@ describe("CompareMap", () => {
     expect(wrap.contains(right.options.container as HTMLElement)).toBe(true);
     expect(left.options.container).not.toBe(right.options.container);
 
-    // A late "load" on the discarded maps must not touch them.
+    // A late "style.load" on the discarded maps must not touch them.
     act(() => {
-      deadLeft.fire("load");
-      deadRight.fire("load");
+      deadLeft.fire("style.load");
+      deadRight.fire("style.load");
     });
     expect(deadLeft.callsAfterRemove).toEqual([]);
     expect(deadRight.callsAfterRemove).toEqual([]);
 
     act(() => {
-      left.fire("load");
-      right.fire("load");
+      left.fire("style.load");
+      right.fire("style.load");
     });
     for (const m of [left, right]) {
       expect(m.addSource).toHaveBeenCalledWith("plot", expect.objectContaining({ type: "geojson" }));
@@ -119,8 +119,8 @@ describe("CompareMap", () => {
     expect(left.addSource).not.toHaveBeenCalled();
     expect(right.addSource).not.toHaveBeenCalled();
     act(() => {
-      left.fire("load");
-      right.fire("load");
+      left.fire("style.load");
+      right.fire("style.load");
     });
     expect(imagerySource(left)).toEqual(expect.objectContaining({ tiles: [URL_A] }));
     expect(imagerySource(right)).toEqual(expect.objectContaining({ tiles: [URL_B] }));

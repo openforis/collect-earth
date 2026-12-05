@@ -45,7 +45,7 @@ describe("Redraw polygon", () => {
     render(<App />);
     expect(screen.queryByRole("button", { name: "Redraw polygon" })).toBeNull();
     map = FakeMap.instances.at(-1)!;
-    act(() => map.fire("load"));
+    act(() => map.fire("style.load"));
     await screen.findByText(TILE.label);
     expect(tilePlots()).toEqual([RING]);
   });

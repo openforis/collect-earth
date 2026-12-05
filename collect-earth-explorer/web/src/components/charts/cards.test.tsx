@@ -462,7 +462,7 @@ describe("series cards", () => {
       </PlotProvider>,
     );
     await screen.findByTestId("series-chart");
-    const box = () => screen.getByRole("checkbox", { name: /Rainfall against normal/ }) as HTMLInputElement;
+    const box = () => screen.getByRole("checkbox", { name: "Against normal" }) as HTMLInputElement;
     expect(box().disabled).toBe(true);
     expect(box().parentElement!.getAttribute("title")).toBe("Against normal needs at least 10 years of each month");
     unmount();
@@ -484,13 +484,13 @@ describe("series cards", () => {
     const chart = await screen.findByTestId("series-chart");
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(chart.getAttribute("data-bars")).toBe("");
-    fireEvent.click(screen.getByRole("checkbox", { name: "Rainfall" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Rain" }));
     await vi.waitFor(() => expect(screen.getByTestId("series-chart").getAttribute("data-bars")).toBe("1"));
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expectPlotPost("/api/series/precipitation");
     expect(Object.keys(lastRequest().body).sort()).toEqual(["end", "plot", "start"]);
     expect(localStorage.getItem("explorer.rain")).toBe("true");
-    fireEvent.click(screen.getByRole("checkbox", { name: "Rainfall" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Rain" }));
     expect(screen.getByTestId("series-chart").getAttribute("data-bars")).toBe("");
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
@@ -514,12 +514,12 @@ describe("series cards", () => {
   it("a survey's rainfall starts the Rain switch on, and a failed rainfall request leaves the MODIS chart", async () => {
     fetchMock.mockImplementation(async (url: string) => (url.endsWith("modis") ? json({ ndvi: [{ date: T0, value: 0.4 }], fires: [] }) : json(BUSY, 500)));
     setup(<ModisCard params={paramsOf("modis", { rainfall: true })} />);
-    expect((screen.getByRole("checkbox", { name: "Rainfall" }) as HTMLInputElement).checked).toBe(true);
+    expect((screen.getByRole("checkbox", { name: "Rain" }) as HTMLInputElement).checked).toBe(true);
     await screen.findByText("Rainfall unavailable");
     expect(screen.getByTestId("series-chart").getAttribute("data-bars")).toBe("");
     expect(fetchMock.mock.calls.map(([u]) => u).sort()).toEqual(["/api/series/modis", "/api/series/precipitation"]);
     // The survey's start value is stored apart from the standard one.
-    fireEvent.click(screen.getByRole("checkbox", { name: "Rainfall" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Rain" }));
     expect(localStorage.getItem("explorer.rain.survey")).toBe("false");
     expect(localStorage.getItem("explorer.rain")).toBeNull();
   });

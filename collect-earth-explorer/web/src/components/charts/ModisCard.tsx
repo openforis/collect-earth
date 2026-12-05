@@ -49,7 +49,7 @@ export default function ModisCard(props: CardProps) {
           {rain && rainState.status === "error" && <span>{t("modis.rainUnavailable")}</span>}
           <span className="chart-chips">
             <label title={t("modis.rainTitle")}>
-              <input type="checkbox" aria-label={t("rain.name")} checked={rain} onChange={(e) => setRain(e.target.checked)} />
+              <input type="checkbox" title={t("modis.rainTitle")} checked={rain} onChange={(e) => setRain(e.target.checked)} />
               {t("modis.rain")}
             </label>
           </span>

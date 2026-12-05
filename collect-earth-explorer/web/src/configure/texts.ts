@@ -1,6 +1,6 @@
 // The /configure page's texts, and the landing page's help (`help.*`, components/WelcomeHelp.tsx), in the five languages,
-// apart from lib/i18n.ts so that the Explorer's own bundle, loaded for every plot, does not carry them. The same rules
-// apply; i18n.test.ts checks these dictionaries too.
+// apart from lib/i18n.ts. The side pane's guide (components/Guide.tsx) shows some, so they are in the Explorer's own
+// bundle. The same rules apply; i18n.test.ts checks these dictionaries too.
 import { fill, lang, type Lang, type Params } from "../lib/i18n";
 
 const en = {

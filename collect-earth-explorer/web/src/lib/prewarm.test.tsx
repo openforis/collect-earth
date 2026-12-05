@@ -196,5 +196,7 @@ describe("warm", () => {
     pending[4](json({}));
     await done;
     expect(fetchMock).toHaveBeenCalledTimes(17);
+    // The next plot's tiles must not compete with the current plot's own downloads; the API posts keep their priority.
+    for (const [url, init] of fetchMock.mock.calls as [string, RequestInit | undefined][]) expect(init?.priority).toBe(url.startsWith("https://ee/") ? "low" : undefined);
   });
 });

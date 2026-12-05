@@ -26,7 +26,11 @@ export default function Summary() {
           (r?.last !== undefined ? ` · ${t("summary.last", { date: new Date(r.last).toISOString().slice(0, 10) })}` : "");
         return (
           <li key={i}>
-            <button className="summary-line" onClick={() => document.getElementById(`chart-${i}`)?.scrollIntoView({ block: "start" })}>
+            <button className="summary-line" onClick={() => {
+              const card = document.getElementById(`chart-${i}`);
+              card?.scrollIntoView({ block: "start" });
+              card?.focus({ preventScroll: true });
+            }}>
               <span className="summary-name">{name}:</span>{" "}
               <span className={r?.trend === "increase" || r?.trend === "decrease" ? "summary-significant" : undefined}>{verdict}</span>
               {rest}

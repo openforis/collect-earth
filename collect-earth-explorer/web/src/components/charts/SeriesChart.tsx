@@ -179,7 +179,7 @@ export default function SeriesChart({ points, name, color = "#587F2E", markers, 
     const l = baseLayout(STYLE.height, [yMin, yMax], true, lastDate);
     if (barsMax !== undefined) {
       // Three times the highest bar: the bars fill the lower third and leave the line readable.
-      l.yaxis2 = { overlaying: "y", side: "right", range: [0, 3 * barsMax], showgrid: false, zeroline: false, ticks: "", tickfont: { size: 9, color: GREY }, title: { text: "mm", font: { size: 9 } } };
+      l.yaxis2 = { overlaying: "y", side: "right", range: [0, 3 * barsMax], showgrid: false, zeroline: false, ticks: "", tickfont: { size: 9 }, title: { text: "mm", font: { size: 9 } } };
       l.margin = { ...l.margin, r: 44 };
     }
     if (changeYear !== undefined) {
@@ -264,6 +264,10 @@ export default function SeriesChart({ points, name, color = "#587F2E", markers, 
   const at = change && Date.UTC(change.year, 0, 1);
   const clearBefore = change && clearest(Date.UTC(change.year - 1, 9, 1), at!, at!);
   const clearAfter = change && clearest(at!, Date.UTC(change.year, 3, 1), at!);
+  // The observation with the highest value in `year` (clouds and haze lower an index); the years as Compare years.
+  const highest = (year: number) => points.filter((p) => yearOf(p.date) === year).reduce<Point | undefined>((a, b) => (a && a.value >= b.value ? a : b), undefined);
+  const highBefore = change && highest(change.year - 1);
+  const highAfter = change && highest(change.year + 1);
   const [helpOpen, setHelpOpen] = useState(false);
   const lines = [
     showTrend && (
@@ -300,6 +304,14 @@ export default function SeriesChart({ points, name, color = "#587F2E", markers, 
             </button>
           </>
         )}
+        {onCompareScenes && highBefore && highAfter && (
+          <>
+            {" "}
+            <button title={t("chart.compareHighestTitle", { index: name })} onClick={() => onCompareScenes(highBefore, highAfter)}>
+              {t("chart.compareHighest")}
+            </button>
+          </>
+        )}
       </div>
     ),
     showUnusual && unusualCount > 0 && (
@@ -316,10 +328,10 @@ export default function SeriesChart({ points, name, color = "#587F2E", markers, 
   // The numbers behind the verdicts, shown with the explanation.
   const numbers = [showTrend && fit && trendNumbers(fit), showChange && change && changeNumbers(change)].filter(Boolean).join(" ");
 
-  // A compact chip per analysis: the short text is shown, the full name is the checkbox's.
+  // A compact chip per analysis: named by its visible short text (voice control), the full name its tooltip and description.
   const box = (label: string, short: string, checked: boolean, set: (v: boolean) => void) => (
     <label title={label}>
-      <input type="checkbox" aria-label={label} checked={checked} onChange={(e) => set(e.target.checked)} />
+      <input type="checkbox" title={label} checked={checked} onChange={(e) => set(e.target.checked)} />
       {short}
     </label>
   );
@@ -380,7 +392,7 @@ const changeNumbers = (c: NonNullable<ReturnType<typeof changePoint>>) =>
   t("chart.changeNumbers", { year: c.year, before: c.before.toFixed(3), after: c.after.toFixed(3), p: pText(c.p) });
 
 function seasonText(profile: ReturnType<typeof monthlyProfile>): string {
-  const byMedian = [...profile].sort((a, b) => b.median - a.median);
+  const byMedian = profile.toSorted((a, b) => b.median - a.median);
   const high = byMedian[0];
   const low = byMedian[byMedian.length - 1];
   return t("chart.season", { high: MONTH_NAMES[high.month], low: MONTH_NAMES[low.month], swing: (high.median - low.median).toFixed(2) });

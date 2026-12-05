@@ -6,7 +6,8 @@
 // `config` is the text to store (compact JSON without defaults and blanks, "" for the standard configuration) and
 // `valid` whether it may be saved. The document is not secret and hosts are self-hosted at unknown origins, hence "*".
 // The host has its own Save and Cancel.
-import { useEffect, useId, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type FocusEvent, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import { t } from "../lib/i18n";
 import {
   add, ANALYSES, catalogue, docValid, entryErrors, EXPLORER_CONFIG_MAX, isCustom, isFixed, move, parseDoc, presetDoc, PRESETS,
@@ -168,6 +169,14 @@ function EntryRow({ kind, entry, index, count, open, onToggle, onChange, onMove,
   const broken = Object.keys(errors).length > 0;
   const summary = summarize(kind, entry);
   const last = kind === "layers" && count === 1;
+  // Rows are keyed by position: the entry moves to another row, so the focus follows it there, to the other arrow where this one stops.
+  const moveBy = (delta: number, button: HTMLButtonElement) => {
+    const list = button.closest("ol")!;
+    flushSync(() => onMove(delta));
+    const [up, down] = list.children[index + delta].querySelectorAll<HTMLButtonElement>(".icon-button");
+    const [same, other] = delta < 0 ? [up, down] : [down, up];
+    (same.disabled ? other : same).focus();
+  };
   return (
     <li className={broken ? "configure-entry configure-broken" : "configure-entry"}>
       <div className="configure-row">
@@ -182,8 +191,8 @@ function EntryRow({ kind, entry, index, count, open, onToggle, onChange, onMove,
             </span>
           </span>
         </button>
-        <button type="button" className="icon-button" aria-label={ct("moveUp")} title={ct("moveUp")} aria-describedby={`${id}-name`} disabled={index === 0} onClick={() => onMove(-1)}>{icon(ICONS.up)}</button>
-        <button type="button" className="icon-button" aria-label={ct("moveDown")} title={ct("moveDown")} aria-describedby={`${id}-name`} disabled={index === count - 1} onClick={() => onMove(1)}>{icon(ICONS.down)}</button>
+        <button type="button" className="icon-button" aria-label={ct("moveUp")} title={ct("moveUp")} aria-describedby={`${id}-name`} disabled={index === 0} onClick={(e) => moveBy(-1, e.currentTarget)}>{icon(ICONS.up)}</button>
+        <button type="button" className="icon-button" aria-label={ct("moveDown")} title={ct("moveDown")} aria-describedby={`${id}-name`} disabled={index === count - 1} onClick={(e) => moveBy(1, e.currentTarget)}>{icon(ICONS.down)}</button>
         <button type="button" className="icon-button" aria-label={ct("remove")} title={last ? ct("lastLayer") : ct("remove")} aria-describedby={`${id}-name`} disabled={last} onClick={onRemove}>{icon(ICONS.remove)}</button>
       </div>
       {open && (
@@ -208,10 +217,15 @@ function withParams(entry: Entry, changes: Record<string, unknown>): Entry {
 function EntryFields({ kind, entry, errors, onChange }: { kind: Kind; entry: Entry; errors: Record<string, EntryError>; onChange: (e: Entry) => void }) {
   const specs = catalogue[kind][entry.type].params;
   const p = entry.params;
-  const set = (changes: Record<string, unknown>) => onChange(withParams(entry, changes));
+  // A field that appears after a change made in this open panel (a choice) shows no error before the person has been in it.
+  const [changed, setChanged] = useState(false);
+  const set = (changes: Record<string, unknown>) => {
+    setChanged(true);
+    onChange(withParams(entry, changes));
+  };
   const has = (name: string) => Object.hasOwn(specs, name);
   const field = (name: string) => (
-    <ParamField key={name} type={entry.type} name={name} value={p[name]} error={errors[name]} onChange={(v) => set({ [name]: v })} />
+    <ParamField key={name} type={entry.type} name={name} value={p[name]} error={errors[name]} fresh={changed} onChange={(v) => set({ [name]: v })} />
   );
   const fixed = isFixed(entry);
   const more = MORE.filter((n) => has(n) && !(fixed && n === "years" && p.years === undefined));
@@ -319,11 +333,29 @@ function message(error: EntryError, spec: { min?: number; max?: number; type: st
 
 type A11y = { id: string; "aria-invalid"?: boolean; "aria-describedby"?: string };
 
+/**
+ * The error a field shows: one that arises while the person is in the field waits until they leave it (moving between
+ * its own controls is not leaving), one already showing follows what is typed; `fresh` hides it until the first visit.
+ */
+function useShownError(error: string | undefined, fresh = false) {
+  const [hidden, setHidden] = useState(fresh);
+  const shown = hidden ? undefined : error;
+  const outside = (e: FocusEvent) => !e.currentTarget.contains(e.relatedTarget as Node | null);
+  const handlers = {
+    onFocus: (e: FocusEvent) => outside(e) && setHidden(!shown),
+    onBlur: (e: FocusEvent) => outside(e) && setHidden(false),
+  };
+  return [shown, handlers] as const;
+}
+
 /** A labelled control with its error and hint under it, tied to it for screen readers. */
-function Field({ id, label, error, hint, children }: { id: string; label: string; error?: string; hint?: string; children: (a11y: A11y) => ReactNode }) {
+function Field({ id, label, error: anyError, fresh, hint, children }: {
+  id: string; label: string; error?: string; fresh?: boolean; hint?: string; children: (a11y: A11y) => ReactNode;
+}) {
+  const [error, handlers] = useShownError(anyError, fresh);
   const notes = [error && `${id}-error`, hint && `${id}-hint`].filter(Boolean).join(" ");
   return (
-    <div className="configure-field">
+    <div className="configure-field" {...handlers}>
       <label htmlFor={id}>{label}</label>
       {children({ id, "aria-invalid": error ? true : undefined, "aria-describedby": notes || undefined })}
       {error && <p id={`${id}-error`} className="configure-error">{error}</p>}
@@ -333,7 +365,9 @@ function Field({ id, label, error, hint, children }: { id: string; label: string
 }
 
 /** One parameter's control, as its catalogue spec says. Blank means "not set": the default applies and nothing is stored. */
-function ParamField({ type, name, value, error, onChange }: { type: string; name: string; value: unknown; error?: EntryError; onChange: (v: unknown) => void }) {
+function ParamField({ type, name, value, error, fresh, onChange }: {
+  type: string; name: string; value: unknown; error?: EntryError; fresh: boolean; onChange: (v: unknown) => void;
+}) {
   const id = useId();
   const kind: Kind = Object.hasOwn(catalogue.layers, type) ? "layers" : "charts";
   const spec = catalogue[kind][type].params[name];
@@ -343,6 +377,8 @@ function ParamField({ type, name, value, error, onChange }: { type: string; name
   const shown = value === undefined || value === null ? "" : String(value);
   const toNumber = (s: string) => (s === "" ? undefined : Number(s));
   const max = spec.type === "year" || spec.type === "yearRange" ? THIS_YEAR : spec.max;
+  // Only the year pair uses it (a Field keeps its own); a hook cannot sit in one branch of the switch.
+  const [rangeText, rangeHandlers] = useShownError(text, fresh);
 
   switch (spec.type) {
     case "choice": {
@@ -351,7 +387,7 @@ function ParamField({ type, name, value, error, onChange }: { type: string; name
       const values = spec.values as string[];
       const options = values.includes(current) ? values : [current, ...values];
       return (
-        <Field id={id} label={label} error={text}>
+        <Field id={id} label={label} error={text} fresh={fresh}>
           {(a11y) => (
             <select {...a11y} value={current} onChange={(e) => onChange(e.target.value === spec.default ? undefined : e.target.value)}>
               {options.map((v) => <option key={v} value={v}>{ctOr(`choice.${v}`, v)}</option>)}
@@ -375,7 +411,7 @@ function ParamField({ type, name, value, error, onChange }: { type: string; name
     case "year": {
       const placeholder = spec.default !== undefined ? String(spec.default) : name !== "year" ? undefined : type === "sentinel2" ? ct("last12") : ct("lastYear");
       return (
-        <Field id={id} label={label} error={text}>
+        <Field id={id} label={label} error={text} fresh={fresh}>
           {(a11y) => <input {...a11y} type="number" min={spec.min} max={max} step={1} value={shown} placeholder={placeholder} onChange={(e) => onChange(toNumber(e.target.value))} />}
         </Field>
       );
@@ -383,33 +419,33 @@ function ParamField({ type, name, value, error, onChange }: { type: string; name
     case "yearRange": {
       const [from, to] = Array.isArray(value) ? value : [undefined, undefined];
       const set = (a: unknown, b: unknown) => onChange(a === undefined && b === undefined ? undefined : [a, b]);
-      const describedBy = text ? `${id}-note` : undefined;
+      const describedBy = rangeText ? `${id}-note` : undefined;
       return (
-        <fieldset className="configure-field configure-range" aria-describedby={describedBy}>
+        <fieldset className="configure-field configure-range" aria-describedby={describedBy} {...rangeHandlers}>
           <legend>{label}</legend>
           <label>
             {ct("from")}
-            <input type="number" min={spec.min} max={max} step={1} value={from ?? ""} placeholder={String(spec.min)} aria-invalid={text ? true : undefined}
+            <input type="number" min={spec.min} max={max} step={1} value={from ?? ""} placeholder={String(spec.min)} aria-invalid={rangeText ? true : undefined}
               onChange={(e) => set(toNumber(e.target.value), to)} />
           </label>
           <label>
             {ct("to")}
-            <input type="number" min={spec.min} max={max} step={1} value={to ?? ""} placeholder={String(max)} aria-invalid={text ? true : undefined}
+            <input type="number" min={spec.min} max={max} step={1} value={to ?? ""} placeholder={String(max)} aria-invalid={rangeText ? true : undefined}
               onChange={(e) => set(from, toNumber(e.target.value))} />
           </label>
-          {text && <p id={`${id}-note`} className="configure-error">{text}</p>}
+          {rangeText && <p id={`${id}-note`} className="configure-error">{rangeText}</p>}
         </fieldset>
       );
     }
     case "date":
       return (
-        <Field id={id} label={label} error={text}>
+        <Field id={id} label={label} error={text} fresh={fresh}>
           {(a11y) => <input {...a11y} type="date" value={shown} onChange={(e) => onChange(e.target.value)} />}
         </Field>
       );
     case "text":
       return (
-        <Field id={id} label={label} error={text}>
+        <Field id={id} label={label} error={text} fresh={fresh}>
           {(a11y) => (
             <input {...a11y} type="text" value={shown} maxLength={spec.max} onChange={(e) => onChange(e.target.value)}
               placeholder={name === "name" ? t("config.customIndex") : ct("automatic")} />
@@ -418,7 +454,7 @@ function ParamField({ type, name, value, error, onChange }: { type: string; name
       );
     case "formula":
       return (
-        <Field id={id} label={label} error={text} hint={ct("formulaHint", { bands: bands.join(", ") })}>
+        <Field id={id} label={label} error={text} fresh={fresh} hint={ct("formulaHint", { bands: bands.join(", ") })}>
           {(a11y) => (
             <input {...a11y} type="text" className="configure-formula" value={shown} maxLength={spec.max} spellCheck={false}
               placeholder="(nir - red) / (nir + red)" onChange={(e) => onChange(e.target.value)} />
@@ -433,16 +469,29 @@ function ParamField({ type, name, value, error, onChange }: { type: string; name
 function AddMenu({ kind, onAdd }: { kind: Kind; onAdd: (type: string) => void }) {
   const [open, setOpen] = useState(false);
   const id = useId();
+  const toggle = useRef<HTMLButtonElement>(null);
+  // Choosing a type or Escape removes the focused button with the menu: the focus goes to the new entry, or back to Add.
+  const choose = (type: string) => {
+    flushSync(() => {
+      onAdd(type);
+      setOpen(false);
+    });
+    toggle.current?.closest("section")?.querySelector<HTMLElement>(".configure-list > li:last-child .configure-toggle")?.focus();
+  };
   return (
-    <div className="configure-add" onKeyDown={(e) => e.key === "Escape" && setOpen(false)}>
-      <button type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>
+    <div className="configure-add" onKeyDown={(e) => {
+      if (e.key !== "Escape") return;
+      setOpen(false);
+      toggle.current?.focus();
+    }}>
+      <button ref={toggle} type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>
         + {ct(kind === "layers" ? "addLayer" : "addChart")}
       </button>
       {open && (
         <ul id={id} className="configure-types">
           {Object.keys(catalogue[kind]).map((type) => (
             <li key={type}>
-              <button type="button" onClick={() => { onAdd(type); setOpen(false); }}>
+              <button type="button" onClick={() => choose(type)}>
                 <strong>{typeName(kind, type)}</strong>{" "}
                 <span>{ctOr(`typeHelp.${type}`, "")}</span>
               </button>

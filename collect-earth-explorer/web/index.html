@@ -8,6 +8,13 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&display=swap" />
+    <!-- Connect early to what every plot asks first: the Explorer's API (VITE_API_BASE in .env.production), the
+         background map (components/MapView.tsx) and Earth Engine's imagery tiles. -->
+    <link rel="preconnect" href="https://europe-west1-collectearth.cloudfunctions.net" crossorigin />
+    <link rel="preconnect" href="https://server.arcgisonline.com" crossorigin />
+    <link rel="preconnect" href="https://earthengine.googleapis.com" crossorigin />
+    <!-- The address holds the plot: another site is told at most this site's name (what today's browsers do unasked). -->
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Collect Earth Explorer</title>
   </head>

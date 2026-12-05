@@ -23,7 +23,8 @@ button { padding: 5px 12px; border: 0; background: var(--of-green); color: #fff;
 button:hover { background: var(--of-green-dark); }
 select { padding: 4px 6px; border: 1px solid var(--line); background: #fff; color: var(--heading); }
 input[type="radio"], input[type="checkbox"], input[type="range"] { accent-color: var(--of-blue); }
-:focus-visible { outline: 2px solid var(--of-blue); outline-offset: 2px; }
+/* The link blue, not the band's lighter one: a focus ring needs 3:1 against white and the sand pane. */
+:focus-visible { outline: 2px solid var(--of-link); outline-offset: 2px; }
 
 .viewer { display: flex; height: 100%; }
 .map-pane { position: relative; flex: 1; min-width: 0; overflow: hidden; }
@@ -32,13 +33,13 @@ input[type="radio"], input[type="checkbox"], input[type="range"] { accent-color:
 .brand { display: flex; align-items: center; gap: 8px; margin: 0 -16px 12px; padding: 6px 16px; background: #fff; border-bottom: 4px solid var(--of-blue); }
 .brand img { display: block; width: 28px; height: 28px; }
 .plot-head { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; }
-.side-pane h2 { margin: 0; font-size: 16px; line-height: 1.3; overflow-wrap: anywhere; }
+.side-pane h1 { margin: 0; font-size: 16px; line-height: 1.3; overflow-wrap: anywhere; }
 .dates { font-size: 12px; }
 .config-notice { margin: 0 0 12px; padding: 8px 10px; font-size: 12px; background: #fff; border-left: 4px solid var(--of-blue); border-radius: 6px; overflow-wrap: anywhere; }
 /* The "how to use" guide: compact, so the charts stay near the top. */
 .guide-toggle { margin-left: auto; }
 .guide { margin: 0 0 12px; padding: 6px 10px 8px; font-size: 12px; line-height: 1.4; background: #fff; border-left: 4px solid var(--of-green); border-radius: 6px; }
-.guide h3 { margin: 0 0 2px; font-size: 13px; }
+.guide h2 { margin: 0 0 2px; font-size: 13px; }
 .guide ul { margin: 0 0 6px; padding-left: 16px; }
 .guide li { margin: 1px 0; }
 /* Each series chart's verdict under the header, wrapping when long; a line is a button that scrolls to its card. */
@@ -102,10 +103,13 @@ input[type="radio"], input[type="checkbox"], input[type="range"] { accent-color:
   .map-pane { height: 50vh; flex: none; }
   /* Scrolls on its own under the map instead of growing the page. */
   .side-pane { width: auto; flex: 1; min-height: 0; }
-  /* Drawing: Done, Cancel and the hint above the scale bar, not over the Layers panel. */
-  .redraw:not(.redraw-idle) { top: auto; bottom: 100px; }
   /* Clear of the redraw button and the zoom control on its right. */
   .layers-panel { max-width: calc(100% - 96px); max-height: calc(100% - 16px); overflow-y: auto; box-sizing: border-box; }
+}
+/* Drawing: Done, Cancel and the hint above the scale bar, not over the Layers panel. Up to 1080 px also beside the
+   charts: the map is then under 652 px wide, too narrow for the panel (352 px) and the box (300 px) side by side. */
+@media (max-width: 1080px) {
+  .redraw:not(.redraw-idle) { top: auto; bottom: 100px; }
 }
 
 .chart-card { border-radius: 12px; margin-bottom: 12px; background: #fff; overflow: hidden; }
@@ -113,8 +117,8 @@ input[type="radio"], input[type="checkbox"], input[type="range"] { accent-color:
 .chart-card .js-plotly-plot { max-width: 100%; }
 .chart-card-header { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--line); }
 .chart-card-collapsed { border-bottom: none; }
-/* One line: a long title ends in an ellipsis (its tooltip explains it) rather than wrapping beside the controls. */
-.chart-card-header h3 { margin: 0; min-width: 0; font-size: 13px; line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* A long title (a survey's years, in a longer language) wraps under itself beside the controls: cut, it lost its years. */
+.chart-card-header h2 { margin: 0; min-width: 0; font-size: 13px; line-height: 1.35; overflow-wrap: anywhere; text-wrap: balance; }
 .chart-card-actions { display: flex; gap: 6px; align-items: center; flex: none; }
 /* The CSV and fold buttons: a 24 px icon on white. */
 .icon-button { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; background: none; color: var(--heading); }
@@ -129,7 +133,7 @@ input[type="radio"], input[type="checkbox"], input[type="range"] { accent-color:
 .chart-chips { gap: 5px; }
 .chart-chips label { padding: 1px 8px; border: 1px solid var(--line); border-radius: 999px; cursor: pointer; font-size: 10.5px; white-space: nowrap; }
 .chart-chips label:has(input:checked) { background: #dfe9d3; border-color: var(--of-green); color: var(--heading); }
-.chart-chips label:has(input:focus-visible) { outline: 2px solid var(--of-blue); outline-offset: 2px; }
+.chart-chips label:has(input:focus-visible) { outline: 2px solid var(--of-link); outline-offset: 2px; }
 .chart-chips input { position: absolute; opacity: 0; width: 0; height: 0; margin: 0; }
 /* The verdicts side by side, wrapping, with the Explain link after the last. */
 .chart-results { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; padding: 0 12px 8px; font-size: 11px; }
@@ -140,6 +144,16 @@ input[type="radio"], input[type="checkbox"], input[type="range"] { accent-color:
 .spinner { width: 14px; height: 14px; border: 2px solid var(--line); border-top-color: var(--of-blue); border-radius: 50%; animation: spin 1s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 4s; } }
+/* Windows contrast themes drop backgrounds and shadows, which is all that told on from off in these places. */
+@media (forced-colors: active) {
+  /* The open tab: a border in the theme's highlight colour; the other tab an unseen one as wide, so neither rewraps. */
+  .side-tab { border: 2px solid ButtonFace; }
+  .side-tab[aria-pressed="true"] { border-color: Highlight; }
+  /* An analysis switch shows its real checkbox. */
+  .chart-chips input { position: static; opacity: 1; width: auto; height: auto; }
+  /* The legend's colours are data, as the map's are; the year slider's line and ticks are drawn as a background. */
+  .difference-bar, .year-slider input { forced-color-adjust: none; }
+}
 
 /* Opened without a plot: the logo and the sample plots in a box on sand. */
 .welcome { min-height: 100%; box-sizing: border-box; display: flex; align-items: center; justify-content: center; padding: 24px; background: var(--sand); border-top: 8px solid var(--of-blue); }

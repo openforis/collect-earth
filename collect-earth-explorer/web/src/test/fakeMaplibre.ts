@@ -55,6 +55,15 @@ export class FakeMap {
     (this.handlers[ev] ??= []).push(h);
     return this;
   });
+  once = vi.fn((ev: string, h: Handler) => {
+    this.record("once");
+    const wrapped: Handler = (e) => {
+      this.off(ev, wrapped);
+      h(e);
+    };
+    (this.handlers[ev] ??= []).push(wrapped);
+    return this;
+  });
   off = vi.fn((ev: string, h: Handler) => {
     this.handlers[ev] = (this.handlers[ev] ?? []).filter((x) => x !== h);
     return this;

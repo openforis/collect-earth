@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useState, type ComponentType } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ComponentType } from "react";
 import type { Map as MlMap } from "maplibre-gl";
 import { PlotProvider, usePlot, type Side } from "./state/PlotContext";
 import MapView from "./components/MapView";
@@ -13,27 +13,36 @@ import { NO_PLOT, parsePlotUrl, type PlotParams } from "./lib/urlParams";
 import { resolveConfig } from "./lib/config";
 import type { CardProps } from "./lib/folds";
 import Summary from "./components/Summary";
+// Drawn with the page (it shows during a person's first sessions, and by Help): arriving later, it pushed the charts down.
+import Guide from "./components/Guide";
+import CcdcCard from "./components/charts/CcdcCard";
+import ForestLossCard from "./components/charts/ForestLossCard";
+import HlsCard from "./components/charts/HlsCard";
+import LandsatNdviCard from "./components/charts/LandsatNdviCard";
+import ModisCard from "./components/charts/ModisCard";
+import PrecipitationCard from "./components/charts/PrecipitationCard";
+import Sentinel1Card from "./components/charts/Sentinel1Card";
+import Sentinel2NdviCard from "./components/charts/Sentinel2NdviCard";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { t, type Key } from "./lib/i18n";
 import { endForSession, sessionNumber } from "./lib/prefs";
 
-// The chart cards pull in Plotly (several MB): loaded in a separate chunk after the
-// map is up, so the first paint does not wait for it.
-// One component per catalogue chart type.
+// One component per catalogue chart type. The cards are small and part of the page's own chunk, so each asks for its
+// data in the first render, with the map; only Plotly (about 1.2 MB), which draws the answers, is a chunk apart
+// (components/Plot.tsx). As lazy chunks the cards came in waves and showed together: on a slow line their requests
+// left about 3 s after the map's.
 const CARDS: Record<string, ComponentType<CardProps>> = {
-  ccdc: lazy(() => import("./components/charts/CcdcCard")),
-  "landsat-series": lazy(() => import("./components/charts/LandsatNdviCard")),
-  "sentinel2-series": lazy(() => import("./components/charts/Sentinel2NdviCard")),
-  "hls-series": lazy(() => import("./components/charts/HlsCard")),
-  modis: lazy(() => import("./components/charts/ModisCard")),
-  "sentinel1-series": lazy(() => import("./components/charts/Sentinel1Card")),
-  precipitation: lazy(() => import("./components/charts/PrecipitationCard")),
-  "forest-loss": lazy(() => import("./components/charts/ForestLossCard")),
+  ccdc: CcdcCard,
+  "landsat-series": LandsatNdviCard,
+  "sentinel2-series": Sentinel2NdviCard,
+  "hls-series": HlsCard,
+  modis: ModisCard,
+  "sentinel1-series": Sentinel1Card,
+  precipitation: PrecipitationCard,
+  "forest-loss": ForestLossCard,
 };
-// The landing page is rare: its help and texts stay out of this chunk.
+// The landing page is rare: its help stays out of this chunk.
 const WelcomeHelp = lazy(() => import("./components/WelcomeHelp"));
-// Likewise the "how to use" guide, shown during a person's first collection sessions and by the Help button.
-const Guide = lazy(() => import("./components/Guide"));
 const GUIDE_KEY = "explorer.guide";
 const GUIDE_SESSIONS = 3;
 
@@ -46,7 +55,8 @@ function TileStatus({ side, tiles, none }: { side?: string; tiles: ApiState<Tile
         ? t("tile.failed", { error: errorText(tiles.error) })
         : tiles.data && tileLabel(tiles.data.label);
   return (
-    <div>
+    // A new element for a failure: screen readers announce an alert inserted with its text, not a role added later.
+    <div key={tiles.status === "error" ? "error" : "status"} role={tiles.status === "error" ? "alert" : undefined}>
       {side && `${side} `}
       {none ?? text}
       {tiles.status === "error" && isRetryable(tiles.error) && <button onClick={tiles.retry}>{t("retry")}</button>}
@@ -77,12 +87,18 @@ function Viewer() {
   const [map, setMap] = useState<MlMap | null>(null);
   // Read once per page load: counting the session is a side effect render must not repeat.
   const [guide, setGuide] = useState(() => sessionNumber(GUIDE_KEY) <= GUIDE_SESSIONS);
+  const help = useRef<HTMLButtonElement>(null);
   const closeGuide = () => {
     endForSession(GUIDE_KEY);
     setGuide(false);
+    help.current?.focus();
   };
+  const title = t("plot.title", { id: plotId || t("plot.noId") });
+  useEffect(() => {
+    document.title = `${title} · Collect Earth Explorer`;
+  }, [title]);
   return (
-    <div className="viewer">
+    <main className="viewer">
       <div className="map-pane">
         {showDifference ? (
           <MapView key="difference" plot={plot} home={home} tileUrl={change.data?.tileUrl} />
@@ -104,45 +120,39 @@ function Viewer() {
           )}
         </div>
       </div>
-      <aside className="side-pane">
+      <div className="side-pane">
         {/* One row, so the pane's height goes to the charts: the emblem alone (the tab's icon) stands for the logo. */}
         <header className="brand">
           <a href="https://collectearth.org" target="_blank" rel="noreferrer">
             <img src="/favicon.svg" alt="Collect Earth · Open Foris" title="Collect Earth Explorer" width="28" height="28" />
           </a>
           <div className="plot-head">
-            <h2>{t("plot.title", { id: plotId || t("plot.noId") })}</h2>
+            <h1>{title}</h1>
             <span className="dates">{t("plot.dates", { start, end })}</span>
           </div>
-          <button className="guide-toggle" aria-expanded={guide} onClick={guide ? closeGuide : () => setGuide(true)}>
+          <button ref={help} className="guide-toggle" aria-expanded={guide} onClick={guide ? closeGuide : () => setGuide(true)}>
             {t("guide.help")}
           </button>
         </header>
         {notices.length > 0 && (
           <p className="config-notice">{t("config.ignored", { notices: notices.join(" ") })}</p>
         )}
-        {guide && (
-          <Suspense fallback={null}>
-            <Guide onClose={closeGuide} />
-          </Suspense>
-        )}
+        {guide && <Guide onClose={closeGuide} />}
         <Summary />
-        <Suspense fallback={<div className="chart-placeholder">{t("charts.loading")}</div>}>
-          {charts.map((c, i) => {
-            const Card = CARDS[c.type];
-            return (
-              Card && (
-                <div key={i} id={`chart-${i}`}>
-                  <ErrorBoundary fallback={<div className="chart-placeholder">{t("charts.failed")}</div>}>
-                    <Card params={c.params} index={i} />
-                  </ErrorBoundary>
-                </div>
-              )
-            );
-          })}
-        </Suspense>
-      </aside>
-    </div>
+        {charts.map((c, i) => {
+          const Card = CARDS[c.type];
+          return (
+            Card && (
+              <div key={i} id={`chart-${i}`} tabIndex={-1}>
+                <ErrorBoundary fallback={<div className="chart-placeholder">{t("charts.failed")}</div>}>
+                  <Card params={c.params} index={i} />
+                </ErrorBoundary>
+              </div>
+            )
+          );
+        })}
+      </div>
+    </main>
   );
 }
 
@@ -161,7 +171,7 @@ const THIS_YEAR = new Date().getUTCFullYear();
 /** The page without a plot, or with one that cannot be read or shown. */
 function Welcome({ noPlot }: { noPlot: boolean }) {
   return (
-    <div className="welcome">
+    <main className="welcome">
       <div className="welcome-box">
         <img src="/logo.png" alt="Collect Earth · Open Foris" width="184" height="80" />
         <h1>Explorer</h1>
@@ -179,7 +189,7 @@ function Welcome({ noPlot }: { noPlot: boolean }) {
           <WelcomeHelp />
         </Suspense>
       </div>
-    </div>
+    </main>
   );
 }
 

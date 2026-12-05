@@ -5,7 +5,6 @@ import { lang, t } from "../../lib/i18n";
 /** What SeriesChart and CcdcChart share: the Plotly config, the base layout and the site colours. */
 
 const FONT = "Poppins, sans-serif";
-const TICK = "#8a857b";
 
 export const CONFIG: Partial<Config> = {
   displaylogo: false,
@@ -36,7 +35,6 @@ export function baseLayout(height: number, yRange: [number, number], rangeButton
       showline: false,
       zeroline: false,
       ticks: "",
-      tickfont: { color: TICK },
       showspikes: true,
       spikemode: "across",
       spikesnap: "data",
@@ -68,10 +66,9 @@ export function baseLayout(height: number, yRange: [number, number], rangeButton
       zerolinewidth: 1,
       showline: false,
       ticks: "",
-      tickfont: { color: TICK },
     },
     hoverlabel: { bgcolor: "#161922", bordercolor: "#161922", font: { family: FONT, size: 11, color: "#fff" } },
-    modebar: { bgcolor: "rgba(0,0,0,0)", color: "#a09a8e", activecolor: "#161922" },
+    modebar: { bgcolor: "rgba(0,0,0,0)", color: "#626262", activecolor: "#161922" },
     legend: { orientation: "h", y: -0.25, font: { size: 10 } },
     hovermode: "closest",
     uirevision: "keep",

@@ -26,7 +26,7 @@ export function yearlyMedian(points: Point[]): Point[] {
 }
 
 export function median(values: number[]): number {
-  const v = [...values].sort((a, b) => a - b);
+  const v = values.toSorted((a, b) => a - b);
   const mid = v.length >> 1;
   return v.length % 2 ? v[mid] : (v[mid - 1] + v[mid]) / 2;
 }
@@ -102,7 +102,7 @@ export function monthlyProfile(points: Point[]): { month: number; median: number
   for (const p of points) byMonth[new Date(p.date).getUTCMonth()].push(p.value);
   return byMonth.flatMap((values, month) => {
     if (values.length < 3) return [];
-    const v = [...values].sort((a, b) => a - b);
+    const v = values.toSorted((a, b) => a - b);
     return [{ month, median: quantile(v, 0.5), q1: quantile(v, 0.25), q3: quantile(v, 0.75), n: v.length }];
   });
 }

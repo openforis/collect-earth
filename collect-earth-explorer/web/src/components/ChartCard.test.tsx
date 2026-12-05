@@ -31,7 +31,7 @@ describe("ChartCard", () => {
   it("shows the error message and a Retry button that calls state.retry for a plain Error", () => {
     const s = state({ status: "error", error: new Error("boom") });
     render(<ChartCard title="T" state={s}>{children}</ChartCard>);
-    expect(screen.getByText(/boom/)).toBeTruthy();
+    expect(screen.getByRole("alert").textContent).toMatch(/boom/);
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
     expect(s.retry).toHaveBeenCalledTimes(1);
     expect(screen.queryByTestId("body")).toBeNull();
@@ -76,6 +76,13 @@ describe("ChartCard", () => {
     expect(button.textContent).toBe("");
     expect(button.querySelector("svg")).toBeTruthy();
     expect(button.getAttribute("title")).toBeTruthy();
+  });
+
+  it("the title is a level-2 heading that describes the card's buttons", () => {
+    render(<ChartCard title="T" state={state({ status: "done", data: { points: [] } })} onDownload={() => {}} onToggle={() => {}}>{children}</ChartCard>);
+    expect(screen.getByRole("heading", { level: 2, name: "T" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Download CSV", description: "T" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Fold chart", description: "T" })).toBeTruthy();
   });
 
   it("puts the tooltip on the heading", () => {

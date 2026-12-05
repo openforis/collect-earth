@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiFailure } from "./api";
-import { isIgnored, loadSentry, MOST_WAITING, reportError, resetErrorReports, rootErrorOptions, scrubEvent, scrubUrl, settingsOf, waitingCount } from "./errorReports";
+import { isIgnored, keepCrumb, loadSentry, MOST_WAITING, reportError, resetErrorReports, rootErrorOptions, scrubEvent, scrubUrl, settingsOf, waitingCount } from "./errorReports";
 
 afterEach(() => {
   resetErrorReports();
@@ -12,6 +12,23 @@ describe("the Explorer's error reports", () => {
     expect(scrubUrl("https://explorer.collectearth.org/?geoJson=%7B%22type%22&plot_id=12#x")).toBe("https://explorer.collectearth.org/");
     const event = scrubEvent({ user: { id: "1" }, request: { url: "https://e.org/?geoJson=1", headers: { a: 1 }, data: "{}" }, breadcrumbs: [{ data: { url: "https://api/x?plot=1", to: "/?geoJson=2" } }] });
     expect(event).toEqual({ request: { url: "https://e.org/" }, breadcrumbs: [{ data: { url: "https://api/x", to: "/" } }] });
+  });
+
+  it("leave out every request but the Explorer's own API's, since a map tile's address is a place", () => {
+    const fetchTo = (url: unknown) => ({ category: "fetch", data: { url } });
+    expect(keepCrumb(fetchTo("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/17/59158/33220"))).toBe(false);
+    expect(keepCrumb({ category: "xhr", data: { url: "https://earthengine.googleapis.com/v1/projects/p/maps/m/tiles/17/33220/59159" } })).toBe(false);
+    expect(keepCrumb(fetchTo("/tiles/17/33220/59159"))).toBe(false);
+    expect(keepCrumb(fetchTo("/api/../tiles/17/33220/59159"))).toBe(false);
+    expect(keepCrumb(fetchTo(undefined))).toBe(false);
+    expect(keepCrumb({ category: "xhr" })).toBe(false);
+    expect(keepCrumb(fetchTo("/api/tiles/landsat"))).toBe(true);
+    expect(keepCrumb({ category: "xhr", data: { url: `${location.origin}/api/ccdc` } })).toBe(true);
+    const base = "https://europe-west1-collectearth.cloudfunctions.net/api";
+    expect(keepCrumb(fetchTo(`${base}/api/series/landsat`), base)).toBe(true);
+    expect(keepCrumb(fetchTo("/api/series/landsat"), base)).toBe(false);
+    expect(keepCrumb({ category: "console" })).toBe(false);
+    expect(keepCrumb({ category: "ui.click" })).toBe(true);
   });
 
   it("are on only where the build gives a DSN", () => {

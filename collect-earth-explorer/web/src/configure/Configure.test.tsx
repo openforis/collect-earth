@@ -69,6 +69,10 @@ describe("Configure", () => {
     expect(screen.queryByLabelText("Year shown first")).not.toBeInTheDocument();
     // Both dates are needed: not valid until they are set, the error tied to the field.
     expect(lastConfig(post).valid).toBe(false);
+    // A field that appeared after the choice shows its error once the person has been in it and left it.
+    expect(screen.getByLabelText("Start date")).toHaveAccessibleDescription("");
+    fireEvent.focus(screen.getByLabelText("Start date"));
+    fireEvent.blur(screen.getByLabelText("Start date"));
     expect(screen.getByLabelText("Start date")).toHaveAccessibleDescription("Enter a date, or choose the year slider above");
     fireEvent.change(screen.getByLabelText("Start date"), { target: { value: "2019-06-01" } });
     fireEvent.change(screen.getByLabelText("End date"), { target: { value: "2019-09-30" } });
@@ -83,7 +87,14 @@ describe("Configure", () => {
     fireEvent.click(row(/1\. Sentinel-2 index over time/));
     expect(screen.queryByLabelText("Formula")).not.toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("Index"), { target: { value: "*custom" } });
+    // Not marked before the person has been in the new field.
+    expect(screen.getByLabelText("Formula")).toHaveAccessibleDescription(/^Bands: blue/);
+    expect(screen.getByLabelText("Formula")).not.toHaveAttribute("aria-invalid");
+    fireEvent.focus(screen.getByLabelText("Formula"));
+    expect(screen.getByLabelText("Formula")).toHaveAccessibleDescription(/^Bands: blue/);
+    fireEvent.blur(screen.getByLabelText("Formula"));
     expect(screen.getByLabelText("Formula")).toHaveAccessibleDescription(/^Enter a formula, or choose a named index above Bands: blue/);
+    expect(screen.getByLabelText("Formula")).toHaveAttribute("aria-invalid", "true");
     fireEvent.change(screen.getByLabelText("Formula"), { target: { value: "(nir - rededge1) / (nir + rededge1)" } });
     expect(screen.getByLabelText("Formula")).toHaveAccessibleDescription(/^Bands: blue, green, red, nir, swir1, swir2, rededge1/);
     fireEvent.change(screen.getByLabelText("Name of your formula"), { target: { value: "NDRE" } });
@@ -152,6 +163,99 @@ describe("Configure", () => {
     expect(screen.getByLabelText("Formula")).toHaveAccessibleDescription(/Bands: blue, green, red, nir, swir1, swir2 \(/);
     expect(lastConfig(post).valid).toBe(false);
     parent.mockRestore();
+  });
+
+  describe("a field's error", () => {
+    const yearError = () => screen.queryByText(/^Enter a year from 1984/);
+
+    it("waits until the person leaves the field, then follows what is typed and goes as soon as the value is right", () => {
+      open('{"charts":[{"type":"modis"}]}');
+      fireEvent.click(row(/^1\. MODIS/));
+      const from = screen.getByLabelText("From year");
+      fireEvent.focus(from);
+      fireEvent.change(from, { target: { value: "2" } });
+      expect(yearError()).not.toBeInTheDocument();
+      expect(from).not.toHaveAttribute("aria-invalid");
+      fireEvent.blur(from);
+      expect(yearError()).toBeInTheDocument();
+      expect(from).toHaveAttribute("aria-invalid", "true");
+      expect(from).toHaveAccessibleDescription(/^Enter a year from 1984/);
+      // Back in the field, the message showing stays live and goes at once when the value is right.
+      fireEvent.focus(from);
+      fireEvent.change(from, { target: { value: "20" } });
+      expect(yearError()).toBeInTheDocument();
+      fireEvent.change(from, { target: { value: "2020" } });
+      expect(yearError()).not.toBeInTheDocument();
+      expect(from).not.toHaveAttribute("aria-invalid");
+    });
+
+    it("of a pair of years waits until the person leaves the pair, not its first year", () => {
+      open('{"layers":[{"type":"landsat"}]}');
+      fireEvent.click(row(/1\. Landsat yearly composite/));
+      fireEvent.click(screen.getByRole("button", { name: "More options" }));
+      const pair = within(screen.getByRole("group", { name: "Years on the slider" }));
+      const [from, to] = [pair.getByLabelText("From"), pair.getByLabelText("To")];
+      fireEvent.focus(from);
+      fireEvent.change(from, { target: { value: "2" } });
+      fireEvent.blur(from, { relatedTarget: to });
+      fireEvent.focus(to, { relatedTarget: from });
+      expect(yearError()).not.toBeInTheDocument();
+      expect(from).not.toHaveAttribute("aria-invalid");
+      fireEvent.blur(to);
+      expect(yearError()).toBeInTheDocument();
+      expect(from).toHaveAttribute("aria-invalid", "true");
+    });
+
+    it("shows at once in a document that arrives wrong, when its entry is opened", () => {
+      open('{"charts":[{"type":"modis","startYear":1900}]}');
+      fireEvent.click(row(/^1\. MODIS/));
+      expect(yearError()).toBeInTheDocument();
+      expect(screen.getByLabelText("From year")).toHaveAttribute("aria-invalid", "true");
+    });
+
+    it("shows at once in an entry left wrong, closed and opened again", () => {
+      open('{"charts":[{"type":"sentinel2-series"}]}');
+      fireEvent.click(row(/1\. Sentinel-2 index over time/));
+      fireEvent.change(screen.getByLabelText("Index"), { target: { value: "*custom" } });
+      expect(screen.queryByText(/^Enter a formula/)).not.toBeInTheDocument();
+      fireEvent.click(row(/1\. Sentinel-2 index over time/));
+      fireEvent.click(row(/1\. Sentinel-2 index over time/));
+      expect(screen.getByText(/^Enter a formula/)).toBeInTheDocument();
+    });
+  });
+
+  describe("the keyboard focus", () => {
+    const names = () => [...screen.getAllByRole("list")[2].querySelectorAll(".configure-name")].map((n) => n.textContent);
+    const charts = () => within(screen.getAllByRole("list")[2]);
+
+    it("goes along with an entry moved up or down, to the other arrow where that one stops", () => {
+      open();
+      expect(names()).toEqual(["1. Landsat index over time", "2. Sentinel-2 index over time", "3. Change over time (CCDC segmentation)", "4. MODIS 16-day index and burned area", "5. Sentinel-1 radar signal over time", "6. Monthly rainfall"]);
+      fireEvent.click(charts().getAllByRole("button", { name: "Move up" })[2]);
+      expect(names().slice(0, 3)).toEqual(["1. Landsat index over time", "2. Change over time (CCDC segmentation)", "3. Sentinel-2 index over time"]);
+      expect(document.activeElement).toBe(charts().getAllByRole("button", { name: "Move up" })[1]);
+      fireEvent.click(document.activeElement!);
+      expect(names().slice(0, 3)).toEqual(["1. Change over time (CCDC segmentation)", "2. Landsat index over time", "3. Sentinel-2 index over time"]);
+      expect(document.activeElement).toBe(charts().getAllByRole("button", { name: "Move down" })[0]);
+      fireEvent.click(charts().getAllByRole("button", { name: "Move down" })[4]);
+      expect(names().slice(4)).toEqual(["5. Monthly rainfall", "6. Sentinel-1 radar signal over time"]);
+      expect(document.activeElement).toBe(charts().getAllByRole("button", { name: "Move up" })[5]);
+    });
+
+    it("goes to the entry added from the Add menu, and back to the Add button when Escape closes the menu", () => {
+      open();
+      fireEvent.click(screen.getByRole("button", { name: "+ Add chart" }));
+      fireEvent.click(screen.getByRole("button", { name: /^Change over time/ }));
+      expect(document.activeElement).toBe(row(/7\. Change over time/));
+      expect(row(/7\. Change over time/)).toHaveAttribute("aria-expanded", "true");
+      const add = screen.getByRole("button", { name: "+ Add chart" });
+      fireEvent.click(add);
+      const type = screen.getByRole("button", { name: /^MODIS/ });
+      act(() => type.focus());
+      fireEvent.keyDown(type, { key: "Escape" });
+      expect(add).toHaveAttribute("aria-expanded", "false");
+      expect(document.activeElement).toBe(add);
+    });
   });
 
   it("warns that saving drops what it does not know", () => {

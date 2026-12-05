@@ -103,7 +103,7 @@ interface Props {
 export default function MapView({ plot, home = plot, tileUrl, onMap }: Props) {
   const el = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<MlMap | null>(null);
-  // Latest tileUrl, read by the "load" handler so the first imagery layer is
+  // Latest tileUrl, read by the "style.load" handler so the first imagery layer is
   // whatever is current when the style finishes loading.
   const tileUrlRef = useRef(tileUrl);
   tileUrlRef.current = tileUrl;
@@ -123,9 +123,10 @@ export default function MapView({ plot, home = plot, tileUrl, onMap }: Props) {
     });
     map.addControl(new NavigationControl(), "top-right");
     map.addControl(new ScaleControl(), "bottom-right");
-    map.on("load", () => {
+    // "load" would wait for every background tile in view; sources and layers only need the style.
+    map.once("style.load", () => {
       // Under StrictMode the first map is removed before its style loads; a
-      // late "load" must not touch the removed map or steal mapRef.
+      // late "style.load" must not touch the removed map or steal mapRef.
       if (disposed) return;
       addPlotOutline(map, plotRef.current);
       mapRef.current = map;
@@ -141,7 +142,7 @@ export default function MapView({ plot, home = plot, tileUrl, onMap }: Props) {
   }, []);
   /* oxlint-enable react-hooks/exhaustive-deps */
 
-  // mapRef is only set from the "load" handler, so a non-null map always has
+  // mapRef is only set from the "style.load" handler, so a non-null map always has
   // its style loaded. Do not gate on isStyleLoaded(): in maplibre 6 it is false
   // whenever any source is still fetching tiles, which would drop the swap.
   useEffect(() => {

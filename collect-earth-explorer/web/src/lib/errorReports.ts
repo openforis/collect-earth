@@ -1,12 +1,13 @@
 import type { ErrorInfo, RootOptions } from "react-dom/client";
-import { ApiFailure } from "./api";
+import { API_BASE, ApiFailure } from "./api";
 
 // The Explorer's error reports (Sentry): an error nobody caught, a promise nobody waited for, a part of the page that
 // failed to draw (React's hooks of the root, which also see what the page's error boundaries caught). Sentry is loaded
 // a moment after the page, in its own chunk, so the window Collect Earth opens for every plot stays quick; the errors
 // of that moment wait for it. On only where the build sets VITE_SENTRY_DSN (web/.env.production): never in the
 // development server, the emulators or the tests. Nothing that says where the plot is: the address's query and
-// fragment (its geoJson, its id) are taken out of every address, and no request body is sent.
+// fragment (its geoJson, its id) are taken out of every address, no request body is sent, and requests to anything but
+// the Explorer's own API are left out of the report, because a map tile's address says where the plot is.
 
 /** An address without its query and fragment: they hold the plot's place and id. */
 export function scrubUrl(url: string): string {
@@ -28,6 +29,19 @@ export function scrubEvent<E extends SentryEventLike>(event: E): E {
     }
   }
   return event;
+}
+
+/** Whether a breadcrumb may go in a report: no console message (it can hold anything the page logged), and a request only when it goes to the Explorer's own API. */
+export function keepCrumb(crumb: { category?: string; data?: Record<string, unknown> }, base: string = API_BASE): boolean {
+  if (crumb.category === "console") return false;
+  if (crumb.category !== "fetch" && crumb.category !== "xhr") return true;
+  const url = crumb.data?.url;
+  if (typeof url !== "string") return false;
+  try {
+    return new URL(url, location.href).href.startsWith(new URL(`${base}/api/`, location.href).href);
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -120,8 +134,7 @@ export async function loadSentry(settings: ReportSettings, page: "viewer" | "con
       environment: settings.environment,
       sendDefaultPii: false,
       tracesSampleRate: 0,
-      // Console messages can hold anything the page logged
-      beforeBreadcrumb: (crumb) => (crumb.category === "console" ? null : crumb),
+      beforeBreadcrumb: (crumb) => (keepCrumb(crumb) ? crumb : null),
       beforeSend: (event, hint) => (isIgnored(hint?.originalException) ? null : scrubEvent(event)),
     });
     Sentry.setTag("app", "explorer");

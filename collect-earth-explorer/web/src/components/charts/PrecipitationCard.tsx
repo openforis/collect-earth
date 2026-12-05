@@ -57,7 +57,7 @@ export default function PrecipitationCard(props: CardProps) {
         state.status === "done" && (
           <span className="chart-chips">
             <label title={t(anomaly ? "rain.anomalyTitle" : "rain.anomalyFew")}>
-              <input type="checkbox" aria-label={t("rain.anomalyTitle")} disabled={!anomaly} checked={anomalyOn && !!anomaly} onChange={(e) => setAnomaly(e.target.checked)} />
+              <input type="checkbox" title={t(anomaly ? "rain.anomalyTitle" : "rain.anomalyFew")} disabled={!anomaly} checked={anomalyOn && !!anomaly} onChange={(e) => setAnomaly(e.target.checked)} />
               {t("rain.anomaly")}
             </label>
           </span>

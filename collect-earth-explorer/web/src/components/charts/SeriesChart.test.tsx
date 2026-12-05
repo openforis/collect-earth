@@ -205,7 +205,7 @@ describe("SeriesChart", () => {
   const changeLabel = () => screen.queryByText(/^Change in|^Change year needs/);
   const help = () => screen.queryByRole("button", { name: /^Explain$|^Hide explanation$/ });
   const untick = (label: string) => fireEvent.click(screen.getByLabelText(label));
-  const ALL = ["Yearly median", "Trend", "Change year", "Unusual values", "Seasonal profile"];
+  const ALL = ["Median", "Trend", "Change year", "Unusual", "Season"];
 
   it("one Explain link, closed, shown whenever a result line is; it opens the numbers and the explanation", () => {
     const stepped = padEnds(Array.from({ length: 20 }, (_, i) => ({ date: Date.UTC(2010 + i, 3, 1), value: i < 10 ? 0.2 : 0.7 })));
@@ -302,6 +302,25 @@ describe("SeriesChart", () => {
     expect(screen.queryByRole("button", { name: "Compare scenes" })).toBeNull();
   });
 
+  it("Compare highest passes the highest observation of the year before the change and of the year after, when both exist", () => {
+    // The change is in 2020 (the first year of the new level): the year before is 2019, the year after 2021.
+    const pts = Array.from({ length: 20 }, (_, i) => 2010 + i).flatMap((y) => [
+      { date: Date.UTC(y, 2, 1), value: y < 2020 ? 0.6 : 0.2 },
+      { date: Date.UTC(y, 6, 1), value: y < 2020 ? 0.8 : 0.3 },
+      { date: Date.UTC(y, 10, 1), value: y < 2020 ? 0.5 : 0.1 },
+    ]);
+    const onCompareScenes = vi.fn();
+    const { unmount } = render(<SeriesChart points={pts} name="NDVI" onCompareScenes={onCompareScenes} />);
+    const button = screen.getByRole("button", { name: "Compare highest" });
+    expect(button.getAttribute("title")).toBe("Compare the scene with the highest NDVI of the year before with the one of the year after");
+    fireEvent.click(button);
+    expect(onCompareScenes).toHaveBeenLastCalledWith(pts.find((p) => p.date === Date.UTC(2019, 6, 1)), pts.find((p) => p.date === Date.UTC(2021, 6, 1)));
+    unmount();
+    // No observation in the year after: no button.
+    render(<SeriesChart points={pts.filter((p) => new Date(p.date).getUTCFullYear() !== 2021)} name="NDVI" onCompareScenes={onCompareScenes} />);
+    expect(screen.queryByRole("button", { name: "Compare highest" })).toBeNull();
+  });
+
   it("the x axis ends two weeks after the last observation, so the range buttons count back from the data", () => {
     render(<SeriesChart points={RISING} name="NDVI" />);
     const end = Math.max(...RISING.map((p) => p.date)) + 14 * 86400000;
@@ -312,11 +331,13 @@ describe("SeriesChart", () => {
     localStorage.clear();
     localStorage.setItem("explorer.trend", "true");
     render(<SeriesChart points={RISING} name="NDVI" analyses={{ median: true, trend: false, change: false }} />);
-    expect((screen.getByLabelText("Yearly median") as HTMLInputElement).checked).toBe(true);
+    expect((screen.getByLabelText("Median") as HTMLInputElement).checked).toBe(true);
+    // A chip is named by its visible word (voice control), the full name is its description.
+    expect(screen.getByRole("checkbox", { name: "Median", description: "Yearly median" })).toBeTruthy();
     // The stored standard choice (trend on) does not override the survey's trend off.
     expect((screen.getByLabelText("Trend") as HTMLInputElement).checked).toBe(false);
     expect((screen.getByLabelText("Change year") as HTMLInputElement).checked).toBe(false);
-    fireEvent.click(screen.getByLabelText("Yearly median"));
+    fireEvent.click(screen.getByLabelText("Median"));
     expect(localStorage.getItem("explorer.median.survey")).toBe("false");
     expect(localStorage.getItem("explorer.median")).toBeNull();
   });
@@ -334,7 +355,7 @@ describe("SeriesChart", () => {
     expect(screen.getByText(/unusually low/).textContent).toBe(
       "1 unusually low observation (red)",
     );
-    untick("Unusual values");
+    untick("Unusual");
     expect(traces()).toHaveLength(count);
     expect((traces()[0] as Trace & { marker: { color: string } }).marker.color).toBe("#587F2E");
     expect(screen.queryByText(/unusually low/)).toBeNull();
@@ -359,7 +380,7 @@ describe("SeriesChart", () => {
     fireEvent.change(select, { target: { value: "none" } });
     expect(seasonNames()).toEqual(["Middle half", "Middle half", "Monthly median"]);
     const before = captured.length;
-    untick("Seasonal profile");
+    untick("Season");
     expect(captured.slice(before).some((c) => c.style?.height === 170)).toBe(false);
     expect(screen.queryByLabelText("Year to compare")).toBeNull();
   });
@@ -379,12 +400,12 @@ describe("SeriesChart", () => {
 
   it("the boxes switch the median and the trend off and on, and the trend stays without the median", () => {
     render(<SeriesChart points={RISING} name="NDVI" />);
-    fireEvent.click(screen.getByLabelText("Yearly median"));
+    fireEvent.click(screen.getByLabelText("Median"));
     expect(names()).toEqual(["NDVI", "Trend"]);
     fireEvent.click(screen.getByLabelText("Trend"));
     expect(names()).toEqual(["NDVI"]);
     expect(trendLabel()).toBeNull();
-    fireEvent.click(screen.getByLabelText("Yearly median"));
+    fireEvent.click(screen.getByLabelText("Median"));
     fireEvent.click(screen.getByLabelText("Trend"));
     expect(names()).toEqual(["NDVI", "Yearly median", "Trend"]);
   });
@@ -392,7 +413,7 @@ describe("SeriesChart", () => {
   it("with nothing stored, only the trend is on", () => {
     localStorage.clear();
     render(<SeriesChart points={RISING} name="A" />);
-    const on = (screen.getAllByRole("checkbox") as HTMLInputElement[]).filter((c) => c.checked).map((c) => c.getAttribute("aria-label"));
+    const on = (screen.getAllByRole("checkbox") as HTMLInputElement[]).filter((c) => c.checked).map((c) => c.parentElement!.textContent);
     expect(on).toEqual(["Trend"]);
   });
 

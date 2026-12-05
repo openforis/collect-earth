@@ -19,13 +19,15 @@ vi.mock("./components/CompareMap", () => ({
   ),
 }));
 // The series cards fetch and render Plotly; they have their own tests under components/charts.
-// Each probe shows the params its entry passed it.
-const card = (id: string) => ({
+// Each probe shows the params its entry passed it. Hoisted: App imports the cards statically, so the mocks run first.
+const card = vi.hoisted(() => (id: string) => ({
   default: (p: { params: object }) => {
     if (crash.card === id) throw new Error("card broke");
     return <div data-testid={`card-${id}`} data-params={JSON.stringify(p.params)} />;
   },
-});
+}));
+// The two cards without a probe import Plot, which would start loading Plotly.
+vi.mock("./components/Plot", () => ({ default: () => null }));
 vi.mock("./components/charts/CcdcCard", () => card("ccdc"));
 vi.mock("./components/charts/LandsatNdviCard", () => card("landsat"));
 // The Sentinel-2 probe also stands for its chart's points: each button is a click on one.
@@ -114,9 +116,8 @@ describe("App", () => {
     expect(screen.getByRole("heading", { name: "Plot demo" })).toBeTruthy();
     expect(screen.getByText(/^2000-01-01 to \d{4}-\d{2}-\d{2}$/)).toBeTruthy();
     expect(screen.getByText("Loading imagery…")).toBeTruthy();
-    // The cards are lazy-loaded: a placeholder first, then the (mocked) cards.
-    expect(screen.getByText("Loading charts…")).toBeTruthy();
-    expect(await screen.findByTestId("card-ccdc")).toBeTruthy();
+    // The cards are part of the page's own code: there from the first render (so each asks for its data at once), no placeholder first.
+    expect(screen.getByTestId("card-ccdc")).toBeTruthy();
     expect(screen.getByTestId("card-landsat")).toBeTruthy();
     expect(screen.getByTestId("card-sentinel2")).toBeTruthy();
     expect(screen.getByTestId("card-modis")).toBeTruthy();
@@ -280,7 +281,29 @@ describe("App", () => {
     render(<App />);
     const summary = screen.getByRole("list", { name: "Summary" });
     expect(summary.textContent).toBe("Landsat NDMI: loading…");
-    expect((await screen.findByTestId("card-landsat")).parentElement!.id).toBe("chart-1");
+    const box = (await screen.findByTestId("card-landsat")).parentElement!;
+    expect(box.id).toBe("chart-1");
+    // jsdom has no scrollIntoView. The focus goes along, so the next Tab continues from the chart.
+    const scroll = vi.fn();
+    box.scrollIntoView = scroll;
+    fireEvent.click(screen.getByRole("button", { name: /^Landsat NDMI/ }));
+    expect(scroll).toHaveBeenCalledWith({ block: "start" });
+    expect(document.activeElement).toBe(box);
+  });
+
+  it("names the plot in the tab's title, in a page whose main landmark holds the plot's level-1 heading", async () => {
+    window.history.replaceState({}, "", PLOT_URL);
+    render(<App />);
+    expect(document.title).toBe("Plot demo · Collect Earth Explorer");
+    expect(within(screen.getByRole("main")).getByRole("heading", { level: 1, name: "Plot demo" })).toBeTruthy();
+    expect(screen.queryByRole("complementary")).toBeNull();
+    await screen.findByTestId("card-ccdc");
+  });
+
+  it("the welcome page is a main landmark too", () => {
+    window.history.replaceState({}, "", "/?");
+    render(<App />);
+    expect(within(screen.getByRole("main")).getByRole("heading", { level: 1, name: "Explorer" })).toBeTruthy();
   });
 
   it("reads the configuration from the fragment and lists what it skipped above the charts", async () => {
@@ -330,6 +353,8 @@ describe("App", () => {
     render(<App />);
 
     expect(await screen.findByText(/Imagery failed: No imagery for this plot/)).toBeTruthy();
+    // Announced: a new element with the alert role, the loading line before it had none.
+    expect(screen.getByRole("alert").textContent).toBe("Imagery failed: No imagery for this plot");
     expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
     expect(callsTo(fetchMock, "/api/tiles/sentinel2")).toHaveLength(1);
   });
@@ -566,6 +591,8 @@ describe("App", () => {
       const { unmount } = render(<App />);
       fireEvent.click(await screen.findByRole("button", { name: "Close" }));
       expect(guide()).toBeNull();
+      // The Close button went with the guide: the focus goes back to the Help button that opens it.
+      expect(document.activeElement).toBe(screen.getByRole("button", { name: "Help" }));
       unmount();
       render(<App />); // the next plot, in the same tab session
       await screen.findByTestId("card-ccdc");

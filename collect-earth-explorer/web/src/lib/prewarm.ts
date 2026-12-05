@@ -71,7 +71,8 @@ export async function warm(next: Polygon, params: PlotParams, config: Config, wi
     if (!url) continue;
     await Promise.all(
       plotTiles(next, width, height).map(([z, x, y]) =>
-        fetch(url.replace("{z}", String(z)).replace("{x}", String(x)).replace("{y}", String(y)))
+        // Low priority: these are for the next plot and must not slow the current plot's own downloads.
+        fetch(url.replace("{z}", String(z)).replace("{x}", String(x)).replace("{y}", String(y)), { priority: "low" })
           .then((r) => r.blob())
           .catch(() => {}),
       ),

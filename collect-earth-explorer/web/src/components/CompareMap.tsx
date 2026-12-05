@@ -22,10 +22,10 @@ export default function CompareMap({ plot, home = plot, leftTileUrl, rightTileUr
   const wrap = useRef<HTMLDivElement | null>(null);
   const leftEl = useRef<HTMLDivElement | null>(null);
   const rightEl = useRef<HTMLDivElement | null>(null);
-  // Set from each map's "load" handler, so a non-null map has its style loaded.
+  // Set from each map's "style.load" handler, so a non-null map has its style loaded.
   const leftRef = useRef<MlMap | null>(null);
   const rightRef = useRef<MlMap | null>(null);
-  // Latest URLs, read by the "load" handlers so URLs that arrive before the
+  // Latest URLs, read by the "style.load" handlers so URLs that arrive before the
   // style finishes loading are the ones first applied.
   const leftUrlRef = useRef(leftTileUrl);
   leftUrlRef.current = leftTileUrl;
@@ -46,14 +46,15 @@ export default function CompareMap({ plot, home = plot, leftTileUrl, rightTileUr
     const left = new MlMap({ container: leftEl.current!, ...opts });
     const right = new MlMap({ container: rightEl.current!, ...opts });
     // Under StrictMode the first pair is removed before its styles load; a
-    // late "load" must not touch a removed map or steal the refs.
-    left.on("load", () => {
+    // late "style.load" must not touch a removed map or steal the refs.
+    // "load" would wait for every background tile in view; sources and layers only need the style.
+    left.once("style.load", () => {
       if (disposed) return;
       addPlotOutline(left, plot);
       leftRef.current = left;
       setImagery(left, leftUrlRef.current);
     });
-    right.on("load", () => {
+    right.once("style.load", () => {
       if (disposed) return;
       addPlotOutline(right, plot);
       rightRef.current = right;
