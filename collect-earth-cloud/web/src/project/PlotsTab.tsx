@@ -26,6 +26,7 @@ import ArrowForward from "@mui/icons-material/ArrowForward";
 import CallSplit from "@mui/icons-material/CallSplit";
 import Download from "@mui/icons-material/Download";
 import Edit from "@mui/icons-material/EditOutlined";
+import MapIcon from "@mui/icons-material/MapOutlined";
 import visuallyHidden from "@mui/utils/visuallyHidden";
 import { useMemo, useState } from "react";
 import {
@@ -56,6 +57,7 @@ import { sortPeople } from "../division";
 import { saveBlob } from "../saveBlob";
 import { FillColumnsDialog, fillQuestionOf, type FillQuestion } from "./FillColumnsDialog";
 import { PlotDesign } from "./PlotDesign";
+import { SamplingDesignMap } from "./SamplingDesignMap";
 
 interface UploadState {
   name: string;
@@ -259,6 +261,7 @@ export function PlotsTab({ projectId, onGo }: { projectId: string; onGo: (tab: P
   const [fillQuestion, setFillQuestion] = useState<FillQuestion | null>(null);
   const [editing, setEditing] = useState<ListedCsvFile | null>(null);
   const [savedNote, setSavedNote] = useState(false);
+  const [showMap, setShowMap] = useState(false);
 
   const askReplace = (name: string, impact: ReplaceImpact) =>
     new Promise<boolean>((resolve) => {
@@ -542,6 +545,12 @@ export function PlotsTab({ projectId, onGo }: { projectId: string; onGo: (tab: P
                   </TableBody>
                 </Table>
               </TableContainer>
+              <Box>
+                <Button variant="outlined" startIcon={<MapIcon />} onClick={() => setShowMap(true)}>
+                  {t("plots.seeMap")}
+                </Button>
+              </Box>
+              {showMap && <SamplingDesignMap projectId={projectId} onClose={() => setShowMap(false)} />}
               {editing && (
                 <WhoCollectsDialog
                   file={editing}

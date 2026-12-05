@@ -16,7 +16,7 @@ const NO_COLOUR = "#ef6c00";
 /** The IPCC land categories (analysisSuggest.ts tells them by their codes or words). */
 export const IPCC_COLOURS: Record<string, string> = { F: "#1b5e20", C: "#f9a825", G: "#9ccc65", W: "#1e88e5", S: "#d32f2f", O: "#9e9e9e" };
 /** Twelve colours told apart easily (and none the IPCC's greens), for the codes of other lists. */
-const PALETTE = ["#3366cc", "#dc3912", "#ff9900", "#990099", "#0099c6", "#dd4477", "#66aa00", "#b82e2e", "#316395", "#22aa99", "#aaaa11", "#6633cc"];
+export const PALETTE = ["#3366cc", "#dc3912", "#ff9900", "#990099", "#0099c6", "#dd4477", "#66aa00", "#b82e2e", "#316395", "#22aa99", "#aaaa11", "#6633cc"];
 
 const hex = (n: number) => Math.round(Math.max(0, Math.min(255, n))).toString(16).padStart(2, "0");
 
