@@ -43,6 +43,8 @@ public class GAlogger {
 					// Following instruction from https://developers.google.com/analytics/devguides/collection/protocol/ga4/sending-events?hl=en&client_type=gtag
 					URL url = new URL ("https://www.google-analytics.com/mp/collect?api_secret="+apiSecret+"&measurement_id="+ MEASUREMENT_ID);
 					HttpURLConnection con = (HttpURLConnection)url.openConnection();
+					con.setConnectTimeout(5000);
+					con.setReadTimeout(5000);
 					con.setRequestMethod("POST");
 					con.setRequestProperty("Content-Type", "application/json");
 					con.setRequestProperty("Accept", "application/json");

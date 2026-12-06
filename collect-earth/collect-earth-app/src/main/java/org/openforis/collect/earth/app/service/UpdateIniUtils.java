@@ -3,7 +3,9 @@ package org.openforis.collect.earth.app.service;
 import java.io.FileInputStream;
 import java.io.FileNotFoundException;
 import java.io.IOException;
+import java.io.InputStream;
 import java.net.URL;
+import java.net.URLConnection;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Properties;
@@ -24,6 +26,11 @@ public class UpdateIniUtils {
 	private static final Logger logger = LoggerFactory.getLogger(UpdateIniUtils.class);
 	private final SimpleDateFormat fromXml = new SimpleDateFormat("yyyyMMddHHmm");
 	public static final String UPDATE_INI = "update.ini";
+	/**
+	 * The manifest online, read once for the life of this object: the offer at start (UpdateService, made once) asks it
+	 * for three values, each of which downloaded it
+	 */
+	private Document manifest;
 
 	/**
 	 * Checks if there is a newer version of the Collect Earth updater available
@@ -156,9 +163,16 @@ public class UpdateIniUtils {
 			factory.setExpandEntityReferences(false);
 
 			factory.setNamespaceAware(true);
-			Document parse = factory.newDocumentBuilder().parse(new URL(urlXmlUpdate).openStream());
+			if (manifest == null) {
+				URLConnection connection = new URL(urlXmlUpdate).openConnection();
+				connection.setConnectTimeout(5000);
+				connection.setReadTimeout(5000);
+				try (InputStream in = connection.getInputStream()) {
+					manifest = factory.newDocumentBuilder().parse(in);
+				}
+			}
 
-			onlineVersion = parse.getElementsByTagName(tagname).item(0).getChildNodes().item(0).getNodeValue();
+			onlineVersion = manifest.getElementsByTagName(tagname).item(0).getChildNodes().item(0).getNodeValue();
 
 			logger.info("CE Online Version available {}" , onlineVersion);
 		} catch (Exception e) {
