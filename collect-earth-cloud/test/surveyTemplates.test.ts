@@ -4,7 +4,7 @@
 // DesignedSurveyIdmlTest reads them with Collect.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cepProperties, readCep } from '../src/cep.js';
 import { surveyDesign } from '../src/survey/design.js';
 import { SurveyEdit } from '../src/survey/edit.js';
@@ -91,6 +91,12 @@ describe('POST /survey/new', () => {
     // Every member reads the survey's revision (Collect Earth compares it with the survey it opened)
     const revision = await ctx.app.inject({ method: 'GET', url: `/v1/projects/${p.projectId}/survey/revision`, headers: bearer(p.projectToken) });
     expect(revision.json()).toEqual({ revision: answer.revision });
+    // Asked again with the same file: the file is not read again
+    const getCep = vi.spyOn(ctx.store, 'getCep');
+    const again = await ctx.app.inject({ method: 'GET', url: `/v1/projects/${p.projectId}/survey/revision`, headers: bearer(p.projectToken) });
+    expect(again.json()).toEqual({ revision: answer.revision });
+    expect(getCep).not.toHaveBeenCalled();
+    getCep.mockRestore();
     const changed = await ctx.app.inject({
       method: 'POST',
       url: `/v1/projects/${p.projectId}/survey/design`,

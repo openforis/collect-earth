@@ -611,17 +611,28 @@ export async function registerSurveyDesignRoutes(app: FastifyInstance, store: St
 
   // The served survey's revision, for every member (stage 6): Collect Earth compares it with the one it opened, and
   // offers to take the survey again when the coordinator changed it. null without a project file
+  // Kept per project by the file's size and time (getCepInfo, which reads neither): every Collect Earth asks each 10
+  // minutes, and each ask read and unzipped the whole file. A file changed on any instance has another time.
+  const revisions = new Map<string, { file: string; revision: string | null }>();
   app.get('/v1/projects/:pid/survey/revision', { preHandler: requireProjectMembership(store) }, async (request, reply) => {
-    const cep = await store.getCep(request.membership!.projectId);
-    let revision: string | null = null;
-    if (cep) {
-      try {
-        revision = revisionOf(surveyOf(readCep(cep)));
-      } catch {
-        revision = null;
+    const projectId = request.membership!.projectId;
+    const info = await store.getCepInfo(projectId);
+    const file = info ? `${info.bytes} ${info.updatedAt}` : '';
+    let kept = revisions.get(projectId);
+    if (info && kept?.file !== file) {
+      const cep = await store.getCep(projectId);
+      let revision: string | null = null;
+      if (cep) {
+        try {
+          revision = revisionOf(surveyOf(readCep(cep)));
+        } catch {
+          revision = null;
+        }
       }
+      kept = { file, revision };
+      revisions.set(projectId, kept);
     }
-    return reply.header('cache-control', 'private, no-cache').send({ revision } satisfies SurveyRevisionAnswer);
+    return reply.header('cache-control', 'private, no-cache').send({ revision: info ? kept!.revision : null } satisfies SurveyRevisionAnswer);
   });
 
   // The plots of an earlier survey: read apart from the design (every record's answers are read), when the page asks
