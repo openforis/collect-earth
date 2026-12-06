@@ -1,8 +1,11 @@
 const { cacheKey } = require("./lib/cacheKey");
-const { NotFound } = require("./lib/errors");
+const { BadRequest, NotFound } = require("./lib/errors");
 
 const COLLECTION = "cache";
-/** "No imagery here" answers are kept for an hour: new scenes arrive, but asking again every page view is waste. */
+/**
+ * "No imagery here" and "outline too detailed" answers are kept for an hour: new scenes arrive, but asking again every
+ * page view is waste (a refused outline costs about two minutes of a slot).
+ */
 const NOT_FOUND_TTL = 3600;
 
 /** Milliseconds for an `expiresAt` read back from Firestore (Timestamp) or from a plain Date/number. */
@@ -50,6 +53,7 @@ function createCache(db, { now = Date.now, warn = (...args) => console.warn(...a
       value = await compute();
     } catch (err) {
       if (err instanceof NotFound) await write(ref, endpoint, { notFound: err.message }, NOT_FOUND_TTL);
+      else if (err instanceof BadRequest) await write(ref, endpoint, { badRequest: err.message }, NOT_FOUND_TTL);
       throw err;
     }
     await write(ref, endpoint, value, ttlSeconds);
@@ -58,7 +62,7 @@ function createCache(db, { now = Date.now, warn = (...args) => console.warn(...a
 
   /**
    * Returns the cached value (with `cached: true`) for this endpoint/plot/dates/extras, or runs
-   * `compute` and stores its result for `ttlSeconds`. A cached NotFound is thrown again. `beforeCompute` (the rate
+   * `compute` and stores its result for `ttlSeconds`. A cached NotFound or BadRequest is thrown again. `beforeCompute` (the rate
    * limit) runs only for the caller that starts a computation, so its error never reaches one that joins it; the
    * function it returns, if any, is called once the computation has finished.
    */
@@ -68,6 +72,7 @@ function createCache(db, { now = Date.now, warn = (...args) => console.warn(...a
     const hit = await read(ref);
     if (hit !== null) {
       if (typeof hit.notFound === "string") throw new NotFound(hit.notFound);
+      if (typeof hit.badRequest === "string") throw new BadRequest(hit.badRequest);
       return { ...hit, cached: true };
     }
     if (!inFlight.has(key)) {

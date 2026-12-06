@@ -2,7 +2,7 @@ const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const { createCache, COLLECTION } = require("../cache");
 const { cacheKey } = require("../lib/cacheKey");
-const { NotFound } = require("../lib/errors");
+const { BadRequest, NotFound } = require("../lib/errors");
 
 const parsed = { plot: { type: "Polygon", coordinates: [[[0, 0], [1, 0], [1, 1], [0, 0]]] }, start: "2020-01-01", end: "2021-01-01", areaHa: 1 };
 
@@ -194,6 +194,20 @@ test("a NotFound is cached for an hour and thrown again on a hit without computi
   assert.deepEqual(JSON.parse(stored.value), { notFound: "no landsat scene" });
   assert.equal(new Date(stored.expiresAt).getTime(), now + 3600 * 1000);
   await assert.rejects(withCache("tiles/scene", parsed, {}, 20 * 3600, compute), { status: 404, code: "not_found", message: "no landsat scene" });
+  assert.equal(computed, 1);
+});
+
+test("a BadRequest from the computation (an outline too detailed) is cached for an hour and answered again as a 400 without computing", async () => {
+  const { db, docs } = fakeDb();
+  const now = 1_700_000_000_000;
+  const { withCache } = createCache(db, { now: () => now });
+  let computed = 0;
+  const compute = async () => { computed += 1; throw new BadRequest("too detailed"); };
+  await assert.rejects(withCache("grid/outline", parsed, {}, 30 * 24 * 3600, compute), { status: 400, message: "too detailed" });
+  const stored = docs[cacheKey("grid/outline", parsed, {})];
+  assert.deepEqual(JSON.parse(stored.value), { badRequest: "too detailed" });
+  assert.equal(new Date(stored.expiresAt).getTime(), now + 3600 * 1000);
+  await assert.rejects(withCache("grid/outline", parsed, {}, 30 * 24 * 3600, compute), { status: 400, code: "bad_request", message: "too detailed" });
   assert.equal(computed, 1);
 });
 
