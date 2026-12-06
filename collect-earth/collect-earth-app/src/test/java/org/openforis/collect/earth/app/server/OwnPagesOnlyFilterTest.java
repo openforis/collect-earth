@@ -5,6 +5,9 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.mock.web.MockFilterChain;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
 
 /** Which requests {@link OwnPagesOnlyFilter} lets through to the imagery and Google Earth Web endpoints. */
 public class OwnPagesOnlyFilterTest {
@@ -84,6 +87,28 @@ public class OwnPagesOnlyFilterTest {
 		// The web form and a project's balloon (/balloon): this server's own origin, or none
 		assertTrue(OwnPagesOnlyFilter.isFromOwnPage("same-origin", "http://127.0.0.1:8028", "http", "127.0.0.1:8028", CONFIGURED));
 		assertTrue(OwnPagesOnlyFilter.isFromOwnPage(null, null, "http", "127.0.0.1:8028", CONFIGURED));
+	}
+
+	/** Whatever Host it sends, another computer gets neither the API nor the generated folder */
+	@Test
+	public void theApiAndTheGeneratedFolderAreForThisComputerOnly() throws Exception {
+		assertEquals(403, status("192.168.1.30", "/api", "/files/open"));
+		assertEquals(403, status("192.168.1.30", "/generated", "/applicationContext.xml"));
+		assertEquals(200, status("127.0.0.1", "/api", "/files/open"));
+		assertEquals(200, status("0:0:0:0:0:0:0:1", "/generated", "/applicationContext.xml"));
+		// The other endpoints keep their Host checks only
+		assertEquals(200, status("192.168.1.30", "/plotsGeoJson", null));
+	}
+
+	private static int status(String remoteAddr, String servletPath, String pathInfo) throws Exception {
+		MockHttpServletRequest request = new MockHttpServletRequest("GET", servletPath + (pathInfo == null ? "" : pathInfo));
+		request.setServletPath(servletPath);
+		request.setPathInfo(pathInfo);
+		request.setRemoteAddr(remoteAddr);
+		request.addHeader("Host", "localhost:8028");
+		MockHttpServletResponse response = new MockHttpServletResponse();
+		new OwnPagesOnlyFilter().doFilter(request, response, new MockFilterChain());
+		return response.getStatus();
 	}
 
 	@Test

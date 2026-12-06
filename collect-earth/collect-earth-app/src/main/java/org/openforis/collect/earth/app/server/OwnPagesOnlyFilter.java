@@ -114,6 +114,15 @@ public class OwnPagesOnlyFilter implements Filter {
 	public void doFilter(ServletRequest request, ServletResponse response, FilterChain chain)
 			throws IOException, ServletException {
 		HttpServletRequest http = (HttpServletRequest) request;
+		// The API (which can open a file) and the database password are for this computer only, whatever its Host says:
+		// with server_bind_address=0.0.0.0 any program on the network can send Host: localhost
+		// The decoded path the mappings matched, not the raw URI, which /%61pi/ would get past
+		String path = http.getServletPath() + (http.getPathInfo() == null ? "" : http.getPathInfo()); //$NON-NLS-1$
+		if ((path.startsWith("/api/") || path.startsWith("/generated/")) && !LocalClients.isLoopbackRequest(http)) { //$NON-NLS-1$ //$NON-NLS-2$
+			logger.warn("Refused {} from another computer ({})", http.getRequestURI(), http.getRemoteAddr()); //$NON-NLS-1$
+			((HttpServletResponse) response).sendError(HttpServletResponse.SC_FORBIDDEN);
+			return;
+		}
 		LocalPropertiesService properties = localPropertiesService;
 		String configuredHost = properties == null ? null : properties.getHost();
 		if (!isFromOwnPage(http.getHeader(SEC_FETCH_SITE), http.getHeader(ORIGIN), http.getScheme(), http.getHeader(HOST),

@@ -26,7 +26,7 @@ public final class LocalClients {
 		return isLoopbackRequest(request) && !isSentByBrowser(request);
 	}
 
-	private static boolean isLoopbackRequest(HttpServletRequest request) {
+	static boolean isLoopbackRequest(HttpServletRequest request) {
 		try {
 			return InetAddress.getByName(request.getRemoteAddr()).isLoopbackAddress();
 		} catch (UnknownHostException e) {
