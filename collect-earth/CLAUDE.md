@@ -29,7 +29,7 @@ mvn javadoc:javadoc
 ```
 
 ### Fast developer builds (Windows)
-The full `mvn clean install` rebuilds all five modules, runs every test and reinstalls the web UI's
+The full `mvn clean install` rebuilds all four modules, runs every test and reinstalls the web UI's
 packages. For day-to-day work the scripts at the root of this folder do only what changed:
 
 | Script | What it does |
@@ -411,7 +411,7 @@ the pages; the ids shown are kept in `shown_announcements.txt` in the data folde
 
 ## Module Architecture
 
-The project is organized into **5 Maven modules** in the reactor build — `collect-earth-core`, `collect-earth-app`, `collect-earth-sampler`, `collect-earth-grid` and `collect-earth-installer` (see `<modules>` in the root `pom.xml`).
+The project is organized into **4 Maven modules** in the reactor build — `collect-earth-core`, `collect-earth-app`, `collect-earth-sampler` and `collect-earth-installer` (see `<modules>` in the root `pom.xml`).
 
 ### 1. collect-earth-core
 Core business logic and data handling. Contains:
@@ -441,13 +441,6 @@ Geospatial utilities for sampling and plot geometry. Contains:
 
 ### 4. collect-earth-installer
 Packaging and installer generation using Bitrock InstallBuilder. Produces Windows .exe, Linux .run, and macOS .dmg installers with bundled JRE and Node.js, and the local dashboard (see "The bundled Node" and "The bundled dashboard" above).
-
-### 5. collect-earth-grid
-Grid generation utilities for systematic global sampling (Hibernate, JDBC, CSV backends). It is built with the rest of the reactor, but **nothing ships it**: neither `collect-earth-app` nor `collect-earth-installer` depends on it, so it is a developer tool rather than part of the application.
-
-It used to sit outside `<modules>`, which meant the release plugin never moved its `<parent>` version. It stayed pinned at `1.22.5-SNAPSHOT`, that snapshot was superseded by the `1.22.5` release and never installed again, and the module quietly stopped building. Keep it in the reactor so its parent version stays in step.
-
-Because it is not shipped, its dependencies (Hibernate, the JDBC drivers) lag behind the ones of the application and are reported separately by Dependabot. Weigh those alerts as build-time only.
 
 ## Application Flow
 

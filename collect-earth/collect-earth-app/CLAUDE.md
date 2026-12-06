@@ -86,10 +86,6 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
   - Tools for generating sampling points
   - Coordinate calculation utilities
 
-- **collect-earth-grid**: Grid and plot management
-  - Grid generation and management
-  - Plot data structures and storage
-
 - **collect-earth-installer**: Installer packaging
   - InstallBuilder configuration
   - Packaging and distribution resources

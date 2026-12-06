@@ -95,7 +95,7 @@
 		     every module locally and uploads them all from the last module of the reactor, and this module is the
 		     last one: its DeployMojo checks the skip flag before anything else and returns, so the upload of core,
 		     sampler and app never happens either. That is what 1.23.18 did - released, tagged, installers on
-		     GitHub, and nothing at all on Central. collect-earth-grid can skip because it is not last. -->
+		     GitHub, and nothing at all on Central. -->
 		<installer.deploy.skip>true</installer.deploy.skip>
 
 		<!-- The GitHub release the installers are attached to. -Dinstaller.github.skip=true builds them without
