@@ -133,7 +133,7 @@ public class RegionCalculationUtils{
 						Object[] parameters = new String[]{region,plotFile};
 
 						Integer plotsInRegion = getJdbcTemplate().queryForObject(
-								"SELECT count( DISTINCT "+EarthConstants.PLOT_ID+") FROM " + schemaName  + "plot  WHERE ( region=? OR plot_file=? ) AND land_use_category != '"+NO_DATA_LAND_USE+"' ",
+								"SELECT count( DISTINCT "+EarthConstants.PLOT_ID+") FROM " + schemaName  + "plot  WHERE ( region=? OR plot_file=? ) AND ( land_use_category IS NULL OR land_use_category != '"+NO_DATA_LAND_USE+"' ) ",
 								Integer.class,
 								parameters); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$ //$NON-NLS-4$
 

@@ -84,6 +84,19 @@ class RegionCalculationUtilsTest {
 	}
 
 	@Test
+	void theRegionAreasCountThePlotsWithoutACategory() throws Exception {
+		jdbc.execute("INSERT INTO plot (id, region, land_use_category) VALUES (1, 'north', 'F'), (2, 'north', 'F'), (3, 'north', NULL), (4, 'north', 'noData')");
+		write("region_areas.csv", "north,file.csv,90\n");
+
+		utils.handleRegionCalculation(ExportType.IPCC, jdbc);
+
+		// the 90 ha shared by the 3 plots that get a factor, so their total is the region's area
+		assertEquals(30f, factor(1));
+		assertEquals(30f, factor(3));
+		assertEquals(0f, factor(4));
+	}
+
+	@Test
 	void anErrorInTheCalculationIsNotHidden() throws Exception {
 		jdbc.execute("ALTER TABLE plot DROP COLUMN region");
 		write("region_areas.csv", "north,file.csv,100\n");
