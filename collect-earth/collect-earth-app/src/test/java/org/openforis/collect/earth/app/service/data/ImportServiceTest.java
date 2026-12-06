@@ -214,6 +214,21 @@ public class ImportServiceTest {
 
 	@Test
 	@SuppressWarnings("unchecked")
+	public void theImportHoldsTheSurveyLockSoNoFormSaveLandsInIt() throws Exception {
+		XMLDataImportProcess process = summaryProcess(2, 0);
+		when(data.getImportSummary(zip, false)).thenReturn(process);
+		String token = (String) ((Map<String, Object>) service.summaries(Collections.singletonList(zip.getPath()), false).run(new RecordingContext())).get("token");
+		java.util.concurrent.atomic.AtomicBoolean locked = new java.util.concurrent.atomic.AtomicBoolean();
+		org.mockito.Mockito.doAnswer(call -> {
+			locked.set(Thread.holdsLock(surveys));
+			return null;
+		}).when(data).importRecordsFrom(eq(zip), eq(process), any());
+		service.importPrepared(token, Collections.emptyList()).run(new RecordingContext());
+		assertTrue(locked.get(), "form saves synchronize on the survey service, as CloudOwnRecordsFetcher's import does");
+	}
+
+	@Test
+	@SuppressWarnings("unchecked")
 	public void theRecordsThatCouldNotBeReadAreReported() throws Exception {
 		XMLDataImportProcess process = summaryProcess(2, 0);
 		when(data.getImportSummary(zip, false)).thenReturn(process);

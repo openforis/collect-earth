@@ -254,32 +254,35 @@ public class ImportService {
 		return context -> {
 			int imported = 0;
 			int overwritten = 0;
-			surveys.flushAndForgetWorkingRecords();
 			try {
-				for (PreparedFile file : batch.files) {
-					if (file.process == null || context.isCancelled()) {
-						continue;
-					}
-					boolean overwrite = overwriteByPath != null && overwriteByPath.contains(file.original.getAbsolutePath());
-					List<DataImportSummaryItem> conflicts = overwrite ? file.conflicts : Collections.emptyList();
-					int total = file.toImport + conflicts.size();
-					context.progress(-1, Messages.getString("ImportDialogProcessMonitor.11") + " " + total);
-					DataImportState state = file.process.getState();
-					if (state != null) {
-						state.addObserver(observer(file.process, context, Messages.getString("ImportDialogProcessMonitor.2")));
-					}
-					data.importRecordsFrom(file.file, file.process, conflicts);
-					DataImportState ended = file.process.getState();
-					if (ended != null && ended.isCancelled()) {
-						imported += ended.getCount(); // the records written before the cancel, so the plots are reloaded
-						break;
-					}
-					imported += total;
-					overwritten += conflicts.size();
-					context.message(file.original.getName() + ": " + Messages.getString("ImportDialogProcessMonitor.5") + " " + total);
-					if (ended != null && ended.getErrors() != null) {
-						for (Map.Entry<String, String> error : ended.getErrors().entrySet()) {
-							context.message(file.original.getName() + " - " + error.getKey() + ": " + error.getValue());
+				// Form saves take this monitor: none lands between Collect's check of a plot and its buffered insert
+				synchronized (surveys) {
+					surveys.flushAndForgetWorkingRecords();
+					for (PreparedFile file : batch.files) {
+						if (file.process == null || context.isCancelled()) {
+							continue;
+						}
+						boolean overwrite = overwriteByPath != null && overwriteByPath.contains(file.original.getAbsolutePath());
+						List<DataImportSummaryItem> conflicts = overwrite ? file.conflicts : Collections.emptyList();
+						int total = file.toImport + conflicts.size();
+						context.progress(-1, Messages.getString("ImportDialogProcessMonitor.11") + " " + total);
+						DataImportState state = file.process.getState();
+						if (state != null) {
+							state.addObserver(observer(file.process, context, Messages.getString("ImportDialogProcessMonitor.2")));
+						}
+						data.importRecordsFrom(file.file, file.process, conflicts);
+						DataImportState ended = file.process.getState();
+						if (ended != null && ended.isCancelled()) {
+							imported += ended.getCount(); // the records written before the cancel, so the plots are reloaded
+							break;
+						}
+						imported += total;
+						overwritten += conflicts.size();
+						context.message(file.original.getName() + ": " + Messages.getString("ImportDialogProcessMonitor.5") + " " + total);
+						if (ended != null && ended.getErrors() != null) {
+							for (Map.Entry<String, String> error : ended.getErrors().entrySet()) {
+								context.message(file.original.getName() + " - " + error.getKey() + ": " + error.getValue());
+							}
 						}
 					}
 				}
