@@ -69,17 +69,14 @@ public class UpdateIniUtils {
 
 			// There is a new version. did the user chose "Not to be bother"with this update?
 			String lastIgnoredBuildNumber = localPropertiesService.getValue(EarthProperty.LAST_IGNORED_UPDATE);
-
-			if(
-				( isCurrentNewerThanIgnoredUpdate(lastIgnoredBuildNumber, currentVersionOnline) && isMajorUpdate())
-				||
-				isInstalledOlderThanOneMonth(currentVersionOnline, getVersionReleaseDateInstalled() )
-			){
-				warnUser = true;
-			}
-
+			warnUser = shouldWarn(currentVersionOnline, getVersionReleaseDateInstalled(), lastIgnoredBuildNumber, isMajorUpdate());
 		}
 		return warnUser;
+	}
+
+	/** "Do not remind me again" silences that build whether it is major or the installed one is a month behind */
+	boolean shouldWarn(String online, String installed, String lastIgnored, boolean major) {
+		return isCurrentNewerThanIgnoredUpdate(lastIgnored, online) && (major || isInstalledOlderThanOneMonth(online, installed));
 	}
 
 
