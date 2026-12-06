@@ -214,6 +214,10 @@ public class SurveyFormModelBuilder {
 			}
 			return null;
 		}
+		if (!handled(def)) {
+			unsupported(def, "attribute type");
+			return null;
+		}
 		Map<String, Object> field = field(def, parameterName(def));
 		if (field != null && showReadOnly) {
 			field.put("readOnly", true);

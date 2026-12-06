@@ -218,6 +218,21 @@ public class SurveyFormModelBuilderTest {
 	}
 
 	@Test
+	public void fileAndTaxonOnThePlotAreReportedNotThrown() throws Exception {
+		String idml = "<survey lastId=\"5\" xmlns=\"http://www.openforis.org/idml/3.0\"><project>t</project><uri>http://t</uri>"
+				+ "<language>en</language><schema><entity name=\"plot\" id=\"1\"><text name=\"id\" id=\"2\" key=\"true\"/>"
+				+ "<taxon name=\"species\" id=\"3\" taxonomy=\"trees\"/><file name=\"photo\" id=\"4\"/>"
+				+ "<text name=\"notes\" id=\"5\"/></entity></schema></survey>";
+		CollectSurvey small = (CollectSurvey) new CollectSurveyIdmlBinder(new CollectSurveyContext())
+				.unmarshal(new java.io.ByteArrayInputStream(idml.getBytes(java.nio.charset.StandardCharsets.UTF_8)), true);
+		Map<String, Object> m = new SurveyFormModelBuilder(small, "en", null).build();
+		List<String> unsupported = ((List<Map<String, Object>>) m.get("unsupported")).stream()
+				.map(u -> (String) u.get("name")).collect(Collectors.toList());
+		assertEquals(List.of("species", "photo"), unsupported);
+		assertEquals(List.of("collect_text_notes"), allFields(m).stream().map(f -> f.get("name")).collect(Collectors.toList()));
+	}
+
+	@Test
 	public void hiddenAttributesAreLeftOut() {
 		assertNull(field("collect_boolean_land_use_category_has_changed"), "ui:hide");
 	}
