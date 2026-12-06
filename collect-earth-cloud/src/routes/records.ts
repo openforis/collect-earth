@@ -7,7 +7,7 @@ import { isServerMadeName } from '../anonymize.js';
 import { applyLww, recordEventOf } from '../lww.js';
 import { plotOwnershipOf } from '../plotOwnership.js';
 import type { SamplingService } from '../samplingService.js';
-import type { BatchItemResult, RecordEnvelope, RoundInfo } from '../types.js';
+import type { BatchItemResult, RecordEnvelope, RecordRow, RoundInfo } from '../types.js';
 import { isTrainingRecord } from './training.js';
 import { keyShape, splitKey } from '../rounds.js';
 
@@ -128,8 +128,16 @@ export async function registerRecordRoutes(app: FastifyInstance, store: Store, s
       // The survey each record stored was made with, when Collect Earth says it
       const revisions: { recordKey: string; operator: string; revision: string }[] = [];
 
-      for (const raw of envelopes) {
-        const envelope = normalizeEnvelope(raw);
+      // The training records of the batch, written together once all are read (putTrainingRecords)
+      const trainings: { index: number; recordKey: string; operator: string; apply: (existing: RecordRow | null) => RecordRow | null }[] = [];
+      const normalized = envelopes.map(normalizeEnvelope);
+      // The records kept under a name typed in Collect Earth that the batch sends (not the username), read at once and
+      // without their XML: below, only whether each is there counts
+      const typed = sessionUsername === null ? [] : normalized.flatMap((e) => (e?.operator && e.operator !== sessionUsername ? [{ recordKey: e.recordKey, operator: e.operator }] : []));
+      const underTypedName = new Set((await store.getRecordSummaries(projectId, typed)).map((r) => `${r.recordKey}\u0000${r.operator}`));
+
+      for (const [i, raw] of envelopes.entries()) {
+        const envelope = normalized[i];
         if (!envelope) {
           results.push({ recordKey: keyOf(raw), status: 'error', reason: 'malformed envelope' });
           continue;
@@ -167,7 +175,7 @@ export async function registerRecordRoutes(app: FastifyInstance, store: Store, s
             if (sent !== null && sent !== '' && !isServerMadeName(sent) && (own || !(await accountName(sent)))) {
               let allowed = own;
               let notNewerThan: number | undefined;
-              if (!allowed && (await store.getRecord(projectId, envelope.recordKey, sent))) {
+              if (!allowed && underTypedName.has(`${envelope.recordKey}\u0000${sent}`)) {
                 roundInfo ??= { info: await store.getRoundInfo(projectId) };
                 ownership ??= await plotOwnershipOf(store, projectId, request.membership!.userId ?? null, roundInfo.info);
                 const shape = keyShape(roundInfo.info);
@@ -208,15 +216,16 @@ export async function registerRecordRoutes(app: FastifyInstance, store: Store, s
           }
           if (isTrainingRecord(envelope.recordKey, plotsOfTraining.open, trainingInfo)) {
             // A calibration or learning plot: kept apart, never in the project's figures (no event either).
-            const kept = await store.putTrainingRecord(projectId, envelope.recordKey, operator, (existing) => {
-              const { row, status } = applyLww(envelope, existing, receivedAt);
-              return status === 'stored' ? { ...row, projectId } : null;
+            trainings.push({
+              index: results.length,
+              recordKey: envelope.recordKey,
+              operator,
+              apply: (existing) => {
+                const { row, status } = applyLww(envelope, existing, receivedAt);
+                return status === 'stored' ? { ...row, projectId } : null;
+              },
             });
-            if (kept) {
-              storedCount += 1;
-              trainingStored += 1;
-            }
-            results.push({ recordKey: envelope.recordKey, status: kept ? 'stored' : 'stale' });
+            results.push({ recordKey: envelope.recordKey, status: 'error', reason: 'internal error' }); // until written below
             continue;
           }
           // The record and its event in one transaction, decided on the row stored
@@ -245,6 +254,29 @@ export async function registerRecordRoutes(app: FastifyInstance, store: Store, s
           request.log.error({ err, recordKey: envelope.recordKey }, 'record store failed');
           telemetry.captureError(err, { route: 'records:batch', project: projectId });
           results.push({ recordKey: envelope.recordKey, status: 'error', reason: 'internal error' });
+        }
+      }
+
+      // The training records likewise, in one transaction; should it fail, each on its own
+      if (trainings.length > 0) {
+        let together: boolean[] | null = null;
+        try {
+          together = await store.putTrainingRecords(projectId, trainings);
+        } catch (err) {
+          request.log.warn({ err, records: trainings.length }, 'the training records could not be stored at once: one record at a time');
+        }
+        for (const [i, t] of trainings.entries()) {
+          try {
+            const kept = together ? together[i] : (await store.putTrainingRecords(projectId, [t]))[0];
+            results[t.index] = { recordKey: t.recordKey, status: kept ? 'stored' : 'stale' };
+            if (kept) {
+              storedCount += 1;
+              trainingStored += 1;
+            }
+          } catch (err) {
+            request.log.error({ err, recordKey: t.recordKey }, 'record store failed');
+            telemetry.captureError(err, { route: 'records:batch', project: projectId });
+          }
         }
       }
 

@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { batchRequest, bearer, createProject, envelope, makeContext, type TestContext } from './helpers.js';
 import { MAX_SUMMARY_KEY_CHARS, MAX_SUMMARY_KEYS, MAX_SUMMARY_VALUE_CHARS } from '../src/routes/records.js';
 
@@ -225,6 +225,21 @@ describe('records:batch — gzip, LWW and tombstones', () => {
       const res = await batchRequest(ctx.app, project.projectId, juan, [envelope({ recordKey: '7', operator: 'Juan Perez', modifiedOn: 2000, xml: '<new/>' })]);
       expect((res.json() as BatchResponse).results[0].status).toBe('stored');
       expect(await rows()).toEqual([['7', 'juan', '<new/>', false]]);
+    });
+
+    it("reads a batch's records under the typed name once, together, without their XML", async () => {
+      const juan = await member('juan');
+      await legacy('7', 'Juan Perez', 1000, '<old/>');
+      const getRecord = vi.spyOn(ctx.store, 'getRecord');
+      const getRecordSummaries = vi.spyOn(ctx.store, 'getRecordSummaries');
+      const res = await batchRequest(ctx.app, project.projectId, juan, [
+        envelope({ recordKey: '7', operator: 'Juan Perez', modifiedOn: 2000, xml: '<new/>' }),
+        envelope({ recordKey: '8', operator: 'Juan Perez', modifiedOn: 2000, xml: '<eight/>' }),
+      ]);
+      expect((res.json() as BatchResponse).results.map((r) => r.status)).toEqual(['stored', 'stored']);
+      expect(await rows()).toEqual([['7', 'juan', '<new/>', false], ['8', 'juan', '<eight/>', false]]);
+      expect(getRecord).not.toHaveBeenCalled();
+      expect(getRecordSummaries).toHaveBeenCalledTimes(1);
     });
 
     it('is deleted by a deletion sent with the old name', async () => {

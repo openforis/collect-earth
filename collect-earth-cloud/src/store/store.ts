@@ -634,10 +634,11 @@ export interface Store {
   /** Closes each person's open attempt with its snapshot and opens the next one at `at`, in one transaction. */
   startTrainingAttempts(projectId: string, setId: string, closing: readonly { userId: string; results: unknown }[], at: number): Promise<void>;
   /**
-   * Stores a training record (training_records) as putRecordWithEvent stores a record, without
-   * an event: `apply` gets the row stored before and gives the row to store, or null (stale).
+   * Stores a batch's training records (training_records) as putRecordsWithEvents stores records, without events, in one
+   * transaction: each item's `apply` gets the row stored before (an earlier item's for the same record) and gives the row
+   * to store, or null (stale). Whether each item was stored, in order.
    */
-  putTrainingRecord(projectId: string, recordKey: string, operator: string, apply: (existing: RecordRow | null) => RecordRow | null): Promise<boolean>;
+  putTrainingRecords(projectId: string, items: readonly { recordKey: string; operator: string; apply: (existing: RecordRow | null) => RecordRow | null }[]): Promise<boolean[]>;
   /** The project's training records, without their XML. */
   listTrainingRecords(projectId: string): Promise<RecordRow[]>;
 

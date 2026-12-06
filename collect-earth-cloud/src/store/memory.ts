@@ -472,14 +472,15 @@ export class InMemoryStore implements Store {
     }
   }
 
-  async putTrainingRecord(projectId: string, recordKey: string, operator: string, apply: (existing: RecordRow | null) => RecordRow | null): Promise<boolean> {
+  async putTrainingRecords(projectId: string, items: readonly { recordKey: string; operator: string; apply: (existing: RecordRow | null) => RecordRow | null }[]): Promise<boolean[]> {
     const t = this.trainingOf(projectId);
-    const id = InMemoryStore.recordId(recordKey, operator);
-    const existing = t.records.get(id) ?? null;
-    const row = apply(existing ? { ...existing } : null);
-    if (row === null) return false;
-    t.records.set(InMemoryStore.recordId(row.recordKey, row.operator), { ...row, projectId });
-    return true;
+    return items.map(({ recordKey, operator, apply }) => {
+      const existing = t.records.get(InMemoryStore.recordId(recordKey, operator)) ?? null;
+      const row = apply(existing ? { ...existing } : null);
+      if (row === null) return false;
+      t.records.set(InMemoryStore.recordId(row.recordKey, row.operator), { ...row, projectId });
+      return true;
+    });
   }
 
   async anonymizeOperator(projectId: string, from: string, to: string, userId: string | null = null): Promise<number> {

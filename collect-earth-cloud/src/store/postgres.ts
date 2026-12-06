@@ -3168,41 +3168,64 @@ export class PostgresStore implements Store {
     });
   }
 
-  async putTrainingRecord(projectId: string, recordKey: string, operator: string, apply: (existing: RecordRow | null) => RecordRow | null): Promise<boolean> {
+  /** As putRecordsWithEvents: the records' locks in one fixed order, the rows stored before read at once, every row written at once */
+  async putTrainingRecords(projectId: string, items: readonly { recordKey: string; operator: string; apply: (existing: RecordRow | null) => RecordRow | null }[]): Promise<boolean[]> {
+    if (items.length === 0) return [];
     return this.withProject(projectId, async (client) => {
-      await client.query("SELECT pg_advisory_xact_lock(hashtextextended('collect-earth-cloud:training-record:' || $1 || ' ' || $2 || ' ' || $3, 0))", [
-        projectId,
-        recordKey,
-        operator,
-      ]);
-      const res = await client.query(
-        `SELECT project_id, record_key, operator, modified_on, received_at, actively_saved, step, xml, summary, deleted, deleted_on
-           FROM training_records WHERE project_id = $1 AND record_key = $2 AND operator = $3`,
-        [projectId, recordKey, operator],
-      );
-      const row = apply(res.rowCount === 0 ? null : mapRecord(res.rows[0]));
-      if (row === null) return false;
+      const id = (recordKey: string, operator: string) => `${recordKey}\u0000${operator}`;
+      const records = new Map<string, { recordKey: string; operator: string }>();
+      for (const item of items) records.set(id(item.recordKey, item.operator), { recordKey: item.recordKey, operator: item.operator });
+      const keys = [...records.values()].map((r) => r.recordKey);
+      const operators = [...records.values()].map((r) => r.operator);
       await client.query(
-        `INSERT INTO training_records (project_id, record_key, operator, modified_on, received_at, actively_saved, step, xml, summary, deleted, deleted_on)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
-         ON CONFLICT (project_id, record_key, operator) DO UPDATE SET
-           modified_on = EXCLUDED.modified_on, received_at = EXCLUDED.received_at, actively_saved = EXCLUDED.actively_saved,
-           step = EXCLUDED.step, xml = EXCLUDED.xml, summary = EXCLUDED.summary, deleted = EXCLUDED.deleted, deleted_on = EXCLUDED.deleted_on`,
-        [
-          projectId,
-          row.recordKey,
-          row.operator,
-          new Date(row.modifiedOn),
-          new Date(row.receivedAt),
-          row.activelySaved,
-          row.step,
-          row.xml,
-          JSON.stringify(row.summary),
-          row.deleted,
-          row.deletedOn === null ? null : new Date(row.deletedOn),
-        ],
+        `SELECT pg_advisory_xact_lock(h) FROM (
+           SELECT hashtextextended('collect-earth-cloud:training-record:' || $1 || ' ' || k || ' ' || o, 0) AS h
+             FROM unnest($2::text[], $3::text[]) AS t(k, o)
+            ORDER BY 1) AS locks`,
+        [projectId, keys, operators],
       );
-      return true;
+      const existing = await client.query(
+        `SELECT project_id, record_key, operator, modified_on, received_at, actively_saved, step, xml, summary, deleted, deleted_on
+           FROM training_records
+          WHERE project_id = $1 AND (record_key, operator) IN (SELECT * FROM unnest($2::text[], $3::text[]))`,
+        [projectId, keys, operators],
+      );
+      const rows = new Map<string, RecordRow>(existing.rows.map((r) => [id(r.record_key as string, r.operator as string), mapRecord(r)]));
+      const changed = new Map<string, RecordRow>();
+      const stored = items.map((item) => {
+        const key = id(item.recordKey, item.operator);
+        const before = rows.get(key);
+        const row = item.apply(before ? { ...before } : null);
+        if (row === null) return false;
+        rows.set(key, row);
+        changed.set(id(row.recordKey, row.operator), row);
+        return true;
+      });
+      if (changed.size > 0) {
+        const list = [...changed.values()];
+        await client.query(
+          `INSERT INTO training_records (project_id, record_key, operator, modified_on, received_at, actively_saved, step, xml, summary, deleted, deleted_on)
+           SELECT $1, * FROM unnest($2::text[], $3::text[], $4::timestamptz[], $5::timestamptz[], $6::boolean[], $7::int[],
+                                    $8::text[], $9::jsonb[], $10::boolean[], $11::timestamptz[])
+           ON CONFLICT (project_id, record_key, operator) DO UPDATE SET
+             modified_on = EXCLUDED.modified_on, received_at = EXCLUDED.received_at, actively_saved = EXCLUDED.actively_saved,
+             step = EXCLUDED.step, xml = EXCLUDED.xml, summary = EXCLUDED.summary, deleted = EXCLUDED.deleted, deleted_on = EXCLUDED.deleted_on`,
+          [
+            projectId,
+            list.map((r) => r.recordKey),
+            list.map((r) => r.operator),
+            list.map((r) => new Date(r.modifiedOn)),
+            list.map((r) => new Date(r.receivedAt)),
+            list.map((r) => r.activelySaved),
+            list.map((r) => r.step),
+            list.map((r) => r.xml),
+            list.map((r) => JSON.stringify(r.summary)),
+            list.map((r) => r.deleted),
+            list.map((r) => (r.deletedOn === null ? null : new Date(r.deletedOn))),
+          ],
+        );
+      }
+      return stored;
     });
   }
 
