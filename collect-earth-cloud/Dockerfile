@@ -35,6 +35,9 @@ ENV PORT=8080
 # --memory=1Gi set NODE_HEAP_MB=448 and QUALITY_WORKER_MAX_MB=320 (DEPLOY.md, "Memory").
 ENV NODE_HEAP_MB=224
 EXPOSE 8080
+# Not root: the files above stay root's, so the server cannot change its own code or dashboard (it writes no files;
+# tsx's cache goes to /tmp).
+USER node
 
 # Node runs the TypeScript entrypoint with tsx as its loader (no separate build step, and no npx:
 # node itself is the container's process, so it gets Cloud Run's SIGTERM). NODE_OPTIONS given at

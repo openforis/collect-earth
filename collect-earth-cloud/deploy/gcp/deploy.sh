@@ -220,6 +220,18 @@ gc_stdin() {
   printf '%s' "$data" | "$GCLOUD" "$@" ${pf:+"$pf"}
 }
 
+# Like gc, with the first argument as --password: 'gcloud sql users' reads it from no standard input, so it goes in a
+# flags file only this user can read, removed after, and never appears on a command line.
+gc_password() {
+  local password="$1" file status=0; shift
+  if $DRY_RUN; then gc "$@" --flags-file=PASSWORD_FILE; return 0; fi
+  file="$(umask 077 && mktemp)"
+  printf -- "--password: '%s'\n" "$password" > "$file"
+  gc "$@" --flags-file="$file" || status=$?
+  rm -f "$file"
+  return "$status"
+}
+
 # A read-only gcloud command whose output is used. Errors are silenced: callers
 # treat "no output / failure" as "does not exist". In --dry-run it is printed and
 # answers "does not exist", so the dry run shows the full first-install path.
@@ -560,9 +572,9 @@ create_secrets() {
     local password url
     if $DRY_RUN; then password="GENERATED_PASSWORD"; else password="$(generate_password)"; fi
     if gq sql users list --instance="$SQL_INSTANCE" --format='value(name)' | grep -qx "$DB_USER"; then
-      gc sql users set-password "$DB_USER" --instance="$SQL_INSTANCE" --password="$password"
+      gc_password "$password" sql users set-password "$DB_USER" --instance="$SQL_INSTANCE"
     else
-      gc sql users create "$DB_USER" --instance="$SQL_INSTANCE" --password="$password"
+      gc_password "$password" sql users create "$DB_USER" --instance="$SQL_INSTANCE"
     fi
     url="postgres://$DB_USER:$password@/$DB_NAME?host=/cloudsql/$CONNECTION_NAME"
     gc_stdin "$url" secrets create "$SECRET_DB" --replication-policy=automatic --data-file=- --labels="$LABEL"
