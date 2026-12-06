@@ -1005,10 +1005,11 @@ export class PostgresStore implements Store {
     try {
       await client.query('BEGIN');
       await lockUsername(client, input.username);
-      // A deleted account's username is retired (migration 010): taken, as a live one.
+      // A deleted account's username is retired (migration 010): taken, as a live one, and in any letter case (its
+      // records would go to "Marta" sending them as marta: records.ts, ownNameInOtherCase).
       const res = await client.query(
         `INSERT INTO users (id, username, password_hash, email, terms_accepted_at)
-         SELECT $1, $2, $3, $4, $5 WHERE NOT EXISTS (SELECT 1 FROM retired_usernames WHERE username = $2)`,
+         SELECT $1, $2, $3, $4, $5 WHERE NOT EXISTS (SELECT 1 FROM retired_usernames WHERE lower(username) = lower($2))`,
         [id, input.username, input.passwordHash, input.email, termsAcceptedAt === null ? null : new Date(termsAcceptedAt)],
       );
       if (res.rowCount === 0) {
@@ -1794,7 +1795,7 @@ export class PostgresStore implements Store {
       await lockUsername(client, input.username);
       const res = await client.query(
         `INSERT INTO users (id, username, password_hash, email, is_platform_admin)
-         SELECT $1, $2, $3, NULL, true WHERE NOT EXISTS (SELECT 1 FROM retired_usernames WHERE username = $2)`,
+         SELECT $1, $2, $3, NULL, true WHERE NOT EXISTS (SELECT 1 FROM retired_usernames WHERE lower(username) = lower($2))`,
         [id, input.username, input.passwordHash],
       );
       if (res.rowCount === 0) {
@@ -4522,7 +4523,8 @@ function mapRecord(r: Record<string, unknown>): RecordRow {
  * unique username, and is then created under a retired name with its figures.
  */
 async function lockUsername(client: pg.PoolClient, username: string): Promise<void> {
-  await client.query("SELECT pg_advisory_xact_lock(hashtext('collect-earth-cloud:username:' || $1))", [username]);
+  // lower: a retired name is taken in any letter case, so "Marta" waits for the deletion of marta
+  await client.query("SELECT pg_advisory_xact_lock(hashtext('collect-earth-cloud:username:' || lower($1)))", [username]);
 }
 
 /** A row of period_answers */

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { FastifyInstance } from 'fastify';
-import { createProject, makeContext, setupPlatformAdmin, type TestContext, zipOfSize } from './helpers.js';
+import { batchRequest, createProject, envelope, makeContext, setupPlatformAdmin, type TestContext, zipOfSize } from './helpers.js';
 
 async function createInvite(
   app: FastifyInstance,
@@ -132,6 +132,17 @@ describe('accounts, invites and join', () => {
     const signup = await ctx.app.inject({ method: 'POST', url: '/v1/auth/signup', payload: { username: 'former-member-2', password: 'password12' } });
     expect(signup.statusCode).toBe(400);
     expect(signup.json().error).toBe('bad_username');
+  });
+
+  it("a deleted account's name stays taken in any letter case", async () => {
+    const marta = (await register(ctx.app, 'marta', 'password12', await createInvite(ctx.app, project.projectId, project.adminToken, 'operator'))).json();
+    await batchRequest(ctx.app, project.projectId, marta.token, [envelope({ recordKey: '1', operator: 'marta' })]);
+    expect((await ctx.app.inject({ method: 'DELETE', url: '/v1/me', headers: { authorization: `Bearer ${marta.token}` }, payload: { password: 'password12' } })).statusCode).toBeLessThan(300);
+    for (const name of ['marta', 'Marta', 'MARTA']) {
+      const res = await register(ctx.app, name, 'password12', await createInvite(ctx.app, project.projectId, project.adminToken, 'operator'));
+      expect(res.statusCode).toBe(409);
+    }
+    expect(await ctx.store.getRecord(project.projectId, '1', 'marta')).not.toBeNull();
   });
 
   it('someone with an account takes an invitation by logging in with it: the project joins theirs', async () => {

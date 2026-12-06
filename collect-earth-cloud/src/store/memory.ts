@@ -969,7 +969,9 @@ export class InMemoryStore implements Store {
   }
 
   private insertUser(input: Omit<User, 'id'>): User {
-    if (this.usersByName.has(input.username) || this.retiredUsernames.has(input.username)) {
+    // A retired name is taken in any letter case (records.ts, ownNameInOtherCase)
+    const lower = input.username.toLowerCase();
+    if (this.usersByName.has(input.username) || [...this.retiredUsernames].some((n) => n.toLowerCase() === lower)) {
       throw new UsernameTakenError(input.username);
     }
     const user: User = { id: randomUUID(), disabledAt: null, ...input };
