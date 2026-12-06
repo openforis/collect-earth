@@ -31,6 +31,7 @@ import org.openforis.collect.earth.sampler.model.SimplePlacemarkObject;
 import org.openforis.collect.earth.sampler.processor.KmlGenerator;
 import org.openforis.collect.model.CollectRecord;
 import org.openforis.collect.model.CollectRecordSummary;
+import org.openforis.collect.model.CollectSurvey;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -164,6 +165,17 @@ public class LeafletMapController {
 	/** The plots the person corrects, when they are the plots file (absent in some tests) */
 	@Autowired(required = false)
 	private CorrectionService corrections;
+
+	/** A record's status and period as last loaded, good while its modified date stays the same */
+	private record LoadedStatus(long modified, String status, String period) {
+	}
+
+	/**
+	 * By record id: the first poll of each page load asks for every record, and loading each one took the survey lock
+	 * for a full read. Dropped when the survey changes; a deleted record is simply never asked for again.
+	 */
+	private final Map<Integer, LoadedStatus> loadedStatuses = new java.util.concurrent.ConcurrentHashMap<>();
+	private volatile CollectSurvey loadedStatusesSurvey;
 
 	// ---------- data endpoints ----------
 
@@ -416,17 +428,29 @@ public class LeafletMapController {
 			}
 			List<CollectRecordSummary> summaries = plotIds.isEmpty() || correcting ? null : earthSurveyService.getRecordSummariesSavedSince(since);
 			if (summaries != null) {
+				CollectSurvey survey = earthSurveyService.getCollectSurvey();
+				if (survey != loadedStatusesSurvey) {
+					loadedStatuses.clear();
+					loadedStatusesSurvey = survey;
+				}
 				for (CollectRecordSummary summary : summaries) {
 					List<String> keys = summary.getRootEntityKeyValues();
 					if (keys == null || keys.isEmpty() || !plotIds.contains(String.join(",", keys))) continue;
 					try {
-						// a record with nothing answered (stored by opening the plot, before) is not started; loaded by the id of
-						// its summary, not looked for again by its keys
-						CollectRecord record = earthSurveyService.loadRecordOf(summary);
-						statuses.put(String.join(",", keys), statusName(AbstractEarthSurveyService.getPlotStatus(record)));
+						Date modified = summary.getModifiedDate();
+						LoadedStatus loaded = loadedStatuses.get(summary.getId());
+						if (loaded == null || modified == null || loaded.modified() != modified.getTime()) {
+							// a record with nothing answered (stored by opening the plot, before) is not started; loaded by the id of
+							// its summary, not looked for again by its keys
+							CollectRecord record = earthSurveyService.loadRecordOf(summary);
+							String period = repeat ? AbstractEarthSurveyService.getPeriodStatus(record) : null;
+							loaded = new LoadedStatus(modified == null ? 0 : modified.getTime(),
+									statusName(AbstractEarthSurveyService.getPlotStatus(record)), period == null ? "" : period);
+							loadedStatuses.put(summary.getId(), loaded);
+						}
+						statuses.put(String.join(",", keys), loaded.status());
 						if (repeat) {
-							String period = AbstractEarthSurveyService.getPeriodStatus(record);
-							periods.put(String.join(",", keys), period == null ? "" : period);
+							periods.put(String.join(",", keys), loaded.period());
 						}
 					} catch (Exception e) {
 						logger.debug("Could not read status for {}", keys);

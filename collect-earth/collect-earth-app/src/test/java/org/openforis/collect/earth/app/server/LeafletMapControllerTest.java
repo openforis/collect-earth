@@ -82,6 +82,40 @@ public class LeafletMapControllerTest {
 		assertEquals(java.util.Arrays.asList(1), index.near(1, 1000, 10));
 	}
 
+	@Test
+	public void aRecordIsLoadedAgainOnlyWhenItChangedOrTheSurveyDid(@TempDir Path folder) throws Exception {
+		String csv = Files.writeString(folder.resolve("plots.csv"), "id,x,y\n1,2,3\n").toString();
+		LocalPropertiesService properties = mock(LocalPropertiesService.class);
+		when(properties.getCsvFile()).thenReturn(csv);
+		PlotFileIndex plotFileIndex = mock(PlotFileIndex.class);
+		when(plotFileIndex.indexOf(csv)).thenReturn(index(new String[] { "1" }, new String[] { null }, new double[][] { { 3, 2 } }));
+		org.openforis.collect.earth.app.service.EarthSurveyService surveys = mock(org.openforis.collect.earth.app.service.EarthSurveyService.class);
+		when(surveys.getCollectSurvey()).thenReturn(mock(org.openforis.collect.model.CollectSurvey.class));
+		org.openforis.collect.model.CollectRecordSummary summary = mock(org.openforis.collect.model.CollectRecordSummary.class);
+		when(summary.getId()).thenReturn(7);
+		when(summary.getRootEntityKeyValues()).thenReturn(java.util.List.of("1"));
+		when(summary.getModifiedDate()).thenReturn(new java.util.Date(1000));
+		when(surveys.getRecordSummariesSavedSince(org.mockito.ArgumentMatchers.any())).thenReturn(java.util.List.of(summary));
+		LeafletMapController controller = new LeafletMapController();
+		ReflectionTestUtils.setField(controller, "localPropertiesService", properties);
+		ReflectionTestUtils.setField(controller, "plotFileIndex", plotFileIndex);
+		ReflectionTestUtils.setField(controller, "earthSurveyService", surveys);
+
+		MockHttpServletResponse first = new MockHttpServletResponse();
+		controller.plotStatuses(first, null);
+		controller.plotStatuses(new MockHttpServletResponse(), null);
+		org.mockito.Mockito.verify(surveys, org.mockito.Mockito.times(1)).loadRecordOf(summary);
+		assertEquals("{\"1\":\"empty\"}", new com.fasterxml.jackson.databind.ObjectMapper().readTree(first.getContentAsString()).get("statuses").toString());
+
+		when(summary.getModifiedDate()).thenReturn(new java.util.Date(2000)); // saved again
+		controller.plotStatuses(new MockHttpServletResponse(), null);
+		org.mockito.Mockito.verify(surveys, org.mockito.Mockito.times(2)).loadRecordOf(summary);
+
+		when(surveys.getCollectSurvey()).thenReturn(mock(org.openforis.collect.model.CollectSurvey.class)); // another survey
+		controller.plotStatuses(new MockHttpServletResponse(), null);
+		org.mockito.Mockito.verify(surveys, org.mockito.Mockito.times(3)).loadRecordOf(summary);
+	}
+
 	// The plot file failing to be read was taken for a browser gone: logged at debug, and an empty answer with HTTP 200
 	@Test
 	public void aPlotFileThatCannotBeReadIsAServerError(@TempDir Path folder) throws Exception {
