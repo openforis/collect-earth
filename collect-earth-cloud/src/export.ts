@@ -164,10 +164,15 @@ export function recordsTable(
   return { columns: [...fixedColumns, ...answerColumns, ...(weights ? WEIGHT_COLUMNS : [])], rows };
 }
 
+// Plain numbers, alone or a place's joined by , or ; ("-12.5,34.25", "-12,5;34,25"), with either decimal mark: negative
+// coordinates are common. A decimal comma only with ; between the numbers, so that a long answer has one reading.
+const PLAIN_NUMBERS =
+  /^(?:[-+]?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?(?:[,;][-+]?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?)*|[-+]?\d+(?:,\d+)?(?:[eE][-+]?\d+)?(?:;[-+]?\d+(?:,\d+)?(?:[eE][-+]?\d+)?)*)$/;
+
 /** A text a spreadsheet will not run as a formula: = + - @ start one in Excel and LibreOffice; tab and CR can hide one. */
 export function defused(raw: string): string {
-  // Plain numbers stay as they are, with either decimal mark: negative coordinates are common.
-  const formula = /^[=+\-@\t\r]/.test(raw) && !/^[-+]?\d+([.,]\d+)?([eE][-+]?\d+)?$/.test(raw);
+  // Plain numbers stay as they are
+  const formula = /^[=+\-@\t\r]/.test(raw) && !PLAIN_NUMBERS.test(raw);
   return formula ? `'${raw}` : raw;
 }
 

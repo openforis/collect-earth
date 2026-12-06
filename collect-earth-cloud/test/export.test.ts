@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { analysisModel, recordId } from '../src/analysis.js';
 import { readCep, type RoundInfo } from '../src/cep.js';
-import { answerLabels, csvFormatOf, exportRoundOf, recordsCsv, recordsTable } from '../src/export.js';
+import { answerLabels, csvFormatOf, defused, exportRoundOf, recordsCsv, recordsTable } from '../src/export.js';
 import type { RecordRow } from '../src/types.js';
 import { demoCep, idOnlyCep, realDemoCep } from './fixtures/cep.js';
 import { batchRequest, bearer, createProject, envelope, legacyPlotFile, makeContext, setupPlatformAdmin, type TestContext } from './helpers.js';
@@ -112,14 +112,21 @@ describe('recordsCsv in the person\'s language, with the labels and the weights'
   const answers = { collect_real_slope: '-12.5', collect_integer_trees: '3', collect_coord_location: '-12.5,34.25', collect_code_lu: '1.1', collect_text_note: 'a;b', 'collect_entity_cover[1.5].real_canopy': '0.25', f: '=1' };
 
   it('in English as always; in another language ; between cells and a decimal comma in the survey\'s numbers only', () => {
-    expect(recordsCsv([row(answers)], roundOf).split('\r\n')[1]).toBe(`1,1,1,main,,,maria,true,1970-01-01T00:00:00.000Z,1.1,"'-12.5,34.25",0.25,3,-12.5,a;b,'=1`);
+    expect(recordsCsv([row(answers)], roundOf).split('\r\n')[1]).toBe(`1,1,1,main,,,maria,true,1970-01-01T00:00:00.000Z,1.1,"-12.5,34.25",0.25,3,-12.5,a;b,'=1`);
     const csv = recordsCsv([row(answers)], roundOf, undefined, undefined, undefined, { format: csvFormatOf('es') });
     expect(csv.startsWith('﻿')).toBe(true);
     expect(fixed(csv)).toEqual([
       'record_key;plot;round;assessment;final;reference;operator;actively_saved;modified_on;collect_code_lu;collect_coord_location;collect_entity_cover[1.5].real_canopy;collect_integer_trees;collect_real_slope;collect_text_note;f',
       // a code "1.1" and a text stay as they are; a place's two numbers are split by the separator, in one quoted cell
-      `1;1;1;main;;;maria;true;1970-01-01T00:00:00.000Z;1.1;"'-12,5;34,25";0,25;3;-12,5;"a;b";'=1`,
+      `1;1;1;main;;;maria;true;1970-01-01T00:00:00.000Z;1.1;"-12,5;34,25";0,25;3;-12,5;"a;b";'=1`,
     ]);
+  });
+
+  it('keeps numbers joined by , or ; as they are, and still defuses a formula made of numbers', () => {
+    for (const plain of ['-12.5', '-12,5', '-12.5,34.25', '-12.5,-34.25', '-12,5;34,25', '+1e-3;2']) expect(defused(plain)).toBe(plain);
+    for (const formula of ['-1+2', '=1,2', '-1,2+3', '+1;=2', '-12.5,34.25,']) expect(defused(formula)).toBe(`'${formula}`);
+    // One reading of a long answer: no time lost backtracking
+    expect(defused(`-${'1,'.repeat(5000)}x`)).toBe(`'-${'1,'.repeat(5000)}x`);
   });
 
   it('adds the label of each code answer after it, in the language asked when the survey has it, else its default one', () => {
