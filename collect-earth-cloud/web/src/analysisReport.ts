@@ -1,4 +1,5 @@
 import { csvTime } from "./csv";
+import { escapeHtml } from "./mapView";
 
 // The analysis's report: what the person pinned while looking at the data (a table, a chart, the land use change, the
 // map), each kept as it was when pinned, in the order they choose, with a title and what it counts. The report is one
@@ -55,8 +56,6 @@ export function moveItem<T>(items: readonly T[], index: number, by: -1 | 1): T[]
   return out;
 }
 
-const escape = (text: string) => text.replace(/[<>&"']/g, (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;", "'": "&#39;" })[c]!);
-
 /** A picture's address, only when it is a picture held in the page (never a link to elsewhere). */
 const safeSrc = (src: string) => (/^data:image\/(png|jpeg|svg\+xml)[;,]/.test(src) ? src : "");
 
@@ -76,15 +75,15 @@ export function reportHtml(title: string, items: readonly ReportItem[], texts: R
       return String(v);
     }
   };
-  const cell = (v: string | number | null) => (v === null ? "" : typeof v === "number" ? number(v) : escape(v));
+  const cell = (v: string | number | null) => (v === null ? "" : typeof v === "number" ? number(v) : escapeHtml(v));
   const sections = items.map((item) => {
     const body =
       item.kind === "image"
-        ? `<img src="${safeSrc(item.src)}" alt="${escape(item.title)}">`
-        : `<table><thead><tr>${item.header.map((h) => `<th>${escape(h)}</th>`).join("")}</tr></thead><tbody>${item.rows
+        ? `<img src="${safeSrc(item.src)}" alt="${escapeHtml(item.title)}">`
+        : `<table><thead><tr>${item.header.map((h) => `<th>${escapeHtml(h)}</th>`).join("")}</tr></thead><tbody>${item.rows
             .map((r) => `<tr>${r.map((v) => `<td${typeof v === "number" ? ' class="n"' : ""}>${cell(v)}</td>`).join("")}</tr>`)
-            .join("")}</tbody></table>${item.more > 0 ? `<p class="note">${escape(texts.more(item.more))}</p>` : ""}`;
-    return `<section><h2>${escape(item.title)}</h2>${item.note ? `<p class="note">${escape(item.note)}</p>` : ""}${body}</section>`;
+            .join("")}</tbody></table>${item.more > 0 ? `<p class="note">${escapeHtml(texts.more(item.more))}</p>` : ""}`;
+    return `<section><h2>${escapeHtml(item.title)}</h2>${item.note ? `<p class="note">${escapeHtml(item.note)}</p>` : ""}${body}</section>`;
   });
   const css =
     "body{font:14px/1.5 Poppins,'Segoe UI',Helvetica,Arial,sans-serif;color:#1f2933;margin:32px auto;max-width:980px;padding:0 24px}" +
@@ -92,5 +91,5 @@ export function reportHtml(title: string, items: readonly ReportItem[], texts: R
     "section{margin:0 0 36px;break-inside:avoid}img{max-width:100%;height:auto;border:1px solid #e4e7eb;border-radius:6px}" +
     "table{border-collapse:collapse;width:100%;font-size:13px}th,td{border-bottom:1px solid #e4e7eb;padding:4px 8px;text-align:left}th{border-bottom:2px solid #9aa5b1}td.n{text-align:right;font-variant-numeric:tabular-nums}" +
     "@media print{body{margin:0;max-width:none;padding:0}section{margin-bottom:24px}}";
-  return `<!doctype html>\n<html lang="${escape(language)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escape(title)}</title><style>${css}</style></head><body><h1>${escape(title)}</h1><p class="made">${escape(texts.made)}</p>${sections.join("")}</body></html>\n`;
+  return `<!doctype html>\n<html lang="${escapeHtml(language)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escapeHtml(title)}</title><style>${css}</style></head><body><h1>${escapeHtml(title)}</h1><p class="made">${escapeHtml(texts.made)}</p>${sections.join("")}</body></html>\n`;
 }
