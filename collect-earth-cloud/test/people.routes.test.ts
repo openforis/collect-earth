@@ -194,6 +194,17 @@ describe('GET /people, /people/:userId and /my-work', () => {
     expect(own.json()).toMatchObject({ projectId: pid, role: 'operator' });
   });
 
+  it("a person's own link does not bring them back once removed", async () => {
+    const link = (await call('POST', '/invites', owner.token, { forUserId: maria.userId })).json().inviteToken as string;
+    expect((await ctx.app.inject({ method: 'DELETE', url: `/v1/projects/${pid}/members/${maria.userId}`, headers: bearer(owner.token) })).statusCode).toBe(204);
+    const join = await ctx.app.inject({ method: 'POST', url: '/v1/auth/join', headers: bearer(maria.token), payload: { inviteToken: link } });
+    expect(join.statusCode).toBe(400);
+    expect(join.json().error).toBe('invalid_invite');
+    const login = await ctx.app.inject({ method: 'POST', url: '/v1/auth/login', payload: { username: 'maria', password: 'password12', inviteToken: link } });
+    expect(login.json().error).toBe('invalid_invite');
+    expect((await call('GET', '/people', owner.token)).json().people.map((p: { username: string }) => p.username)).not.toContain('maria');
+  });
+
   it('asked again within 5 s, My work gives its last answer; a person page says what removing them leaves', async () => {
     const first = (await call('GET', '/my-work', maria.token)).json();
     await batchRequest(ctx.app, pid, maria.token, [envelope({ recordKey: '4', operator: 'maria', modifiedOn: Date.now(), activelySaved: true })]);

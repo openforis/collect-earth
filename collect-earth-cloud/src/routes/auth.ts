@@ -109,6 +109,8 @@ export async function registerAuthRoutes(
     // A person's own link is theirs alone: to anyone else, as an unknown one
     if (!invite || invite.revoked || (invite.forUserId !== null && invite.forUserId !== userId)) return { status: 400, error: 'invalid_invite' };
     const member = (await store.listMemberships(userId)).find((m) => m.projectId === invite.projectId);
+    // A person's own link brings a member the project file; once they are removed it lets nobody back in
+    if (!member && invite.forUserId !== null) return { status: 400, error: 'invalid_invite' };
     if (!member) {
       if (!(await store.consumeInvite(inviteToken, Date.now()))) return { status: 410, error: 'invite_exhausted' };
       await store.addMembership(invite.projectId, userId, invite.role);
