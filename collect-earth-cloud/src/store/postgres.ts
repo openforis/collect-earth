@@ -129,6 +129,7 @@ import { UsernameTakenError } from './memory.js';
 import { checksumOf, plotCountOf } from '../csv.js';
 import { legacyRoundInfo } from '../cep.js';
 import { fileKeyCount } from '../rounds.js';
+import { addedSinceRead } from '../division.js';
 
 const { Pool } = pg;
 
@@ -2692,11 +2693,12 @@ export class PostgresStore implements Store {
     csvFileId: string,
     distribution: StoredDistribution | null,
     plots: PlotAssignment[],
+    read?: readonly PlotAssignment[],
   ): Promise<void> {
     await this.withProject(projectId, async (client) => {
       // The check sampling's lock: a draw's copies are added before or after, never in between.
       await client.query(SAMPLING_LOCK, [projectId]);
-      await this.applyDivision(client, projectId, csvFileId, distribution, plots);
+      await this.applyDivision(client, projectId, csvFileId, distribution, plots, read);
     });
   }
 
@@ -2714,6 +2716,7 @@ export class PostgresStore implements Store {
     csvFileId: string,
     distribution: StoredDistribution | null,
     plots: PlotAssignment[],
+    read?: readonly PlotAssignment[],
   ): Promise<void> {
     {
       await client.query('UPDATE csv_files SET distribution = $3 WHERE project_id = $1 AND id = $2', [
@@ -2735,6 +2738,7 @@ export class PostgresStore implements Store {
           const ref = new Set(refs);
           plots = [...plots.filter((a) => !ref.has(a.plotKey)), ...kept.rows.map((r) => ({ plotKey: r.plot_key as string, userId: r.user_id as string, overlap: r.overlap as boolean }))];
         }
+        if (read) plots = [...plots, ...addedSinceRead(await this.plotAssignmentsIn(client, projectId, csvFileId), read, plots)];
       }
       await client.query('DELETE FROM plot_assignments WHERE project_id = $1 AND csv_file_id = $2', [projectId, csvFileId]);
       if (distribution === null) {
@@ -2767,18 +2771,20 @@ export class PostgresStore implements Store {
     if (!isUuid(csvFileId)) {
       return [];
     }
-    return this.withProject(projectId, async (client) => {
-      const res = await client.query(
-        'SELECT plot_key, user_id, overlap, sampled_at FROM plot_assignments WHERE project_id = $1 AND csv_file_id = $2',
-        [projectId, csvFileId],
-      );
-      return res.rows.map((r) => ({
-        plotKey: r.plot_key,
-        userId: r.user_id,
-        overlap: r.overlap,
-        ...(r.sampled_at ? { sampledAt: (r.sampled_at as Date).getTime() } : {}),
-      }));
-    });
+    return this.withProject(projectId, (client) => this.plotAssignmentsIn(client, projectId, csvFileId));
+  }
+
+  private async plotAssignmentsIn(client: pg.PoolClient, projectId: string, csvFileId: string): Promise<PlotAssignment[]> {
+    const res = await client.query(
+      'SELECT plot_key, user_id, overlap, sampled_at FROM plot_assignments WHERE project_id = $1 AND csv_file_id = $2',
+      [projectId, csvFileId],
+    );
+    return res.rows.map((r) => ({
+      plotKey: r.plot_key,
+      userId: r.user_id,
+      overlap: r.overlap,
+      ...(r.sampled_at ? { sampledAt: (r.sampled_at as Date).getTime() } : {}),
+    }));
   }
 
   async getSampling(projectId: string): Promise<SamplingState> {

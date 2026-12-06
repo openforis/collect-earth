@@ -391,6 +391,18 @@ function overlapCount(count: number, percent: number): number {
  * area, and go (as always) to the next person, who holds the next stretch of the curve:
  * mostly a neighbouring area.
  */
+/**
+ * The holdings stored now (`now`) that the caller of a division did not read (`read`) and that the division (`plots`)
+ * keeps: a copy the check sampling drew, or a plot a person joining took, while it was worked out. A plot taken that the
+ * division gives to someone stays theirs.
+ */
+export function addedSinceRead(now: readonly PlotAssignment[], read: readonly PlotAssignment[], plots: readonly PlotAssignment[]): PlotAssignment[] {
+  const key = (a: PlotAssignment) => `${a.plotKey} ${a.userId}`;
+  const seen = new Set([...read, ...plots].map(key));
+  const dealt = new Set(plots.map((a) => a.plotKey));
+  return now.filter((a) => !seen.has(key(a)) && (a.sampledAt !== undefined || !dealt.has(a.plotKey)));
+}
+
 export function divide(
   d: Exclude<StoredDistribution, { mode: 'manual' }>,
   plotIds: readonly string[],

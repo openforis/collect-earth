@@ -550,9 +550,10 @@ export interface Store {
   /**
    * Divides a file (distribution set): its holdings become `plots` and its whole-file
    * assignments are deleted. With null the file is whole again and its holdings go, with its
-   * reference plots (whole files hold no copies).
+   * reference plots (whole files hold no copies). With `read`, the holdings the caller read: those stored since are
+   * kept too (addedSinceRead).
    */
-  setDivision(projectId: string, csvFileId: string, distribution: StoredDistribution | null, plots: PlotAssignment[]): Promise<void>;
+  setDivision(projectId: string, csvFileId: string, distribution: StoredDistribution | null, plots: PlotAssignment[], read?: readonly PlotAssignment[]): Promise<void>;
   /**
    * setDivision of several files at once, all or none (a division over the project's plots, src/routes/projectDivision.ts):
    * under one lock, so a draw or another division is before or after it.

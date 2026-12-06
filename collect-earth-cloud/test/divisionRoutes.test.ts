@@ -443,6 +443,36 @@ describe('dividing plots between people', () => {
     return res.json().round as { state: string };
   };
 
+  it('a division or a move keeps a check copy drawn, and a plot taken by someone joining, while it was worked out', async () => {
+    await ctx.store.setDivision(pid, fileId, { mode: 'manual' }, [
+      { plotKey: '1', userId: maria.userId, overlap: false },
+      { plotKey: '2', userId: maria.userId, overlap: false },
+      { plotKey: '3', userId: jose.userId, overlap: false },
+    ]);
+    const names = new Map([maria, jose, ana].map((p) => [p.userId, p.username]));
+    const held = async () => (await ctx.store.listPlotAssignments(pid, fileId)).map((a) => `${a.plotKey}:${names.get(a.userId)}${a.overlap ? ':copy' : ''}`).sort();
+    const setDivision = ctx.store.setDivision.bind(ctx.store);
+    // Between the route's read and its write
+    const meanwhile = (write: () => Promise<unknown>) =>
+      vi.spyOn(ctx.store, 'setDivision').mockImplementationOnce(async (...args) => {
+        await write();
+        return setDivision(...args);
+      });
+    const draw = { at: Date.now(), byUserId: null, automatic: true, drawn: 0, firstN: 0, percent: 0, noChecker: 0 };
+    meanwhile(async () => {
+      await ctx.store.addSampledCopies(pid, [{ csvFileId: fileId, plotKey: '3', userId: ana.userId, reason: 'firstN' }], [], draw, Date.now());
+      await ctx.store.claimUnheldPlots(pid, fileId, ana.userId, ['5'], 1);
+    });
+    const moved = await ctx.app.inject({ method: 'POST', url: `/v1/projects/${pid}/csv-files/${fileId}/move-unfinished`, headers: bearer(admin), payload: { fromUserId: maria.userId, toUserId: jose.userId } });
+    expect(moved.statusCode, moved.body).toBe(200);
+    expect(await held()).toEqual(['1:jose', '2:jose', '3:ana:copy', '3:jose', '5:ana']);
+    meanwhile(() => ctx.store.addSampledCopies(pid, [{ csvFileId: fileId, plotKey: '1', userId: maria.userId, reason: 'firstN' }], [], draw, Date.now()));
+    const divided = await divideFile({ mode: 'even', people: [jose.userId], order: 'file', overlapPercent: 0 });
+    expect(divided.statusCode, divided.body).toBe(200);
+    // Plot 5 is dealt to jose with the others: the division gives it
+    expect((await held()).filter((h) => h.endsWith(':copy'))).toEqual(['1:maria:copy', '3:ana:copy']);
+  });
+
   it('someone holding a plot as main in one file and as a copy in another did its main assessment, as the export says', async () => {
     // Plot 1: maria's main plot in this file; in b.csv jose holds it as main and maria as a copy.
     await ctx.store.setDivision(pid, fileId, { mode: 'manual' }, [{ plotKey: '1', userId: maria.userId, overlap: false }]);

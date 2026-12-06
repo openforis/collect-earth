@@ -6,6 +6,7 @@ import { generateShareToken, generateToken, hashToken, SESSION_IDLE_MS, SESSION_
 import { legacyRoundInfo } from '../cep.js';
 import { checksumOf, plotCountOf } from '../csv.js';
 import { fileKeyCount, unitOfRecord } from '../rounds.js';
+import { addedSinceRead } from '../division.js';
 import {
   AI_INTERRUPTED,
   aiLimitReached,
@@ -2223,8 +2224,9 @@ export class InMemoryStore implements Store {
     csvFileId: string,
     distribution: StoredDistribution | null,
     plots: PlotAssignment[],
+    read?: readonly PlotAssignment[],
   ): Promise<void> {
-    this.applyDivision(projectId, csvFileId, distribution, plots);
+    this.applyDivision(projectId, csvFileId, distribution, plots, read);
   }
 
   private applyDivision(
@@ -2232,6 +2234,7 @@ export class InMemoryStore implements Store {
     csvFileId: string,
     distribution: StoredDistribution | null,
     plots: PlotAssignment[],
+    read?: readonly PlotAssignment[],
   ): void {
     const entry = this.requireProject(projectId);
     const file = entry.csvFiles.get(csvFileId);
@@ -2247,6 +2250,7 @@ export class InMemoryStore implements Store {
         const kept = (entry.plotAssignments.get(csvFileId) ?? []).filter((a) => refs.has(a.plotKey));
         plots = [...plots.filter((a) => !refs.has(a.plotKey)), ...kept];
       }
+      if (read) plots = [...plots, ...addedSinceRead(entry.plotAssignments.get(csvFileId) ?? [], read, plots)];
       entry.plotAssignments.set(csvFileId, plots.map((a) => ({ ...a })));
       for (const a of entry.assignments) {
         if (a.endsWith(` ${csvFileId}`)) {

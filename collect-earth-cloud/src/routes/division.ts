@@ -226,7 +226,7 @@ export async function registerDivisionRoutes(app: FastifyInstance, store: Store,
       ...held.filter((a) => reference.has(a.plotKey)),
     ];
     if (!dryRun) {
-      await store.setDivision(projectId, file.id, parsed, plots);
+      await store.setDivision(projectId, file.id, parsed, plots, held);
       const people = new Set(plots.map((a) => a.userId)).size;
       await audit(store, request, 'division.applied', { csvFileId: file.id, mode: parsed.mode, people, plots: plotFile.plotIds.length });
     }
@@ -237,8 +237,9 @@ export async function registerDivisionRoutes(app: FastifyInstance, store: Store,
   async function movableHoldings(projectId: string, loaded: Loaded) {
     const { file, plotFile } = loaded;
     let holdings: PlotAssignment[];
+    let read: PlotAssignment[] = [];
     if (file.distribution) {
-      holdings = await store.listPlotAssignments(projectId, file.id);
+      holdings = read = await store.listPlotAssignments(projectId, file.id);
     } else {
       // A whole file is first divided as it is: every assignee holds every plot.
       const assignees = await wholeFileAssignees(store, projectId, file.id);
@@ -248,7 +249,7 @@ export async function registerDivisionRoutes(app: FastifyInstance, store: Store,
     holdings = holdings.filter((a) => inFile.has(a.plotKey));
     // Reference plots (Task 14) never move: their assessor keeps them, every collector their copy.
     const reference = file.distribution ? await referenceOf(store, projectId, file.id) : new Set<string>();
-    return { holdings: holdings.filter((a) => !reference.has(a.plotKey)), kept: holdings.filter((a) => reference.has(a.plotKey)), reference };
+    return { holdings: holdings.filter((a) => !reference.has(a.plotKey)), kept: holdings.filter((a) => reference.has(a.plotKey)), reference, read };
   }
 
   /** What a division is stored as after a move: by hand, a 'nearby' order kept (Task 15). */
@@ -289,7 +290,7 @@ export async function registerDivisionRoutes(app: FastifyInstance, store: Store,
       }
       which.plots = new Set(body.plots as string[]);
     }
-    const { holdings, kept } = await movableHoldings(projectId, loaded);
+    const { holdings, kept, read } = await movableHoldings(projectId, loaded);
     if (!holdings.some((a) => a.userId === from)) {
       return reply.send({ ...(await currentSummary(store, projectId, loaded)), moved: 0, notMoved: 0, droppedChecks: 0 } satisfies MoveUnfinishedAnswer);
     }
@@ -297,7 +298,7 @@ export async function registerDivisionRoutes(app: FastifyInstance, store: Store,
     result.plots.push(...kept);
     const distribution = manualOf(file.distribution);
     const reference = new Set(kept.map((a) => a.plotKey));
-    await store.setDivision(projectId, file.id, distribution, result.plots);
+    await store.setDivision(projectId, file.id, distribution, result.plots, read);
     await audit(store, request, 'plots.moved', { csvFileId: file.id, fromUserId: from, toUserId: to, moved: result.moved });
     return reply.send({
       ...summarize(distribution, plotFile.plotIds, result.plots, submitted, usernames, reference),
@@ -339,7 +340,7 @@ export async function registerDivisionRoutes(app: FastifyInstance, store: Store,
     if (shares.length < 2 || !shares.some((x) => x.weight > 0)) {
       return reply.code(400).send({ error: 'bad_request', reason: 'people: at least two, one of them with a weight above 0' });
     }
-    const { holdings, kept } = await movableHoldings(projectId, loaded);
+    const { holdings, kept, read } = await movableHoldings(projectId, loaded);
     const plan = rebalancePlan(holdings, keptWith, shares);
     if (body.dryRun === true) {
       return reply.send({ ...plan, saved: false } satisfies RebalanceAnswer);
@@ -355,7 +356,7 @@ export async function registerDivisionRoutes(app: FastifyInstance, store: Store,
     }
     const distribution = manualOf(file.distribution);
     const all = [...plots, ...kept];
-    await store.setDivision(projectId, file.id, distribution, all);
+    await store.setDivision(projectId, file.id, distribution, all, read);
     await audit(store, request, 'plots.rebalanced', { csvFileId: file.id, people: shares.length, moved });
     return reply.send({
       ...summarize(distribution, plotFile.plotIds, all, submitted, usernames, new Set(kept.map((a) => a.plotKey))),
