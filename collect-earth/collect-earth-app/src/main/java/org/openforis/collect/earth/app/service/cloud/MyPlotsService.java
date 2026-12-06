@@ -533,9 +533,7 @@ public class MyPlotsService implements ApplicationListener<ContextRefreshedEvent
 				return null;
 			}
 			Properties project = new Properties();
-			try (Reader reader = Files.newBufferedReader(definition.toPath(), StandardCharsets.UTF_8)) {
-				project.load(reader);
-			}
+			LocalPropertiesService.load(project, definition);
 			String csv = StringUtils.trimToNull(project.getProperty(EarthProperty.SAMPLE_FILE.toString()));
 			if (csv == null) {
 				return null;

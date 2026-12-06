@@ -1,7 +1,6 @@
 package org.openforis.collect.earth.app.service;
 
 import java.io.File;
-import java.io.FileReader;
 import java.io.IOException;
 import java.io.InputStream;
 import java.text.MessageFormat;
@@ -304,9 +303,9 @@ public class EarthProjectsService {
 	}
 
 	private Properties getProjectProperties(File definitionFile) throws IOException {
-		try( FileReader fr = new FileReader( definitionFile ) ){
+		try {
 			Properties properties = new Properties();
-			properties.load(fr);
+			LocalPropertiesService.load(properties, definitionFile);
 			return properties;
 		}catch(IOException e ) {
 			logger.error("Impossible to open properties file ", e);

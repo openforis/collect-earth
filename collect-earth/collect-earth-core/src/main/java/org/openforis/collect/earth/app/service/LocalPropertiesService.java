@@ -2,9 +2,12 @@ package org.openforis.collect.earth.app.service;
 
 import java.io.File;
 import java.io.FileNotFoundException;
-import java.io.FileReader;
-import java.io.FileWriter;
 import java.io.IOException;
+import java.io.StringReader;
+import java.nio.ByteBuffer;
+import java.nio.charset.CharacterCodingException;
+import java.nio.charset.Charset;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -619,45 +622,55 @@ public class LocalPropertiesService extends Observable {
 
 			}
 
-			try( FileReader fr = new FileReader(propertiesFile); ){
-				properties.load(fr);
+			load(properties, propertiesFile);
 
-				if (!newInstallation) {
-					// Add properties in initial_properties that are not present in earth.properites
-					// so that adding new properties in coming version does not generate issues with
-					// older versions
-					if (propertiesFileInitial.exists()) {
-						Properties initialProperties = new Properties();
-						try( FileReader frPropsFileInit = new FileReader(propertiesFileInitial) ){
-							initialProperties.load(frPropsFileInit);
-							Enumeration<String> initialPropertyNames = (Enumeration<String>) initialProperties.propertyNames();
-							while (initialPropertyNames.hasMoreElements()) {
-								String nextElement = initialPropertyNames.nextElement();
-								if (properties.get(nextElement) == null) {
-									properties.put(nextElement, initialProperties.getProperty(nextElement));
-								}
-							}
+			if (!newInstallation) {
+				// Add properties in initial_properties that are not present in earth.properites
+				// so that adding new properties in coming version does not generate issues with
+				// older versions
+				if (propertiesFileInitial.exists()) {
+					Properties initialProperties = new Properties();
+					load(initialProperties, propertiesFileInitial);
+					Enumeration<String> initialPropertyNames = (Enumeration<String>) initialProperties.propertyNames();
+					while (initialPropertyNames.hasMoreElements()) {
+						String nextElement = initialPropertyNames.nextElement();
+						if (properties.get(nextElement) == null) {
+							properties.put(nextElement, initialProperties.getProperty(nextElement));
 						}
 					}
-
-					// UPDATERS!
-					// Emergency procedure for forcing the change of a value for updaters!
-					File propertiesForceChange = new File(PROPERTIES_FILE_PATH_FORCED_UPDATE);
-					if (propertiesForceChange.exists()) {
-						try( FileReader frProps = new FileReader(propertiesForceChange);){
-							properties.load(frProps);
-							// This procedure will only happen right after update
-							propertiesForceChange.deleteOnExit();
-						}
-					}
-
 				}
+
+				// UPDATERS!
+				// Emergency procedure for forcing the change of a value for updaters!
+				File propertiesForceChange = new File(PROPERTIES_FILE_PATH_FORCED_UPDATE);
+				if (propertiesForceChange.exists()) {
+					load(properties, propertiesForceChange);
+					// This procedure will only happen right after update
+					propertiesForceChange.deleteOnExit();
+				}
+
 			}
 		} catch (final FileNotFoundException e) {
 			logger.error("Could not find properties file", e);
 		} catch (final IOException e) {
 			logger.error("Could not open properties file", e);
 		}
+	}
+
+	/**
+	 * Loads a settings file as UTF-8, else as Windows-1252: Collect Earth 1 wrote earth.properties in the default text
+	 * encoding of Java 11, Windows-1252 on Windows, and Java 21's is UTF-8, which would read "José" as "Jos?".
+	 */
+	public static void load(Properties into, File file) throws IOException {
+		byte[] bytes = java.nio.file.Files.readAllBytes(file.toPath());
+		String text;
+		try {
+			// a decoder of its own reports what is not UTF-8, where new String would replace it
+			text = StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes)).toString();
+		} catch (CharacterCodingException e) {
+			text = new String(bytes, Charset.forName("windows-1252")); //$NON-NLS-1$
+		}
+		into.load(new StringReader(text));
 	}
 
 
@@ -1172,8 +1185,9 @@ public class LocalPropertiesService extends Observable {
 			temp.delete();
 			temp.createNewFile();
 			ownerOnly(temp.toPath());
-			try (FileWriter fw = new FileWriter(temp)) {
-				properties.store(fw, null);
+			// as a stream: escaped to plain ASCII, which any encoding reads the same (Collect Earth 1 too)
+			try (java.io.OutputStream out = java.nio.file.Files.newOutputStream(temp.toPath())) {
+				properties.store(out, null);
 			}
 			replace(temp.toPath(), propertiesFile.toPath());
 		} catch (final IOException e) {
