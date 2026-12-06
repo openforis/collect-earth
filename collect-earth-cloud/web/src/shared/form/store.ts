@@ -768,8 +768,11 @@ export class FormStore {
       const result = await request;
       if (result.success) {
         const wasSubmitted = this.state.submitted;
+        // A retry that worked ends the error; answers still waiting (a failed save's, retried by itself) keep it
+        const recovered = this.state.saveState === "error" && !this.dirty.size;
+        if (recovered) this.settled = "saved";
         this.set({ infos: mergeInfos(this.state.infos, result, false), serverDown: false, submitted: false,
-          unsubmitted: this.state.unsubmitted || wasSubmitted }, true);
+          unsubmitted: this.state.unsubmitted || wasSubmitted, ...(recovered ? { saveState: "saved" as const } : {}) }, true);
         // the plots map shows it changed, and tells it when it is left so
         if (wasSubmitted) this.post("ce:dirty", { unsubmitted: true });
       } else {

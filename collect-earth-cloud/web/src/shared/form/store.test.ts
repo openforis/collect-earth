@@ -313,6 +313,29 @@ describe("a save that failed", () => {
       entityFailure: { entity: "tree", action: "add", message: "The database is locked" } });
   });
 
+  it("a row added at the second try says saved again, so the keys move on to the next question", async () => {
+    serveSaves("error", "ok");
+    const store = new FormStore(server, "p1");
+    await store.load();
+    await store.addEntity("tree");
+    expect(store.getState().saveState).toBe("error");
+    await store.addEntity("tree");
+    expect(store.getState()).toMatchObject({ saveState: "saved", entityFailure: null });
+    await store.whenSaved();
+  });
+
+  it("a row added while an answer's save has failed keeps that error, and the answer is still retried and saved", async () => {
+    serveSaves("down", "down", "ok");
+    const store = await answered();
+    // the add sends the answer first (it fails again), then the row (added)
+    await store.addEntity("tree");
+    expect(saveRequests).toBe(3);
+    expect(store.getState().saveState).toBe("error");
+    await vi.advanceTimersByTimeAsync(MAX_RETRY_DELAY);
+    expect(saveRequests).toBe(4);
+    expect(store.getState().saveState).toBe("saved");
+  });
+
   it("Retry tries it again at once, and the backoff starts over once saved", async () => {
     serveSaves("down", "down", "ok", "down");
     const store = await answered();
