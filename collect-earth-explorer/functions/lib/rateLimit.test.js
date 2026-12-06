@@ -19,7 +19,7 @@ test("counts per address in a fixed window and refuses past the limit with 429 r
 
 test("the default limit is 600 a minute", () => {
   const { take } = createRateLimit({ now: () => 0 });
-  for (let i = 0; i < 600; i++) take("a");
+  for (let i = 0; i < 600; i++) take("a")();
   assert.throws(() => take("a"), { code: "rate_limited" });
 });
 
@@ -38,4 +38,23 @@ test("clientAddress takes the last X-Forwarded-For entry, else the socket's addr
   assert.equal(clientAddress({ headers: { "x-forwarded-for": "3.3.3.3" }, socket: {} }), "3.3.3.3");
   assert.equal(clientAddress({ headers: {}, socket: { remoteAddress: "::1" } }), "::1");
   assert.equal(clientAddress({ headers: { "x-forwarded-for": "" }, socket: { remoteAddress: "::1" } }), "::1");
+});
+
+test("at most `running` computations at once per address, each slot freed by its release", () => {
+  const { take } = createRateLimit({ running: 2, now: () => 0 });
+  const first = take("a");
+  take("a");
+  assert.throws(() => take("a"), { status: 429, code: "rate_limited", retryable: true });
+  take("b");
+  first();
+  take("a");
+  assert.throws(() => take("a"));
+});
+
+test("a computation refused for running too many does not count in the minute", () => {
+  const { take } = createRateLimit({ limit: 2, running: 1, now: () => 0 });
+  const release = take("a");
+  assert.throws(() => take("a"));
+  release();
+  take("a");
 });

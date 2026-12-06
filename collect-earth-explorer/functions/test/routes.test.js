@@ -18,8 +18,12 @@ function fakeCache(canned) {
     async withCache(endpoint, parsed, extras, ttlSeconds, compute, beforeCompute) {
       calls.push({ endpoint, parsed, extras, ttlSeconds });
       if (canned) return { ...canned, cached: true };
-      if (beforeCompute) beforeCompute();
-      return compute();
+      const release = beforeCompute && beforeCompute();
+      try {
+        return await compute();
+      } finally {
+        if (release) release();
+      }
     },
   };
 }

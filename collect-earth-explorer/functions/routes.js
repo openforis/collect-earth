@@ -215,9 +215,13 @@ function registerRoutes(app, { cache = defaultCache, rateLimit = defaultRateLimi
   app.post("/api/grid/columns", asyncHandler(async (req, res) => {
     checkGridKey(req.get("x-grid-key"), gridKey);
     const { points, columns } = parseColumnsRequest(req.body);
-    rateLimit.take(clientAddress(req));
-    await eeAuth();
-    res.json(await gridColumns(points, columns));
+    const release = rateLimit.take(clientAddress(req));
+    try {
+      await eeAuth();
+      res.json(await gridColumns(points, columns));
+    } finally {
+      release();
+    }
   }));
 }
 

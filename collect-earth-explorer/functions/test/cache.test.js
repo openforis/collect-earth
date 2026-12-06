@@ -167,6 +167,21 @@ test("a beforeCompute failure (the rate limit) stays with the caller that starts
   assert.equal(charged, 1);
 });
 
+test("what beforeCompute returns (the rate limit's release) runs once the computation has finished, a failed one too", async () => {
+  const { db } = fakeDb();
+  const { withCache } = createCache(db);
+  let finish;
+  let released = 0;
+  const done = withCache("ccdc", parsed, {}, 60, () => new Promise((r) => { finish = r; }), () => () => { released += 1; });
+  await settle();
+  assert.equal(released, 0);
+  finish({ ok: 1 });
+  await done;
+  assert.equal(released, 1);
+  await assert.rejects(withCache("ccdc", { ...parsed, start: "2019-01-01" }, {}, 60, async () => { throw new Error("EE down"); }, () => () => { released += 1; }));
+  assert.equal(released, 2);
+});
+
 test("a NotFound is cached for an hour and thrown again on a hit without computing", async () => {
   const { db, docs } = fakeDb();
   const now = 1_700_000_000_000;
