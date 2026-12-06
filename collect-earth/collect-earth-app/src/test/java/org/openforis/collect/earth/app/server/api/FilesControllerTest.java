@@ -90,6 +90,22 @@ public class FilesControllerTest {
 		assertEquals(List.of(folder.getName(), folder.getName()), revealed);
 	}
 
+	/** A page could otherwise drop a .bat and have it run */
+	@Test
+	public void onlyAnExportedFileIsOpened() throws Exception {
+		File script = new File(folder, "x.bat");
+		Files.write(script.toPath(), "calc".getBytes(StandardCharsets.UTF_8));
+		mvc.perform(post("/api/files/open").contentType(MediaType.APPLICATION_JSON).content(json(script.getPath())))
+				.andExpect(status().isForbidden()).andExpect(jsonPath("$.error").value("files.notExport"));
+		mvc.perform(post("/api/files/open").contentType(MediaType.APPLICATION_JSON).content(json(folder.getPath())))
+				.andExpect(status().isForbidden());
+		assertTrue(opened.isEmpty());
+		File kml = new File(folder, "plots.KML");
+		Files.write(kml.toPath(), "<kml/>".getBytes(StandardCharsets.UTF_8));
+		mvc.perform(post("/api/files/open").contentType(MediaType.APPLICATION_JSON).content(json(kml.getPath()))).andExpect(status().isOk());
+		assertEquals(List.of("plots.KML"), opened);
+	}
+
 	@Test
 	public void aTemporaryFileIsCopiedWhereTheUserSaid() throws Exception {
 		File temp = File.createTempFile("missingPlots", ".csv");

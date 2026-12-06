@@ -8,10 +8,13 @@ import java.nio.file.StandardCopyOption;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 import javax.servlet.http.HttpServletRequest;
 
+import org.apache.commons.io.FilenameUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.openforis.collect.earth.app.CollectEarthUtils;
 import org.openforis.collect.earth.app.service.NativeFileChooser;
@@ -44,6 +47,9 @@ public class FilesController {
 	public interface Opener {
 		void open(File file) throws IOException;
 	}
+
+	/** The extensions of the files the exports write (ExportRequest.Format, the IPCC and analysis zips) */
+	private static final Set<String> EXPORTED = Set.of("csv", "kml", "zip"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
 
 	private final NativeFileChooser chooser;
 	private final Opener openFile;
@@ -106,11 +112,18 @@ public class FilesController {
 	@PostMapping("/api/files/open")
 	public Map<String, Object> open(@RequestBody PathRequest request) throws IOException {
 		File file = existing(request);
+		// Only what the exports write: any other file (a .bat dropped on a page by a project's balloon, say) would run
+		if (!file.isFile() || !EXPORTED.contains(FilenameUtils.getExtension(file.getName()).toLowerCase(Locale.ROOT))) {
+			throw new ApiException(HttpStatus.FORBIDDEN, "files.notExport", Messages.getString("FilesController.notExport"));
+		}
 		openFile.open(file);
 		return done(file);
 	}
 
-	/** Opens the folder of the file (or the folder itself) in the file explorer of the system. */
+	/**
+	 * Opens the folder of the file (or the folder itself) in the file explorer of the system. Any path: only a folder is
+	 * opened, nothing runs, and the folder-type results (Divide CSV's) are anywhere the user chose.
+	 */
 	@PostMapping("/api/files/reveal")
 	public Map<String, Object> reveal(@RequestBody PathRequest request) throws IOException {
 		File file = existing(request);
