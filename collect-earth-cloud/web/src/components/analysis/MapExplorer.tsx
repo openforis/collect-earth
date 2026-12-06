@@ -60,7 +60,7 @@ import { useApp } from "../../appContext";
 import { formatNumber } from "../../format";
 import { useT } from "../../i18n";
 import { areaOf, inAreas, MARK_AT_MOST, type Area } from "../../mapSelectView";
-import { attributionHtml, CLUSTER_FROM } from "../../mapView";
+import { attributionHtml, CLUSTER_FROM, escapeHtml } from "../../mapView";
 import { clusterIcon, loadLeaflet, type LeafletModule } from "../../project/leaflet";
 import { navigate, pathFor } from "../../router";
 import { saveBlob } from "../../saveBlob";
@@ -393,7 +393,8 @@ export function MapExplorer({
       for (const cell of byRegion.cells) {
         lf.L.polygon(regionShape(cell), { renderer: lf.renderer, weight: 1.5, color: "#37474f", opacity: 0.9, fillColor: cell.n ? cellColour(cell) : "#ffffff", fillOpacity: cell.n ? 0.72 : 0.05 })
           .bindPopup(() => cellPopup(cell))
-          .bindTooltip(regionLabel(cell), { permanent: true, direction: "center", opacity: 0.92 })
+          // Leaflet writes a text label as HTML, and the region's name comes from the boundaries file
+          .bindTooltip(escapeHtml(regionLabel(cell)), { permanent: true, direction: "center", opacity: 0.92 })
           .addTo(lf.layer);
       }
       return;
