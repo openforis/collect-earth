@@ -4,6 +4,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { bearerToken } from '../auth.js';
 import { hashPassword, verifyPassword } from '../password.js';
 import { checkPassword } from '../accountRules.js';
+import { isServerMadeName } from '../anonymize.js';
 import { requireSession } from '../plugins/projectAuth.js';
 import { RATE_LIMITED, type RateLimiter } from '../rateLimit.js';
 import type { ServerCounters } from '../serverCounters.js';
@@ -143,8 +144,9 @@ export async function registerAuthRoutes(
     if (!invite || invite.revoked || invite.forUserId !== null) {
       return reply.code(400).send({ error: 'invalid_invite' });
     }
-    // Fast pre-check so an obvious duplicate does not consume an invite use.
-    if (await store.getUserByUsername(username)) {
+    // Fast pre-check so an obvious duplicate does not consume an invite use. A name the server gives records of no
+    // account (former-member-N, ceo-collector-N) is taken too: its account would get those records.
+    if (isServerMadeName(username) || (await store.getUserByUsername(username))) {
       return reply.code(409).send({ error: 'username_taken' });
     }
     // Atomic gate: one use per successful registration. On a lost dup race below we

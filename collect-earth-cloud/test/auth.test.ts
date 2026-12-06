@@ -117,6 +117,23 @@ describe('accounts, invites and join', () => {
     expect(bad.statusCode).toBe(401);
   });
 
+  it('no account takes a name the server gives records of no account (former-member-N, ceo-collector-N)', async () => {
+    const token = await createInvite(ctx.app, project.projectId, project.adminToken, 'operator', 1);
+    for (const name of ['former-member-1', 'ceo-collector-2']) {
+      const res = await register(ctx.app, name, 'password12', token);
+      expect(res.statusCode).toBe(409);
+      expect(res.json().error).toBe('username_taken');
+    }
+    // the invite's one use is still there
+    expect((await register(ctx.app, 'former-member-x', 'password12', token)).statusCode).toBe(201);
+
+    const owner = await setupPlatformAdmin(ctx.app);
+    await ctx.app.inject({ method: 'PUT', url: '/v1/admin/settings', headers: { authorization: `Bearer ${owner.token}` }, payload: { signupOpen: true } });
+    const signup = await ctx.app.inject({ method: 'POST', url: '/v1/auth/signup', payload: { username: 'former-member-2', password: 'password12' } });
+    expect(signup.statusCode).toBe(400);
+    expect(signup.json().error).toBe('bad_username');
+  });
+
   it('someone with an account takes an invitation by logging in with it: the project joins theirs', async () => {
     const first = await createInvite(ctx.app, project.projectId, project.adminToken, 'operator');
     expect((await register(ctx.app, 'maria', 'maria-password', first)).statusCode).toBe(201);

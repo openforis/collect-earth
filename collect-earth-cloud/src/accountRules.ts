@@ -1,5 +1,6 @@
 import { createHash, randomInt, timingSafeEqual } from 'node:crypto';
 import type { FastifyRequest } from 'fastify';
+import { isServerMadeName } from './anonymize.js';
 import type { Config } from './config.js';
 
 /**
@@ -21,9 +22,9 @@ export function checkCredentials(username: string | null, password: string, minP
   return checkPassword(password, minPassword);
 }
 
-/** Whether a username follows the rules of accounts made from the dashboard. */
+/** Whether a username follows the rules of accounts made from the dashboard; never a name the server gives records of no account. */
 export function isValidUsername(username: string): boolean {
-  return USERNAME_RE.test(username);
+  return USERNAME_RE.test(username) && !isServerMadeName(username);
 }
 
 /** `min`: the server's minPasswordLength (never below MIN_PASSWORD_LENGTH). */
