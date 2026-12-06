@@ -4,10 +4,11 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="icon" href="/favicon.ico" sizes="any" />
-    <!-- Poppins, as on collectearth.org -->
+    <!-- Poppins, as on collectearth.org. "optional": a font not there at the first paint is used from the next page
+         (Collect Earth loads one per plot), so the text never reflows and pushes the charts down. -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&display=swap" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&display=optional" />
     <!-- Connect early to what every plot asks first: the Explorer's API (VITE_API_BASE in .env.production), the
          background map (components/MapView.tsx) and Earth Engine's imagery tiles. -->
     <link rel="preconnect" href="https://europe-west1-collectearth.cloudfunctions.net" crossorigin />

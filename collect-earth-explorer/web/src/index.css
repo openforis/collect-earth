@@ -42,9 +42,10 @@ input[type="radio"], input[type="checkbox"], input[type="range"] { accent-color:
 .guide h2 { margin: 0 0 2px; font-size: 13px; }
 .guide ul { margin: 0 0 6px; padding-left: 16px; }
 .guide li { margin: 1px 0; }
-/* Each series chart's verdict under the header, wrapping when long; a line is a button that scrolls to its card. */
+/* Each series chart's verdict under the header, wrapping when long; a line is a button that scrolls to its card. Two
+   lines high from the start (the verdict usually wraps), so its arrival does not push the charts down. */
 .summary { list-style: none; margin: -6px 0 10px; padding: 0; }
-.summary-line, .summary-line:hover { display: block; width: 100%; padding: 1px 2px; background: none; color: var(--heading); font: 400 12px/1.4 var(--font); text-align: left; overflow-wrap: anywhere; }
+.summary-line, .summary-line:hover { display: block; width: 100%; padding: 1px 2px; background: none; color: var(--heading); font: 400 12px/1.4 var(--font); text-align: left; overflow-wrap: anywhere; min-height: calc(2.8em + 2px); }
 .summary-line:hover .summary-name { text-decoration: underline; }
 .summary-name { font-weight: 500; }
 .summary-significant { color: var(--error); }
