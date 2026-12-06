@@ -37,10 +37,6 @@ public final class LocalClients {
 
 	/**
 	 * Browsers identify themselves with these headers, the Java client used by Collect Earth sends none of them.
-	 *
-	 * The headers are read with getHeaders and not with getHeader because GoogleEarthHeaderFilter wraps every request and
-	 * answers "*" to getHeader("Origin") when the request carries no Origin of its own, for the balloons of Google Earth.
-	 * Through getHeader every request looks like it came from a browser.
 	 */
 	private static boolean isSentByBrowser(HttpServletRequest request) {
 		return hasHeader(request, "Origin") || hasHeader(request, "Sec-Fetch-Site") //$NON-NLS-1$ //$NON-NLS-2$

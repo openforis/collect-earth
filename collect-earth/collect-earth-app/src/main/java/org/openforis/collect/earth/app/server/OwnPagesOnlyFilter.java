@@ -43,8 +43,7 @@ import org.springframework.web.context.support.WebApplicationContextUtils;
  * <p>
  * It guards the plot's data too (/placemark-info-expanded, /save-data-expanded...), which the web form and a project's
  * balloon read and save: both are pages of this server (/balloon) since Google Earth Pro, whose balloons sent an Origin
- * that was no web address, is not supported (2.0). Mapped before the other filters in web.xml, as
- * GoogleEarthHeaderFilter answers "*" for a missing Origin.
+ * that was no web address, is not supported (2.0). Mapped before the other filters in web.xml.
  * <p>
  * The configured host comes from the LocalPropertiesService bean of the root application context, which the
  * ContextLoaderListener of web.xml starts before the filters: a filter that Jetty makes from web.xml is not a Spring
