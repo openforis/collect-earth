@@ -25,23 +25,28 @@ public class SimpleCoordinate {
 		DF = new DecimalFormat("#.######", DecimalFormatSymbols.getInstance( Locale.ROOT ));
 	}
 
+	// DecimalFormat is not thread-safe, and plots are drawn from several threads at once
+	private static synchronized String format(double value) {
+		return DF.format(value);
+	}
+
 
 	public SimpleCoordinate(Coordinate coord) {
 		super();
-		this.longitude = DF.format( coord.x );
-		this.latitude = DF.format( coord.y );
+		this.longitude = format( coord.x );
+		this.latitude = format( coord.y );
 	}
 
 	public SimpleCoordinate(double[] coordLatLong) {
 		super();
-		this.longitude = DF.format( coordLatLong[1] );
-		this.latitude = DF.format( coordLatLong[0] );
+		this.longitude = format( coordLatLong[1] );
+		this.latitude = format( coordLatLong[0] );
 	}
 	
 	public SimpleCoordinate(Double latitude, Double longitude) {
 		super();
-		this.longitude = DF.format( longitude );
-		this.latitude = DF.format( latitude );
+		this.longitude = format( longitude );
+		this.latitude = format( latitude );
 	}
 
 	public SimpleCoordinate( String latitude, String longitude) {
