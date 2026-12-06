@@ -59,10 +59,11 @@ export function DotMap({ dots, label, error, progress, children }: { dots: Dot[]
     const lf = leaflet.current;
     if (!ready || !lf || !dots) return;
     lf.layer.clearLayers();
-    const markers = dots.map((d) => lf.L.circleMarker(d.at, { renderer: lf.renderer, radius: 6, weight: 1.5, color: "#ffffff", fillColor: d.fill, fillOpacity: 0.9 }).bindPopup(d.popup));
+    const markers = dots.map((d, i) => Object.assign(lf.L.circleMarker(d.at, { renderer: lf.renderer, radius: 6, weight: 1.5, color: "#ffffff", fillColor: d.fill, fillOpacity: 0.9 }), { dot: i }));
+    let group: Leaflet.FeatureGroup;
     // Many plots are grouped, as on the project's map, and placed a little at a time so the page keeps answering
     if (markers.length >= CLUSTER_FROM) {
-      lf.L.markerClusterGroup({
+      group = lf.L.markerClusterGroup({
         chunkedLoading: true,
         showCoverageOnHover: false,
         spiderfyOnMaxZoom: false,
@@ -73,8 +74,13 @@ export function DotMap({ dots, label, error, progress, children }: { dots: Dot[]
         .addTo(lf.layer)
         .addLayers(markers);
     } else {
-      for (const marker of markers) lf.layer.addLayer(marker);
+      group = lf.L.featureGroup(markers).addTo(lf.layer);
     }
+    // One popup, made when a plot is clicked: a popup bound to each plot slowed the map's opening on large projects
+    group.on("click", (event: Leaflet.LeafletMouseEvent) => {
+      const marker = (event.propagatedFrom ?? event.layer) as { dot?: number } | undefined;
+      if (typeof marker?.dot === "number") lf.L.popup().setLatLng(event.latlng).setContent(dots[marker.dot].popup()).openOn(lf.map);
+    });
     if (dots.length) lf.map.fitBounds(dots.map((d) => d.at), { padding: [28, 28], maxZoom: 14, animate: false });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, dots]);
