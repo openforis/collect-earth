@@ -12,7 +12,6 @@ import org.openforis.collect.earth.app.EarthConstants;
 import org.openforis.collect.earth.app.service.LocalPropertiesService.EarthProperty;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.InitializingBean;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Component;
@@ -21,14 +20,14 @@ import org.springframework.stereotype.Component;
 
 /**
  * Spring managed bean that handles the creation of backups of the Collect database.
- * The SQLite database file will be saved everytime the application closes.
+ * The SQLite database file is saved every time the application quits or restarts, once its server has stopped.
  * A maximum of 10 copies (the last ten times the application was used) will be saved on the backupCollectEarth folder on the users application data folder (OS dependant).
  * @author Alfonso Sanchez-Paus Diaz
  *
  */
 @Component
 @Lazy(false)
-public class BackupSqlLiteService implements InitializingBean{
+public class BackupSqlLiteService {
 
 	private static final String BACKUP_COLLECT_EARTH = "backupSqlite"; //$NON-NLS-1$
 
@@ -42,21 +41,14 @@ public class BackupSqlLiteService implements InitializingBean{
 
 	private Logger logger = LoggerFactory.getLogger( BackupSqlLiteService.class );
 
-	@Override
-    public void afterPropertiesSet() throws Exception {
-		attachShutDownHook();
-	}
-
-	private void attachShutDownHook() {
-		Runtime.getRuntime().addShutdownHook(new Thread("Shutdown hook - Backup Database") {
-			@Override
-			public void run() {
-				if ( "true".equals(localPropertiesService.getValue(EarthProperty.AUTOMATIC_BACKUP) ) ) { //$NON-NLS-1$
-					automaticDBBackup();
-				}
-			}
-
-		});
+	/**
+	 * Zips the SQLite database when the automatic backup is on. EarthApp calls it once the server has stopped, on quit
+	 * and on restart, so nothing writes the file while it is copied.
+	 */
+	public void backup() {
+		if ( "true".equals(localPropertiesService.getValue(EarthProperty.AUTOMATIC_BACKUP) ) ) { //$NON-NLS-1$
+			automaticDBBackup();
+		}
 	}
 
 	private void automaticDBBackup() {

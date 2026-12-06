@@ -38,6 +38,7 @@ import org.openforis.collect.earth.app.logging.GAlogger;
 import org.openforis.collect.earth.app.server.LoadProjectFileServlet;
 import org.openforis.collect.earth.app.server.OpenWindowServlet;
 import org.openforis.collect.earth.app.service.SafetyCopy;
+import org.openforis.collect.earth.app.service.BackupSqlLiteService;
 import org.openforis.collect.earth.app.service.BrowserService;
 import org.openforis.collect.earth.app.service.EarthProjectsService;
 import org.openforis.collect.earth.app.service.FolderFinder;
@@ -437,10 +438,29 @@ public class EarthApp {
 	}
 
 	public static void quitServer() {
+		BackupSqlLiteService backup = backupService();
 		try {
 			serverController.stopServer();
 		} catch (Exception e) {
 			logger.error("Error stoping server", e); //$NON-NLS-1$
+		}
+		if (backup != null) {
+			try {
+				// QuitService exits 5 s after asking for the stop, done or not: the JVM waits for its shutdown hooks
+				Runtime.getRuntime().addShutdownHook(new Thread(backup::backup, "Backup database")); //$NON-NLS-1$
+			} catch (IllegalStateException e) {
+				logger.warn("No automatic backup: Collect Earth exited before its server stopped"); //$NON-NLS-1$
+			}
+		}
+	}
+
+	/** Taken before the server stops, which closes the Spring context; null when there is none */
+	private static BackupSqlLiteService backupService() {
+		try {
+			return serverController.getContext() == null ? null : serverController.getContext().getBean(BackupSqlLiteService.class);
+		} catch (RuntimeException e) {
+			logger.warn("No automatic backup: {}", e.getMessage()); //$NON-NLS-1$
+			return null;
 		}
 	}
 
@@ -481,12 +501,17 @@ public class EarthApp {
 			// The pages close with this process: until the new one opens its window, this one says what goes on
 			StartupProgressWindow.show(Messages.getString("StartupWindow.restarting")); //$NON-NLS-1$
 			StartupProgressWindow.step(Messages.getString("StartupWindow.saving")); //$NON-NLS-1$
+			BackupSqlLiteService backup = backupService();
 			try {
 				serverController.stopServer();
 			} catch (final Exception e) {
 				// Jetty throws a TimeoutException when a request is still open after its stop timeout, having stopped
 				// everything all the same: relaunch anyway, or the restart ends with no Collect Earth at all
 				logger.warn("The server did not stop cleanly, relaunching all the same", e); //$NON-NLS-1$
+			}
+			// Before the relaunch: the new process writes the database as soon as it starts
+			if (backup != null) {
+				backup.backup();
 			}
 			if (QuitService.isQuitAsked()) {
 				// The user quit while restarting: QuitService left the stop to this thread, so end here
