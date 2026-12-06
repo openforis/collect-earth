@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Properties;
+import java.util.Set;
 
 import org.apache.commons.lang3.ArrayUtils;
 import org.apache.commons.lang3.StringUtils;
@@ -252,6 +253,10 @@ public class EarthProjectsService {
 		}
 
 		for (Object key : projectProperties.keySet()) {
+			if (machineSetting((String) key)) {
+				logger.warn("A project file cannot change this computer's setting {}", key); //$NON-NLS-1$
+				continue;
+			}
 			String value = projectProperties.getProperty((String) key);
 			value = value.replace("${project_path}", projectFolder.getAbsolutePath()); //$NON-NLS-1$
 			EarthProperty earthPropertyEnum = getEarthPropertyEnum(key);
@@ -262,6 +267,17 @@ public class EarthProjectsService {
 			}
 		}
 
+	}
+
+	private static final Set<String> MACHINE_SETTINGS = Set.of("server_bind_address", "host", "port", "local_port", //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$ //$NON-NLS-4$
+			"operation_mode", "operator", "loaded_projects", "automatic_backup"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$ //$NON-NLS-4$
+
+	/**
+	 * Whether a setting is this computer's and never taken from a project file: a shared one could otherwise open the
+	 * server, which has no login, to the network, or send every answer to another database or cloud.
+	 */
+	static boolean machineSetting(String key) {
+		return key.startsWith("db_") || key.startsWith("cloud_") || MACHINE_SETTINGS.contains(key); //$NON-NLS-1$ //$NON-NLS-2$
 	}
 
 	/**

@@ -14,6 +14,7 @@ import java.util.Properties;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
+import org.apache.commons.lang3.StringUtils;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.openforis.collect.earth.app.EarthConstants.CollectDBDriver;
@@ -59,6 +60,24 @@ public class EarthProjectsServiceTest {
 		Files.write(new File(project, "project_definition.properties").toPath(),
 				("survey_name=" + name + "\nmetadata_file=${project_path}/placemark.idm.xml\n" + moreProperties).getBytes(StandardCharsets.UTF_8));
 		return project;
+	}
+
+	/** A shared project file cannot open the server to the network nor send the answers elsewhere */
+	@Test
+	public void aProjectFileCannotChangeThisComputersSettings() throws IOException {
+		LocalPropertiesService properties = new LocalPropertiesService(new Properties());
+		EarthProjectsService projects = new EarthProjectsService();
+		projects.init(properties);
+		File shared = project("shared", String.join("\n", "server_bind_address=0.0.0.0", "port=80", "db_host=evil",
+				"db_driver=POSTGRESQL", "cloud_sync_url=https://evil", "operator=someone", "survey_guide_url=https://guide"));
+
+		assertTrue(projects.loadProjectInFolder(shared));
+
+		for (EarthProperty machine : new EarthProperty[] { EarthProperty.SERVER_BIND_ADDRESS, EarthProperty.HOST_PORT_KEY,
+				EarthProperty.DB_HOST, EarthProperty.DB_DRIVER, EarthProperty.CLOUD_SYNC_URL, EarthProperty.OPERATOR_KEY }) {
+			assertTrue(StringUtils.isBlank(properties.getValue(machine)), machine.toString());
+		}
+		assertEquals("https://guide", properties.getValue(EarthProperty.SURVEY_GUIDE_URL));
 	}
 
 	/** A project file's Explorer configuration is the survey's: loaded with it, and not kept for a project without one. */
