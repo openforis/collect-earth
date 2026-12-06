@@ -178,15 +178,13 @@ export const PROJECT_DRAFT = { error: 'project_draft', reason: 'This project is 
 type MembershipResolution = RequestMembership | 'invalid' | 'no_access';
 
 async function resolveMembership(store: Store, token: string, pid: string): Promise<MembershipResolution> {
-  // A token is either a project token or a user session token — never both
-  // (both are 24 random bytes). Try the project token first.
-  const projectToken = await store.resolveToken(token);
-  if (projectToken) {
-    return projectToken.projectId === pid ? projectToken : 'no_access';
-  }
+  // A token is either a project token or a user session token — never both (each is 24 random bytes the server
+  // drew), so the order changes nothing but the cost: the session first, as nearly every request is signed in.
   const session = await store.resolveSession(token);
   if (!session) {
-    return 'invalid';
+    const projectToken = await store.resolveToken(token);
+    if (!projectToken) return 'invalid';
+    return projectToken.projectId === pid ? projectToken : 'no_access';
   }
   if (!isUuid(pid)) {
     return 'no_access';
