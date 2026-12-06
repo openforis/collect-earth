@@ -1,11 +1,11 @@
 import { twoFactorKey, type TwoFactorKeys } from '../twoFactor.js';
-import { checkSecondStep, twoFactorEnabled } from './twoFactor.js';
+import { checkSecondStep } from './twoFactor.js';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { bearerToken } from '../auth.js';
 import { hashPassword, verifyPassword } from '../password.js';
 import { checkPassword } from '../accountRules.js';
 import { isServerMadeName } from '../anonymize.js';
-import { requireSession } from '../plugins/projectAuth.js';
+import { requireSession, twoFactorEnabled } from '../plugins/projectAuth.js';
 import { RATE_LIMITED, type RateLimiter } from '../rateLimit.js';
 import type { ServerCounters } from '../serverCounters.js';
 import { UsernameTakenError } from '../store/memory.js';

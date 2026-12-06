@@ -2,7 +2,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { bearerToken } from '../auth.js';
 import { logServerAction } from '../serverActivity.js';
 import { verifyPassword } from '../password.js';
-import { requirePlatformAdmin, requireSession } from '../plugins/projectAuth.js';
+import { requirePlatformAdmin, requireSession, twoFactorEnabled } from '../plugins/projectAuth.js';
 import type { RateLimiter } from '../rateLimit.js';
 import type { Store } from '../store/store.js';
 import {
@@ -41,12 +41,6 @@ export async function checkSecondStep(store: Store, keys: TwoFactorKeys, userId:
   const step = matchStep(read.secret, typed, now);
   if (step === null) return 'invalid';
   return (await store.claimTwoFactorStep(userId, step)) ? 'ok' : 'invalid';
-}
-
-/** Whether the account has two-step sign-in on. */
-export async function twoFactorEnabled(store: Store, userId: string): Promise<boolean> {
-  const state = await store.getTwoFactor(userId);
-  return !!(state?.enabledAt && state.secretEnc);
 }
 
 /**

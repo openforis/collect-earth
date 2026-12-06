@@ -125,9 +125,13 @@ export const TWO_FACTOR_REQUIRED = {
 
 /** The server requires two-step sign-in of coordinators and the account has not set it up. */
 async function secondStepMissing(store: Store, userId: string): Promise<boolean> {
-  if (!(await store.getSettings()).twoFactorForCoordinators) return false;
+  return (await store.getSettings()).twoFactorForCoordinators && !(await twoFactorEnabled(store, userId));
+}
+
+/** Whether the account has two-step sign-in on. */
+export async function twoFactorEnabled(store: Store, userId: string): Promise<boolean> {
   const state = await store.getTwoFactor(userId);
-  return !(state?.enabledAt && state.secretEnc);
+  return !!(state?.enabledAt && state.secretEnc);
 }
 
 /**

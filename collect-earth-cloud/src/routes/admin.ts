@@ -7,7 +7,7 @@ import { parseWebhookUrl } from '../alertWebhook.js';
 import { thresholdsOf } from '../ownerAlerts.js';
 import { OSM_TILES, SATELLITE_TILES, type Config } from '../config.js';
 import { hashPassword } from '../password.js';
-import { requirePlatformAdmin } from '../plugins/projectAuth.js';
+import { requirePlatformAdmin, twoFactorEnabled } from '../plugins/projectAuth.js';
 import type { RateLimiter } from '../rateLimit.js';
 import type { ServerCounters } from '../serverCounters.js';
 import { buildOverview, statsWindow, type ServerOverview } from '../serverPanel.js';
@@ -64,7 +64,6 @@ const RESET_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const OVERVIEW_KEPT_MS = 60_000;
 const MAX_LIMIT = 1_000_000;
 const MAX_TEXT_SETTING = 500;
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /** An http(s) URL, or null if the text is not one. */
 function httpUrl(value: string): string | null {
@@ -358,8 +357,7 @@ export async function registerAdminRoutes(
           return reply.code(400).send({ error: 'bad_request', reason: 'twoFactorForCoordinators must be true or false' });
         }
         // The administrator who turns it on must have it, or the server panel would lock them out at once
-        const own = body.twoFactorForCoordinators ? await store.getTwoFactor(request.userId!) : null;
-        if (body.twoFactorForCoordinators && !(own?.enabledAt && own.secretEnc)) {
+        if (body.twoFactorForCoordinators && !(await twoFactorEnabled(store, request.userId!))) {
           return reply.code(409).send({ error: 'set_up_two_factor_first', reason: 'set up two-step sign-in on your own account first' });
         }
         patch.twoFactorForCoordinators = body.twoFactorForCoordinators;
@@ -396,7 +394,7 @@ export async function registerAdminRoutes(
       }
       const texts = [
         ['termsUrl', httpUrl, 'an http:// or https:// address'],
-        ['contactEmail', (v: string) => (EMAIL_RE.test(v) ? v : null), 'an email address'],
+        ['contactEmail', (v: string) => (isEmailAddress(v) ? v : null), 'an email address'],
         ['serverName', (v: string) => v, 'a name'],
       ] as const;
       for (const [key, check, what] of texts) {
