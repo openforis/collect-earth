@@ -39,7 +39,9 @@ interface BatchBody {
 /** Sync batches an instance takes at once by default (RECORDS_BATCH_CONCURRENCY) */
 export const DEFAULT_BATCH_CONCURRENCY = 16;
 
-export async function registerRecordRoutes(app: FastifyInstance, store: Store, sampling?: SamplingService, options: { concurrency?: number } = {}): Promise<void> {
+const DAY_MS = 24 * 3600 * 1000;
+
+export async function registerRecordRoutes(app: FastifyInstance, store: Store, sampling?: SamplingService, options: { concurrency?: number; now?: () => number } = {}): Promise<void> {
   // Batches taken at once, the others answered 503 busy before their body is read. A room of Collect Earths back
   // online sends a backlog each at the same moment (50 records of 10-20 KB a batch): parsed all at once, they waited
   // in memory for one of the pool's connections until the heap ran out and the instance stopped (load test, 17 Nov
@@ -130,6 +132,12 @@ export async function registerRecordRoutes(app: FastifyInstance, store: Store, s
         const envelope = normalizeEnvelope(raw);
         if (!envelope) {
           results.push({ recordKey: keyOf(raw), status: 'error', reason: 'malformed envelope' });
+          continue;
+        }
+        if ((envelope.modifiedOn ?? 0) > (options.now ?? Date.now)() + DAY_MS) {
+          // Stored, a save from a computer with its clock ahead would refuse every later save as stale. An error is kept
+          // by Collect Earth and sent again; its next save, once the clock is right, goes through.
+          results.push({ recordKey: envelope.recordKey, status: 'error', reason: "the computer's clock is ahead: set its date and time, then save the plot again" });
           continue;
         }
         try {

@@ -45,6 +45,18 @@ describe('records:batch — gzip, LWW and tombstones', () => {
     expect(stored[0].xml).toBe('<v2/>');
   });
 
+  it('a save dated more than a day ahead is refused with an error (kept by Collect Earth), and does not freeze the record', async () => {
+    const day = 24 * 3600 * 1000;
+    const res = await batchRequest(ctx.app, project.projectId, project.projectToken, [
+      envelope({ modifiedOn: Date.now() + 2 * day, xml: '<future/>' }),
+      envelope({ recordKey: '2', modifiedOn: Date.now() + day / 2 }),
+    ]);
+    const body = res.json() as BatchResponse;
+    expect(body.results.map((r) => r.status)).toEqual(['error', 'stored']);
+    const later = await batchRequest(ctx.app, project.projectId, project.projectToken, [envelope({ modifiedOn: Date.now(), xml: '<now/>' })]);
+    expect((later.json() as BatchResponse).results[0].status).toBe('stored');
+  });
+
   it('records from two operators on the same plot do not clobber each other', async () => {
     await batchRequest(ctx.app, project.projectId, project.projectToken, [
       envelope({ operator: 'maria', xml: '<maria/>' }),
