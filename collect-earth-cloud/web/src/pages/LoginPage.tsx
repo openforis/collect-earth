@@ -16,7 +16,7 @@ import { useApp } from "../appContext";
 import { AppShell } from "../components/AppShell";
 import { ErrorAlert } from "../components/ErrorAlert";
 import { MoreInfo } from "../components/Explain";
-import { FormCard } from "../components/FormCard";
+import { enterPressed, FormCard } from "../components/FormCard";
 import { HeroPanel, WEBSITE_BUTTON } from "../components/HeroPanel";
 import { PasswordField } from "../components/PasswordField";
 import { useT, type MessageKey } from "../i18n";
@@ -293,7 +293,7 @@ function ForgotPassword({ initial }: { initial: string }) {
               setEmpty(false);
             }}
             onKeyDown={(e) => {
-              if (e.key === "Enter") {
+              if (enterPressed(e)) {
                 e.preventDefault();
                 void send();
               }

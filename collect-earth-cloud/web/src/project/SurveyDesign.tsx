@@ -130,6 +130,7 @@ import { ToolButton, ToolWords } from "./ToolButton";
 import { ErrorAlert } from "../components/ErrorAlert";
 import { Explain, MoreInfo } from "../components/Explain";
 import { FoldingCard } from "../components/FoldingCard";
+import { enterPressed } from "../components/FormCard";
 import { Loading } from "../components/Loading";
 import { useT, type MessageKey } from "../i18n";
 import { useLoad } from "../useLoad";
@@ -3437,10 +3438,10 @@ function AddItemForm({ w, list }: { w: Words; list: DesignList }) {
       <Stack direction={{ xs: "column", sm: "row" }} spacing={1} sx={{ alignItems: { sm: "flex-start" } }}>
         <TextField size="small" label={t("survey.list.itemLabel")} value={label} onChange={(e) => setLabel(e.target.value)} sx={{ flex: 2 }}
           helperText={`${writtenIn(edit, t)} ${t("survey.list.pasteHelp")}`} slotProps={{ htmlInput: { lang: w.language } }} onPaste={paste}
-          onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); add(); } }} />
+          onKeyDown={(e) => { if (enterPressed(e)) { e.preventDefault(); add(); } }} />
         <TextField size="small" label={t("survey.list.itemCode")} value={code} placeholder={label ? proposed : ""} onChange={(e) => setCode(e.target.value)}
           error={bad} helperText={bad ? t("survey.list.codeBad") : t("survey.list.codeHelp")} sx={{ flex: 1 }}
-          onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); add(); } }} />
+          onKeyDown={(e) => { if (enterPressed(e)) { e.preventDefault(); add(); } }} />
         <Button variant="outlined" startIcon={submit.busy ? <CircularProgress size={16} /> : <Add />} disabled={!ready} onClick={add}>
           {t("survey.list.addItem")}
         </Button>
@@ -3483,7 +3484,7 @@ function NameDialog({ title, label, onClose, onDone }: { title: string; label: s
         <Stack spacing={2} sx={{ mt: 1 }}>
           <TextField autoFocus fullWidth label={label} value={text} onChange={(e) => setText(e.target.value)}
             helperText={edit ? writtenIn(edit, t) : undefined} slotProps={{ htmlInput: { lang: edit?.language } }}
-            onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); done(); } }} />
+            onKeyDown={(e) => { if (enterPressed(e)) { e.preventDefault(); done(); } }} />
           {submit.problem}
         </Stack>
       </DialogContent>
@@ -3531,7 +3532,7 @@ function RenameDialog({ w, q, onClose, onDone }: { w: Words; q: DesignQuestion; 
         <Stack spacing={2} sx={{ mt: 1 }}>
           <TextField autoFocus fullWidth label={t("survey.termName.name")} value={name} onChange={(e) => setName(e.target.value.trim())} error={bad}
             helperText={t(bad ? "survey.retype.nameBad" : "survey.retype.nameHelp")} slotProps={{ htmlInput: { spellCheck: false, autoCapitalize: "none" } }}
-            onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); done(); } }} />
+            onKeyDown={(e) => { if (enterPressed(e)) { e.preventDefault(); done(); } }} />
           {submit.problem}
         </Stack>
       </DialogContent>
@@ -3695,7 +3696,7 @@ function AddQuestionDialog({ w, where, onClose, onAdd }: {
           {/* One line: Enter adds the question (when it can be) */}
           {added && <Typography variant="body2" color="success.main" role="status">{t("survey.add.added", { label: added })}</Typography>}
           <TextField autoFocus inputRef={labelRef} label={t("survey.add.label")} value={label} onChange={(e) => setLabel(e.target.value)}
-            onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); if (ready && !busy) add(); } }}
+            onKeyDown={(e) => { if (enterPressed(e)) { e.preventDefault(); if (ready && !busy) add(); } }}
             helperText={[edit ? writtenIn(edit, t) : "", label.trim() ? t("survey.add.name", { name }) : ""].filter(Boolean).join(" ") || " "}
             slotProps={{ htmlInput: { lang: language } }} />
           <TextField select label={t("survey.add.type")} value={type}
@@ -3791,7 +3792,7 @@ function AddTableDialog({ w, page, onClose, onAdd }: { w: Words; page: string; o
       <DialogContent>
         <Stack spacing={2} sx={{ mt: 1 }}>
           <TextField autoFocus label={t("survey.table.label")} value={label} onChange={(e) => setLabel(e.target.value)}
-            onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); if (ready && !busy) void add(); } }}
+            onKeyDown={(e) => { if (enterPressed(e)) { e.preventDefault(); if (ready && !busy) void add(); } }}
             helperText={[edit ? writtenIn(edit, t) : "", label.trim() ? t("survey.add.name", { name }) : ""].filter(Boolean).join(" ") || " "}
             slotProps={{ htmlInput: { lang: language } }} />
           <TextField select label={t("survey.table.rows")} value={listName} onChange={(e) => setListName(e.target.value)} helperText={t("survey.table.rowsHelp")}>
@@ -3841,7 +3842,7 @@ function AddListDialog({ w, onClose, onAdd }: { w: Words; onClose: () => void; o
         <Stack spacing={2} sx={{ mt: 1 }}>
           <TextField autoFocus label={t("survey.edit.list")} value={label} onChange={(e) => setLabel(e.target.value)}
             helperText={edit ? writtenIn(edit, t) : undefined} slotProps={{ htmlInput: { lang: language } }}
-            onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); add(); } }} />
+            onKeyDown={(e) => { if (enterPressed(e)) { e.preventDefault(); add(); } }} />
           <TextField label={t("survey.add.answers")} value={lines} onChange={(e) => setLines(e.target.value)} multiline minRows={4}
             error={bad.length > 0} helperText={answersHelp(t, bad)} slotProps={{ htmlInput: { lang: language } }} />
           {submit.problem}

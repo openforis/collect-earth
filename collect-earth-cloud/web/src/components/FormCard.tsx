@@ -1,7 +1,7 @@
 import Paper from "@mui/material/Paper";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
-import type { FormEvent, ReactNode } from "react";
+import type { FormEvent, KeyboardEvent, ReactNode } from "react";
 import { WEBSITE_HEADING } from "./HeroPanel";
 
 /**
@@ -47,4 +47,9 @@ export function FormCard({
  */
 export function focusFirstInvalid(form: Element) {
   window.setTimeout(() => form.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus(), 0);
+}
+
+/** Enter pressed to send, not the Enter that ends a word in an input method (Chinese, Japanese…; keyCode 229 in Safari) */
+export function enterPressed(e: KeyboardEvent) {
+  return e.key === "Enter" && !e.nativeEvent.isComposing && e.keyCode !== 229;
 }
