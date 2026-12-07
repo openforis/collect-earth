@@ -598,12 +598,23 @@ function TextInput({ field, value, onChange, onDraftProblem, draftText, error, d
   );
 }
 
-function DateTimeInput({ field, value, onChange, error, describedBy, required, kind }: ControlProps & { kind: "date" | "time" }) {
+/**
+ * A date or a time, saved as a text box is: after the typing pause, or at once when left. Each digit of a year typed
+ * is a date of its own to the browser (0002, 0020, 0202, 2026), which was saved every time.
+ */
+function DateTimeInput({ field, value, onChange, error, describedBy, required, onEditing, kind }: ControlProps & { kind: "date" | "time" }) {
   const shown = kind === "date" ? dateToInput(value) : timeToInput(value);
+  const typing = useRef(false);
   return (
     <TextField id={field.name} size="small" type={kind} value={shown} error={error} sx={{ maxWidth: 220 }}
       slotProps={{ htmlInput: { "aria-label": field.label, "aria-describedby": describedBy, "aria-required": required || undefined } }}
-      onChange={(e) => onChange(field.name, kind === "date" ? dateFromInput(e.target.value) : e.target.value)} />
+      onChange={(e) => {
+        typing.current = true;
+        onEditing(true);
+        onChange(field.name, kind === "date" ? dateFromInput(e.target.value) : e.target.value, TYPING_DELAY);
+      }}
+      // the value is the store's already: the same again saves it at once
+      onBlur={() => { onEditing(false); if (typing.current) { typing.current = false; onChange(field.name, value, 0); } }} />
   );
 }
 

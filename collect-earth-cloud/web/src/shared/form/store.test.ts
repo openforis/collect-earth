@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FieldInfo, FormModel } from "./model";
-import { CLICK_DELAY, type FormServer, FormStore, MAX_AUTO_RETRIES, MAX_RETRY_DELAY, previousOf, retryDelay } from "./store";
+import { CLICK_DELAY, type FormServer, FormStore, MAX_AUTO_RETRIES, MAX_RETRY_DELAY, TYPING_DELAY, previousOf, retryDelay } from "./store";
 
 // The store in node: the form's page and Collect Earth's answers stood in for, the saves held (fake timers)
 
@@ -135,6 +135,23 @@ describe("a plot not submitted", () => {
     expect(await store.submit()).toBe(false);
     expect(store.getState().unsubmitted).toBe(false);
     expect(dirty()).toEqual([{ type: "ce:dirty", plotId: "p1", unsubmitted: false }]);
+  });
+});
+
+describe("a value typed (a text, a number, a date)", () => {
+  // a date box gives a date for each digit of its year (0002, 0020, 0202, 2026): only the last one is saved
+  it("is saved once, after the typing pause, or at once when the box is left", async () => {
+    const store = await opened(false, { collect_code_lu: {}, collect_boolean_trees: {} });
+    const saves = () => vi.mocked(fetch).mock.calls.filter(([url]) => String(url).includes("save-data-expanded")).length;
+    for (const year of ["0002", "0020", "0202", "2026"]) store.setValue("collect_code_lu", year, TYPING_DELAY);
+    await vi.advanceTimersByTimeAsync(TYPING_DELAY - 1);
+    expect(saves()).toBe(0);
+    // left: the same value again, at once
+    store.setValue("collect_code_lu", "2026", 0);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(saves()).toBe(1);
+    await vi.advanceTimersByTimeAsync(TYPING_DELAY);
+    expect(saves()).toBe(1);
   });
 });
 
