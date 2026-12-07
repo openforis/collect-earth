@@ -227,6 +227,14 @@ export async function buildServer(options: BuildServerOptions): Promise<FastifyI
     return payload;
   });
 
+  // No other site may show a page of this server in a frame (clickjacking): nothing embeds the dashboard.
+  app.addHook('onSend', async (_request, reply, payload) => {
+    if (String(reply.getHeader('content-type') ?? '').startsWith('text/html')) {
+      reply.header('content-security-policy', "frame-ancestors 'self'").header('x-frame-options', 'SAMEORIGIN');
+    }
+    return payload;
+  });
+
   // CEP uploads are raw zip bodies; buffer them so route handlers receive
   // request.body as a Buffer.
   const bufferBody = (_req: unknown, body: Buffer, done: (err: Error | null, body?: Buffer) => void): void =>

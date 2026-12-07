@@ -784,6 +784,19 @@ describe('dashboard static files', () => {
     expect(root.headers['cache-control']).not.toContain('immutable');
   });
 
+  it('no other site may show its pages in a frame; the assets and the API are left as they are', async () => {
+    for (const url of ['/', '/index.html', '/join/abc', '/p/abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQ']) {
+      const res = await ctx.app.inject({ method: 'GET', url, headers: html });
+      expect(res.statusCode, url).toBe(200);
+      expect(res.headers['content-security-policy'], url).toBe("frame-ancestors 'self'");
+      expect(res.headers['x-frame-options'], url).toBe('SAMEORIGIN');
+    }
+    const asset = await ctx.app.inject({ method: 'GET', url: '/assets/app.js' });
+    expect(asset.headers['x-frame-options']).toBeUndefined();
+    const api = await ctx.app.inject({ method: 'GET', url: '/v1/server-info' });
+    expect(api.headers['x-frame-options']).toBeUndefined();
+  });
+
   it('returns index.html for client-side routes that accept HTML', async () => {
     for (const url of ['/join/abc123', '/setup', '/reset/xyz', '/projects/p1/people?tab=2']) {
       const res = await ctx.app.inject({ method: 'GET', url, headers: html });
