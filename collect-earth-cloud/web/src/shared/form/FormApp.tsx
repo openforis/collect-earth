@@ -221,7 +221,7 @@ function ReadyForm({ store, state, model, useRecordSync, height }: { store: Form
     afterRender(() => {
       const box = content.current?.querySelector<HTMLElement>(`[data-field="${CSS.escape(name)}"]`);
       if (!box) return;
-      box.scrollIntoView({ block: "center", behavior: "smooth" });
+      box.scrollIntoView({ block: "center", behavior: reducedMotion() ? "auto" : "smooth" });
       box.querySelector<HTMLElement>(CONTROL)?.focus({ preventScroll: true });
     });
   }, [store, goTo]);
@@ -755,9 +755,11 @@ function bringIntoView(content: HTMLElement | null, control: HTMLElement): void 
   const at = box.getBoundingClientRect();
   const inView = at.top >= view.top + 8 && at.bottom <= view.top + view.height * 0.85;
   if (inView) return;
-  const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-  content.scrollTo({ top: content.scrollTop + at.top - view.top - view.height * 0.2, behavior: reduced ? "auto" : "smooth" });
+  content.scrollTo({ top: content.scrollTop + at.top - view.top - view.height * 0.2, behavior: reducedMotion() ? "auto" : "smooth" });
 }
+
+/** The user asked for less motion: scrolled at once, not smoothly */
+const reducedMotion = () => !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
 /** Nothing has the focus, in the plots map around the form or in the form: neither the plot search nor a question. */
 function focusIsFree(): boolean {

@@ -82,6 +82,12 @@ describe("a choice says whether it is required or in error", () => {
     }
     expect(page(uses).match(/role="checkbox"[^>]*aria-invalid/g)).toBeNull();
   });
+
+  it("its label is no <label> of a button (a click on it would answer Yes): the group is named", () => {
+    expect(page(trees)).not.toContain("<label");
+    expect(page(uses)).not.toContain("<label");
+    expect(page({ kind: "field", name: "collect_text_note", type: "text", label: "Note" })).toMatch(/<label[^>]*for="collect_text_note"/);
+  });
 });
 
 describe("the error of a question just answered, said to a screen reader", () => {

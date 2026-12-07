@@ -192,6 +192,7 @@ export const FieldView = memo(function FieldView(props: FieldProps) {
     onBlur: (e: FocusEvent) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setByKey(false); },
   } : undefined;
   const describedBy = [error?.trim() ? errorAt ?? errorId(field) : null, description && descriptionId(field)].filter(Boolean).join(" ") || undefined;
+  const buttons = (field.type === "code" && codeControl(field, props.items) !== "select") || (field.type === "boolean" && !field.affirmativeOnly);
   // Nothing to answer: the value goes on the label's line, one row instead of two
   if (field.readOnly && !dense) {
     return (
@@ -211,7 +212,9 @@ export const FieldView = memo(function FieldView(props: FieldProps) {
       sx={{ minWidth: 0, ...(!dense && CURRENT_SX), ...(copied && COPIED_SX) }}>
       {!dense && (
         <Stack direction="row" spacing={0.5} sx={{ alignItems: "center", mb: 0.75 }}>
-          <Typography component="label" htmlFor={field.name} variant="subtitle2" sx={{ fontWeight: 600, lineHeight: 1.3 }}>
+          {/* a label only for a box or a list: the buttons of a choice are named by their group, and a label's click on
+              Yes would answer it */}
+          <Typography component={buttons ? "span" : "label"} htmlFor={buttons ? undefined : field.name} variant="subtitle2" sx={{ fontWeight: 600, lineHeight: 1.3 }}>
             {field.label}
             {required && <RequiredMark />}
           </Typography>
