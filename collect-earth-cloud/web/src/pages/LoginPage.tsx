@@ -111,6 +111,7 @@ export function LoginPage({ mode, sessionEnded }: { mode: "login" | "signup"; se
             autoFocus
             required
             error={problem === "error.badUsername" || (problem === "error.fillBoth" && !username.trim())}
+            slotProps={{ htmlInput: { autoCapitalize: "none", autoCorrect: "off", spellCheck: false } }}
           />
           <PasswordField
             label={t("common.password")}
@@ -301,6 +302,7 @@ function ForgotPassword({ initial }: { initial: string }) {
             size="small"
             error={empty}
             helperText={empty ? t("login.forgotEmpty") : undefined}
+            slotProps={{ htmlInput: { autoCapitalize: "none", autoCorrect: "off", spellCheck: false } }}
           />
           <ErrorAlert error={error} />
           <Box>

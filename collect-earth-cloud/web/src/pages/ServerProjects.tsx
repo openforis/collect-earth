@@ -279,7 +279,7 @@ export function ProjectsDirectory() {
                 </DialogContentText>
                 {pending.kind === "hand" && (
                   <TextField autoFocus required label={t("serverProjects.username")} value={username} onChange={(e) => setUsername(e.target.value)}
-                    slotProps={{ htmlInput: { autoComplete: "off", spellCheck: false, maxLength: 64 } }} />
+                    slotProps={{ htmlInput: { autoComplete: "off", autoCapitalize: "none", autoCorrect: "off", spellCheck: false, maxLength: 64 } }} />
                 )}
                 {dialogError && <Alert severity="error">{dialogError}</Alert>}
               </Stack>

@@ -70,6 +70,7 @@ export function SetupPage() {
           autoComplete="username"
           required
           error={problem === "error.badUsername"}
+          slotProps={{ htmlInput: { autoCapitalize: "none", autoCorrect: "off", spellCheck: false } }}
         />
         <PasswordField
           label={t("common.password")}

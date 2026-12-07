@@ -93,7 +93,7 @@ export function AddPersonDialog({ projectId, open, onClose, onAdded }: { project
             required
             error={empty}
             helperText={empty ? t("offers.whoEmpty") : t("offers.whoHelp")}
-            slotProps={{ htmlInput: { maxLength: 320, autoCapitalize: "none", spellCheck: false } }}
+            slotProps={{ htmlInput: { maxLength: 320, autoCapitalize: "none", autoCorrect: "off", spellCheck: false } }}
           />
           <FormControl fullWidth>
             <InputLabel id="add-person-role">{t("people.role")}</InputLabel>
