@@ -916,6 +916,7 @@ function PeriodHeader({ store, state, onSame }: { store: FormStore; state: FormS
   const period = state.period!;
   const chosen = store.value(PERIOD_STATUS_FIELD) as PeriodStatus | "";
   const earlier = period.earlier.label;
+  const missing = state.periodMissing && !chosen;
   const choose = (status: PeriodStatus) => {
     if (state.submitted && chosen === status) return;
     store.setPeriodStatus(status);
@@ -940,19 +941,22 @@ function PeriodHeader({ store, state, onSame }: { store: FormStore; state: FormS
         ) : (
           <Typography variant="body2" color="text.secondary">{t("period.noHeader")}</Typography>
         )}
-        <Typography variant="body2" sx={{ mt: 1 }}>{t("period.question", { earlier })}</Typography>
-        <Stack direction="row" sx={{ mt: 0.75, gap: 1, flexWrap: "wrap" }}>
+        <Typography id="entry-period-question" variant="body2" sx={{ mt: 1 }}>{t("period.question", { earlier })}</Typography>
+        {/* one answer of three, required: a radio group, said to be in error once Submit found it unanswered */}
+        <Stack direction="row" role="radiogroup" aria-labelledby="entry-period-question" aria-required
+          aria-invalid={missing || undefined} aria-describedby={missing ? "entry-period-missing-text" : undefined}
+          sx={{ mt: 0.75, gap: 1, flexWrap: "wrap" }}>
           {PERIOD_STATUSES.map((status) => (
             <Tooltip key={status} title={t(PERIOD_HINT[status], { earlier })} describeChild>
-              <Button size="small" variant={chosen === status ? "contained" : "outlined"} aria-pressed={chosen === status}
+              <Button size="small" variant={chosen === status ? "contained" : "outlined"} role="radio" aria-checked={chosen === status}
                 onClick={() => choose(status)} data-testid={`entry-period-${status}`} sx={{ textTransform: "none" }}>
                 {t(PERIOD_TEXT[status], { earlier })}
               </Button>
             </Tooltip>
           ))}
         </Stack>
-        {state.periodMissing && !chosen && (
-          <Typography variant="body2" color="error" role="alert" sx={{ mt: 0.75 }} data-testid="entry-period-missing">{t("period.missing", { earlier })}</Typography>
+        {missing && (
+          <Typography id="entry-period-missing-text" variant="body2" color="error" role="alert" sx={{ mt: 0.75 }} data-testid="entry-period-missing">{t("period.missing", { earlier })}</Typography>
         )}
       </CardContent>
     </Card>
