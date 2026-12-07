@@ -72,6 +72,8 @@ export function AccountPage() {
         <TwoFactorCard />
         <EmailCard />
         <FormCard title={t("account.changeTitle")} onSubmit={submit} level={2}>
+          {/* Not shown: tells a password manager which account the new password is for */}
+          <input type="text" name="username" autoComplete="username" value={me?.username ?? ""} readOnly hidden />
           <PasswordField
             label={t("account.current")}
             value={current}
