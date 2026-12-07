@@ -15,6 +15,7 @@ import { useT } from "../i18n";
 import { saveBlob } from "../saveBlob";
 import { ErrorAlert } from "./ErrorAlert";
 import { Explain } from "./Explain";
+import { focusFirstInvalid } from "./FormCard";
 import { PasswordField } from "./PasswordField";
 
 type Step = { kind: "idle" } | { kind: "scan"; secret: string; uri: string; qr: string | null } | { kind: "codes"; codes: string[] } | { kind: "password"; action: "disable" | "codes" };
@@ -32,6 +33,7 @@ export function TwoFactorCard() {
   const { me, refreshMe, info } = useApp();
   const [step, setStep] = useState<Step>({ kind: "idle" });
   const [code, setCode] = useState("");
+  const [codeShort, setCodeShort] = useState(false);
   const [password, setPassword] = useState("");
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
@@ -62,14 +64,16 @@ export function TwoFactorCard() {
     }
   };
   const begin = () => run(async () => setStep({ kind: "scan", ...(await startTwoFactor()), qr: null }));
-  const confirm = () =>
-    run(async () => {
+  const confirm = () => {
+    if (code.replace(/\s/g, "").length !== 6) return setCodeShort(true);
+    return run(async () => {
       const codes = await enableTwoFactor(code.replace(/\s/g, ""), password);
       setCode("");
       setPassword("");
       setStep({ kind: "codes", codes });
       await refreshMe();
     });
+  };
   const withPassword = (action: "disable" | "codes") =>
     run(async () => {
       if (action === "disable") {
@@ -86,6 +90,7 @@ export function TwoFactorCard() {
     setStep({ kind: "idle" });
     setPassword("");
     setCode("");
+    setCodeShort(false);
     setError(null);
   };
   const download = (codes: string[]) =>
@@ -131,6 +136,7 @@ export function TwoFactorCard() {
               onSubmit={(e) => {
                 e.preventDefault();
                 void confirm();
+                focusFirstInvalid(e.currentTarget);
               }}
               sx={{ display: "flex", gap: 2, flexWrap: "wrap", alignItems: "flex-start" }}
             >
@@ -138,12 +144,17 @@ export function TwoFactorCard() {
               <TextField
                 label={t("twoFactor.firstCode")}
                 value={code}
-                onChange={(e) => setCode(e.target.value)}
+                onChange={(e) => {
+                  setCode(e.target.value);
+                  setCodeShort(false);
+                }}
                 autoComplete="one-time-code"
+                error={codeShort}
+                helperText={codeShort ? t("twoFactor.codeSix") : undefined}
                 slotProps={{ htmlInput: { inputMode: "numeric", maxLength: 7 } }}
                 sx={{ width: 200 }}
               />
-              <Button type="submit" variant="contained" disabled={busy || !password || code.replace(/\s/g, "").length !== 6} sx={{ mt: 1 }}>
+              <Button type="submit" variant="contained" disabled={busy} sx={{ mt: 1 }}>
                 {t("twoFactor.confirm")}
               </Button>
               <Button onClick={cancel} sx={{ mt: 1 }}>
