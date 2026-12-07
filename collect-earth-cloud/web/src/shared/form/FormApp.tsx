@@ -1200,7 +1200,9 @@ function TableTotalLine({ store, state, total }: { store: FormStore; state: Form
   const gap = broken.length ? totalGap(broken[0], sum) : null;
   const color = shown && !updating ? `${severity}.main` : "text.secondary";
   return (
-    <Stack direction="row" role="status" aria-live="polite" aria-atomic aria-busy={updating || undefined} data-testid="entry-table-total"
+    // not a live region: it changes with every key typed in the table; a rule it breaks is said by the error of the cell
+    // answered (see sayError)
+    <Stack direction="row" data-testid="entry-table-total"
       data-met={!broken.length || undefined}
       sx={{ alignItems: "center", flexWrap: "wrap", columnGap: 1, rowGap: 0.25, px: 2, py: 1, borderTop: 1, borderColor: "divider",
         bgcolor: "action.hover", opacity: updating ? 0.6 : 1, transition: "opacity 120ms", [NARROW]: { px: 1 } }}>
