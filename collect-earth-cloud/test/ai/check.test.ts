@@ -92,12 +92,13 @@ describe('POST /v1/admin/ai/check and /v1/projects/:pid/ai/check', () => {
   });
 
   it("checks for a coordinator once the server allows it, with the code only", async () => {
-    const { owner, projectCheck, project } = await start(
+    const { projectCheck, project } = await start(
       { aiVertexApiKey: 'k', aiConfigured: true },
       failing(new AiError('Vertex AI API has not been used in project 123456789', { status: 403 })),
     );
     expect((await projectCheck()).statusCode).toBe(409);
-    expect((await ctx.app.inject({ method: 'PUT', url: '/v1/admin/settings', headers: bearer(owner.token), payload: { aiEnabled: true } })).statusCode).toBe(200);
+    // The server owner could not switch it on with the model refusing (below): on in the store
+    await ctx.store.updateSettings({ aiEnabled: true });
     const res = await projectCheck();
     expect(res.statusCode).toBe(200);
     expect(res.json()).toMatchObject({ ok: false, code: 'ai_refused', message: null, setup: null });
@@ -106,6 +107,29 @@ describe('POST /v1/admin/ai/check and /v1/projects/:pid/ai/check', () => {
     expect((await projectCheck(project.adminToken)).statusCode).toBe(403);
     // Not a run: nothing stored
     expect((await ctx.store.listAiRuns(project.projectId, 10)).length).toBe(0);
+  });
+
+  it('keeps the AI off when the server owner switches it on and the test request fails, saying why', async () => {
+    const refusing = await start({ aiVertexApiKey: 'secret-key', aiConfigured: true }, failing(new AiError('Vertex AI API has not been used in project 42', { status: 403 })));
+    const put = (payload: object) => ctx.app.inject({ method: 'PUT', url: '/v1/admin/settings', headers: bearer(refusing.owner.token), payload });
+    const res = await put({ aiEnabled: true, aiReportsPerDay: 7 });
+    expect(res.statusCode).toBe(409);
+    expect(res.json()).toMatchObject({ error: 'ai_check_failed', check: { ok: false, code: 'ai_refused', message: 'Vertex AI API has not been used in project 42', setup: 'key' } });
+    expect(res.body).not.toContain('secret-key');
+    // Nothing of the change saved
+    expect(await ctx.store.getSettings()).toMatchObject({ aiEnabled: false, aiReportsPerDay: 5 });
+    // Switching off, and other settings, need no test
+    expect((await put({ aiEnabled: false, aiReportsPerDay: 7 })).statusCode).toBe(200);
+    await ctx.app.close();
+
+    const answering = scripted([aiResponse({ text: '{"ok":true}' })]);
+    const working = await start({ aiVertexApiKey: 'k', aiConfigured: true }, answering);
+    const on = await ctx.app.inject({ method: 'PUT', url: '/v1/admin/settings', headers: bearer(working.owner.token), payload: { aiEnabled: true } });
+    expect(on.statusCode).toBe(200);
+    expect(answering.requests).toHaveLength(1);
+    // Already on: saving again sends nothing
+    expect((await ctx.app.inject({ method: 'PUT', url: '/v1/admin/settings', headers: bearer(working.owner.token), payload: { aiEnabled: true } })).statusCode).toBe(200);
+    expect(answering.requests).toHaveLength(1);
   });
 
   it(`sends at most ${CHECKS_PER_MINUTE} a minute on the server`, async () => {

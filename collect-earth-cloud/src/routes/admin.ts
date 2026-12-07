@@ -8,6 +8,8 @@ import { thresholdsOf } from '../ownerAlerts.js';
 import { OSM_TILES, SATELLITE_TILES, type Config } from '../config.js';
 import { hashPassword } from '../password.js';
 import { requirePlatformAdmin, twoFactorEnabled } from '../plugins/projectAuth.js';
+import { checkAnswerOf, checkLimitBody } from '../ai/check.js';
+import type { AiCheckFailed } from '../wire/ai.js';
 import type { RateLimiter } from '../rateLimit.js';
 import type { ServerCounters } from '../serverCounters.js';
 import { buildOverview, statsWindow, type ServerOverview } from '../serverPanel.js';
@@ -442,6 +444,22 @@ export async function registerAdminRoutes(
         patch.announcementUntil = body.announcementUntil as number | null;
       }
       const before = await store.getSettings();
+      // Switching the AI assistant on sends the model a test request first (src/ai/check.ts), and stays off when it
+      // fails, whatever sent the change: the answer carries the check for the dashboard to say what to do.
+      const runs = request.server.aiRuns;
+      if (patch.aiEnabled === true && !before.aiEnabled && config.aiConfigured === true && runs) {
+        const result = await runs.check();
+        if ('limited' in result) {
+          return reply.code(429).header('retry-after', String(result.retryAfter)).send(checkLimitBody(result.retryAfter));
+        }
+        if (!result.ok) {
+          return reply.code(409).send({
+            error: 'ai_check_failed',
+            reason: `The AI assistant stays off: the test request to the model failed (${result.code}).`,
+            check: checkAnswerOf(result, config, runs.model, true),
+          } satisfies AiCheckFailed);
+        }
+      }
       const after = await store.updateSettings(patch);
       // Which settings changed: a switch or a number with its new value, a text only as changed
       const changed: Record<string, string | number | boolean | null> = {};

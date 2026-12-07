@@ -155,3 +155,10 @@ export interface AiCheckAnswer {
   /** How long the call took. */
   ms: number;
 }
+
+/** PUT /v1/admin/settings refusing to switch the AI on (409): the test request failed, and how. */
+export interface AiCheckFailed {
+  error: 'ai_check_failed';
+  reason: string;
+  check: AiCheckAnswer;
+}

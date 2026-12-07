@@ -3,6 +3,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { isUuid } from '../accountRules.js';
 import { audit } from '../activity.js';
 import { analysisStructure } from '../ai/analysisViews.js';
+import { checkAnswerOf, checkLimitBody } from '../ai/check.js';
 import { aiAvailable } from '../ai/available.js';
 import { AI_LANGUAGES, FOLLOW_UP_ACTIONS, type AiLanguage, type FollowUpAction } from '../ai/prompts.js';
 import { FAILURE_MESSAGES, MAX_QUESTION_CHARS, questionWithRealNames, withRealNames, type AiReport, type StoredResult } from '../ai/run.js';
@@ -11,7 +12,7 @@ import type { Config } from '../config.js';
 import { requirePlatformAdmin, requireProjectMembership } from '../plugins/projectAuth.js';
 import type { Store } from '../store/store.js';
 import type { AiRunRow, AiRunSummary } from '../types.js';
-import type { AiCheckAnswer, AiRunAnswer, AiRunListed, AiRunsAnswer, AiRunStarted } from '../wire/ai.js';
+import type { AiRunAnswer, AiRunListed, AiRunsAnswer, AiRunStarted } from '../wire/ai.js';
 import type { ProposedViewsAnswer } from '../wire/analysis.js';
 import type { ProjectAi } from '../wire/projectSettings.js';
 import { areasSource, modelOf } from './analysis.js';
@@ -131,25 +132,12 @@ export async function registerAiRoutes(app: FastifyInstance, store: Store, confi
   // The connection check (src/ai/check.ts): one tiny call with no data, sent before the AI is switched on and from the
   // server settings' "Test the AI". The server owner's works while the AI is still off (that is when it is wanted) and
   // carries Google's own reason; a coordinator's needs it available and carries the code only.
-  const region = () => (config.aiFake ? 'fake' : config.aiVertexApiKey ? 'global' : (config.aiVertexRegion ?? DEFAULT_AI_REGION));
   const checkAnswer = async (reply: FastifyReply, owner: boolean) => {
     const result = await runs.check();
     if ('limited' in result) {
-      return reply.code(429).header('retry-after', String(result.retryAfter)).send({
-        error: 'ai_check_limit',
-        reason: 'The AI connection was checked too often in the last minute: try again shortly.',
-        retryAfter: result.retryAfter,
-      });
+      return reply.code(429).header('retry-after', String(result.retryAfter)).send(checkLimitBody(result.retryAfter));
     }
-    return reply.send({
-      ok: result.ok,
-      code: result.ok ? null : result.code,
-      message: owner && !result.ok ? result.message : null,
-      model: runs.model,
-      region: region(),
-      setup: !owner || !config.aiConfigured || config.aiFake ? null : config.aiVertexApiKey ? 'key' : 'service_account',
-      ms: result.ms,
-    } satisfies AiCheckAnswer);
+    return reply.send(checkAnswerOf(result, config, runs.model, owner));
   };
 
   app.post('/v1/admin/ai/check', { preHandler: requirePlatformAdmin(store) }, async (_request: FastifyRequest, reply: FastifyReply) => checkAnswer(reply, true));

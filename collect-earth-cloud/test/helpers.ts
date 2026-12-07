@@ -2,6 +2,7 @@ import { gzipSync } from 'node:zlib';
 import { zipSync } from 'fflate';
 import type { FastifyInstance } from 'fastify';
 import type { Config } from '../src/config.js';
+import { createFakeClient } from '../src/ai/fake.js';
 import { buildServer, type BuildServerOptions } from '../src/server.js';
 import { parsePlotFile } from '../src/plots.js';
 import { fileKeyCount } from '../src/rounds.js';
@@ -50,7 +51,8 @@ export async function makeContext(
     store,
     config,
     webDir: options.webDir ?? null,
-    ...(options.ai ? { ai: options.ai } : {}),
+    // A test never calls Google: with the AI configured and no client given, the development fake answers
+    ...(options.ai ? { ai: options.ai } : config.aiConfigured && !config.localMode ? { ai: { client: createFakeClient() } } : {}),
     ...(options.mailer ? { mailer: options.mailer } : {}),
     ...(options.logger ? { logger: options.logger } : {}),
     ...(options.mailLimits ? { mailLimits: options.mailLimits } : {}),

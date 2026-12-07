@@ -6,6 +6,8 @@
  * The call carries no survey, no data and no plot: a fixed question and a fixed schema. It is not a run: it is not
  * stored, nor counted against a project's limits (it costs a few dozen tokens).
  */
+import { DEFAULT_AI_REGION, type Config } from '../config.js';
+import type { AiCheckAnswer } from '../wire/ai.js';
 import { AiError, type AiClient } from './client.js';
 import { callFailureCode } from './run.js';
 
@@ -64,3 +66,27 @@ export async function checkModel(client: AiClient | null, now: () => number = Da
     return { ok: false, ms: took(), code: callFailureCode(err), message };
   }
 }
+
+/**
+ * The check as the dashboard gets it. `owner`: the server owner, who gets Google's own reason and how the server
+ * reaches Vertex AI; a coordinator gets the code only (Google's message can name the Google Cloud project).
+ */
+export function checkAnswerOf(result: CheckResult, config: Config, model: string, owner: boolean): AiCheckAnswer {
+  return {
+    ok: result.ok,
+    code: result.ok ? null : result.code,
+    message: owner && !result.ok ? result.message : null,
+    model,
+    // With a key the SDK always calls the global endpoint
+    region: config.aiFake ? 'fake' : config.aiVertexApiKey ? 'global' : (config.aiVertexRegion ?? DEFAULT_AI_REGION),
+    setup: !owner || !config.aiConfigured || config.aiFake ? null : config.aiVertexApiKey ? 'key' : 'service_account',
+    ms: result.ms,
+  };
+}
+
+/** The refusal when the check was sent too often (CHECKS_PER_MINUTE in src/ai/service.ts). */
+export const checkLimitBody = (retryAfter: number) => ({
+  error: 'ai_check_limit',
+  reason: 'The AI connection was checked too often in the last minute: try again shortly.',
+  retryAfter,
+});

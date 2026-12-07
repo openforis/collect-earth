@@ -13,10 +13,11 @@ import Stack from "@mui/material/Stack";
 import Switch from "@mui/material/Switch";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
-import { useState, type FormEvent, type MouseEvent, type ReactNode } from "react";
-import { checkServerAi, getServerSettings, saveServerSettings, testAlertWebhook, type AiCheckAnswer, type ProjectCreation, type ServerSettings, type SettingsChange } from "../api";
+import { useEffect, useState, type FormEvent, type MouseEvent, type ReactNode } from "react";
+import { ApiError, checkServerAi, getServerSettings, saveServerSettings, testAlertWebhook, type AiCheckAnswer, type ProjectCreation, type ServerSettings, type SettingsChange } from "../api";
 import { isWebhookUrl, signupDomainsOf, wholeIn } from "../serverSafetyView";
 import { AI_LIMIT_MAX, parseLimit as parseAiLimit } from "../aiView";
+import { checkProblemKey } from "../aiCheckView";
 import { fromLocalInput, toLocalInput } from "../announcement";
 import { useApp } from "../appContext";
 import { AiCheckDialog, AiSetupSteps } from "../components/AiCheckDialog";
@@ -241,25 +242,46 @@ function AiGroup({ settings, onSave }: { settings: ServerSettings; onSave: Save 
   const values = Object.fromEntries(AI_LIMIT_FIELDS.map(({ key }) => [key, parseAiLimit(draft[key], AI_LIMIT_MAX[key])])) as Record<AiLimitKey, number | null>;
   const invalid = AI_LIMIT_FIELDS.some(({ key }) => values[key] === null);
   const unsaved = draft.aiEnabled !== initial.aiEnabled || AI_LIMIT_FIELDS.some(({ key }) => draft[key].trim() !== initial[key]);
-  // The connection check: sent when the switch is turned on (which it turns on only if the model answers) and by
-  // "Test the AI". A failure opens the dialog with what to do; a success of the switch is said under it.
-  const [check, setCheck] = useState<{ open: boolean; checking: boolean; answer: AiCheckAnswer | null; error: unknown; turningOn: boolean }>(
-    { open: false, checking: false, answer: null, error: null, turningOn: false },
+  // The connection check (a test request to the model): sent when the page opens with the AI on, when the switch is
+  // turned on (which it turns on only if the model answers), by "Test the AI", and by the server itself when saving it
+  // on. A failure opens the dialog with what to do, except at the page's opening, where it is said under the switch.
+  type CheckMode = "test" | "on" | "opening" | "save";
+  const [check, setCheck] = useState<{ open: boolean; checking: boolean; answer: AiCheckAnswer | null; error: unknown; mode: CheckMode }>(
+    { open: false, checking: false, answer: null, error: null, mode: "test" },
   );
-  const runCheck = async (turningOn: boolean) => {
-    setCheck({ open: !turningOn, checking: true, answer: null, error: null, turningOn });
+  const runCheck = async (mode: CheckMode) => {
+    setCheck({ open: mode === "test", checking: true, answer: null, error: null, mode });
     try {
       const answer = await checkServerAi();
-      if (turningOn && answer.ok) setDraft((d) => ({ ...(d ?? initial), aiEnabled: true }));
-      setCheck({ open: !turningOn || !answer.ok, checking: false, answer, error: null, turningOn });
+      if (mode === "on" && answer.ok) setDraft((d) => ({ ...(d ?? initial), aiEnabled: true }));
+      setCheck({ open: mode === "test" || (mode === "on" && !answer.ok), checking: false, answer, error: null, mode });
     } catch (error) {
-      setCheck({ open: true, checking: false, answer: null, error, turningOn });
+      setCheck({ open: mode !== "opening", checking: false, answer: null, error, mode });
+    }
+  };
+  // Once per opening of the page, while the AI is on: is it still working?
+  const [opened] = useState(() => settings.aiEnabled && settings.aiConfigured);
+  useEffect(() => {
+    if (opened) void runCheck("opening");
+  }, [opened]);
+  const save = async () => {
+    try {
+      await onSave({ aiEnabled: draft.aiEnabled, ...(Object.fromEntries(AI_LIMIT_FIELDS.map(({ key }) => [key, values[key]])) as SettingsChange) });
+      setDraft(null);
+      setCheck((c) => ({ ...c, answer: null, error: null }));
+    } catch (err) {
+      // The server's own test request failed: it stays off, and the dialog says why
+      if (err instanceof ApiError && err.code === "ai_check_failed") {
+        setDraft((d) => ({ ...(d ?? initial), aiEnabled: false }));
+        setCheck({ open: true, checking: false, answer: err.details.check as AiCheckAnswer, error: null, mode: "save" });
+      }
+      throw err;
     }
   };
   return (
     <SettingsGroup id="ai" title={t("server.aiTitle")} intro={t("server.aiIntro.short")} more={t("server.aiIntro")}
       unsaved={unsaved} invalid={invalid}
-      onSave={async () => { await onSave({ aiEnabled: draft.aiEnabled, ...(Object.fromEntries(AI_LIMIT_FIELDS.map(({ key }) => [key, values[key]])) as SettingsChange) }); setDraft(null); }}
+      onSave={save}
       onDiscard={() => setDraft(null)}>
       <FormControl>
         <FormControlLabel
@@ -268,7 +290,7 @@ function AiGroup({ settings, onSave }: { settings: ServerSettings; onSave: Save 
               checked={draft.aiEnabled && settings.aiConfigured}
               disabled={!settings.aiConfigured || check.checking}
               // On only once the model answered; off at once
-              onChange={(e) => (e.target.checked ? void runCheck(true) : setDraft({ ...draft, aiEnabled: false }))}
+              onChange={(e) => (e.target.checked ? void runCheck("on") : setDraft({ ...draft, aiEnabled: false }))}
             />
           }
           label={t("server.aiEnabled")}
@@ -277,13 +299,24 @@ function AiGroup({ settings, onSave }: { settings: ServerSettings; onSave: Save 
       </FormControl>
       {settings.aiConfigured ? (
         <Stack direction="row" spacing={2} useFlexGap sx={{ alignItems: "center", flexWrap: "wrap" }}>
-          <Button variant="outlined" disabled={check.checking} onClick={() => void runCheck(false)}>{t("aiCheck.test")}</Button>
-          {check.checking && check.turningOn && <Typography variant="body2" role="status">{t("aiCheck.checking")}</Typography>}
-          {!check.open && check.turningOn && check.answer?.ok && (
-            <Typography variant="body2" role="status" sx={{ color: "success.main" }}>{t("aiCheck.okSave")}</Typography>
+          <Button variant="outlined" disabled={check.checking} onClick={() => void runCheck("test")}>{t("aiCheck.test")}</Button>
+          {check.checking && check.mode !== "test" && <Typography variant="body2" role="status">{t("aiCheck.checking")}</Typography>}
+          {!check.checking && check.answer?.ok && (check.mode === "on" || check.mode === "opening") && (
+            <Typography variant="body2" role="status" sx={{ color: "success.main" }}>
+              {t(check.mode === "on" ? "aiCheck.okSave" : "aiCheck.okNow")}
+            </Typography>
           )}
         </Stack>
-      ) : (
+      ) : null}
+      {settings.aiConfigured && !check.checking && check.mode === "opening" && (check.error || (check.answer && !check.answer.ok)) ? (
+        <Alert
+          severity="warning"
+          action={<Button color="inherit" size="small" sx={{ whiteSpace: "nowrap" }} onClick={() => setCheck({ ...check, open: true })}>{t("aiCheck.whatToDo")}</Button>}
+        >
+          {t("aiCheck.failedOn")} {check.answer ? t(checkProblemKey(check.answer), { model: check.answer.model, region: check.answer.region }) : ""}
+        </Alert>
+      ) : null}
+      {settings.aiConfigured ? null : (
         <AiSetupSteps defaultExpanded={false} />
       )}
       <AiCheckDialog
@@ -292,8 +325,8 @@ function AiGroup({ settings, onSave }: { settings: ServerSettings; onSave: Save 
         answer={check.answer}
         error={check.error}
         owner
-        onRetry={() => void runCheck(check.turningOn)}
-        onClose={() => setCheck({ ...check, open: false, turningOn: false })}
+        onRetry={() => void runCheck(check.mode === "on" || check.mode === "save" ? "on" : "test")}
+        onClose={() => setCheck({ ...check, open: false })}
       />
       <Typography variant="body2" color="text.secondary">{t("server.aiLimitsIntro")}</Typography>
       {AI_LIMIT_FIELDS.map(({ key, label, help, more }) => {

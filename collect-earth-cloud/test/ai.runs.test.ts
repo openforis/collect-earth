@@ -67,7 +67,9 @@ describe('AI runs', () => {
       { ai: { client: options.client === undefined ? delegating : options.client, now: () => clock } },
     );
     owner = await setupPlatformAdmin(ctx.app);
-    if (options.configured !== false) expect((await settings({ aiEnabled: true })).statusCode).toBe(200);
+    // Without a client the test request cannot be sent, so the server would keep it off: switched on in the store
+    if (options.configured !== false && options.client === null) await ctx.store.updateSettings({ aiEnabled: true });
+    else if (options.configured !== false) expect((await settings({ aiEnabled: true })).statusCode).toBe(200);
     project = await createProject(ctx.app, PROJECT_NAME);
     pid = project.projectId;
     await ctx.store.addMembership(pid, owner.userId, 'admin');
