@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import type { Data, Layout, PlotMouseEvent } from "plotly.js";
 import CcdcChart, { type CcdcData } from "./CcdcChart";
 
@@ -138,5 +138,14 @@ describe("CcdcChart", () => {
     expect(last().onClick).toBe(first.onClick);
     click(0, 1);
     expect(onClickObserved).toHaveBeenCalledWith(next.observed[1]);
+  });
+});
+
+describe("CcdcChart keyboard scene choice", () => {
+  it("choosing an observed date calls the point click's handler with that point", () => {
+    const onClickObserved = vi.fn();
+    render(<CcdcChart data={DATA} onClickObserved={onClickObserved} />);
+    fireEvent.change(screen.getByLabelText("Scene to show on the map"), { target: { value: "1" } });
+    expect(onClickObserved).toHaveBeenCalledWith(DATA.observed[1]);
   });
 });

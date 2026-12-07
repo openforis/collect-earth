@@ -1,5 +1,5 @@
 const area = require("@turf/area").default;
-const { BadRequest, NotFound } = require("./errors");
+const { BadRequest } = require("./errors");
 
 const MIN_DATE = "1984-01-01";
 const MAX_AREA_HA = 100;
@@ -116,4 +116,4 @@ function parsePlotRequest(body, now = new Date()) {
   return { plot, start, end, areaHa: ha };
 }
 
-module.exports = { parsePlotRequest, toPolygon, BadRequest, NotFound, MIN_DATE };
+module.exports = { parsePlotRequest, toPolygon };

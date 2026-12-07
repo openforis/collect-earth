@@ -1,5 +1,6 @@
 import { layerChoices, yearRange, type LayerEntry } from "../lib/config";
-import { hashOf, readPref } from "../lib/prefs";
+import { entriesHash } from "../lib/folds";
+import { readPref } from "../lib/prefs";
 import { initialYear, LAST_12_MONTHS, type LayerId, type Year } from "./PlotContext";
 
 /** The map view remembered between plots (Collect Earth reloads the page for each one). */
@@ -15,7 +16,7 @@ export interface View {
 }
 
 /** Where the view is stored: per list of layers, so another configuration does not get it. */
-export const viewKey = (layers: LayerEntry[]) => `explorer.view.${hashOf(layers)}`;
+export const viewKey = (layers: LayerEntry[]) => `explorer.view.${entriesHash("layers", layers)}`;
 
 /** A remembered year checked against `entry` on a plot ending `end`: clamped into its range, else its initial year. */
 function rememberedYear(entry: LayerEntry, end: string, y: unknown): Year | undefined {

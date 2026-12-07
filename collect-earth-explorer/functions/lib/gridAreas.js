@@ -21,17 +21,27 @@ const STEP_MS = 60_000;
 
 /**
  * Tries `steps` (`[[toleranceM, () => geometry promise], ...]`) in turn until an outline comes within `stepMs` and
- * fits the cache.
+ * fits the cache. A step that fails (e.g. Earth Engine's memory limit) is passed over like a late one; when no step
+ * answered at all, the last failure is thrown.
  */
 async function outlineWithin(steps, stepMs = STEP_MS) {
+  let answered = false, failure;
   for (const [toleranceM, outline] of steps) {
-    let timer;
+    let timer, answer;
     const late = new Promise((resolve) => { timer = setTimeout(resolve, stepMs); });
-    const answer = await Promise.race([outline(), late]).finally(() => clearTimeout(timer));
+    try {
+      answer = await Promise.race([outline(), late]);
+    } catch (err) {
+      failure = err;
+    } finally {
+      clearTimeout(timer);
+    }
     if (!answer) continue;
+    answered = true;
     const geometry = polygonsOnly(answer);
     if (JSON.stringify(geometry).length <= MAX_OUTLINE_CHARS) return { geometry, toleranceM };
   }
+  if (failure && !answered) throw failure;
   throw new BadRequest("this area's outline is too detailed; upload its boundary instead");
 }
 

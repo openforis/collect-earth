@@ -36,6 +36,9 @@ export default function ModisCard(props: CardProps) {
     () => rainPoints && { points: first === undefined ? rainPoints : rainPoints.filter((p) => p.date >= first - 31 * 86400000), name: t("rain.title"), color: RAIN_COLOR },
     [rainPoints, first],
   );
+  // Memoised like `bars`: SeriesChart re-plots whenever an array it draws changes identity.
+  const fires = state.data?.fires;
+  const markers = useMemo(() => fires && { x: fires.map((f) => f.date), name: t("modis.burned"), color: "#d32f2f" }, [fires]);
   return (
     <ChartCard
       title={withYears(`MODIS ${index}`, params)}
@@ -62,7 +65,7 @@ export default function ModisCard(props: CardProps) {
           name={`MODIS ${index}`}
           analyses={params}
           color="#1770DD"
-          markers={{ x: d.fires.map((f) => f.date), name: t("modis.burned"), color: "#d32f2f" }}
+          markers={markers}
           bars={bars}
         />
       )}

@@ -6,14 +6,17 @@ import type { PlotParams } from "../../lib/urlParams";
 import { resolveConfig } from "../../lib/config";
 import * as csv from "../../lib/csv";
 import type { Point } from "../../lib/csv";
-import LandsatNdviCard from "./LandsatNdviCard";
-import Sentinel2NdviCard from "./Sentinel2NdviCard";
-import HlsCard from "./HlsCard";
+import IndexSeriesCard from "./IndexSeriesCard";
 import ModisCard from "./ModisCard";
 import Sentinel1Card from "./Sentinel1Card";
 import PrecipitationCard from "./PrecipitationCard";
 import Summary from "../Summary";
-import { foldsKey } from "../../lib/folds";
+import { foldsKey, type CardProps } from "../../lib/folds";
+
+// The three index series cards as App.tsx CARDS maps them.
+const LandsatNdviCard = (p: CardProps) => <IndexSeriesCard type="landsat-series" {...p} />;
+const Sentinel2NdviCard = (p: CardProps) => <IndexSeriesCard type="sentinel2-series" {...p} />;
+const HlsCard = (p: CardProps) => <IndexSeriesCard type="hls-series" {...p} />;
 
 interface MockChartProps {
   points: Point[];
@@ -29,10 +32,14 @@ interface MockChartProps {
   bar?: boolean;
 }
 
+// Every markers prop the probe was given, to check its identity across renders.
+const markersSeen: unknown[] = [];
+
 // Plotly cannot render under jsdom: replace the chart with a probe that exposes its
 // inputs and forwards a click as a click on the first point.
 vi.mock("./SeriesChart", () => ({
   default: (props: MockChartProps) => (
+    markersSeen.push(props.markers),
     <div
       data-testid="series-chart"
       data-points={props.points.length}
@@ -140,7 +147,8 @@ describe("series cards", () => {
   });
 
   it("Sentinel2NdviCard posts to /api/series/sentinel2 and labels the scene Sentinel-2 <date>", async () => {
-    fetchMock.mockResolvedValue(json({ points: [POINT] }));
+    // The API's Sentinel-2 points name no sensor.
+    fetchMock.mockResolvedValue(json({ points: [{ date: T0, value: 0.5 }] }));
     setup(<Sentinel2NdviCard params={paramsOf("sentinel2-series")} />);
     expect(screen.getByRole("heading", { name: /Sentinel-2 NDVI/ })).toBeTruthy();
 
@@ -204,6 +212,17 @@ describe("series cards", () => {
     // MODIS has no scene to load: clicking does nothing to the context.
     fireEvent.click(chart);
     expect(screen.getByTestId("layer").textContent).toBe("0");
+  });
+
+  it("ModisCard keeps the markers' identity across renders, so the chart is not re-plotted", async () => {
+    fetchMock.mockResolvedValue(json({ ndvi: [{ date: T0, value: 0.4 }], fires: [{ month: 1, date: 2 }] }));
+    setup(<ModisCard params={paramsOf("modis")} />);
+    await screen.findByTestId("series-chart");
+    markersSeen.length = 0;
+    // The Rain switch re-renders the card; its answer is never awaited.
+    fireEvent.click(screen.getByLabelText("Rain"));
+    expect(markersSeen.length).toBeGreaterThan(0);
+    expect(new Set(markersSeen).size).toBe(1);
   });
 
   it("only the chart of the selected scene's sensor marks it", async () => {
@@ -717,6 +736,20 @@ describe("the summary above the charts", () => {
     fireEvent.click(screen.getAllByRole("button", { name: "Fold chart" })[1]);
     expect(lines()).toEqual([]);
     delete (Element.prototype as Partial<Element>).scrollIntoView;
+  });
+
+  it("leaves no line loading for a card that is gone, as after a crash", () => {
+    fetchMock.mockImplementation(NEVER);
+    const page = (card: boolean) => (
+      <PlotProvider params={params} config={cfg}>
+        <Summary />
+        {card && <LandsatNdviCard params={cfg.charts[0].params} index={0} />}
+      </PlotProvider>
+    );
+    const { rerender } = render(page(true));
+    expect(lines()[0]).toBe("Landsat NDVI: loading…");
+    rerender(page(false));
+    expect(lines()).toEqual(["Sentinel-2 NDVI: loading…"]);
   });
 
   it("has no line, and no request, for a chart the configuration collapses", () => {

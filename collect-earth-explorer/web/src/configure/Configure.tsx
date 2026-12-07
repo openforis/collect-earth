@@ -115,7 +115,10 @@ export default function Configure() {
                     onChange={(e) => setList(kind, doc[kind].map((old, i) => (i === index ? e : old)))}
                     onMove={(delta) => {
                       setList(kind, move(doc[kind], index, delta));
-                      if (open === key) setOpen(`${kind}:${index + delta}`);
+                      // The open panel follows its entry: this one, or the neighbour it swaps with.
+                      const other = `${kind}:${index + delta}`;
+                      if (open === key) setOpen(other);
+                      else if (open === other) setOpen(key);
                     }}
                     onRemove={() => {
                       setList(kind, remove(doc[kind], index));

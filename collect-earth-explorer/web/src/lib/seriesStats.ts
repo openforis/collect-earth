@@ -2,6 +2,13 @@ import type { Point } from "./csv";
 
 /** Pure statistics on a series of observations, computed in the browser. */
 
+/** A date (epoch ms) as its UTC day, YYYY-MM-DD. */
+export const isoDay = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+/** The point's own sensor when the API names it (Landsat's LANDSAT_8 as LANDSAT 8, HLS S30). */
+export const sensorName = (p: Point) => (typeof p.sensor === "string" ? p.sensor.replace("_", " ") : undefined);
+/** The web's label of a point's scene (not the API's tile label): its sensor, else `name`, and its day. */
+export const sceneLabel = (name: string, p: Point) => `${sensorName(p) ?? name} ${isoDay(p.date)}`;
+
 /**
  * One point per calendar year (UTC) with values, the median of that year, dated 1 July; the first and the last year
  * are left out when their points fall in fewer than 6 months. Nothing when the rest spans fewer than 3 calendar years.
@@ -146,13 +153,21 @@ export interface Summary {
   last?: number;
 }
 
+/** Whether a test's p value makes its result significant (the chart draws it red, the summary line names it). */
+export const significant = (p: number) => p < 0.05;
+
+/** The trend's verdict, the one rule for the chart's trend line and the summary line. */
+export function trendVerdict(fit: ReturnType<typeof trend>): Summary["trend"] {
+  return !fit ? "too-few" : !significant(fit.p) || fit.slope === 0 ? "none" : fit.slope > 0 ? "increase" : "decrease";
+}
+
 export function summarize(points: Point[]): Summary {
   const yearly = yearlyMedian(points);
   const fit = trend(yearly);
   const change = changePoint(yearly);
   return {
-    trend: !fit ? "too-few" : fit.p >= 0.05 || fit.slope === 0 ? "none" : fit.slope > 0 ? "increase" : "decrease",
-    change: change && change.p < 0.05 ? change.year : undefined,
+    trend: trendVerdict(fit),
+    change: change && significant(change.p) ? change.year : undefined,
     last: points.length ? Math.max(...points.map((p) => p.date)) : undefined,
   };
 }

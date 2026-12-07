@@ -95,17 +95,14 @@ export function differenceBlocked(p: Sides): string | undefined {
   if (sensor(p.activeLayer, p.scene) !== sensor(p.compareLayer, p.compareScene)) return t("layers.blockedSensor");
 }
 
-/** Fetches the NDVI change from the left side to the right. */
+/** Fetches the NDVI change from the left side to the right; enable it only while `differenceBlocked` is undefined (both sides then have an image). */
 export function useDifferenceTiles(options?: ApiOptions) {
   const p = usePlot();
   const { plot, start, end } = p;
   const left = tileSide(p, "left");
   const right = tileSide(p, "right");
   return useApi<TileResponse>(
-    (signal) => {
-      if (!left || !right) return Promise.reject(new Error(t("err.noScene")));
-      return postApi("tiles/difference", { plot, start, end, left, right }, signal);
-    },
+    (signal) => postApi("tiles/difference", { plot, start, end, left, right }, signal),
     [JSON.stringify([left, right]), plot],
     options,
   );

@@ -242,6 +242,14 @@ describe("Configure", () => {
       expect(document.activeElement).toBe(charts().getAllByRole("button", { name: "Move up" })[5]);
     });
 
+    it("keeps the open panel on its entry when its neighbour moves past it", () => {
+      open();
+      fireEvent.click(row(/2\. Sentinel-2 index over time/));
+      fireEvent.click(charts().getAllByRole("button", { name: "Move up" })[2]);
+      expect(row(/3\. Sentinel-2 index over time/)).toHaveAttribute("aria-expanded", "true");
+      expect(row(/2\. Change over time/)).toHaveAttribute("aria-expanded", "false");
+    });
+
     it("goes to the entry added from the Add menu, and back to the Add button when Escape closes the menu", () => {
       open();
       fireEvent.click(screen.getByRole("button", { name: "+ Add chart" }));

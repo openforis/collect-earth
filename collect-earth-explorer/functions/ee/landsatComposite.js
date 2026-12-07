@@ -1,5 +1,5 @@
 const { ee } = require("./auth");
-const { getTileUrl, evaluate } = require("./promise");
+const { tileUrlUnlessEmpty, evaluate } = require("./promise");
 const { SENSORS, sensorsForYear } = require("../lib/sensors");
 const { notFoundIfEmpty } = require("../lib/errors");
 const { landsatCompositeLabel } = require("../lib/labels");
@@ -44,21 +44,24 @@ function buildYearlyComposite(plot, year, options) {
   return { image: merged.median(), collection: merged, sensorNames: ids.map((id) => SENSORS[id].name) };
 }
 
+const noScenes = (year) => `no Landsat scenes for ${year}`;
+
 /**
  * The unvisualised yearly composite with its label (options as sensorImages: `bands`, `maxCloud`);
  * 404 not_found when the year has no scene over the plot.
  */
 async function landsatCompositeImage(plot, year, options = {}) {
   const { image, collection, sensorNames } = buildYearlyComposite(plot, year, options);
-  notFoundIfEmpty(await evaluate(collection.size()), `no Landsat scenes for ${year}`);
+  notFoundIfEmpty(await evaluate(collection.size()), noScenes(year));
   return { image, sensorNames, label: landsatCompositeLabel(sensorNames, year) };
 }
 
 /** Tile URL for the yearly Landsat composite; options and 404 as landsatCompositeImage. */
 async function landsatCompositeTiles(plot, year, options = {}) {
-  const { image, sensorNames, label } = await landsatCompositeImage(plot, year, options);
-  const tileUrl = await getTileUrl(image.visualize(options.bands === "true-colour" ? LANDSAT_TRUE_VIZ : LANDSAT_VIZ));
-  return { tileUrl, sensor: sensorNames.join(" + "), label };
+  const { image, collection, sensorNames } = buildYearlyComposite(plot, year, options);
+  const viz = options.bands === "true-colour" ? LANDSAT_TRUE_VIZ : LANDSAT_VIZ;
+  const tileUrl = await tileUrlUnlessEmpty(collection, image.visualize(viz), noScenes(year));
+  return { tileUrl, sensor: sensorNames.join(" + "), label: landsatCompositeLabel(sensorNames, year) };
 }
 
 module.exports = { landsatCompositeTiles, landsatCompositeImage, buildYearlyComposite, sensorImages, LANDSAT_VIZ, LANDSAT_TRUE_VIZ, MAX_CLOUD_COVER };

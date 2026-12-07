@@ -9,7 +9,7 @@ import { differenceBlocked, sameImage, tileSide, useDifferenceTiles, useLayerTil
 import type { ApiState } from "./hooks/useApi";
 import { errorText, isRetryable, tileLabel, whenIdle, type TileResponse } from "./lib/api";
 import { warm } from "./lib/prewarm";
-import { NO_PLOT, parsePlotUrl, type PlotParams } from "./lib/urlParams";
+import { NO_PLOT, parsePlotUrl, sampleHref, type PlotParams } from "./lib/urlParams";
 import { resolveConfig } from "./lib/config";
 import type { CardProps } from "./lib/folds";
 import Summary from "./components/Summary";
@@ -17,12 +17,10 @@ import Summary from "./components/Summary";
 import Guide from "./components/Guide";
 import CcdcCard from "./components/charts/CcdcCard";
 import ForestLossCard from "./components/charts/ForestLossCard";
-import HlsCard from "./components/charts/HlsCard";
-import LandsatNdviCard from "./components/charts/LandsatNdviCard";
+import IndexSeriesCard from "./components/charts/IndexSeriesCard";
 import ModisCard from "./components/charts/ModisCard";
 import PrecipitationCard from "./components/charts/PrecipitationCard";
 import Sentinel1Card from "./components/charts/Sentinel1Card";
-import Sentinel2NdviCard from "./components/charts/Sentinel2NdviCard";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { t, type Key } from "./lib/i18n";
 import { endForSession, sessionNumber } from "./lib/prefs";
@@ -33,15 +31,16 @@ import { endForSession, sessionNumber } from "./lib/prefs";
 // left about 3 s after the map's.
 const CARDS: Record<string, ComponentType<CardProps>> = {
   ccdc: CcdcCard,
-  "landsat-series": LandsatNdviCard,
-  "sentinel2-series": Sentinel2NdviCard,
-  "hls-series": HlsCard,
+  "landsat-series": (p) => <IndexSeriesCard type="landsat-series" {...p} />,
+  "sentinel2-series": (p) => <IndexSeriesCard type="sentinel2-series" {...p} />,
+  "hls-series": (p) => <IndexSeriesCard type="hls-series" {...p} />,
   modis: ModisCard,
   "sentinel1-series": Sentinel1Card,
   precipitation: PrecipitationCard,
   "forest-loss": ForestLossCard,
 };
-// The landing page is rare: its help stays out of this chunk.
+// The landing page is rare: its typical land uses and help stay out of this chunk.
+const ShowcasePlots = lazy(() => import("./components/ShowcasePlots"));
 const WelcomeHelp = lazy(() => import("./components/WelcomeHelp"));
 const GUIDE_KEY = "explorer.guide";
 const GUIDE_SESSIONS = 3;
@@ -162,8 +161,6 @@ const SAMPLE_PLOTS: [name: Key, lon: number, lat: number][] = [
   ["sample.rondonia", -63.0, -10.0],
   ["sample.kenya", 37.0, -0.4],
 ];
-const sampleHref = (name: string, lon: number, lat: number) =>
-  `?geoJson=${encodeURIComponent(JSON.stringify({ type: "Point", coordinates: [lon, lat] }))}&plot_id=${encodeURIComponent(name)}`;
 
 // The latest year a configuration may name; read when the page loads (not during render, which must stay pure).
 const THIS_YEAR = new Date().getUTCFullYear();
@@ -186,6 +183,7 @@ function Welcome({ noPlot }: { noPlot: boolean }) {
           ))}
         </ul>
         <Suspense fallback={null}>
+          <ShowcasePlots />
           <WelcomeHelp />
         </Suspense>
       </div>

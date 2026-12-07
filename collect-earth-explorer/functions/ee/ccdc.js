@@ -2,7 +2,6 @@ const { ee } = require("./auth");
 const { evaluate } = require("./promise");
 const ts = require("./vendor/temporalSegmentation");
 const { shapeCcdc } = require("../lib/ccdcShape");
-const { BadRequest } = require("../lib/plotRequest");
 const { landsatClearMaskBits } = require("../lib/qaBits");
 
 /*
@@ -13,20 +12,7 @@ const { landsatClearMaskBits } = require("../lib/qaBits");
  */
 
 const BANDS = ["blue", "green", "red", "nir", "swir1", "swir2"];
-const CCDC_BANDS = ["NDFI", "NDVI"];
 const SCALE = 30;
-
-/**
- * Pure validation of the CCDC request fields. `band` defaults to NDFI when
- * absent. Throws BadRequest (400) so the route can answer before touching
- * Earth Engine.
- */
-function validateCcdcRequest(body) {
-  const { band } = body || {};
-  if (band === undefined) return { band: "NDFI" };
-  if (!CCDC_BANDS.includes(band)) throw new BadRequest(`band must be ${CCDC_BANDS.join(" or ")}`);
-  return { band };
-}
 
 function toNdfi(image) {
   const gv = [500, 900, 400, 6100, 3000, 1000];
@@ -88,18 +74,19 @@ function landsatCollection(plot, start, end, band) {
 /**
  * CCDC temporal segmentation of the plot-mean NDFI (or NDVI) series:
  * observed points, one fitted monthly series per segment, and break dates,
- * all as epoch milliseconds with index values in [-1, 1].
+ * all as epoch milliseconds with index values in [-1, 1]. `band` is the catalogue's ccdc `band` (NDFI or NDVI),
+ * also the name of the index band. Both parts come from one evaluate, so the CCDC result is computed once.
  */
 async function ccdcSeries(plot, start, end, band) {
-  const v = validateCcdcRequest({ band });
-  const collection = landsatCollection(plot, start, end, v.band);
-  const ccdc = ee.Algorithms.TemporalSegmentation.Ccdc({ collection, breakpointBands: [v.band] });
-  const features = ts.chartPoint({ image: ccdc, point: plot, bandName: v.band, collection, scale: SCALE, returnFeatures: true });
+  const collection = landsatCollection(plot, start, end, band);
+  const ccdc = ee.Algorithms.TemporalSegmentation.Ccdc({ collection, breakpointBands: [band] });
+  const features = ts.chartPoint({ image: ccdc, point: plot, bandName: band, collection, scale: SCALE, returnFeatures: true });
   const tBreak = ee.Array(
     ccdc.select("tBreak").reduceRegion({ reducer: ee.Reducer.first(), geometry: plot, scale: SCALE }).get("tBreak")
   ).toList();
-  const [fc, breaks] = await Promise.all([evaluate(features), evaluate(tBreak)]);
-  return { band: v.band, ...shapeCcdc(fc, breaks) };
+  // As a list: a FeatureCollection inside a Dictionary evaluates to its columns only, without its features.
+  const { list, breaks } = await evaluate(ee.Dictionary({ list: features.toList(features.size()), breaks: tBreak }));
+  return { band, ...shapeCcdc({ features: list }, breaks) };
 }
 
-module.exports = { ccdcSeries, validateCcdcRequest, landsatCollection };
+module.exports = { ccdcSeries };

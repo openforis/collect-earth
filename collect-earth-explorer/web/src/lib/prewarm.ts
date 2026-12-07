@@ -50,7 +50,7 @@ const mercY = (lat: number) => {
   return (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2;
 };
 
-/** The imagery tiles `[z, x, y]` on `plot` and one tile around it when MapView opens on it in a `width` × `height` pane, at most 12. */
+/** The imagery tiles `[z, x, y]` on `plot`, then one tile around it, when MapView opens on it in a `width` × `height` pane, at most 12. */
 export function plotTiles(plot: Polygon, width: number, height: number): [number, number, number][] {
   const [[w, s], [e, n]] = polygonBounds(plot);
   // MapView fits the bounds with padding 80 and maxZoom 16 on MapLibre's 512 px world.
@@ -58,9 +58,11 @@ export function plotTiles(plot: Polygon, width: number, height: number): [number
   // MapLibre loads 256 px raster tiles one level deeper than the map zoom, rounded.
   const z = Math.round(Math.min(16, Number.isFinite(fit) ? fit : 16)) + 1;
   const t = (v: number) => Math.floor(v * 2 ** z);
-  const tiles: [number, number, number][] = [];
-  for (let y = t(mercY(n)) - 1; y <= t(mercY(s)) + 1; y++) for (let x = t(mercX(w)) - 1; x <= t(mercX(e)) + 1; x++) tiles.push([z, x, y]);
-  return tiles.slice(0, 12);
+  const [x0, x1, y0, y1] = [t(mercX(w)), t(mercX(e)), t(mercY(n)), t(mercY(s))];
+  const own: [number, number, number][] = [], border: [number, number, number][] = [];
+  for (let y = y0 - 1; y <= y1 + 1; y++)
+    for (let x = x0 - 1; x <= x1 + 1; x++) (x >= x0 && x <= x1 && y >= y0 && y <= y1 ? own : border).push([z, x, y]);
+  return [...own, ...border].slice(0, 12);
 }
 
 /** Sends the warm requests one at a time, downloading the next plot's tiles once their address is known (the browser keeps them an hour). Errors are ignored. */

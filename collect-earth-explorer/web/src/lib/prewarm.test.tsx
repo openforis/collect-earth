@@ -6,9 +6,7 @@ import { viewKey } from "../state/view";
 import { differenceBlocked, sameImage, useDifferenceTiles, useLayerTiles } from "../components/LayerSources";
 import { foldsKey, type CardProps } from "./folds";
 import CcdcCard from "../components/charts/CcdcCard";
-import LandsatNdviCard from "../components/charts/LandsatNdviCard";
-import Sentinel2NdviCard from "../components/charts/Sentinel2NdviCard";
-import HlsCard from "../components/charts/HlsCard";
+import IndexSeriesCard from "../components/charts/IndexSeriesCard";
 import ModisCard from "../components/charts/ModisCard";
 import Sentinel1Card from "../components/charts/Sentinel1Card";
 import PrecipitationCard from "../components/charts/PrecipitationCard";
@@ -23,9 +21,9 @@ const next = toPolygon({ type: "Point", coordinates: [-88.75, 17.25] });
 const params: PlotParams = { plot: next, start: "2000-01-01", end: "2026-11-01", plotId: "2" };
 const CARDS: Record<string, ComponentType<CardProps>> = {
   ccdc: CcdcCard,
-  "landsat-series": LandsatNdviCard,
-  "sentinel2-series": Sentinel2NdviCard,
-  "hls-series": HlsCard,
+  "landsat-series": (p) => <IndexSeriesCard type="landsat-series" {...p} />,
+  "sentinel2-series": (p) => <IndexSeriesCard type="sentinel2-series" {...p} />,
+  "hls-series": (p) => <IndexSeriesCard type="hls-series" {...p} />,
   modis: ModisCard,
   "sentinel1-series": Sentinel1Card,
   precipitation: PrecipitationCard,
@@ -160,6 +158,13 @@ describe("plotTiles", () => {
   it("uses a lower zoom when the plot does not fit the pane at 16", () => {
     const big = { type: "Polygon" as const, coordinates: [[[-88.755, 17.245], [-88.745, 17.245], [-88.745, 17.255], [-88.755, 17.255], [-88.755, 17.245]]] };
     expect(new Set(plotTiles(big, 900, 700).map((t) => t[0]))).toEqual(new Set([16]));
+  });
+  it("keeps the plot's own tiles before the border ones", () => {
+    // A ~58 ha plot over 3 × 4 tiles at 17: all twelve are its own, none of the border's.
+    const plot = { type: "Polygon" as const, coordinates: [[[-88.755, 17.245], [-88.748, 17.245], [-88.748, 17.252], [-88.755, 17.252], [-88.755, 17.245]]] };
+    const tiles = plotTiles(plot, 0, 0);
+    expect(tiles).toHaveLength(12);
+    expect(tiles.every(([, x, y]) => x >= 33221 && x <= 33223 && y >= 59157 && y <= 59160)).toBe(true);
   });
   it("is capped at 12 tiles", () => {
     const huge = { type: "Polygon" as const, coordinates: [[[-89, 17], [-88, 17], [-88, 18], [-89, 18], [-89, 17]]] };

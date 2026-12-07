@@ -14,12 +14,10 @@ vi.mock("./charts/CcdcCard", async () => {
   const Probe = () => <div data-testid="probe">{JSON.stringify(usePlot().plot)}</div>;
   return { default: Probe };
 });
-vi.mock("./charts/LandsatNdviCard", () => ({ default: () => null }));
-vi.mock("./charts/Sentinel2NdviCard", () => ({ default: () => null }));
+vi.mock("./charts/IndexSeriesCard", () => ({ default: () => null }));
 vi.mock("./charts/ModisCard", () => ({ default: () => null }));
 vi.mock("./charts/Sentinel1Card", () => ({ default: () => null }));
 vi.mock("./charts/PrecipitationCard", () => ({ default: () => null }));
-vi.mock("./charts/HlsCard", () => ({ default: () => null }));
 
 const RING = [[-88.76, 17.25], [-88.759, 17.25], [-88.759, 17.251], [-88.76, 17.251], [-88.76, 17.25]];
 const PLOT_URL = `/?geoJson=${encodeURIComponent(JSON.stringify({ type: "Polygon", coordinates: [RING] }))}&startTime=2015-01-01&plot_id=test`;

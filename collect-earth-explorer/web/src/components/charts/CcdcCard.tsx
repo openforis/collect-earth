@@ -8,8 +8,7 @@ import { usePlot } from "../../state/PlotContext";
 import { pointsToCsv, downloadText } from "../../lib/csv";
 import { chartRequest, withYears } from "../../lib/config";
 import { t } from "../../lib/i18n";
-
-const isoDay = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+import { sceneLabel } from "../../lib/seriesStats";
 
 export default function CcdcCard(props: CardProps) {
   const { params } = props;
@@ -42,7 +41,7 @@ export default function CcdcCard(props: CardProps) {
           // The right's scene is kept while Compare is off, but only shown while comparing.
           compared={compare && compareScene?.sensor === "landsat" ? compareScene.timeStart : undefined}
           sides={compare}
-          onClickObserved={(p) => setScene({ sensor: "landsat", timeStart: p.date, label: `Landsat ${isoDay(p.date)}` })}
+          onClickObserved={(p) => setScene({ sensor: "landsat", timeStart: p.date, label: sceneLabel("Landsat", p) })}
         />
       )}
     </ChartCard>

@@ -1,5 +1,5 @@
 const { ee } = require("./auth");
-const { getTileUrl, evaluate } = require("./promise");
+const { tileUrlUnlessEmpty, evaluate } = require("./promise");
 const { notFoundIfEmpty } = require("../lib/errors");
 const { sentinel2CompositeLabel } = require("../lib/labels");
 const { sentinel2Images, SENTINEL_FALSE_COLOUR_RENAMED, SENTINEL_TRUE_COLOUR_RENAMED } = require("./sentinel2");
@@ -27,18 +27,20 @@ function buildComposite(plot, end, { bands, maxCloud, start = monthsBefore(end, 
   return { image: sharpen(collection.median().select(viz.bands)), collection, start, viz };
 }
 
+const noScenes = (start, end) => `no Sentinel-2 scenes from ${start} to ${end}`;
+
 /** The unvisualised composite ending at `end` with its label; options as buildComposite. 404 not_found when the window has no scene (an `end` before Sentinel-2, a plot outside its coverage). */
 async function sentinel2CompositeImage(plot, end, options) {
   const { image, collection, start, viz } = buildComposite(plot, end, options);
-  notFoundIfEmpty(await evaluate(collection.size()), `no Sentinel-2 scenes from ${start} to ${end}`);
+  notFoundIfEmpty(await evaluate(collection.size()), noScenes(start, end));
   return { image, start, viz, label: sentinel2CompositeLabel(start, end) };
 }
 
 /** Tile URL for the composite ending at `end`; options and 404 as sentinel2CompositeImage. */
 async function sentinel2CompositeTiles(plot, end, options) {
-  const { image, start, viz, label } = await sentinel2CompositeImage(plot, end, options);
-  const tileUrl = await getTileUrl(image.visualize(viz));
-  return { tileUrl, label, dateRange: { start, end } };
+  const { image, collection, start, viz } = buildComposite(plot, end, options);
+  const tileUrl = await tileUrlUnlessEmpty(collection, image.visualize(viz), noScenes(start, end));
+  return { tileUrl, label: sentinel2CompositeLabel(start, end), dateRange: { start, end } };
 }
 
 module.exports = { sentinel2CompositeTiles, sentinel2CompositeImage, buildComposite, monthsBefore };

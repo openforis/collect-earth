@@ -8,26 +8,25 @@ import { useFold, type CardProps } from "../../lib/folds";
 import { pointsToCsv, downloadText, type Point } from "../../lib/csv";
 import { chartRequest, indexLabel, normaliseFormula, withYears } from "../../lib/config";
 import { t } from "../../lib/i18n";
-
-const isoDay = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+import { sceneLabel } from "../../lib/seriesStats";
 
 /**
- * Per index series type: the title's sensor name, the scene sensor of a clicked point and its label's sensor, the
- * CSV file name part and extra columns, and the composite layer "Compare years" uses.
+ * Per index series type: the title's sensor name (also a scene label's when the point names none), the scene sensor
+ * of a clicked point, the CSV file name part and extra columns, and the composite layer "Compare years" uses.
  */
 const SERIES = {
-  "landsat-series": { name: "Landsat", sensor: "landsat", sceneName: (p: Point) => String(p.sensor).replace("_", " "), file: "landsat", columns: ["sensor", "cloud"], layer: "landsat" },
-  "sentinel2-series": { name: "Sentinel-2", sensor: "sentinel2", sceneName: () => "Sentinel-2", file: "sentinel2", columns: ["cloud"], layer: "sentinel2" },
+  "landsat-series": { name: "Landsat", sensor: "landsat", file: "landsat", columns: ["sensor", "cloud"], layer: "landsat" },
+  "sentinel2-series": { name: "Sentinel-2", sensor: "sentinel2", file: "sentinel2", columns: ["cloud"], layer: "sentinel2" },
   // There is no HLS layer: its years are compared on the Landsat composites.
-  "hls-series": { name: "HLS", sensor: "hls", sceneName: (p: Point) => String(p.sensor), file: "hls", columns: ["sensor", "cloud"], layer: "landsat" },
+  "hls-series": { name: "HLS", sensor: "hls", file: "hls", columns: ["sensor", "cloud"], layer: "landsat" },
 } as const;
 
 /** The Landsat, Sentinel-2 and HLS index series cards. */
 export default function IndexSeriesCard({ type, ...props }: CardProps & { type: keyof typeof SERIES }) {
   const { params, index: position = 0 } = props;
-  const { name, sensor, sceneName, file, columns, layer } = SERIES[type];
+  const { name, sensor, file, columns, layer } = SERIES[type];
   const { plot, start, end, plotId, scene, compare, compareScene, setScene, canCompareAround, compareAround, compareScenes } = usePlot();
-  const toScene = (p: Point): Scene => ({ sensor, timeStart: p.date, label: `${sceneName(p)} ${isoDay(p.date)}` });
+  const toScene = (p: Point): Scene => ({ sensor, timeStart: p.date, label: sceneLabel(name, p) });
   const index = params.index as string;
   const formula = params.formula === undefined ? undefined : normaliseFormula(params.formula as string);
   const label = indexLabel(params);

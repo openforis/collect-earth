@@ -1,6 +1,5 @@
 const { ee } = require("./auth");
-const { getTileUrl, evaluate } = require("./promise");
-const { notFoundIfEmpty } = require("../lib/errors");
+const { tileUrlUnlessEmpty } = require("./promise");
 const { sentinel1CompositeLabel } = require("../lib/labels");
 const { meanSeries, evaluateSeries } = require("./series");
 
@@ -33,8 +32,7 @@ function buildRadarComposite(plot, year) {
 /** Tile URL for the yearly Sentinel-1 composite in `bands` ("false-colour", "vv" or "vh"); 404 not_found when the year has no scene. */
 async function sentinel1CompositeTiles(plot, year, { bands = "false-colour" } = {}) {
   const { image, collection } = buildRadarComposite(plot, year);
-  notFoundIfEmpty(await evaluate(collection.size()), `no Sentinel-1 scenes for ${year}`);
-  const tileUrl = await getTileUrl(image.visualize(VIZ[bands]));
+  const tileUrl = await tileUrlUnlessEmpty(collection, image.visualize(VIZ[bands]), `no Sentinel-1 scenes for ${year}`);
   return { tileUrl, label: sentinel1CompositeLabel(year) };
 }
 

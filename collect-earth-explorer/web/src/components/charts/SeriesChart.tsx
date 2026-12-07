@@ -3,7 +3,7 @@ import type { Data, Layout, PlotMouseEvent } from "plotly.js";
 import Plot from "../Plot";
 import type { Point } from "../../lib/csv";
 import { CONFIG, baseLayout, iso, selectedRing } from "./chartStyle";
-import { changePoint, median as medianOf, monthlyProfile, trend, unusuallyLow, yearlyMedian } from "../../lib/seriesStats";
+import { changePoint, isoDay, median as medianOf, monthlyProfile, sensorName, significant, trend, trendVerdict, unusuallyLow, yearlyMedian } from "../../lib/seriesStats";
 import { usePref } from "../../lib/prefs";
 import { monthNames, t, tn } from "../../lib/i18n";
 
@@ -151,7 +151,7 @@ export default function SeriesChart({ points, name, color = "#587F2E", markers, 
         type: "scatter",
         mode: "lines",
         name: t("chart.trend"),
-        line: { width: 2, dash: "dash", color: fit.p < 0.05 ? RED : GREY },
+        line: { width: 2, dash: "dash", color: trendVerdict(fit) === "none" ? GREY : RED },
         hoverinfo: "skip",
       });
     }
@@ -172,7 +172,7 @@ export default function SeriesChart({ points, name, color = "#587F2E", markers, 
   }, [points, name, color, markerX, markerName, markerColor, yMax, selected, compared, sides, median, fit, showMedian, showTrend, flags, unusualCount, showUnusual, bars, bar, colors]);
 
   const changeYear = showChange ? change?.year : undefined;
-  const changeColor = change && change.p < 0.05 ? RED : GREY;
+  const changeColor = change && significant(change.p) ? RED : GREY;
   const lastDate = points.length ? Math.max(...points.map((p) => p.date)) : undefined;
   const barsMax = bars ? Math.max(1, ...bars.points.map((p) => p.value)) : undefined;
   const layout = useMemo<Partial<Layout>>(() => {
@@ -339,6 +339,7 @@ export default function SeriesChart({ points, name, color = "#587F2E", markers, 
   return (
     <>
       <Plot data={data} layout={layout} config={CONFIG} style={STYLE} onClick={onClick} />
+      {onClickPoint && <PointSelect points={points} selected={selected} onChoose={onClickPoint} />}
       <div className="chart-options chart-chips">
         {box(t("chart.yearlyMedian"), t("chart.medianShort"), showMedian, setShowMedian)}
         {box(t("chart.trend"), t("chart.trend"), showTrend, setShowTrend)}
@@ -382,10 +383,31 @@ export default function SeriesChart({ points, name, color = "#587F2E", markers, 
   );
 }
 
+/**
+ * The keyboard's way to a point click (Plotly's points cannot be focused): the points newest first, choosing one does
+ * what a click on it does. Hidden until it has the focus, then shown over what follows, so nothing moves.
+ */
+export function PointSelect({ points, selected, onChoose }: { points: Point[]; selected?: number; onChoose: (p: Point) => void }) {
+  const order = useMemo(() => points.map((_, i) => i).sort((a, b) => points[b].date - points[a].date), [points]);
+  const at = points.findIndex((p) => p.date === selected);
+  return (
+    <div className="focus-reveal">
+      <select aria-label={t("chart.sceneAria")} value={at < 0 ? "" : at} onChange={(e) => e.target.value && onChoose(points[+e.target.value])}>
+        <option value="">–</option>
+        {order.map((i) => (
+          <option key={i} value={i}>
+            {[isoDay(points[i].date), sensorName(points[i]), points[i].value.toFixed(3)].filter(Boolean).join(" · ")}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+}
+
 const pText = (p: number) => (p < 0.001 ? "p < 0.001" : `p = ${p.toFixed(3)}`);
 
 function changeText(c: ReturnType<typeof changePoint>): string {
-  return c ? t(c.p < 0.05 ? "chart.changeSig" : "chart.changeNotSig", { year: c.year }) : t("chart.changeFew");
+  return c ? t(significant(c.p) ? "chart.changeSig" : "chart.changeNotSig", { year: c.year }) : t("chart.changeFew");
 }
 
 const changeNumbers = (c: NonNullable<ReturnType<typeof changePoint>>) =>
@@ -398,11 +420,8 @@ function seasonText(profile: ReturnType<typeof monthlyProfile>): string {
   return t("chart.season", { high: MONTH_NAMES[high.month], low: MONTH_NAMES[low.month], swing: (high.median - low.median).toFixed(2) });
 }
 
-function trendText(fit: ReturnType<typeof trend>): string {
-  if (!fit) return t("chart.trendFew");
-  if (fit.p >= 0.05 || fit.slope === 0) return t("chart.trendNone");
-  return t(fit.slope > 0 ? "chart.trendUp" : "chart.trendDown");
-}
+const TREND_TEXT = { "too-few": "chart.trendFew", none: "chart.trendNone", increase: "chart.trendUp", decrease: "chart.trendDown" } as const;
+const trendText = (fit: ReturnType<typeof trend>) => t(TREND_TEXT[trendVerdict(fit)]);
 
 const trendNumbers = (fit: NonNullable<ReturnType<typeof trend>>) =>
   t("chart.trendNumbers", { slope: (fit.slope >= 0 ? "+" : "") + fit.slope.toFixed(4), p: pText(fit.p) });

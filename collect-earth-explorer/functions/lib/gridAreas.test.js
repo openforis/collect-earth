@@ -42,3 +42,11 @@ test("outlineWithin gives up a step that does not answer in time and takes the n
   assert.equal(r.toleranceM, 500);
   await assert.rejects(outlineWithin([[500, never], [1600, never]], 20), { status: 400 });
 });
+
+test("outlineWithin passes over a step that fails and throws the last failure when no step answered", async () => {
+  const memory = async () => { throw new Error("User memory limit exceeded."); };
+  const r = await outlineWithin([[100, memory], [500, async () => geometry(10)]], 20);
+  assert.equal(r.toleranceM, 500);
+  await assert.rejects(outlineWithin([[100, memory], [500, async () => { throw new Error("last"); }]], 20), { message: "last" });
+  await assert.rejects(outlineWithin([[100, memory], [500, async () => geometry(1_000_000)]], 20), { status: 400 });
+});

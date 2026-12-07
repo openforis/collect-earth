@@ -1,11 +1,10 @@
 const { ee } = require("./auth");
-const { getTileUrl, evaluate } = require("./promise");
+const { tileUrlUnlessEmpty, evaluate } = require("./promise");
 const { landsatSceneCollection } = require("./landsat");
 const { LANDSAT_VIZ } = require("./landsatComposite");
 const { sentinel2SceneCollection, SENTINEL_FALSE_COLOUR } = require("./sentinel2");
 const { hlsSceneCollection, HLS_FALSE_COLOUR } = require("./hls");
-const { BadRequest } = require("../lib/plotRequest");
-const { notFoundIfEmpty } = require("../lib/errors");
+const { BadRequest, notFoundIfEmpty } = require("../lib/errors");
 
 /** Per request sensor (not the Landsat sensor table of lib/sensors.js): the scenes at an instant, their visualisation, label prefix and near-infrared/red band names. */
 const SCENES = {
@@ -37,26 +36,30 @@ function validateSceneRequest(body) {
  * collection has none: see landsatSceneCollection), the Sentinel-2 scene
  * (SR when available) or the HLS L30 or S30 scene. `start` and `end` are not used for the lookup: the
  * scene is identified by its instant alone. Rejects with a 404 not_found when
- * no scene has that system:time_start, so getMap is never asked to visualise
- * an empty first().
+ * no scene has that system:time_start, whatever getMap made of the empty first().
+ * `sensor` and `timeStart` as validateSceneRequest returns them (the routes call it first).
  */
 async function sceneTiles(plot, start, end, sensor, timeStart) {
-  const { image, viz, label } = await sceneImage(plot, sensor, timeStart);
-  return { tileUrl: await getTileUrl(image.visualize(viz)), label, sensor };
+  const { scenes, image, viz, label, empty } = sceneAt(plot, sensor, timeStart);
+  return { tileUrl: await tileUrlUnlessEmpty(scenes, image.visualize(viz), empty), label, sensor };
+}
+
+/** The scenes at `timeStart`, the first of them, its visualisation, label and `nirRed`, and the 404's message. */
+function sceneAt(plot, sensor, timeStart) {
+  const iso = new Date(timeStart).toISOString();
+  const { collection, viz, name, nirRed } = SCENES[sensor];
+  const scenes = collection(plot, timeStart);
+  return { scenes, image: ee.Image(scenes.first()), viz, label: `${name} ${iso.slice(0, 10)}`, nirRed, empty: `no ${sensor} scene at ${iso}` };
 }
 
 /**
  * The unvisualised scene sceneTiles shows, its visualisation and label, and `nirRed`, the names of its
- * near-infrared and red bands. 404 as sceneTiles.
+ * near-infrared and red bands. Arguments and 404 as sceneTiles.
  */
 async function sceneImage(plot, sensor, timeStart) {
-  const v = validateSceneRequest({ sensor, timeStart });
-  const iso = new Date(v.timeStart).toISOString();
-  const date = iso.slice(0, 10);
-  const { collection, viz, name, nirRed } = SCENES[v.sensor];
-  const scenes = collection(plot, v.timeStart);
-  notFoundIfEmpty(await evaluate(scenes.size()), `no ${v.sensor} scene at ${iso}`);
-  return { image: ee.Image(scenes.first()), viz, label: `${name} ${date}`, nirRed };
+  const { scenes, image, viz, label, nirRed, empty } = sceneAt(plot, sensor, timeStart);
+  notFoundIfEmpty(await evaluate(scenes.size()), empty);
+  return { image, viz, label, nirRed };
 }
 
 module.exports = { sceneTiles, sceneImage, validateSceneRequest };

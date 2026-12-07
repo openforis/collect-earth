@@ -454,7 +454,7 @@ test("POST /api/ccdc without a body is a 400 bad_request", async () => {
 
 test("POST /api/ccdc with an unknown band is a 400 before EE auth or the cache", async () => {
   const { res, logged, cache } = await postWithoutKey("/api/ccdc", { plot: belize, band: "EVI" });
-  assert400(res, /NDFI or NDVI/, cache);
+  assert400(res, /band must be one of NDFI, NDVI/, cache);
   assert.equal(logged.length, 0, "a 400 must not reach the EE auth step or be logged as a server error");
 });
 

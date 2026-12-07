@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { parsePlotUrl, shapeProblem, toPolygon } from "./urlParams";
+import { parsePlotUrl, sampleHref, shapeProblem, toPolygon } from "./urlParams";
+import { lang } from "./i18n";
 
 const ring = [[30.169231, -2.066067], [30.16986, -2.066067], [30.16986, -2.0667], [30.169231, -2.0667], [30.169231, -2.066067]];
 const geoJson = JSON.stringify({ type: "MultiLineString", coordinates: [ring] });
@@ -30,6 +31,8 @@ describe("parsePlotUrl", () => {
     for (const coordinates of [[], [[]], [[[0, 0], [1, 1]]], [[[0, 0], [1, 1], [1, "x"]]], [[[0, 0], [1, 1], [1]]], [[[0, 0], [1, 1], [1, null]]], "x", [[[0, 0], [1, 1], [Infinity, 0]]]])
       expect(() => toPolygon({ type: "Polygon", coordinates }), JSON.stringify(coordinates)).toThrow("the plot has no outline");
     expect(() => toPolygon({ type: "Polygon" } as never)).toThrow("the plot has no outline");
+    for (const g of [{ type: "LineString", coordinates: [[0, 0], [1, 1]] }, { type: "MultiLineString", coordinates: [[[0, 0], [1, 1], [1, NaN]]] }])
+      expect(() => toPolygon(g), JSON.stringify(g)).toThrow("the plot has no outline");
     const ring = [[0, 0], [1, 0], [1, 1, 5], [0, 0]];
     expect(toPolygon({ type: "Polygon", coordinates: [ring] })).toEqual({ type: "Polygon", coordinates: [ring] });
   });
@@ -87,6 +90,14 @@ describe("parsePlotUrl", () => {
   });
 });
 
+describe("sampleHref", () => {
+  it("keeps the page's language, so a sample plot opens in it", () => {
+    const href = sampleHref("Forest", -88.75, 17.25);
+    expect(new URLSearchParams(href).get("lang")).toBe(lang);
+    expect(parsePlotUrl(href).plotId).toBe("Forest");
+  });
+});
+
 describe("toPolygon", () => {
   it("buffers a Point into the backend's 0.0005-degree square, closed and counter-clockwise", () => {
     const poly = toPolygon({ type: "Point", coordinates: [30.17, -2.07] });
@@ -117,6 +128,9 @@ describe("shapeProblem", () => {
     expect(shapeProblem(poly([[0, 0], [0.02, 0], [0.02, 0.02], [0, 0.02], [0, 0]]))).toBe("tooLarge"); // ~490 ha
     expect(shapeProblem(poly([[0, 0], [10, 10], [10, 0], [0, 10], [0, 0]]))).toBe("tooWide");
     expect(shapeProblem(poly([[0, 0], [0.01, 0.01], [0.01, 0], [0, 0.01], [0, 0]]))).toBe("crosses");
+    // Drawn across the antimeridian: small, but out of range.
+    expect(shapeProblem(poly([[179.999, 0], [180.001, 0], [180.001, 0.002], [179.999, 0.002], [179.999, 0]]))).toBe("tooWide");
+    expect(shapeProblem(poly([[0, 89.999], [0.002, 89.999], [0.002, 90.001], [0, 89.999]]))).toBe("tooWide");
     expect(shapeProblem(poly([[0, 0], [0.01, 0], [0, 0]]))).toBe("noArea");
     const many = Array.from({ length: 501 }, (_, i) => [0.001 * Math.cos(i / 80), 0.001 * Math.sin(i / 80)]);
     expect(shapeProblem(poly([...many, many[0]]))).toBe("tooMany");

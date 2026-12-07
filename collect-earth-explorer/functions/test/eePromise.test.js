@@ -65,3 +65,17 @@ test("getTileUrl rejects with the object's message when getMap reports an object
     return true;
   });
 });
+
+test("tileUrlUnlessEmpty: an empty collection is a 404 even when the tile request failed, else the tile request's answer or error", async () => {
+  const { tileUrlUnlessEmpty } = require("../ee/promise");
+  const collection = (n) => ({ size: () => ({ evaluate: (cb) => cb(n) }) });
+  const failing = { getMap: (vis, cb) => cb(null, "no bands") };
+  const ok = { getMap: (vis, cb) => cb({ urlFormat: "u" }) };
+  await assert.rejects(tileUrlUnlessEmpty(collection(0), failing, "no scenes"), { status: 404, message: "no scenes" });
+  await assert.rejects(tileUrlUnlessEmpty(collection(3), failing, "no scenes"), { message: "no bands" });
+  assert.equal(await tileUrlUnlessEmpty(collection(3), ok, "no scenes"), "u");
+  // Both asked at once: this size answers only after the tile request has been made.
+  let asked = false;
+  const counted = { size: () => ({ evaluate: (cb) => setImmediate(() => cb(asked ? 3 : 0)) }) };
+  assert.equal(await tileUrlUnlessEmpty(counted, { getMap: (vis, cb) => { asked = true; cb({ urlFormat: "u" }); } }, "no scenes"), "u");
+});

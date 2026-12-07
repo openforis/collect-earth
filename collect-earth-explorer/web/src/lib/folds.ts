@@ -1,13 +1,23 @@
 import { useState } from "react";
+import catalogueJson from "../../../functions/catalogue.json";
 import { hashOf, readPref, usePref, writePref } from "./prefs";
 import type { ChartEntry } from "./config";
 import { usePlot } from "../state/PlotContext";
+
+const catalogue = catalogueJson as unknown as Record<"layers" | "charts", Record<string, { params: Record<string, { default?: unknown }> }>>;
+
+/**
+ * A storage key's hash of a configuration's entries: each one's type and the parameters it sets apart from the
+ * catalogue's defaults, so a release adding a parameter with a default keeps what users stored.
+ */
+export const entriesHash = (kind: "layers" | "charts", entries: ChartEntry[]) =>
+  hashOf(entries.map(({ type, params }) => [type, Object.entries(params).filter(([n, v]) => JSON.stringify(v) !== JSON.stringify(catalogue[kind][type].params[n]?.default))]));
 
 /**
  * Which chart cards the user folded, remembered between plots: one JSON object per configuration's charts
  * (so another survey's are not affected), keyed by each chart's position and type.
  */
-export const foldsKey = (charts: ChartEntry[]) => `explorer.folds.${hashOf(charts)}`;
+export const foldsKey = (charts: ChartEntry[]) => `explorer.folds.${entriesHash("charts", charts)}`;
 const idOf = (entry: ChartEntry, i: number) => `${i}:${entry.type}`;
 
 function parse(stored: string): Record<string, unknown> {

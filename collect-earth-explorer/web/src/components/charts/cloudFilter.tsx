@@ -52,6 +52,7 @@ export function usePublishSummary(index: number, open: boolean, status: Status, 
   const result = useMemo(() => (points ? summarize(points) : undefined), [points]);
   useEffect(() => {
     setSummary(index, open ? { status, result } : undefined);
-    return () => setSummary(index, undefined);
+    // "error", which Summary hides: a missing entry reads as still loading, and a crashed card never publishes again.
+    return () => setSummary(index, { status: "error" });
   }, [setSummary, index, open, status, result]);
 }

@@ -1,11 +1,12 @@
 import { describe, it, expect } from "vitest";
 import { DICTIONARIES, LANGS, lang, monthNames, pickLang, t, tn } from "./i18n";
 import { CONFIGURE_DICTIONARIES } from "../configure/texts";
+import { SHOWCASE_DICTIONARIES } from "../components/ShowcasePlots";
 
 const placeholders = (text: string) => [...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
 
-// The Explorer's texts, and the /configure page's (kept apart so the Explorer's bundle does not carry them).
-describe.each([["explorer", DICTIONARIES], ["configure", CONFIGURE_DICTIONARIES]] as [string, Record<string, Record<string, string>>][])("%s dictionaries", (_, dicts) => {
+// The Explorer's texts, the /configure page's and the welcome page's typical land uses (kept apart so the Explorer's bundle does not carry them).
+describe.each([["explorer", DICTIONARIES], ["configure", CONFIGURE_DICTIONARIES], ["showcase", SHOWCASE_DICTIONARIES]] as [string, Record<string, Record<string, string>>][])("%s dictionaries", (_, dicts) => {
   const keys = (l: (typeof LANGS)[number]) => Object.keys(dicts[l]).sort();
 
   it.each(LANGS)("%s has exactly the English keys and no empty text", (l) => {

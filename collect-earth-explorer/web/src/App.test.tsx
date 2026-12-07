@@ -29,9 +29,8 @@ const card = vi.hoisted(() => (id: string) => ({
 // The two cards without a probe import Plot, which would start loading Plotly.
 vi.mock("./components/Plot", () => ({ default: () => null }));
 vi.mock("./components/charts/CcdcCard", () => card("ccdc"));
-vi.mock("./components/charts/LandsatNdviCard", () => card("landsat"));
-// The Sentinel-2 probe also stands for its chart's points: each button is a click on one.
-vi.mock("./components/charts/Sentinel2NdviCard", async () => {
+// The index series cards, one probe per type; the Sentinel-2 probe also stands for its chart's points: each button is a click on one.
+vi.mock("./components/charts/IndexSeriesCard", async () => {
   const { usePlot } = await import("./state/PlotContext");
   function Sentinel2Probe(p: { params: object }) {
     const { setScene } = usePlot();
@@ -45,7 +44,8 @@ vi.mock("./components/charts/Sentinel2NdviCard", async () => {
       </div>
     );
   }
-  return { default: Sentinel2Probe };
+  const probes = { "landsat-series": card("landsat").default, "hls-series": card("hls").default, "sentinel2-series": Sentinel2Probe };
+  return { default: (p: { type: keyof typeof probes; params: object }) => { const Probe = probes[p.type]; return <Probe params={p.params} />; } };
 });
 vi.mock("./components/charts/ModisCard", () => card("modis"));
 vi.mock("./components/charts/Sentinel1Card", () => card("sentinel1"));
@@ -98,6 +98,28 @@ describe("App", () => {
     const links = within(screen.getAllByRole("list")[0]).getAllByRole("link");
     expect(links.length).toBe(3);
     for (const a of links) expect(parsePlotUrl(a.getAttribute("href")!).plotId).toBe(a.textContent);
+  });
+
+  it("offers the demo survey's 55 typical land uses in six IPCC category accordions, one open at a time, each a valid plot URL", async () => {
+    window.history.replaceState({}, "", "/?");
+    render(<App />);
+    const section = await screen.findByRole("region", { name: "Typical land uses, from Collect Earth's demo survey" });
+    const groups = [...section.querySelectorAll("details")];
+    expect(groups.map((d) => d.querySelector("summary")!.textContent)).toEqual([
+      "Forest land", "Cropland", "Grassland", "Wetlands", "Settlements", "Other land",
+    ]);
+    // All closed at first; one name, so the browser keeps only one open.
+    expect(groups.every((d) => !d.open && d.getAttribute("name") === "showcase")).toBe(true);
+    const links = within(section).getAllByRole("link");
+    expect(links.length).toBe(55);
+    expect(within(section).getByRole("link", { name: "Mangrove, Vietnam" })).toBeTruthy();
+    const places = new Set<string>();
+    for (const a of links) {
+      const p = parsePlotUrl(a.getAttribute("href")!);
+      expect(p.plotId).toBe(a.textContent);
+      places.add(JSON.stringify(p.plot.coordinates[0][0]));
+    }
+    expect(places.size).toBe(55);
   });
 
   it("shows, below the sample plots, help with links to the dashboard and the setup page", async () => {

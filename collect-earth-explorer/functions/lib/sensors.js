@@ -1,3 +1,5 @@
+const { BadRequest } = require("./errors");
+
 /**
  * Landsat Collection 2 Level 2 sensors used for yearly composites. Bands listed
  * as `falseColour` are [nir, swir, red] and as `trueColour` [red, green, blue], in that order, for each sensor.
@@ -18,7 +20,7 @@ const MIN_YEAR = 1984;
  */
 function sensorsForYear(year, maxYear = new Date().getUTCFullYear()) {
   if (!Number.isInteger(year) || year < MIN_YEAR || year > maxYear) {
-    throw Object.assign(new Error(`year must be an integer between ${MIN_YEAR} and ${maxYear}`), { status: 400, code: "bad_request" });
+    throw new BadRequest(`year must be an integer between ${MIN_YEAR} and ${maxYear}`);
   }
   if (year < 1999) return ["L5"];
   if (year < 2013) return ["L7"];
@@ -26,4 +28,4 @@ function sensorsForYear(year, maxYear = new Date().getUTCFullYear()) {
   return ["L8", "L9"];
 }
 
-module.exports = { SENSORS, MIN_YEAR, sensorsForYear };
+module.exports = { SENSORS, sensorsForYear };

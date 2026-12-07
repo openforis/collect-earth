@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { againstNormal, changePoint, monthlyProfile, trend, unusuallyLow, yearlyMedian } from "./seriesStats";
+import { againstNormal, changePoint, monthlyProfile, sceneLabel, trend, trendVerdict, unusuallyLow, yearlyMedian } from "./seriesStats";
 import type { Point } from "./csv";
 
 describe("yearlyMedian", () => {
@@ -172,5 +172,23 @@ describe("againstNormal", () => {
     expect(againstNormal(tenYears().slice(2))).toBeUndefined();
     expect(againstNormal([...tenYears(), at(2020, 3, 5)])).toBeUndefined();
     expect(againstNormal([])).toBeUndefined();
+  });
+});
+
+describe("trendVerdict", () => {
+  it("is significant below p 0.05 with a slope, else none; too few without a fit", () => {
+    expect(trendVerdict(undefined)).toBe("too-few");
+    expect(trendVerdict({ slope: 0.01, intercept: 0, p: 0.04 })).toBe("increase");
+    expect(trendVerdict({ slope: -0.01, intercept: 0, p: 0.04 })).toBe("decrease");
+    expect(trendVerdict({ slope: 0.01, intercept: 0, p: 0.05 })).toBe("none");
+    expect(trendVerdict({ slope: 0, intercept: 0, p: 0.001 })).toBe("none");
+  });
+});
+
+describe("sceneLabel", () => {
+  it("names the point's own sensor when it has one, else the given name, then the UTC day", () => {
+    expect(sceneLabel("Landsat", { date: Date.UTC(2020, 4, 1, 10), value: 0, sensor: "LANDSAT_8" })).toBe("LANDSAT 8 2020-05-01");
+    expect(sceneLabel("Landsat", { date: Date.UTC(2020, 4, 1), value: 0 })).toBe("Landsat 2020-05-01");
+    expect(sceneLabel("HLS", { date: Date.UTC(2020, 4, 1), value: 0, sensor: "HLS S30" })).toBe("HLS S30 2020-05-01");
   });
 });

@@ -13,7 +13,7 @@ const { precipitationSeries } = require("./ee/precipitation");
 const { forestLoss } = require("./ee/forestLoss");
 const { sceneTiles, sceneImage, validateSceneRequest } = require("./ee/scene");
 const { differenceTiles } = require("./ee/difference");
-const { ccdcSeries, validateCcdcRequest } = require("./ee/ccdc");
+const { ccdcSeries } = require("./ee/ccdc");
 const { gridAreas, gridOutline } = require("./ee/gridAreas");
 const { gridColumns } = require("./ee/gridColumns");
 const { parseAreasRequest, parseOutlineRequest, parseColumnsRequest } = require("./lib/gridRequest");
@@ -38,7 +38,7 @@ const TTL = { tiles: 20 * 3600, series: 30 * 24 * 3600, alerts: 3 * 24 * 3600 };
  *   1. parsePlotRequest(body) and the optional `validate(body)` hook: a 400 here never reaches the cache or EE;
  *   2. `extrasOf(body)` -> endpoint-specific parameters, part of the cache key and the third argument of compute;
  *   3. cache lookup; on a miss: the client address's rate limit (429), eeAuth, then `compute(parsed, eeGeometry, extras)`.
- * `extrasOf` may itself throw a BadRequest (the scene and ccdc validators double as extras builders).
+ * `extrasOf` may itself throw a BadRequest (the scene validator doubles as an extras builder).
  * `ignore` drops from the cache key the dates the computation does not use, so one plot does not get one
  * entry per date: "start" (the Sentinel-2 composite) or "dates" (the Landsat composite and scenes).
  */
@@ -198,7 +198,8 @@ function registerRoutes(app, { cache = defaultCache, rateLimit = defaultRateLimi
       return differenceTiles(...images);
     })
   );
-  app.post("/api/ccdc", route("ccdc", TTL.series, validateCcdcRequest, (p, g, x) => ccdcSeries(g, p.start, p.end, x.band)));
+  // The band is always in the key, the default too (unlike nonDefault): the key CCDC answers have always had.
+  app.post("/api/ccdc", route("ccdc", TTL.series, (b) => ({ band: paramOf("charts", "ccdc", "band", b.band) }), (p, g, x) => ccdcSeries(g, p.start, p.end, x.band)));
 
   // GAUL boundaries for the cloud server's grid generator: public data, no plot, cached like the rest.
   const gridRoute = (endpoint, parse, compute) => asyncHandler(async (req, res) => {

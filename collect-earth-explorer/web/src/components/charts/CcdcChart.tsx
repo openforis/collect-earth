@@ -4,6 +4,7 @@ import Plot from "../Plot";
 import type { Point } from "../../lib/csv";
 import { CONFIG, baseLayout, iso, selectedRing } from "./chartStyle";
 import { t } from "../../lib/i18n";
+import { PointSelect } from "./SeriesChart";
 
 export type CcdcBand = "NDFI" | "NDVI";
 
@@ -101,5 +102,10 @@ export default function CcdcChart({ data, onClickObserved, selected, compared, s
     if (hit && hit.curveNumber === 0 && hit.pointIndex !== undefined) cb(current[hit.pointIndex]);
   }, []);
 
-  return <Plot data={traces} layout={layout} config={CONFIG} style={STYLE} onClick={onClick} />;
+  return (
+    <>
+      <Plot data={traces} layout={layout} config={CONFIG} style={STYLE} onClick={onClick} />
+      <PointSelect points={observed} selected={selected} onChoose={onClickObserved} />
+    </>
+  );
 }

@@ -32,7 +32,8 @@ export function check(spec: Spec, value: unknown, maxYear: number): boolean {
   }
 }
 
-const FUNCTIONS = ["sqrt", "abs", "min", "max", "pow"];
+const ARITY: Record<string, number> = { sqrt: 1, abs: 1, min: 2, max: 2, pow: 2 };
+const FUNCTIONS = Object.keys(ARITY);
 const TOKEN = /\s+|(\d+(?:\.\d*)?|\.\d+)|([A-Za-z_]\w*)|([-+*/(),])/y;
 
 /** Normalised as the API keys it: without any whitespace. */
@@ -41,7 +42,9 @@ export const normaliseFormula = (text: string) => text.replace(/\s+/g, "");
 // Mirrors functions/lib/formula.js checkFormula (true instead of returning, false instead of throwing).
 export function formulaOk(text: unknown, bands: string[]): boolean {
   if (typeof text !== "string" || text.length > 200 || text.trim() === "") return false;
-  let prev = "start", depth = 0, usesBand = false, pos = 0;
+  // open: per open bracket, the commas it still allows (its arguments minus one).
+  let prev = "start", usesBand = false, pos = 0;
+  const open: number[] = [];
   while (pos < text.length) {
     TOKEN.lastIndex = pos;
     const m = TOKEN.exec(text);
@@ -61,13 +64,13 @@ export function formulaOk(text: unknown, bands: string[]): boolean {
       }
     } else if (symbol === "(") {
       if (afterOperand) return false;
-      depth++;
+      open.push((ARITY[prev] || 1) - 1);
       prev = "(";
     } else if (symbol === ")") {
-      if (!afterOperand || --depth < 0) return false;
+      if (!afterOperand || open.length === 0 || open.pop() !== 0) return false;
       prev = "operand";
     } else if (symbol === ",") {
-      if (!afterOperand || depth === 0) return false;
+      if (!afterOperand || open.length === 0 || open[open.length - 1]-- === 0) return false;
       prev = ",";
     } else {
       if (!afterOperand && symbol !== "-") return false;
@@ -75,7 +78,7 @@ export function formulaOk(text: unknown, bands: string[]): boolean {
     }
     pos = TOKEN.lastIndex;
   }
-  return depth === 0 && prev === "operand" && usesBand;
+  return open.length === 0 && prev === "operand" && usesBand;
 }
 
 /** The notice for a skipped entry of `type`: `reason` (a key, with its `params`). */

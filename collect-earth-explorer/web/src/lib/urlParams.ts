@@ -1,3 +1,5 @@
+import { lang } from "./i18n";
+
 export type Polygon = { type: "Polygon"; coordinates: number[][][] };
 type AnyGeometry = { type: string; coordinates: any };
 
@@ -19,18 +21,13 @@ function closed(ring: number[][]): Polygon {
 }
 
 export function toPolygon(g: AnyGeometry): Polygon {
-  if (g.type === "Polygon") {
-    const ring: unknown = g.coordinates?.[0];
+  if (g.type === "Polygon" || g.type === "MultiLineString" || g.type === "LineString") {
+    // Polygon: outer ring only, closed, what the backend analyses, so the outline shows no hole the charts still count.
+    // MultiLineString: first line only. Collect Earth sends empty coordinates for plots it holds only as a polygon.
+    const ring: unknown = g.type === "LineString" ? g.coordinates : g.coordinates?.[0];
     // At least two numbers per position, as the backend reads them (a third, an altitude, is ignored).
     const isPosition = (c: unknown) => Array.isArray(c) && c.length >= 2 && Number.isFinite(c[0]) && Number.isFinite(c[1]);
     if (!Array.isArray(ring) || ring.length < 3 || !ring.every(isPosition)) throw new Error("the plot has no outline");
-    // Outer ring only, closed: what the backend analyses, so the outline shows no hole the charts still count.
-    return closed(ring);
-  }
-  if (g.type === "MultiLineString" || g.type === "LineString") {
-    const ring: number[][] = g.type === "LineString" ? g.coordinates : g.coordinates[0];
-    // Collect Earth sends empty coordinates for plots it holds only as a polygon (KML/WKT column, NFI tracts).
-    if (!ring?.length) throw new Error("the plot has no outline");
     return closed(ring);
   }
   if (g.type === "Point") {
@@ -41,6 +38,10 @@ export function toPolygon(g: AnyGeometry): Polygon {
   }
   throw new Error(`unsupported geometry ${g.type}`);
 }
+
+/** The address of a sample plot (a Point, as Collect Earth sends): the welcome page's links. */
+export const sampleHref = (name: string, lon: number, lat: number) =>
+  `?geoJson=${encodeURIComponent(JSON.stringify({ type: "Point", coordinates: [lon, lat] }))}&plot_id=${encodeURIComponent(name)}&lang=${lang}`;
 
 /** The error `parsePlotUrl` throws for an address without a plot (the welcome page tells it apart). */
 export const NO_PLOT = "geoJson URL parameter is required";
@@ -98,7 +99,8 @@ export function shapeProblem(p: Polygon): ShapeProblem | undefined {
   const n = ring.length - 1;
   if (n > 500) return "tooMany";
   const [[x0, y0], [x1, y1]] = polygonBounds(p);
-  if (x1 - x0 > 0.1 || y1 - y0 > 0.1) return "tooWide";
+  // A position beyond ±180° or ±90° (a shape drawn across the antimeridian) is refused by the server too.
+  if (x1 - x0 > 0.1 || y1 - y0 > 0.1 || x0 < -180 || x1 > 180 || y0 < -90 || y1 > 90) return "tooWide";
   const side = (a: number[], b: number[], c: number[]) => Math.sign((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]));
   for (let i = 0; i < n; i++) {
     for (let j = i + 2; j < n; j++) {
