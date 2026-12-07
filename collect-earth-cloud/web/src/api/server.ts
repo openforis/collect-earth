@@ -1,5 +1,6 @@
 // The server page (platform administrators): settings, accounts, projects, operations, alerts and messages.
 
+import type { AiCheckAnswer } from "../../../src/wire/ai";
 import type {
   AccountAnswer,
   AccountDeletedAnswer,
@@ -56,6 +57,12 @@ export const testAlertWebhook = (url?: string) => request<WebhookTestAnswer>("PO
 export function getServerSettings(): Promise<ShownSettings> {
   return request<ShownSettings>("GET", "/v1/admin/settings");
 }
+
+/**
+ * The AI connection check (server owner): one tiny call to the model, with Google's own reason when it fails. Works
+ * while the AI is still off. 429 ai_check_limit after 10 in a minute.
+ */
+export const checkServerAi = () => request<AiCheckAnswer>("POST", "/v1/admin/ai/check");
 
 /** Saves some settings; returns all of them as the server now has them. */
 export function saveServerSettings(changes: SettingsChange): Promise<ShownSettings> {

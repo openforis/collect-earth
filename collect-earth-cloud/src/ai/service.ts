@@ -8,6 +8,7 @@ import { recordsOfPlot } from '../quality.js';
 import { surveyHealth } from '../surveyHealth.js';
 import type { Store } from '../store/store.js';
 import { AI_INTERRUPTED, type AiRunWindow, type RecordRow, type ServerSettings } from '../types.js';
+import { checkModel, type CheckResult } from './check.js';
 import { AiError, type AiClient, type AiResponse } from './client.js';
 import { validateProposals, viewsSystem, viewsTurn, VIEWS_SCHEMA, type AnalysisStructure, type ProposedView } from './analysisViews.js';
 import type { AiLanguage, FollowUpAction } from './prompts.js';
@@ -131,6 +132,9 @@ export function withDeadline(client: AiClient, deadline: number): AiClient {
   };
 }
 
+/** Connection checks a minute, on the whole server: enough to try again, too few to run up a bill. */
+export const CHECKS_PER_MINUTE = 10;
+
 export class AiRunService {
   /** Runs this process is running: what close() fails as interrupted. */
   private readonly inFlight = new Map<string, { projectId: string; done: Promise<void> }>();
@@ -147,6 +151,31 @@ export class AiRunService {
 
   get hasClient(): boolean {
     return this.options.client !== null;
+  }
+
+  /** The model's name, as the runs store it. */
+  get model(): string {
+    return this.options.model;
+  }
+
+  /** When the last checks started: at most CHECKS_PER_MINUTE in a minute, on the whole server. */
+  private readonly checkTimes: number[] = [];
+
+  /**
+   * The connection check (src/ai/check.ts): one tiny call, not a run. `limited` when CHECKS_PER_MINUTE were sent in
+   * the last minute, with when to try again (`retryAfter`, in seconds).
+   */
+  async check(): Promise<CheckResult | { limited: true; retryAfter: number }> {
+    const now = this.now();
+    while (this.checkTimes.length > 0 && this.checkTimes[0]! <= now - 60_000) this.checkTimes.shift();
+    if (this.checkTimes.length >= CHECKS_PER_MINUTE) {
+      return { limited: true, retryAfter: Math.max(1, Math.ceil((this.checkTimes[0]! + 60_000 - now) / 1000)) };
+    }
+    this.checkTimes.push(now);
+    const result = await checkModel(this.options.client, this.now);
+    if (result.ok) this.log.info({ ms: result.ms }, 'ai: the connection check answered');
+    else this.log.warn({ code: result.code, reason: result.message, ms: result.ms }, 'ai: the connection check failed');
+    return result;
   }
 
   /** The window a new run is checked against now, with these settings. */

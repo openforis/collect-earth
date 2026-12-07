@@ -9,6 +9,7 @@
 // in English only and say they come from the test assistant. It never calls the network.
 import type { AiCall, AiClient, AiRequest, AiResponse } from './client.js';
 import { ANSWER_CHECK_SYSTEM, TOPIC_CHECK_SYSTEM } from './prompts.js';
+import { CHECK_SCHEMA } from './check.js';
 import { ANSWER_SCHEMA, REPORT_SCHEMA } from './run.js';
 import { VIEWS_SCHEMA, type AnalysisStructure } from './analysisViews.js';
 import {
@@ -80,6 +81,7 @@ function respond(req: AiRequest): { text: string | null; calls: AiCall[] } {
     return json({ on_topic: ON_TOPIC.test(question) && !OFF_TOPIC.test(question) });
   }
   if (req.system === ANSWER_CHECK_SYSTEM) return json({ on_topic: true });
+  if (req.responseSchema === CHECK_SCHEMA) return json({ ok: true });
   if (req.responseSchema === REPORT_SCHEMA) return json(report(req));
   if (req.responseSchema === ANSWER_SCHEMA) return json(answer(req));
   if (req.responseSchema === VIEWS_SCHEMA) return json(views(req));

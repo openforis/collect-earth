@@ -19,16 +19,19 @@ import {
   copyProject,
   deleteProject,
   getProgressSettings,
+  checkProjectAi,
   getProjectAi,
   renameProject,
   saveProgressSettings,
   setProjectAi,
+  type AiCheckAnswer,
   setProjectStatus,
   STATUS_MOVES,
   type ProgressSettings,
   type ProjectStatus,
 } from "../api";
 import { useApp, useLocalMode } from "../appContext";
+import { AiCheckDialog } from "../components/AiCheckDialog";
 import { ErrorAlert } from "../components/ErrorAlert";
 import { CardFrame } from "../components/FoldingCard";
 import { Explain, MoreInfo } from "../components/Explain";
@@ -237,6 +240,7 @@ export function AiCard({ projectId }: { projectId: string }) {
   // Switching on is confirmed: what is sent, to whom and where, checked against the project's agreements
   const [confirming, setConfirming] = useState(false);
   const [agreed, setAgreed] = useState(false);
+  const [failedCheck, setFailedCheck] = useState<AiCheckAnswer | null>(null);
 
   const toggle = async (enabled: boolean) => {
     setConfirming(false);
@@ -244,6 +248,14 @@ export function AiCard({ projectId }: { projectId: string }) {
     setError(null);
     setChanged(false);
     try {
+      // A test call to the model first: switched on only if it answers, else the dialog says what went wrong
+      if (enabled) {
+        const answer = await checkProjectAi(projectId);
+        if (!answer.ok) {
+          setFailedCheck(answer);
+          return;
+        }
+      }
       ai.setData(await setProjectAi(projectId, enabled));
       setChanged(true);
     } catch (err) {
@@ -314,6 +326,18 @@ export function AiCard({ projectId }: { projectId: string }) {
                 </Button>
               </DialogActions>
             </Dialog>
+            <AiCheckDialog
+              open={failedCheck !== null}
+              checking={busy}
+              answer={failedCheck}
+              error={null}
+              owner={false}
+              onRetry={() => void toggle(true)}
+              onClose={() => setFailedCheck(null)}
+            />
+            {busy && !ai.data.enabled && failedCheck === null && (
+              <Typography variant="body2" role="status">{t("aiCheck.checking")}</Typography>
+            )}
             {changed && (
               <Alert severity="success" role="status">
                 {ai.data.enabled ? t("settings.aiOn") : t("settings.aiOff")}

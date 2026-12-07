@@ -66,6 +66,7 @@ export const LOCAL_OFF_ROUTES: readonly string[] = [
   'PUT /v1/admin/settings',
   'GET /v1/admin/users',
   'GET /v1/admin/ai-usage',
+  'POST /v1/admin/ai/check',
   'GET /v1/admin/overview',
   'POST /v1/admin/users/:uid/disable',
   'POST /v1/admin/users/:uid/enable',

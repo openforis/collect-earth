@@ -123,3 +123,35 @@ export interface AiUsageAnswer {
   projects: (AiUsageCounts & { projectId: string })[];
   totals: AiUsageCounts;
 }
+
+/**
+ * Why the connection check failed (src/ai/check.ts): `ai_not_configured` the server has no Vertex AI settings;
+ * `ai_refused` Google refused its credentials (401/403); `ai_model_missing` no such model where it asks (404);
+ * `ai_quota` Google's quota (429); `ai_timeout` no answer in time; `ai_blocked` the model gave no answer;
+ * `ai_bad_answer` it answered something else; `ai_unavailable` any other failure.
+ */
+export type AiCheckCode =
+  | 'ai_not_configured'
+  | 'ai_refused'
+  | 'ai_model_missing'
+  | 'ai_quota'
+  | 'ai_timeout'
+  | 'ai_blocked'
+  | 'ai_bad_answer'
+  | 'ai_unavailable';
+
+/**
+ * POST /v1/admin/ai/check (server owner) and POST /v1/projects/:pid/ai/check (coordinator): one tiny call to the
+ * model, with no data in it. `message` is Google's own reason, for the server owner only (null in a project's answer:
+ * it can name the Google Cloud project). `setup` says how the server reaches Vertex AI (owner only, null otherwise).
+ */
+export interface AiCheckAnswer {
+  ok: boolean;
+  code: AiCheckCode | null;
+  message: string | null;
+  model: string;
+  region: string;
+  setup: 'key' | 'service_account' | null;
+  /** How long the call took. */
+  ms: number;
+}

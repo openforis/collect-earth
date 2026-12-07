@@ -304,6 +304,7 @@ describe('cross-tenant isolation', () => {
       { method: 'GET' as const, url: `/v1/projects/${b.projectId}/ai/runs` },
       { method: 'GET' as const, url: `/v1/projects/${b.projectId}/ai/runs/${runB}` },
       { method: 'GET' as const, url: `/v1/projects/${b.projectId}/ai/runs/${unknown}` },
+      { method: 'POST' as const, url: `/v1/projects/${b.projectId}/ai/check` },
     ];
     for (const auth of [{ authorization: `Bearer ${a.adminToken}` }, { authorization: `Bearer ${session}` }]) {
       for (const c of cases) {

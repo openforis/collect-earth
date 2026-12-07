@@ -16,7 +16,7 @@ import type {
   QualityAnswer,
   QualitySettingsAnswer,
 } from "../../../src/wire/quality";
-import type { AiRunAnswer, AiRunListed, AiRunsAnswer, AiRunStartBody, AiRunStarted, AiStart, AiUsageAnswer } from "../../../src/wire/ai";
+import type { AiCheckAnswer, AiRunAnswer, AiRunListed, AiRunsAnswer, AiRunStartBody, AiRunStarted, AiStart, AiUsageAnswer } from "../../../src/wire/ai";
 import type { MyQualityAnswer, TeamReportAnswer } from "../../../src/wire/reports";
 import { ApiError, p, request, send } from "./transport";
 
@@ -129,6 +129,8 @@ export async function getPlotPlaces(projectId: string, plots: string[]): Promise
 
 export type {
   AiAnswer,
+  AiCheckAnswer,
+  AiCheckCode,
   AiFinding,
   AiReport,
   AiRunAnswer,
@@ -152,6 +154,11 @@ export function getProjectAi(projectId: string): Promise<ProjectAi> {
 /** Switches the assistant on or off for a project (a person's session only: a project key gets 403 user_session_required). */
 export function setProjectAi(projectId: string, enabled: boolean): Promise<ProjectAi> {
   return request("PUT", `${p(projectId)}/ai`, { json: { enabled } });
+}
+
+/** The AI connection check before switching it on (a person's session; 409 ai_unavailable while the server has it off). */
+export function checkProjectAi(projectId: string): Promise<AiCheckAnswer> {
+  return request("POST", `${p(projectId)}/ai/check`);
 }
 
 /**

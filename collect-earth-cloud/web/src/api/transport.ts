@@ -33,6 +33,7 @@ export function apiErrorFrom(status: number, body: unknown): ApiError {
 const CODE_MESSAGES: Record<string, MessageKey> = {
   [NETWORK_ERROR]: "error.network",
   invalid_credentials: "error.invalidCredentials",
+  ai_check_limit: "aiCheck.limit",
   no_such_plot: "quality.noSuchPlot",
   reference_plot: "plot.referenceNoDecision",
   map_changed: "map.changed",

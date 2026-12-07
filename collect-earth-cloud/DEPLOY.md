@@ -753,8 +753,13 @@ dashboard says it is not set up and nothing is ever sent to Google.
    server's environment. The Google SDK sends its requests, with the key, to the
    address they name.
 
-**Checking it works:** open a project's survey designer, pick a question's "Only when…", describe a condition in
-words and press "Write the condition". When Google refuses the server's credentials (a wrong or unrestricted-elsewhere
+**Checking it works:** in the dashboard, Server settings › AI assistant, press "Test the AI". It sends the model one
+tiny request with no data in it (`POST /v1/admin/ai/check`; not a run, not counted against any limit, at most 10 a
+minute on the server) and shows Google's own answer, what to do about it and the setup steps above. Turning on
+"Allow the AI assistant on this server" sends the same test first and stays off when it fails; so does a
+coordinator's switch in a project's settings (`POST /v1/projects/:pid/ai/check`, which gives the code only and tells
+them to ask the server's administrator). The server's log has `ai: the connection check failed` with the code and
+Google's message. The same failures in use: when Google refuses the server's credentials (a wrong or unrestricted-elsewhere
 key, the service account without the "Vertex AI User" role, the Vertex AI API not enabled) the dashboard says so
 (`ai_refused`); a model not found where the server asks for it says to check `AI_MODEL` and `AI_VERTEX_REGION`
 (`ai_model_missing`). The server's log has the line `ai: the survey designer's help failed` with Google's own message.
