@@ -133,9 +133,34 @@ const CODE_MESSAGES: Record<string, MessageKey> = {
   ceo_not_found: "ceoImport.notFound",
 };
 
+/**
+ * Why the AI model gave no answer (its error's `code` with the code "ai_failed"), in the person's words. The same words
+ * as a run that failed (aiView.ts failureMessageKey).
+ */
+export const AI_FAILURE_MESSAGES: Record<string, MessageKey> = {
+  blocked: "ai.failure.blocked",
+  invalid_answer: "ai.failure.invalid_answer",
+  ai_unavailable: "ai.failure.ai_unavailable",
+  ai_refused: "ai.failure.ai_refused",
+  ai_model_missing: "ai.failure.ai_model_missing",
+  ai_quota: "ai.failure.ai_quota",
+  ai_timeout: "ai.failure.ai_timeout",
+  token_budget: "ai.failure.token_budget",
+  server_error: "ai.failure.server_error",
+  no_finding: "ai.failure.no_finding",
+  bad_action: "ai.failure.bad_action",
+  bad_question: "ai.failure.bad_question",
+  interrupted: "ai.failure.interrupted",
+  off_topic: "ai.failure.off_topic",
+};
+
 /** The sentence (message key) to show a person for any error thrown by this module. */
 export function errorMessageKey(error: unknown): MessageKey {
   if (!(error instanceof ApiError)) return "error.unknown";
+  // The AI model failed (502): why, as a run that failed says it, never only "something went wrong on the server"
+  if (error.code === "ai_failed") return AI_FAILURE_MESSAGES[String(error.details.code ?? "")] ?? "ai.failure.unknown";
+  // The assistant already working for the project (409), which quality's own "busy" is not
+  if (error.code === "busy" && error.status === 409) return "ai.busy";
   const byCode = CODE_MESSAGES[error.code];
   if (byCode) return byCode;
   switch (error.status) {

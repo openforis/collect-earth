@@ -753,6 +753,12 @@ dashboard says it is not set up and nothing is ever sent to Google.
    server's environment. The Google SDK sends its requests, with the key, to the
    address they name.
 
+**Checking it works:** open a project's survey designer, pick a question's "Only when…", describe a condition in
+words and press "Write the condition". When Google refuses the server's credentials (a wrong or unrestricted-elsewhere
+key, the service account without the "Vertex AI User" role, the Vertex AI API not enabled) the dashboard says so
+(`ai_refused`); a model not found where the server asks for it says to check `AI_MODEL` and `AI_VERTEX_REGION`
+(`ai_model_missing`). The server's log has the line `ai: the survey designer's help failed` with Google's own message.
+
 `deploy.sh` keeps these variables and secrets when it is run again (it uses
 `--update-env-vars` / `--update-secrets`), and it creates none of them: nothing
 billable for the AI is switched on by the script.

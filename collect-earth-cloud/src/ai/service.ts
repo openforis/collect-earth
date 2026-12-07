@@ -24,6 +24,7 @@ import {
   type RunOutcome,
   type RunProgress,
   type StoredResult,
+  callFailureCode,
 } from './run.js';
 
 /** A run still running this long after it started is taken for dead (crashed, or cut off) and failed as `interrupted`. */
@@ -59,20 +60,26 @@ export type RunRequest =
 
 /** How long proposing views may take: one call to the model, no tools. */
 export const PROPOSALS_TIMEOUT_MS = 90_000;
+/** A designer's help call that ran out of output tokens is asked once more with this many times as many, up to the most */
+export const HELP_RETRY_TOKENS_FACTOR = 4;
+export const HELP_MAX_OUTPUT_TOKENS = 16_384;
 const PROPOSALS_OUTPUT_TOKENS = 6144;
+
+/** How a call to the model failed (run.ts callFailureCode) */
+type CallFailure = ReturnType<typeof callFailureCode>;
 
 export type ProposalsResult =
   | { ok: true; views: ProposedView[] }
   | { ok: false; limit: 'busy' }
   | { ok: false; limit: 'daily' | 'monthly'; resetsAt: number }
-  | { ok: false; failed: 'blocked' | 'invalid_answer' | 'ai_unavailable' | 'ai_timeout' };
+  | { ok: false; failed: 'blocked' | 'invalid_answer' | CallFailure };
 
 /** The survey designer's help: the model's JSON answer, or why there is none */
 export type HelpCallResult =
   | { ok: true; json: unknown }
   | { ok: false; limit: 'busy' }
   | { ok: false; limit: 'daily' | 'monthly'; resetsAt: number }
-  | { ok: false; failed: 'blocked' | 'invalid_answer' | 'ai_unavailable' | 'ai_timeout' };
+  | { ok: false; failed: 'blocked' | 'invalid_answer' | CallFailure };
 
 export type StartResult =
   | { ok: true; runId: string }
@@ -224,18 +231,29 @@ export class AiRunService {
     }
     const runId = started.run.id;
     let used = { inputTokens: 0, outputTokens: 0 };
-    let outcome: { ok: true; views: ProposedView[] } | { ok: false; failed: 'blocked' | 'invalid_answer' | 'ai_unavailable' | 'ai_timeout' };
+    let outcome: { ok: true; views: ProposedView[] } | { ok: false; failed: 'blocked' | 'invalid_answer' | CallFailure };
+    let stopped: string | null = null;
     try {
-      const res = await withDeadline(client, Date.now() + PROPOSALS_TIMEOUT_MS).generate({
-        system: viewsSystem(language),
-        turns: [{ role: 'user', text: viewsTurn(structure) }],
-        responseSchema: VIEWS_SCHEMA,
-        maxOutputTokens: PROPOSALS_OUTPUT_TOKENS,
-        thinking: 'low',
-        timeoutMs: PROPOSALS_TIMEOUT_MS - 5_000,
-      });
+      const timed = withDeadline(client, Date.now() + PROPOSALS_TIMEOUT_MS);
+      const ask = (maxOutputTokens: number) =>
+        timed.generate({
+          system: viewsSystem(language),
+          turns: [{ role: 'user', text: viewsTurn(structure) }],
+          responseSchema: VIEWS_SCHEMA,
+          maxOutputTokens,
+          thinking: 'low',
+          timeoutMs: PROPOSALS_TIMEOUT_MS - 5_000,
+        });
+      let res = await ask(PROPOSALS_OUTPUT_TOKENS);
       used = { inputTokens: res.inputTokens, outputTokens: res.outputTokens };
+      // As the designer's help: once more with room for the thinking and the answer
+      if (res.blocked && res.blockReason === 'MAX_TOKENS') {
+        res = await ask(Math.min(PROPOSALS_OUTPUT_TOKENS * HELP_RETRY_TOKENS_FACTOR, HELP_MAX_OUTPUT_TOKENS));
+        used = { inputTokens: used.inputTokens + res.inputTokens, outputTokens: used.outputTokens + res.outputTokens };
+      }
       if (res.blocked || res.text === null) {
+        stopped = res.blockReason ?? 'no text';
+        this.log.warn({ projectId, runId, blockReason: stopped }, 'ai: proposing analysis views got no usable answer');
         outcome = { ok: false, failed: 'blocked' };
       } else {
         let json: unknown = null;
@@ -248,14 +266,20 @@ export class AiRunService {
       }
     } catch (err) {
       this.log.warn({ err, projectId, runId }, 'ai: proposing analysis views failed');
-      outcome = { ok: false, failed: err instanceof AiError && err.timeout ? 'ai_timeout' : 'ai_unavailable' };
+      outcome = { ok: false, failed: callFailureCode(err) };
     }
     const finishedAt = this.now();
     const end = { ...used, toolCalls: [], finishedAt };
     // Stored as the other runs' results are ({ result, pseudonyms, plots }): it names no one and no plot
     await (outcome.ok
       ? this.store.finishAiRun(projectId, runId, { ...end, status: 'done', result: { result: { views: outcome.views }, pseudonyms: {}, plots: {} }, error: null, errorCode: null })
-      : this.store.finishAiRun(projectId, runId, { ...end, status: 'failed', result: null, error: FAILURE_MESSAGES[outcome.failed], errorCode: outcome.failed }));
+      : this.store.finishAiRun(projectId, runId, {
+          ...end,
+          status: 'failed',
+          result: null,
+          error: stopped ? `${FAILURE_MESSAGES[outcome.failed]} (${stopped})` : FAILURE_MESSAGES[outcome.failed],
+          errorCode: outcome.failed,
+        }));
     return outcome;
   }
 
@@ -282,17 +306,31 @@ export class AiRunService {
     const runId = started.run.id;
     let used = { inputTokens: 0, outputTokens: 0 };
     let outcome: HelpCallResult;
+    /** Why the model gave no answer (its finish reason), for the log and the run: never the prompt or the answer */
+    let stopped: string | null = null;
     try {
-      const res = await withDeadline(client, Date.now() + PROPOSALS_TIMEOUT_MS).generate({
-        system: call.system,
-        turns: [{ role: 'user', text: call.turn }],
-        responseSchema: call.schema,
-        maxOutputTokens: call.maxOutputTokens,
-        thinking: 'low',
-        timeoutMs: PROPOSALS_TIMEOUT_MS - 5_000,
-      });
+      const timed = withDeadline(client, Date.now() + PROPOSALS_TIMEOUT_MS);
+      const ask = (maxOutputTokens: number) =>
+        timed.generate({
+          system: call.system,
+          turns: [{ role: 'user', text: call.turn }],
+          responseSchema: call.schema,
+          maxOutputTokens,
+          thinking: 'low',
+          timeoutMs: PROPOSALS_TIMEOUT_MS - 5_000,
+        });
+      let res = await ask(call.maxOutputTokens);
       used = { inputTokens: res.inputTokens, outputTokens: res.outputTokens };
+      // The model's thinking counts in its output: on a large survey it can use it all before the answer. Once more
+      // with room for both.
+      if (res.blocked && res.blockReason === 'MAX_TOKENS') {
+        this.log.info({ projectId, runId, maxOutputTokens: call.maxOutputTokens }, "ai: the survey designer's help ran out of output tokens, asked again with more");
+        res = await ask(Math.min(call.maxOutputTokens * HELP_RETRY_TOKENS_FACTOR, HELP_MAX_OUTPUT_TOKENS));
+        used = { inputTokens: used.inputTokens + res.inputTokens, outputTokens: used.outputTokens + res.outputTokens };
+      }
       if (res.blocked || res.text === null) {
+        stopped = res.blockReason ?? 'no text';
+        this.log.warn({ projectId, runId, blockReason: stopped }, "ai: the survey designer's help got no usable answer");
         outcome = { ok: false, failed: 'blocked' };
       } else {
         let json: unknown = null;
@@ -302,17 +340,24 @@ export class AiRunService {
           json = null;
         }
         outcome = json === null || typeof json !== 'object' ? { ok: false, failed: 'invalid_answer' } : { ok: true, json };
+        if (!outcome.ok) this.log.warn({ projectId, runId }, "ai: the survey designer's help got an answer that is not JSON");
       }
     } catch (err) {
       this.log.warn({ err, projectId, runId }, 'ai: the survey designer\'s help failed');
-      outcome = { ok: false, failed: err instanceof AiError && err.timeout ? 'ai_timeout' : 'ai_unavailable' };
+      outcome = { ok: false, failed: callFailureCode(err) };
     }
     const end = { ...used, toolCalls: [], finishedAt: this.now() };
     // The answer is about the survey's structure: it names no one and no plot
     await (outcome.ok
       ? this.store.finishAiRun(projectId, runId, { ...end, status: 'done', result: { result: outcome.json, pseudonyms: {}, plots: {} }, error: null, errorCode: null })
       : 'failed' in outcome
-        ? this.store.finishAiRun(projectId, runId, { ...end, status: 'failed', result: null, error: FAILURE_MESSAGES[outcome.failed], errorCode: outcome.failed })
+        ? this.store.finishAiRun(projectId, runId, {
+            ...end,
+            status: 'failed',
+            result: null,
+            error: stopped ? `${FAILURE_MESSAGES[outcome.failed]} (${stopped})` : FAILURE_MESSAGES[outcome.failed],
+            errorCode: outcome.failed,
+          })
         : Promise.resolve());
     return outcome;
   }

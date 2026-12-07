@@ -210,6 +210,15 @@ describe("error messages", () => {
     expect(errorMessageKey(apiErrorFrom(410, { error: "gone" }))).toBe("error.linkUsedOrExpired");
     expect(errorMessageKey(apiErrorFrom(413, "Payload Too Large"))).toBe("error.tooLarge");
     expect(errorMessageKey(apiErrorFrom(502, null))).toBe("error.server");
+    // The AI model's failure, by why it failed: never only "something went wrong on the server"
+    expect(errorMessageKey(apiErrorFrom(502, { error: "ai_failed", code: "blocked", reason: "x" }))).toBe("ai.failure.blocked");
+    expect(errorMessageKey(apiErrorFrom(502, { error: "ai_failed", code: "ai_refused" }))).toBe("ai.failure.ai_refused");
+    expect(errorMessageKey(apiErrorFrom(502, { error: "ai_failed", code: "ai_model_missing" }))).toBe("ai.failure.ai_model_missing");
+    expect(errorMessageKey(apiErrorFrom(502, { error: "ai_failed", code: "something new" }))).toBe("ai.failure.unknown");
+    expect(errorMessageKey(apiErrorFrom(502, { error: "ai_failed" }))).toBe("ai.failure.unknown");
+    // the assistant busy, not the quality figures' own busy
+    expect(errorMessageKey(apiErrorFrom(409, { error: "busy" }))).toBe("ai.busy");
+    expect(errorMessageKey(apiErrorFrom(503, { error: "busy" }))).toBe("quality.busy");
     expect(errorMessageKey(apiErrorFrom(404, { error: "not_found" }))).toBe("error.notFound");
     expect(errorMessageKey(apiErrorFrom(418, null))).toBe("error.unknown");
     expect(errorMessageKey(new Error("boom"))).toBe("error.unknown");

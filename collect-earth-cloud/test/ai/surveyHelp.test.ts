@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { unzipSync } from 'fflate';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { AiClient, AiRequest } from '../../src/ai/client.js';
+import { AiError, type AiClient, type AiRequest } from '../../src/ai/client.js';
 import { createFakeClient } from '../../src/ai/fake.js';
 import { DESCRIBE_SCHEMA, helpStructure, ruleOfModel, SUGGEST_SCHEMA } from '../../src/ai/surveyHelp.js';
 import { zipCep } from '../../src/cep.js';
@@ -357,5 +357,35 @@ describe('POST /survey/help', () => {
     expect((await ask(await ctx.store.createSession(collector.id))).statusCode).toBe(403);
     await ctx.app.inject({ method: 'PUT', url: '/v1/admin/settings', headers: bearer(owner.token), payload: { aiEnabled: false } });
     expect((await ask()).json().error).toBe('ai_unavailable');
+  });
+
+  it('asks once more when the model ran out of room, and says why a call failed', async () => {
+    await setUp();
+    const out = (n: number) => aiResponse({ text: null, blocked: true, blockReason: 'MAX_TOKENS', outputTokens: n });
+    const good = aiResponse({ text: JSON.stringify({ possible: false, why: 'The plot file has no country.' }) });
+    const ask = () => help({ task: 'describeRelevance', question: id('integer_demo'), text: 'when the plot is located in Zambia', language: 'en' });
+    // Out of room once: asked again with four times the tokens, and answered
+    let fake = scripted([out(2048), good]);
+    client = fake;
+    let res = await ask();
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.json()).toMatchObject({ when: null, why: 'The plot file has no country.' });
+    expect(fake.requests.map((r) => r.maxOutputTokens)).toEqual([2048, 8192]);
+    // Out of room twice: a 502 that says the model gave no usable answer, and the run keeps why
+    fake = scripted([out(2048), out(8192)]);
+    client = fake;
+    res = await ask();
+    expect(res.statusCode).toBe(502);
+    expect(res.json()).toMatchObject({ error: 'ai_failed', code: 'blocked' });
+    const failed = (await ctx.store.listAiRuns(pid, 10))[0];
+    expect(failed).toMatchObject({ status: 'failed', errorCode: 'blocked' });
+    expect((await ctx.store.getAiRun(pid, failed.id))?.error).toContain('(MAX_TOKENS)');
+    // Google refusing the credentials, the model not found, the quota spent: each says so
+    for (const [status, code] of [[401, 'ai_refused'], [403, 'ai_refused'], [404, 'ai_model_missing'], [429, 'ai_quota'], [500, 'ai_unavailable']] as const) {
+      client = { generate: async () => { throw new AiError('refused', { status }); } };
+      res = await ask();
+      expect(res.statusCode).toBe(502);
+      expect(res.json()).toMatchObject({ error: 'ai_failed', code });
+    }
   });
 });

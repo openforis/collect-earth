@@ -24,6 +24,8 @@ import { createContext, useContext, useEffect, useId, useMemo, useRef, useState,
 import type { ConditionRows, DesignList, DesignListItem, DesignRule, NewRule, SuggestedRelevance, SuggestedRule, SurveyHelpAnswer, SurveyHelpInput, SurveyOperation } from "../api";
 import { ErrorAlert } from "../components/ErrorAlert";
 import { useApp } from "../appContext";
+import { startErrorText } from "../aiView";
+import { useT } from "../i18n";
 import type { MessageKey } from "../i18n";
 import { conditionWords, languageNames, ruleWords, textIn, type Words } from "./surveyDesignView";
 import { useDraft, useSubmit, type AddResult } from "./surveyDialogs";
@@ -38,6 +40,23 @@ export interface SurveyHelp {
 }
 
 export const HelpContext = createContext<SurveyHelp | null>(null);
+
+/**
+ * A call that failed, in words: the assistant busy or out of its daily or monthly allowance (with when it can be used
+ * again), else the error box, which names why the AI model gave no answer.
+ */
+function HelpError({ error }: { error: unknown }) {
+  const t = useT();
+  const { language } = useApp();
+  const text = startErrorText(t, error, language);
+  return text ? (
+    <Alert severity="warning" role="alert">
+      {text}
+    </Alert>
+  ) : (
+    <ErrorAlert error={error} />
+  );
+}
 
 /** What a call is doing: waiting, its answer, or its error */
 function useCall<T>() {
@@ -104,7 +123,7 @@ function DescribeInWords({ w, keys, ask }: {
           {t(keys.button)}
         </Button>
       </Stack>
-      {call.error !== null && <ErrorAlert error={call.error} />}
+      {call.error !== null && <HelpError error={call.error} />}
       {answer && (
         <Alert severity={answer.written ? "info" : "warning"} sx={{ mt: 1 }}>
           {t(answer.written ? keys.written : keys.cannot, { why: answer.why })}
@@ -207,7 +226,7 @@ export function SuggestRulesDialog({ w, kind = "rules", onClose, onAdd }: {
         <Stack spacing={1.5}>
           <Typography variant="body2" color="text.secondary">{t("survey.help.note")}</Typography>
           {call.busy && <Working w={w} />}
-          {call.error !== null && <ErrorAlert error={call.error} />}
+          {call.error !== null && <HelpError error={call.error} />}
           {suggestions && suggestions.length === 0 && <Typography>{t(keys.none)}</Typography>}
           {suggestions?.map((s, i) => (
             <Box key={i} sx={{ p: 1.5, border: 1, borderColor: "divider", borderRadius: 1 }}>
@@ -271,7 +290,7 @@ export function TranslateDialog({ w, message, onClose, onApply }: {
               <Typography>{t("survey.help.working")}</Typography>
             </Stack>
           )}
-          {call.error !== null && <ErrorAlert error={call.error} />}
+          {call.error !== null && <HelpError error={call.error} />}
           {to.map((l) => (
             <TextField key={l} label={names(l)} value={texts[l] ?? ""} multiline disabled={call.busy} onChange={(e) => setTexts({ ...texts, [l]: e.target.value })} slotProps={{ htmlInput: { lang: l } }} />
           ))}
@@ -311,7 +330,7 @@ export function ExplainButton({ w, question, which, index }: { w: Words; questio
           {text}
         </Typography>
       )}
-      {call.error !== null && <ErrorAlert error={call.error} />}
+      {call.error !== null && <HelpError error={call.error} />}
     </Box>
   );
 }
@@ -350,7 +369,7 @@ export function WriteDescription({ w, question, written, onText }: {
         {w.t(written ? "survey.help.rewrite" : "survey.help.description")}
       </Button>
       {none && <Alert severity="warning" sx={{ mt: 0.5 }}>{w.t("survey.help.descriptionNone")}</Alert>}
-      {call.error !== null && <ErrorAlert error={call.error} />}
+      {call.error !== null && <HelpError error={call.error} />}
     </Box>
   );
 }
@@ -435,7 +454,7 @@ function SuggestItemsDialog({ w, list, name, onClose, onSave }: { w: Words; list
             </Button>
           </Box>
           {call.busy && <Working w={w} />}
-          {call.error !== null && <ErrorAlert error={call.error} />}
+          {call.error !== null && <HelpError error={call.error} />}
           {answer && answer.items.length === 0 && <Alert severity="info">{t("survey.help.itemsNone", { why: answer.why })}</Alert>}
           {answer && answer.items.length > 0 && (
             <FormGroup>
@@ -485,7 +504,7 @@ function ReviewListDialog({ w, list, name, onClose }: { w: Words; list: DesignLi
         <Stack spacing={1.5}>
           <Typography variant="body2" color="text.secondary">{t("survey.help.reviewNote")}</Typography>
           {call.busy && <Working w={w} />}
-          {call.error !== null && <ErrorAlert error={call.error} />}
+          {call.error !== null && <HelpError error={call.error} />}
           {findings && findings.length === 0 && <Typography>{t("survey.help.reviewNone")}</Typography>}
           {findings && findings.length > 0 && (
             <Box component="ul" sx={{ m: 0, pl: 2.5 }}>
@@ -536,7 +555,7 @@ function ItemDescriptionsDialog({ w, list, name, onClose, onSave }: { w: Words; 
         <Stack spacing={2} sx={{ mt: 1 }}>
           <Typography variant="body2" color="text.secondary">{t("survey.help.itemDescriptionsHelp", { language: names(w.language) })}</Typography>
           {call.busy && <Working w={w} />}
-          {call.error !== null && <ErrorAlert error={call.error} />}
+          {call.error !== null && <HelpError error={call.error} />}
           {texts && Object.keys(texts).length === 0 && <Typography>{t("survey.help.descriptionNone")}</Typography>}
           {texts &&
             Object.entries(texts).map(([code, text]) => {

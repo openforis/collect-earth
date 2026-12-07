@@ -2,7 +2,7 @@
 // tool names and failure codes in words, why a run did not start (with the local time a
 // limit resets), which plots can be linked, the server's own figures for a finding.
 
-import { ApiError, type AiAnswer, type AiReport, type AiRunAnswer, type AiRunKind, type AiRunListed, type AiRunStatus, type FindingCause, type QuestionAgreement, type Rate } from "./api";
+import { AI_FAILURE_MESSAGES, ApiError, type AiAnswer, type AiReport, type AiRunAnswer, type AiRunKind, type AiRunListed, type AiRunStatus, type FindingCause, type QuestionAgreement, type Rate } from "./api";
 import { formatDate } from "./format";
 import type { MessageKey, Translate } from "./i18n";
 
@@ -33,23 +33,10 @@ export function progressMessageKey(tools: readonly string[]): MessageKey {
   return tools.length === 0 ? "ai.progress.starting" : toolMessageKey(tools[tools.length - 1]);
 }
 
-const FAILURE_WORDS: Record<string, MessageKey> = {
-  blocked: "ai.failure.blocked",
-  invalid_answer: "ai.failure.invalid_answer",
-  ai_unavailable: "ai.failure.ai_unavailable",
-  ai_timeout: "ai.failure.ai_timeout",
-  token_budget: "ai.failure.token_budget",
-  server_error: "ai.failure.server_error",
-  no_finding: "ai.failure.no_finding",
-  bad_action: "ai.failure.bad_action",
-  bad_question: "ai.failure.bad_question",
-  interrupted: "ai.failure.interrupted",
-  off_topic: "ai.failure.off_topic",
-};
 
 /** Why a run failed or was refused, from its code (never the server's English text). */
 export function failureMessageKey(code: string | null): MessageKey {
-  return (code !== null && FAILURE_WORDS[code]) || "ai.failure.unknown";
+  return (code !== null && AI_FAILURE_MESSAGES[code]) || "ai.failure.unknown";
 }
 
 const CAUSE_WORDS: Record<FindingCause, MessageKey> = {

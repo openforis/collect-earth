@@ -127,6 +127,12 @@ export type FailureCode =
   | 'blocked'
   | 'invalid_answer'
   | 'ai_unavailable'
+  /** Google refused the server's credentials (401, 403): the key, the service account's role, or the API not enabled. */
+  | 'ai_refused'
+  /** The model is not found where the server asks for it (404): AI_MODEL, or AI_VERTEX_REGION. */
+  | 'ai_model_missing'
+  /** Google's quota for the model is used up for now (429). */
+  | 'ai_quota'
   | 'ai_timeout'
   | 'token_budget'
   | 'server_error'
@@ -140,6 +146,9 @@ export const FAILURE_MESSAGES: Record<FailureCode, string> = {
   blocked: 'The AI model stopped without a usable answer.',
   invalid_answer: 'The AI model did not give a valid answer, twice.',
   ai_unavailable: 'The AI model could not be reached.',
+  ai_refused: "Google refused the server's credentials for the AI model: check the AI key (or the service account's Vertex AI User role) and that the Vertex AI API is enabled.",
+  ai_model_missing: 'The AI model was not found: check AI_MODEL and AI_VERTEX_REGION.',
+  ai_quota: "Google's quota for the AI model is used up for now.",
   ai_timeout: 'The AI model took too long to answer.',
   token_budget: 'The review needed more data than one run may send.',
   server_error: 'The assistant stopped because of an error on the server.',
@@ -635,10 +644,20 @@ class Run {
   }
 }
 
+/** Why a call to the model failed, from its error: what Google answered says what to fix. */
+export function callFailureCode(err: unknown): 'ai_timeout' | 'ai_refused' | 'ai_model_missing' | 'ai_quota' | 'ai_unavailable' {
+  if (!(err instanceof AiError)) return 'ai_unavailable';
+  if (err.timeout) return 'ai_timeout';
+  if (err.status === 401 || err.status === 403) return 'ai_refused';
+  if (err.status === 404) return 'ai_model_missing';
+  if (err.status === 429) return 'ai_quota';
+  return 'ai_unavailable';
+}
+
 function failure(err: unknown): { status: 'failed'; code: FailureCode; error: string; httpStatus?: number; cause?: unknown } {
   if (err instanceof RunStop) return { status: 'failed', code: err.code, error: err.message, ...(err.detail !== undefined ? { cause: err.detail } : {}) };
   if (err instanceof AiError) {
-    const code: FailureCode = err.timeout ? 'ai_timeout' : 'ai_unavailable';
+    const code: FailureCode = callFailureCode(err);
     return { status: 'failed', code, error: FAILURE_MESSAGES[code], ...(err.status !== undefined ? { httpStatus: err.status } : {}), cause: err };
   }
   return { status: 'failed', code: 'server_error', error: FAILURE_MESSAGES.server_error, cause: err };
