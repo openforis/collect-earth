@@ -57,6 +57,33 @@ describe("the description of a question", () => {
   });
 });
 
+describe("a choice says whether it is required or in error", () => {
+  const trees: Field = { kind: "field", name: "collect_boolean_trees", type: "boolean", label: "Trees" };
+  const uses: Field = { kind: "field", name: "collect_code_uses", type: "code", label: "Uses", multiple: true,
+    code: { layout: "buttons", items: [{ id: 1, code: "F", label: "Forest" }, { id: 2, code: "C", label: "Cropland" }] } };
+  const inError = { info: { inError: true, errorMessage: "Wrong" }, required: true };
+
+  it("Yes and No: a radio group of two radios, the one chosen checked", () => {
+    const html = page(trees, { value: "true", ...inError });
+    expect(html).toMatch(/role="radiogroup"[^>]*aria-describedby="collect_boolean_trees-error"[^>]*aria-required="true"[^>]*aria-invalid="true"/);
+    expect(html.match(/role="radio"/g)).toHaveLength(2);
+    expect(html).toContain('value="true" role="radio" aria-checked="true"');
+    expect(html).toContain('value="false" role="radio" aria-checked="false"');
+    expect(html).not.toContain("aria-pressed");
+  });
+
+  it("several answers: each check box is in error and described by it", () => {
+    const html = page(uses, inError);
+    const boxes = html.match(/<div[^>]*role="checkbox"[^>]*>/g) ?? [];
+    expect(boxes).toHaveLength(2);
+    for (const box of boxes) {
+      expect(box).toContain('aria-invalid="true"');
+      expect(box).toContain('aria-describedby="collect_code_uses-error"');
+    }
+    expect(page(uses).match(/role="checkbox"[^>]*aria-invalid/g)).toBeNull();
+  });
+});
+
 describe("the error of a question just answered, said to a screen reader", () => {
   const t = translator("en");
   const height: Field = { kind: "field", name: "collect_real_height", type: "real", label: "Height" };

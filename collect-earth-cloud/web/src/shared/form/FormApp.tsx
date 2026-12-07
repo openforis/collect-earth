@@ -165,7 +165,7 @@ function ReadyForm({ store, state, model, useRecordSync, height }: { store: Form
   const controlOf = useCallback((name: string | null): HTMLElement | null => {
     if (name == null) return document.querySelector<HTMLElement>("[data-step-button]");
     const box = content.current?.querySelector(`[data-field="${CSS.escape(name)}"]`);
-    return box?.querySelector<HTMLElement>("[aria-checked=true], [aria-pressed=true]") ?? box?.querySelector<HTMLElement>(CONTROL) ?? null;
+    return box?.querySelector<HTMLElement>("[aria-checked=true]") ?? box?.querySelector<HTMLElement>(CONTROL) ?? null;
   }, []);
 
   /** The control the form is focusing itself: no focus the user moved (see the moves of answeredByKey, and Copied) */

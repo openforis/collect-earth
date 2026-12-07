@@ -395,6 +395,8 @@ function CodeButtons({ field, value, items, parentLabel, onChange, error, descri
               onClick={(e) => pick(item.code, isKeyboardClick(e))} onFocus={() => setFocused(item.code)} tabIndex={i === stop ? 0 : -1}
               icon={on ? <CheckIcon /> : undefined}
               role={field.multiple ? "checkbox" : "radio"} aria-checked={on} data-code={item.code}
+              // a group of check boxes says neither: each one does
+              aria-invalid={(field.multiple && error) || undefined} aria-describedby={field.multiple ? describedBy : undefined}
               sx={on ? CODE_ON_SX : CODE_SX} />
           );
           return item.description ? <Description key={item.id} title={item.description}>{chip}</Description> : chip;
@@ -552,8 +554,9 @@ function BooleanInput({ field, value, onChange, error, describedBy, required }: 
   // The group moves the focus with the arrows itself; 1 answers Yes and 2 No, as the n-th answer of a list
   return (
     <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 0.75 }}>
-      <ToggleButtonGroup ref={group} exclusive size="small" value={value || null} id={field.name} aria-label={field.label}
-        aria-describedby={describedBy} aria-required={required || undefined}
+      {/* a single choice, as the buttons of a list: a radio group, which says whether it is required or in error */}
+      <ToggleButtonGroup ref={group} exclusive size="small" value={value || null} id={field.name} aria-label={field.label} role="radiogroup"
+        aria-describedby={describedBy} aria-required={required || undefined} aria-invalid={error || undefined}
         onChange={(e, v: string | null) => {
           // null: the answer chosen, clicked or pressed again, which keeps it
           if (v) onChange(field.name, v);
@@ -572,8 +575,8 @@ function BooleanInput({ field, value, onChange, error, describedBy, required }: 
         }}
         sx={{ ...KEY_HINTS_SX, ...(error && { outline: 1, outlineColor: "error.main", borderRadius: 1 }) }}>
         {/* the answer chosen is ticked, as one of a list: not told by its colour alone */}
-        <ToggleButton value="true" sx={TOGGLE_SX}>{value === "true" && <CheckIcon />}{t("entry.yes")}<KeyHint index={0} /></ToggleButton>
-        <ToggleButton value="false" sx={TOGGLE_SX}>{value === "false" && <CheckIcon />}{t("entry.no")}<KeyHint index={1} /></ToggleButton>
+        <ToggleButton value="true" role="radio" aria-checked={value === "true"} aria-pressed={undefined} sx={TOGGLE_SX}>{value === "true" && <CheckIcon />}{t("entry.yes")}<KeyHint index={0} /></ToggleButton>
+        <ToggleButton value="false" role="radio" aria-checked={value === "false"} aria-pressed={undefined} sx={TOGGLE_SX}>{value === "false" && <CheckIcon />}{t("entry.no")}<KeyHint index={1} /></ToggleButton>
       </ToggleButtonGroup>
       {value && <ClearButton onClear={clear} />}
     </Box>
