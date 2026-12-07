@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { HealthRow, SurveyHealthAnswer } from "./api";
 import { agreementText, changedText, emptyText, noneText, orderText, otherText, reasonText } from "./healthView";
-import { CATALOGUES, translator } from "./i18n";
+import { translator } from "./i18n";
+import { CATALOGUES } from "./i18n/all";
 
 const t = translator("en");
 

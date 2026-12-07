@@ -21,7 +21,8 @@ import {
   toolMessageKey,
   withRunState,
 } from "./aiView";
-import { CATALOGUES, translator } from "./i18n";
+import { translator } from "./i18n";
+import { CATALOGUES } from "./i18n/all";
 
 const t = translator("en");
 

@@ -26,7 +26,7 @@ import { Explain, MoreInfo } from "../components/Explain";
 import { FileDrop } from "../components/FileDrop";
 import { Loading } from "../components/Loading";
 import { formatBytes, formatDate } from "../format";
-import { CATALOGUES, useT, type MessageKey } from "../i18n";
+import { EN, useT, type MessageKey } from "../i18n";
 import { noteMessage, originalFileName, roundCodeLabel, roundMessage } from "../roundText";
 import { saveBlob } from "../saveBlob";
 import { useLoad } from "../useLoad";
@@ -109,7 +109,7 @@ function ReassessmentChoice({ projectId, info, onSaved }: { projectId: string; i
 function RoundSentence({ messageKey, first }: { messageKey: MessageKey; first: boolean }) {
   const t = useT();
   const shortKey = `${messageKey}.short`;
-  const short = Object.hasOwn(CATALOGUES.en, shortKey) ? (shortKey as MessageKey) : null;
+  const short = Object.hasOwn(EN, shortKey) ? (shortKey as MessageKey) : null;
   return (
     <Typography variant="body2" sx={{ mt: first ? 0 : 1 }}>
       {t(short ?? messageKey)}

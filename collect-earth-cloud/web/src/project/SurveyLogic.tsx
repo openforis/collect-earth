@@ -28,7 +28,7 @@ import Close from "@mui/icons-material/Close";
 import EditOutlined from "@mui/icons-material/EditOutlined";
 import { createContext, useContext, useEffect, useId, useMemo, useState } from "react";
 import { useDraft, useSubmit, type AddResult } from "./surveyDialogs";
-import type { MessageKey } from "../i18n";
+import { loadLanguage, type MessageKey } from "../i18n";
 import { useApp } from "../appContext";
 import { ToolButton } from "./ToolButton";
 import type { ConditionRows, DesignCondition, DesignQuestion, DesignRule, ExpressionCheckAnswer, ExpressionCheckInput, NewFormula, NewRule, TotalTest } from "../api";
@@ -384,7 +384,10 @@ export function RuleDialog({ w, q, rule, kinds, candidates, onClose, onApply }: 
   const { language: uiLanguage } = useApp();
   const names = useMemo(() => languageNames(uiLanguage), [uiLanguage]);
   // The message saved when none is typed: the rule in words, in the survey's language when the dashboard has it
-  const surveyT = useMemo(() => surveyTranslator(w.language), [w.language]);
+  // (downloaded when not here yet: the dialog is drawn again once it is)
+  const [loads, setLoads] = useState(0);
+  useEffect(() => void loadLanguage(w.language.split("_")[0]).then(() => setLoads((n) => n + 1)), [w.language]);
+  const surveyT = useMemo(() => surveyTranslator(w.language), [w.language, loads]);
   const generated = made && surveyT ? ruleWords({ ...w, t: surveyT }, asSaved(made), q, true) : null;
   const apply = () => {
     if (!made || !words) return;

@@ -8,17 +8,21 @@ import { createRoot } from "react-dom/client";
 import { App } from "./App";
 import { queryClient } from "./queryClient";
 import { CrashPage } from "./components/CrashPage";
+import { initialLanguage, loadLanguage } from "./i18n";
 import { captureEarlyErrors, rootErrorOptions } from "./telemetry";
 
 // Errors are reported from the first moment: they wait until the server says whether reports are on (App, server-info)
 captureEarlyErrors();
 
-createRoot(document.getElementById("root")!, rootErrorOptions).render(
-  <StrictMode>
-    <CrashPage>
-      <QueryClientProvider client={queryClient}>
-        <App />
-      </QueryClientProvider>
-    </CrashPage>
-  </StrictMode>,
+// The texts of the language the page opens in come first (English is always here; another is its own download)
+void loadLanguage(initialLanguage()).then(() =>
+  createRoot(document.getElementById("root")!, rootErrorOptions).render(
+    <StrictMode>
+      <CrashPage>
+        <QueryClientProvider client={queryClient}>
+          <App />
+        </QueryClientProvider>
+      </CrashPage>
+    </StrictMode>,
+  ),
 );

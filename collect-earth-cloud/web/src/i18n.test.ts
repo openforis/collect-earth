@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { CATALOGUES, LANGUAGES, pickLanguage, translator, type MessageKey } from "./i18n";
+import { LANGUAGES, pickLanguage, translator, type MessageKey } from "./i18n";
+import { CATALOGUES } from "./i18n/all";
 
 const placeholders = (text: string) => (text.match(/\{\w+\}/g) ?? []).sort().join(",");
 

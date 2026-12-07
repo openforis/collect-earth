@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { RoundInfo } from "./api";
-import { CATALOGUES, LANGUAGES } from "./i18n";
+import { LANGUAGES } from "./i18n";
+import { CATALOGUES } from "./i18n/all";
 import { NOTE_REFUSAL_KEYS, noteMessage, originalFileName, REFUSAL_CODES, refusalMessageKey, roundCodeLabel, roundMessage } from "./roundText";
 
 const info = (over: Partial<RoundInfo>): RoundInfo => ({

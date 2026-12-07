@@ -18,7 +18,7 @@ import type {
   SurveyDesign,
   TotalTest,
 } from "../api";
-import { isLanguage, translator, type Translate } from "../i18n";
+import { languageLoaded, translator, type Translate } from "../i18n";
 import { allQuestions, itemsExpression, itemsOfExpression, textIn } from "./surveyDesignView";
 
 export type ConditionTest = ConditionPart["test"];
@@ -308,8 +308,8 @@ export function numberQuestions(candidates: readonly DesignQuestion[]): DesignQu
   return candidates.filter((q) => q.type === "integer" || q.type === "decimal");
 }
 
-/** The dashboard's words in a survey language it has ("pt_BR" reads Portuguese); null when it has not */
+/** The dashboard's words in a survey language it has ("pt_BR" reads Portuguese), once downloaded (loadLanguage); else null */
 export function surveyTranslator(language: string): Translate | null {
   const base = language.split("_")[0];
-  return isLanguage(base) ? translator(base) : null;
+  return languageLoaded(base) ? translator(base) : null;
 }

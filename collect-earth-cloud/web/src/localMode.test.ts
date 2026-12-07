@@ -3,7 +3,8 @@ import { MAP_STATUSES, type Forecast, type LogItem, type MapPlots, type MapStatu
 import { COORDINATOR_LOG_KINDS, logSentence } from "./activityView";
 import { flagText } from "./flagsView";
 import { orderText } from "./healthView";
-import { CATALOGUES, LANGUAGES, translator, type MessageKey } from "./i18n";
+import { LANGUAGES, translator, type MessageKey } from "./i18n";
+import { CATALOGUES } from "./i18n/all";
 import {
   activityDownloads,
   attentionShown,

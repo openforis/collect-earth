@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { CATALOGUES, translator } from "./i18n";
+import { translator } from "./i18n";
+import { CATALOGUES } from "./i18n/all";
 import { accuracyText, parsePlotIds, refusalKey, sortedPeople, weakestQuestions } from "./referenceView";
 
 const t = translator("en");

@@ -63,5 +63,6 @@ export default defineConfig({
       "/health": { target: apiTarget, changeOrigin: false },
     },
   },
-  test: { include: ["src/**/*.test.ts"] },
+  // every language loaded before each test file (the dashboard loads one at a time)
+  test: { include: ["src/**/*.test.ts"], setupFiles: ["src/i18n/all.ts"] },
 });

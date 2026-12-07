@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { AiCheckAnswer, AiCheckCode } from "./api";
 import { checkAdviceKey, checkProblemKey, SETUP_STEPS, setupOpen } from "./aiCheckView";
-import { CATALOGUES } from "./i18n";
+import { CATALOGUES } from "./i18n/all";
 
 const failed = (code: AiCheckCode, setup: AiCheckAnswer["setup"] = "key"): AiCheckAnswer =>
   ({ ok: false, code, message: "x", model: "gemini-x", region: "global", setup, ms: 10 });

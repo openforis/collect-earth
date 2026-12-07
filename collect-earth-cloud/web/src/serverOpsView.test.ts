@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ServerActivityEntry } from "./api";
-import { CATALOGUES, translator } from "./i18n";
+import { translator } from "./i18n";
+import { CATALOGUES } from "./i18n/all";
 import { activitySentence, SETTING_LABELS, shortId } from "./serverOpsView";
 
 const t = translator("en");

@@ -8,7 +8,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import { ApiError, errorMessageKey, getMe, getServerInfo, logout, setUnauthorizedHandler, type Me, type ServerInfo, type Session } from "./api";
 import { AppContext, type AppState } from "./appContext";
 import { Loading } from "./components/Loading";
-import { I18nContext, initialLanguage, translator, type Language } from "./i18n";
+import { I18nContext, initialLanguage, loadLanguage, translator, type Language } from "./i18n";
 import { choosePage } from "./pageChoice";
 import { usePageFocus } from "./pageFocus";
 import { JoinPage } from "./pages/JoinPage";
@@ -184,8 +184,9 @@ export function App() {
         me,
         language,
         setLanguage: (next: Language) => {
-          setLanguageState(next);
           storeLanguage(next);
+          // its texts downloaded first, so the page does not show English meanwhile
+          void loadLanguage(next).then(() => setLanguageState(next));
         },
         loggedIn: async (session: Session) => {
           setToken(session.token);

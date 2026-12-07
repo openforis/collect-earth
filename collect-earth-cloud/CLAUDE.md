@@ -99,8 +99,11 @@ npm run smoke:pg:sampling -- 55481
   names the answer and everything it depends on (`["project", id, "listMembers"]`), so screens showing the same
   answer share one load and one copy, `setData` updates all of them, and the cache is emptied whenever the session
   changes. `pages/` and `project/` for screens, view logic in `*View.ts` files with their tests beside them. All UI text goes through
-  `i18n.ts`, which holds en, es, fr and pt catalogues (typed `Catalogue`, so a key missing in one
-  language fails the typecheck). Wording is deliberately plain for non-technical users
+  `i18n.ts`, which holds English (the fallback, whose keys are `MessageKey`) and the helpers; es, fr, pt and tr are in
+  `i18n/<language>.ts`, each typed `Catalogue` (so a key missing in one language, or one English lacks, fails the
+  typecheck) and downloaded only when chosen (`loadLanguage`, before the first drawing and on a change of language;
+  `translator` uses English for one not loaded). A new key goes in all five files. `i18n/all.ts` loads them all: the
+  tests (vitest `setupFiles`, and `CATALOGUES` for checks across languages) and the stand-alone analysis page. Wording is deliberately plain for non-technical users
   ("people", not "members"; "plot files", not "CSV assignments"; "project file", not "CEP"; Setup › Plots calls
   the project's plots as a whole "the sampling design").
 - **Shared with Collect Earth** (`web/src/shared/`): its theme, logo and plot preview, and its web form (`shared/form/`,

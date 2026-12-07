@@ -31,6 +31,8 @@ import { LanguageMenu } from "./components/AppShell";
 import { Explain } from "./components/Explain";
 import { Loading } from "./components/Loading";
 import { I18nContext, initialLanguage, translator, type Language } from "./i18n";
+// Every language inside the file: it opens offline, in any of them
+import "./i18n/all";
 import { Pivot } from "./pages/AnalysisPage";
 import { storeLanguage } from "./storage";
 import { theme } from "./theme";

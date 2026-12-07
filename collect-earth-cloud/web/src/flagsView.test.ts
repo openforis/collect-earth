@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { FlagDetails, FlagKind, PatternFlag } from "./api";
 import { countsText, flagSaysMore, flagText, gapText, parseSeconds, totalOf } from "./flagsView";
-import { CATALOGUES, translator } from "./i18n";
+import { translator } from "./i18n";
+import { CATALOGUES } from "./i18n/all";
 
 const t = translator("en");
 

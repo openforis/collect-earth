@@ -2,7 +2,8 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { surveyDesign } from "../../../src/survey/design";
 import type { DesignTable, SurveyCheckCode } from "../api";
-import { CATALOGUES, LANGUAGES, translator, type MessageKey } from "../i18n";
+import { LANGUAGES, translator, type MessageKey } from "../i18n";
+import { CATALOGUES } from "../i18n/all";
 import { checkWords, conditionWords, findNode, firstLanguage, outlineKeys, refusalWords, languageNames, questionLabel, questionUsers, usersOfQuestion, usersOfTable, requiredWords, ruleWords, tableWords, textIn, untranslated, words } from "./surveyDesignView";
 
 const template = (name: string) =>

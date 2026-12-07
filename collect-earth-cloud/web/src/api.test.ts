@@ -96,7 +96,7 @@ import {
   type ServerInfo,
   type ServerSettings,
 } from "./api";
-import { CATALOGUES } from "./i18n";
+import { CATALOGUES } from "./i18n/all";
 import { setToken } from "./storage";
 
 /** What a server answers to GET /v1/server-info (made-up). */

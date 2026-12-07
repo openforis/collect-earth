@@ -25,7 +25,7 @@ import { ErrorAlert } from "../components/ErrorAlert";
 import { Explain, MoreInfo } from "../components/Explain";
 import { Loading } from "../components/Loading";
 import { formatNumber } from "../format";
-import { translator, useT } from "../i18n";
+import { loadLanguage, translator, useT } from "../i18n";
 import ListSubheader from "@mui/material/ListSubheader";
 import Snackbar from "@mui/material/Snackbar";
 import Tooltip from "@mui/material/Tooltip";
@@ -452,6 +452,7 @@ export function Pivot({ projectId, projectName, role, data, language, standalone
         });
         const linked = window.location.hash.startsWith("#view=") ? decodeView(window.location.hash.slice(6)) : null;
         const linkedTable = linked && data.model.tables.some((x) => x.name === linked.table) ? linked.table : "plot";
+        if (linked) await loadLanguage(linked.language);
         await show(linkedTable, (next) => (linked ? savedConfig(linked, next) : templateConfig("default", next, null)));
         if (linked) setSelected("");
         // A coordinator's tables say which rows are answers, checks and reference plots: counted for the strip
@@ -640,8 +641,8 @@ export function Pivot({ projectId, projectName, role, data, language, standalone
       | { table: string; language: string; config: ViewConfig }
       | undefined;
     if (!view) return;
-    if (same) void restyle((s) => savedConfig(view, s));
-    else void show(view.table, (next) => savedConfig(view, next));
+    // A view saved in another language is read with that language's words: downloaded first
+    void loadLanguage(view.language).then(() => (same ? restyle((s) => savedConfig(view, s)) : show(view.table, (next) => savedConfig(view, next))));
   };
   /** Asks the AI assistant for views of the table shown; they join the list's suggestions. */
   const askAi = async () => {
