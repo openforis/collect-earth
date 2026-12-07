@@ -148,8 +148,10 @@ export const FieldView = memo(function FieldView(props: FieldProps) {
   const t = useT();
   const extra = useContext(LabelExtraContext);
   const { field, info, value, dense, quiet, required, copied, errorAt } = props;
+  // typed in and not left yet (blur or Enter): what is wrong with it waits, the number may not be finished
+  const [editing, setEditing] = useState(false);
   if (info?.visible === false) return null;
-  const error = shownError(t, field, value, info, quiet);
+  const error = shownError(t, field, value, info, quiet || editing);
   // Nothing to answer: the value goes on the label's line, one row instead of two
   if (field.readOnly && !dense) {
     return (
@@ -181,7 +183,7 @@ export const FieldView = memo(function FieldView(props: FieldProps) {
           {extra?.(field.name)}
         </Stack>
       )}
-      <Control {...props} error={!!error} describedBy={error?.trim() ? errorAt ?? errorId(field) : undefined} />
+      <Control {...props} error={!!error} describedBy={error?.trim() ? errorAt ?? errorId(field) : undefined} editing={editing} onEditing={setEditing} />
       {!errorAt && <ErrorMessage field={field} text={error} />}
     </Box>
   );
@@ -230,8 +232,11 @@ function RequiredMark() {
   );
 }
 
-/** error: outlined in red; describedBy: the id of its error message */
-type ControlProps = FieldProps & { error: boolean; describedBy?: string };
+/**
+ * error: outlined in red; describedBy: the id of its error message; editing: typed in and not left yet, told by the
+ * boxes (onEditing)
+ */
+type ControlProps = FieldProps & { error: boolean; describedBy?: string; editing: boolean; onEditing: (editing: boolean) => void };
 
 function Control(props: ControlProps) {
   const { field } = props;
@@ -552,7 +557,7 @@ function useDraft(value: string, same: (draft: string, value: string) => boolean
  * A text, or a number. A number that is none ("1.5x", which the server read as 1 and the box then showed with no word) is
  * not sent: it stays as typed, with a message under it, until it is corrected.
  */
-function TextInput({ field, value, onChange, onDraftProblem, draftText, error, describedBy, required, dense, numeric, multiline }: ControlProps & { numeric?: boolean; multiline?: boolean }) {
+function TextInput({ field, value, onChange, onDraftProblem, draftText, error, describedBy, required, dense, editing, onEditing, numeric, multiline }: ControlProps & { numeric?: boolean; multiline?: boolean }) {
   const t = useT();
   const answered = useContext(Answered);
   const invalid = (d: string) => (numeric ? numberProblem(field.type, d) : null);
@@ -562,27 +567,30 @@ function TextInput({ field, value, onChange, onDraftProblem, draftText, error, d
   const typing = useRef(false);
   const commit = (v: string, delay: number) => { if (!invalid(v)) onChange(field.name, numeric ? normalizeNumber(v) : v, delay); };
   const problem = invalid(draft);
+  // said once the box is left: "-" or "1." is no number yet while typed
+  const shown = editing ? null : problem;
   const helperId = `${field.name}-helper-text`;
   // the form refuses Submit while the box holds no number, until it does again or is hidden by an answer (draftErrors);
   // kept while another step is shown, which takes the box away
   useEffect(() => { if (numeric) onDraftProblem?.(field.name, problem, draft); }, [numeric, problem, draft, field.name, onDraftProblem]);
   return (
-    <TextField id={field.name} size="small" fullWidth={!dense} value={draft} error={error || !!problem} multiline={multiline} minRows={multiline ? 3 : undefined}
-      onChange={(e) => { setDraft(e.target.value); typing.current = true; commit(e.target.value, TYPING_DELAY); }}
-      onBlur={() => { if (typing.current) { typing.current = false; commit(draft, 0); } }}
+    <TextField id={field.name} size="small" fullWidth={!dense} value={draft} error={error || !!shown} multiline={multiline} minRows={multiline ? 3 : undefined}
+      onChange={(e) => { setDraft(e.target.value); typing.current = true; onEditing(true); commit(e.target.value, TYPING_DELAY); }}
+      onBlur={() => { onEditing(false); if (typing.current) { typing.current = false; commit(draft, 0); } }}
       // Enter in a box of one line: what is typed is saved, and the form goes on (to the next question, or step)
       onKeyDown={(e) => {
         if (multiline || !isPlainEnter(e.nativeEvent)) return;
         e.preventDefault();
         typing.current = false;
+        onEditing(false);
         commit(draft, 0);
         if (!invalid(draft) && draft.trim() !== "") answered(field.name);
       }}
-      helperText={problem ? t(problem) : undefined}
+      helperText={shown ? t(shown) : undefined}
       slotProps={{
         htmlInput: { inputMode: numeric ? (field.type === "integer" ? "numeric" : "decimal") : undefined, "aria-label": field.label,
-          "aria-describedby": [describedBy, problem ? helperId : null].filter(Boolean).join(" ") || undefined,
-          "aria-invalid": error || !!problem || undefined, "aria-required": required || undefined },
+          "aria-describedby": [describedBy, shown ? helperId : null].filter(Boolean).join(" ") || undefined,
+          "aria-invalid": error || !!shown || undefined, "aria-required": required || undefined },
         input: field.unit ? { endAdornment: <InputAdornment position="end">{field.unit}</InputAdornment> } : undefined,
         formHelperText: { id: helperId, sx: { mx: 0, fontWeight: 500 }, "data-testid": "entry-number-invalid" } as object,
       }}
@@ -599,7 +607,7 @@ function DateTimeInput({ field, value, onChange, error, describedBy, required, k
   );
 }
 
-function RangeInput({ field, value, onChange, error, describedBy, required }: ControlProps) {
+function RangeInput({ field, value, onChange, error, describedBy, required, onEditing }: ControlProps) {
   const t = useT();
   // the two boxes as one draft: each alone would take the value of a range of one number for its own
   const [[dFrom, dTo], setDraft] = useState(() => rangeToInput(value));
@@ -611,23 +619,27 @@ function RangeInput({ field, value, onChange, error, describedBy, required }: Co
     typing.current = delay > 0;
     onChange(field.name, rangeFromInput(normalizeNumber(a), normalizeNumber(b)), delay);
   };
-  // as in a text box, leaving one of the two saves at once what was typed
-  const onBlur = () => { if (typing.current) commit(dFrom, dTo, 0); };
+  // as in a text box, leaving one of the two saves at once what was typed; leaving both shows what is wrong
+  const box = useRef<HTMLDivElement>(null);
+  const onBlur = (e: FocusEvent) => {
+    if (!box.current?.contains(e.relatedTarget as Node | null)) onEditing(false);
+    if (typing.current) commit(dFrom, dTo, 0);
+  };
   const inputMode = field.type === "integerRange" ? "numeric" : "decimal";
   const unit = field.unit ? { endAdornment: <InputAdornment position="end">{field.unit}</InputAdornment> } : undefined;
   return (
-    <Stack direction="row" spacing={1} sx={{ maxWidth: 360, pt: 0.75 }}>
+    <Stack ref={box} direction="row" spacing={1} sx={{ maxWidth: 360, pt: 0.75 }}>
       <TextField id={field.name} size="small" label={t("entry.from")} value={dFrom} error={error}
         slotProps={{ htmlInput: { inputMode, "aria-label": `${field.label} - ${t("entry.from")}`, "aria-describedby": describedBy, "aria-required": required || undefined }, input: unit }}
-        onChange={(e) => { setFrom(e.target.value); commit(e.target.value, dTo, TYPING_DELAY); }} onBlur={onBlur} />
+        onChange={(e) => { setFrom(e.target.value); onEditing(true); commit(e.target.value, dTo, TYPING_DELAY); }} onBlur={onBlur} />
       <TextField size="small" label={t("entry.to")} value={dTo} error={error}
         slotProps={{ htmlInput: { inputMode, "aria-label": `${field.label} - ${t("entry.to")}`, "aria-describedby": describedBy, "aria-required": required || undefined }, input: unit }}
-        onChange={(e) => { setTo(e.target.value); commit(dFrom, e.target.value, TYPING_DELAY); }} onBlur={onBlur} />
+        onChange={(e) => { setTo(e.target.value); onEditing(true); commit(dFrom, e.target.value, TYPING_DELAY); }} onBlur={onBlur} />
     </Stack>
   );
 }
 
-function CoordinateInput({ field, value, onChange, onDraftProblem, draftText, error, describedBy, required }: ControlProps) {
+function CoordinateInput({ field, value, onChange, onDraftProblem, draftText, error, describedBy, required, editing, onEditing }: ControlProps) {
   const t = useT();
   const [lat, lon] = coordinateToInput(value);
   // the two boxes as the form keeps them while another step is shown (a line break: a comma may be a decimal one)
@@ -638,23 +650,29 @@ function CoordinateInput({ field, value, onChange, onDraftProblem, draftText, er
   // one number alone is not sent, and Submit is refused meanwhile
   const problem = coordinateProblem(dLat, dLon);
   useEffect(() => { onDraftProblem?.(field.name, problem, `${dLat}\n${dLon}`); }, [problem, dLat, dLon, field.name, onDraftProblem]);
+  // said once the focus left both boxes: the longitude is not missing while the latitude is typed
+  const shown = editing ? null : problem;
   const helperId = `${field.name}-helper-text`;
-  const describe = [describedBy, problem ? helperId : null].filter(Boolean).join(" ") || undefined;
+  const describe = [describedBy, shown ? helperId : null].filter(Boolean).join(" ") || undefined;
   const typing = useRef(false);
   const commit = (a: string, b: string, delay: number) => {
     typing.current = delay > 0;
     if (!coordinateProblem(a, b)) onChange(field.name, coordinateFromInput(normalizeNumber(a), normalizeNumber(b)), delay);
   };
-  const onBlur = () => { if (typing.current) commit(dLat, dLon, 0); };
+  const box = useRef<HTMLDivElement>(null);
+  const onBlur = (e: FocusEvent) => {
+    if (!box.current?.contains(e.relatedTarget as Node | null)) onEditing(false);
+    if (typing.current) commit(dLat, dLon, 0);
+  };
   return (
-    <Box sx={{ pt: 0.75 }}>
+    <Box ref={box} sx={{ pt: 0.75 }}>
       <Stack direction="row" spacing={1}>
-        <TextField id={field.name} size="small" label={t("entry.latitude")} value={dLat} error={error || (!!problem && !dLat.trim())} slotProps={{ htmlInput: { inputMode: "decimal", "aria-label": `${field.label} - ${t("entry.latitude")}`, "aria-describedby": describe, "aria-required": required || undefined } }}
-          onChange={(e) => { setLat(e.target.value); commit(e.target.value, dLon, TYPING_DELAY); }} onBlur={onBlur} />
-        <TextField size="small" label={t("entry.longitude")} value={dLon} error={error || (!!problem && !dLon.trim())} slotProps={{ htmlInput: { inputMode: "decimal", "aria-label": `${field.label} - ${t("entry.longitude")}`, "aria-describedby": describe, "aria-required": required || undefined } }}
-          onChange={(e) => { setLon(e.target.value); commit(dLat, e.target.value, TYPING_DELAY); }} onBlur={onBlur} />
+        <TextField id={field.name} size="small" label={t("entry.latitude")} value={dLat} error={error || (!!shown && !dLat.trim())} slotProps={{ htmlInput: { inputMode: "decimal", "aria-label": `${field.label} - ${t("entry.latitude")}`, "aria-describedby": describe, "aria-required": required || undefined } }}
+          onChange={(e) => { setLat(e.target.value); onEditing(true); commit(e.target.value, dLon, TYPING_DELAY); }} onBlur={onBlur} />
+        <TextField size="small" label={t("entry.longitude")} value={dLon} error={error || (!!shown && !dLon.trim())} slotProps={{ htmlInput: { inputMode: "decimal", "aria-label": `${field.label} - ${t("entry.longitude")}`, "aria-describedby": describe, "aria-required": required || undefined } }}
+          onChange={(e) => { setLon(e.target.value); onEditing(true); commit(dLat, e.target.value, TYPING_DELAY); }} onBlur={onBlur} />
       </Stack>
-      {problem && <FormHelperText id={helperId} error sx={{ mx: 0, fontWeight: 500 }}>{t(problem)}</FormHelperText>}
+      {shown && <FormHelperText id={helperId} error sx={{ mx: 0, fontWeight: 500 }}>{t(shown)}</FormHelperText>}
     </Box>
   );
 }
