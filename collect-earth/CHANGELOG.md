@@ -6,6 +6,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.0.2] - 2026-12-07
+A maintenance release of Collect Earth 2, after an audit of the whole repository (`../docs/audits/2026-12-06-ponytail-audit.md` in the repository). It fixes two ways in for other people's files and pages, settings lost by people moving from version 1, and inflated IPCC areas. The cloud dashboard shows the sampling design on a map, and its survey designer previews the real form.
+
+### Security
+- A project file no longer changes this computer's own settings: the server's address and port, the database, the cloud account, the operator, the projects list and the automatic backup are kept as they are, whatever the file says
+- Open file opens only what Collect Earth exports (CSV, KML and ZIP files). A page could upload a program and then open it
+- Collect Earth's API and its generated folder answer this computer only, whatever address the server listens on. Client mode was already refused, as before
+- Collect Earth Cloud: a person's own link no longer brings them back once removed from the project; no account can take the names given to anonymised or CEO records, nor a deleted account's name in other letter case; a region's name from a boundaries file is shown as text on the Analysis map, never run; the server's container no longer runs as root, the development database answers this computer only, and the deploy script keeps the database password off the command line
+- Collect Earth Explorer: one address can run at most 8 computations at once in each server, and an outline refused as too detailed is not computed again for an hour
+
+### Added
+- Collect Earth Cloud: Setup › Plots calls the project's plots "the sampling design" and shows it on a map, each plot in the colour of its file
+- Collect Earth Cloud: the survey designer's preview is Collect Earth's own form, built from the design not saved yet; the AI assistant suggests and describes show-when conditions and code list items
+- Collect Earth Explorer: the welcome page shows the demo survey's typical land uses
+
+### Fixed
+- Settings with accents (the operator's name, a project's folder) survive the move from Collect Earth 1 to 2: `earth.properties` written by Java 11 in Windows-1252 is read right by Java 21, and is written so that both read it
+- IPCC `region_areas.csv` shares a region's area among the plots without a land use category too, as they get the expansion factor: the total no longer exceeds the region's area
+- A file or species (taxon) question directly on the plot is reported as not supported, instead of leaving every plot without a form
+- "Do not remind me again" also silences the reminder for installations more than 30 days old; the update check and the analytics give up after 5 seconds on a network that does not answer, and the update list is downloaded once per start
+- A data import holds off form saves until it is done, so a plot saved during it is not recorded twice; plot outlines are no longer garbled when two plots are prepared at once
+- The automatic backup is taken once the server has stopped, and before a restart starts the new Collect Earth, so it never copies a database being written
+- The plots map reloads only the records that changed since its last look, so it opens faster on large projects
+- The form says "saved" again when adding or deleting a row works at a second try
+- Collect Earth Cloud: a save dated more than a day ahead (a computer with a wrong clock) is refused and sent again later, instead of blocking every later save of that plot; dividing or moving plots keeps the quality-check copies and the plots claimed while it ran; exported coordinates south of the equator no longer start with an apostrophe; the survey version check and the sync of training records and of records under typed names take far fewer database reads
+
+### Removed
+- The `collect-earth-grid` module, which nothing used (it stays at tag `collect-earth-2.0.0`), and the request wrapper kept only for Google Earth Pro
+
 ## [2.0.1] - 2026-12-04
 A maintenance release of Collect Earth 2. It fixes many problems found in a review of the desktop application and in the cloud server, and adds a grid generator, a survey designer laid out as Collect's and more analysis to the cloud dashboard.
 
