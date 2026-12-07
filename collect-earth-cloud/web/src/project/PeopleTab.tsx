@@ -520,6 +520,9 @@ function WeekSection({ projectId, data }: { projectId: string; data: PeopleAnswe
   );
 }
 
+/** The people tables' name column stays in view while the table is scrolled sideways (a phone) */
+const NAME_COLUMN = { position: "sticky", left: 0, zIndex: 1, bgcolor: "background.paper" } as const;
+
 const WORKLOAD_COLUMNS: { key: WorkloadSortKey; label: MessageKey; align?: "right" }[] = [
   { key: "username", label: "peopleTable.name" },
   { key: "left", label: "peopleTable.title.workloadLeft", align: "right" },
@@ -605,7 +608,7 @@ function WorkloadSection({ projectId, data, onMoved }: { projectId: string; data
               <TableHead>
                 <TableRow>
                   {WORKLOAD_COLUMNS.map((c) => (
-                    <TableCell key={c.key} align={c.align} sortDirection={sort.key === c.key ? sort.direction : false} sx={{ verticalAlign: "bottom", lineHeight: 1.3 }}>
+                    <TableCell key={c.key} align={c.align} sortDirection={sort.key === c.key ? sort.direction : false} sx={{ verticalAlign: "bottom", lineHeight: 1.3, ...(c.key === "username" ? NAME_COLUMN : {}) }}>
                       <TableSortLabel active={sort.key === c.key} direction={sort.key === c.key ? sort.direction : "asc"} onClick={() => onSort(c.key)}>
                         {t(c.label)}
                       </TableSortLabel>
@@ -622,7 +625,7 @@ function WorkloadSection({ projectId, data, onMoved }: { projectId: string; data
                   const when = finishWhen(t, w, language);
                   return (
                     <TableRow key={w.userId} hover>
-                      <TableCell component="th" scope="row" sx={{ overflowWrap: "break-word", minWidth: 100 }}>
+                      <TableCell component="th" scope="row" sx={{ overflowWrap: "break-word", minWidth: 100, ...NAME_COLUMN }}>
                         <MuiLink {...linkProps(pathFor({ name: "person", projectId, userId: w.userId }))}>
                           <Username name={w.username} />
                         </MuiLink>
@@ -811,7 +814,7 @@ function PeopleTableSection({ projectId, data }: { projectId: string; data: Peop
           <TableHead>
             <TableRow>
               {COLUMNS.map((c) => (
-                <TableCell key={c.key} align={c.align} sortDirection={sort.key === c.key ? sort.direction : false} sx={{ verticalAlign: "bottom", lineHeight: 1.3 }}>
+                <TableCell key={c.key} align={c.align} sortDirection={sort.key === c.key ? sort.direction : false} sx={{ verticalAlign: "bottom", lineHeight: 1.3, ...(c.key === "username" ? NAME_COLUMN : {}) }}>
                   <TableSortLabel active={sort.key === c.key} direction={sort.key === c.key ? sort.direction : "asc"} onClick={() => onSort(c.key)}>
                     {t(c.label)}
                   </TableSortLabel>
@@ -829,7 +832,7 @@ function PeopleTableSection({ projectId, data }: { projectId: string; data: Peop
                 r.plots.assigned > 0 ? t("peopleTable.plotsOf", { done: n(done), assigned: n(r.plots.assigned), percent: percentText(done, r.plots.assigned, language) }) : "—";
               return (
                 <TableRow key={r.userId} hover>
-                  <TableCell component="th" scope="row" sx={{ overflowWrap: "break-word", minWidth: 100 }}>
+                  <TableCell component="th" scope="row" sx={{ overflowWrap: "break-word", minWidth: 100, ...NAME_COLUMN }}>
                     <MuiLink {...linkProps(pathFor({ name: "person", projectId, userId: r.userId }))}>
                       <Username name={r.username} />
                     </MuiLink>

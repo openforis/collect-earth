@@ -70,6 +70,9 @@ const DECISIONS: { kind: DecisionKind; label: MessageKey }[] = [
 ];
 const DECISION_LABEL = new Map(DECISIONS.map((d) => [d.kind, d.label]));
 
+/** The plot column stays in view while the table is scrolled sideways (a phone); the checkbox goes under it */
+const PLOT_COLUMN = { position: "sticky", left: 0, zIndex: 1, bgcolor: "background.paper" } as const;
+
 function Field({ label, value, onChange, children }: { label: string; value: string; onChange: (v: string) => void; children: ReactNode }) {
   const id = useId();
   return (
@@ -267,7 +270,7 @@ export function ReviewList({
                         slotProps={{ input: { "aria-label": t("reviewList.selectPage") } }}
                       />
                     </TableCell>
-                    <TableCell>{t("reviewList.col.plot")}</TableCell>
+                    <TableCell sx={PLOT_COLUMN}>{t("reviewList.col.plot")}</TableCell>
                     <TableCell>{t("reviewList.col.why")}</TableCell>
                     <TableCell>{t("reviewList.col.people")}</TableCell>
                     <TableCell align="right">{t("reviewList.col.checks")}</TableCell>
@@ -287,7 +290,7 @@ export function ReviewList({
                           slotProps={{ input: { "aria-label": t("reviewList.selectLine", { plot: line.plot }) } }}
                         />
                       </TableCell>
-                      <TableCell sx={{ whiteSpace: "nowrap" }}>
+                      <TableCell sx={{ whiteSpace: "nowrap", ...PLOT_COLUMN }}>
                         {line.section !== null ? (
                           <Link component="button" type="button" variant="body2" onClick={() => onOpen(cardSequence(lines, line.plot))} aria-label={t("reviewList.open", { plot: line.plot })}>
                             {line.plot}
