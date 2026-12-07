@@ -157,7 +157,7 @@ import { ConditionDialog, ExpressionCheckContext, FormulasDialog, RequiredContro
 import { decodeTexts, importTexts, missingTexts, textsCsv, translationBatches, type MissingText } from "./surveyTextsView";
 import { csvBlob } from "../csv";
 import { ExplainButton, HelpContext, ListHelp, SuggestRulesDialog, TranslateDialog, WriteDescription, type SurveyHelp } from "./SurveyHelp";
-import { DraftContext, useDraft, useSubmit, type AddResult } from "./surveyDialogs";
+import { closeUnlessDraft, DraftContext, useDraft, useSubmit, type AddResult } from "./surveyDialogs";
 import { NewSurvey } from "./SurveyNew";
 import { SurveyPreview } from "./SurveyPreview";
 import AutoAwesome from "@mui/icons-material/AutoAwesomeOutlined";
@@ -3470,13 +3470,14 @@ function NameDialog({ title, label, onClose, onDone }: { title: string; label: s
   const titleId = useId();
   const [text, setText] = useState("");
   const submit = useSubmit(onClose);
-  useDraft(text.trim() !== "");
+  const dirty = text.trim() !== "";
+  useDraft(dirty);
   const ready = text.trim() !== "" && !submit.busy;
   const done = () => {
     if (ready) void submit.run(onDone(text.trim()));
   };
   return (
-    <Dialog open onClose={submit.busy ? undefined : onClose} aria-labelledby={titleId} maxWidth="xs" fullWidth>
+    <Dialog open onClose={submit.busy ? undefined : closeUnlessDraft(onClose, dirty)} aria-labelledby={titleId} maxWidth="xs" fullWidth>
       <DialogTitle id={titleId}>{title}</DialogTitle>
       <DialogContent>
         <Stack spacing={2} sx={{ mt: 1 }}>
@@ -3516,14 +3517,15 @@ function RenameDialog({ w, q, onClose, onDone }: { w: Words; q: DesignQuestion; 
   const titleId = useId();
   const [name, setName] = useState(q.name);
   const submit = useSubmit(onClose);
-  useDraft(name !== q.name);
+  const dirty = name !== q.name;
+  useDraft(dirty);
   const bad = name !== "" && !NAME.test(name);
   const ready = NAME.test(name) && name !== q.name && !submit.busy;
   const done = () => {
     if (ready) void submit.run(onDone(name));
   };
   return (
-    <Dialog open onClose={submit.busy ? undefined : onClose} aria-labelledby={titleId} maxWidth="xs" fullWidth>
+    <Dialog open onClose={submit.busy ? undefined : closeUnlessDraft(onClose, dirty)} aria-labelledby={titleId} maxWidth="xs" fullWidth>
       <DialogTitle id={titleId}>{t("survey.retype.nameTitle", { question: textIn(q.label, w.language, w.design.languages) || q.name })}</DialogTitle>
       <DialogContent>
         <Stack spacing={2} sx={{ mt: 1 }}>
@@ -3556,7 +3558,7 @@ function TypeDialog({ w, q, onClose, onDone }: { w: Words; q: DesignQuestion; on
   useDraft(changed);
   const ready = changed && (!isCode || list !== "") && !submit.busy;
   return (
-    <Dialog open onClose={submit.busy ? undefined : onClose} aria-labelledby={titleId} maxWidth="xs" fullWidth>
+    <Dialog open onClose={submit.busy ? undefined : closeUnlessDraft(onClose, changed)} aria-labelledby={titleId} maxWidth="xs" fullWidth>
       <DialogTitle id={titleId}>{t("survey.retype.typeTitle", { question: textIn(q.label, w.language, w.design.languages) || q.name })}</DialogTitle>
       <DialogContent>
         <Stack spacing={2} sx={{ mt: 1 }}>
@@ -3621,7 +3623,8 @@ function AddQuestionDialog({ w, where, onClose, onAdd }: {
   /** "Add and write another": the last question added, said while the next is written */
   const [added, setAdded] = useState("");
   const labelRef = useRef<HTMLInputElement>(null);
-  useDraft(label.trim() !== "" || lines.trim() !== "");
+  const dirty = label.trim() !== "" || lines.trim() !== "";
+  useDraft(dirty);
   const choice = type === "choice" || type === "choices";
   const taken = new Set(w.questions.keys());
   const name = uniqueName(slugName(label, "question"), taken);
@@ -3685,7 +3688,7 @@ function AddQuestionDialog({ w, where, onClose, onAdd }: {
     void submit(ops, another);
   };
   return (
-    <Dialog open onClose={busy ? undefined : onClose} aria-labelledby="add-question-title" maxWidth="sm" fullWidth>
+    <Dialog open onClose={busy ? undefined : closeUnlessDraft(onClose, dirty)} aria-labelledby="add-question-title" maxWidth="sm" fullWidth>
       <DialogTitle id="add-question-title">{where.table !== undefined ? t("survey.add.columnTitle") : t("survey.add.title")}</DialogTitle>
       <DialogContent>
         <Stack spacing={2} sx={{ mt: 1 }}>
@@ -3761,7 +3764,8 @@ function AddTableDialog({ w, page, onClose, onAdd }: { w: Words; page: string; o
   const [label, setLabel] = useState("");
   const [listName, setListName] = useState(NEW_LIST);
   const [lines, setLines] = useState("");
-  useDraft(label.trim() !== "" || lines.trim() !== "");
+  const dirty = label.trim() !== "" || lines.trim() !== "";
+  useDraft(dirty);
   const name = uniqueName(slugName(label, "table"), new Set(w.questions.keys()));
   const { items, bad } = itemsFromLines(lines, language);
   const ready = label.trim() !== "" && (listName !== NEW_LIST || (items.length > 0 && bad.length === 0));
@@ -3782,7 +3786,7 @@ function AddTableDialog({ w, page, onClose, onAdd }: { w: Words; page: string; o
     else setProblem(result.problem ?? null);
   };
   return (
-    <Dialog open onClose={busy ? undefined : onClose} aria-labelledby={titleId} maxWidth="sm" fullWidth>
+    <Dialog open onClose={busy ? undefined : closeUnlessDraft(onClose, dirty)} aria-labelledby={titleId} maxWidth="sm" fullWidth>
       <DialogTitle id={titleId}>{t("survey.table.addTitle")}</DialogTitle>
       <DialogContent>
         <Stack spacing={2} sx={{ mt: 1 }}>
@@ -3822,7 +3826,8 @@ function AddListDialog({ w, onClose, onAdd }: { w: Words; onClose: () => void; o
   const [label, setLabel] = useState("");
   const [lines, setLines] = useState("");
   const submit = useSubmit(onClose);
-  useDraft(label.trim() !== "" || lines.trim() !== "");
+  const dirty = label.trim() !== "" || lines.trim() !== "";
+  useDraft(dirty);
   // A list keeps at least one answer (the server refuses an empty one)
   const { items, bad } = itemsFromLines(lines, language);
   const ready = label.trim() !== "" && items.length > 0 && bad.length === 0 && !submit.busy;
@@ -3830,7 +3835,7 @@ function AddListDialog({ w, onClose, onAdd }: { w: Words; onClose: () => void; o
     if (ready) void submit.run(onAdd({ op: "addList", label: { [language]: label.trim() }, items }));
   };
   return (
-    <Dialog open onClose={submit.busy ? undefined : onClose} aria-labelledby="add-list-title" maxWidth="sm" fullWidth>
+    <Dialog open onClose={submit.busy ? undefined : closeUnlessDraft(onClose, dirty)} aria-labelledby="add-list-title" maxWidth="sm" fullWidth>
       <DialogTitle id="add-list-title">{t("survey.list.addTitle")}</DialogTitle>
       <DialogContent>
         <Stack spacing={2} sx={{ mt: 1 }}>

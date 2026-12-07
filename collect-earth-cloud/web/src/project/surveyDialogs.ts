@@ -28,6 +28,13 @@ export function useSubmit(onClose: () => void) {
   return { busy, problem, run, setProblem };
 }
 
+/** A dialog's onClose: a click beside it keeps what is typed in it (Escape and Cancel still close it) */
+export function closeUnlessDraft(onClose: () => void, dirty: boolean) {
+  return (_event: unknown, reason: "backdropClick" | "escapeKeyDown") => {
+    if (!(dirty && reason === "backdropClick")) onClose();
+  };
+}
+
 /** The designer's dialogs holding something typed (null outside the designer) */
 export const DraftContext = createContext<Drafts | null>(null);
 
