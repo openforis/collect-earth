@@ -39,7 +39,7 @@ import { type RecordSync, type SaveIcon, type SaveView, saveView } from "./saveV
 import { type MessageKey, useT } from "./i18n";
 import { escapeBlurs, isCopyKey, isTyping, mayAdvance, mayTakeFocus, panelKey, questionKey, submitOnKey } from "./shortcuts";
 import { Logo } from "../Logo";
-import { Answered, AnsweredByKey, Copied, ErrorLine, FieldView, type LabelExtra, LabelExtraContext, VISUALLY_HIDDEN, errorText, shownError } from "./fields";
+import { Answered, AnsweredByKey, Copied, ErrorLine, FieldView, type LabelExtra, LabelExtraContext, VISUALLY_HIDDEN, errorAnnouncement, errorText, shownError } from "./fields";
 import {
   type Field, type FocusTarget, type FormModel, type GroupItem, type InfoItem, type Item, type MultipleItem, type Step,
   type TableItem, type TableTotal, type TotalRule, advanceTarget, answeredWithKeys, answersToCopy, availableItems, columnFillTargets, columnTotal,
@@ -63,6 +63,8 @@ const ADVANCE_WAIT = 3000;
 /** The longest the keys typed ahead are held, whatever happens: past it they are dropped, never pressed blindly */
 const TYPE_AHEAD_WAIT = ADVANCE_WAIT + 1000;
 const NONE_COPIED: ReadonlySet<string> = new Set();
+/** How long after the save is answered the error of the question just answered is said: after "Saved", not over it */
+const ERROR_SAY_DELAY = 500;
 
 /** Something said to a screen reader, once (see LiveRegion) */
 interface Announcement { text: string; at: number }
@@ -234,6 +236,14 @@ function ReadyForm({ store, state, model, useRecordSync, height }: { store: Form
   // Said to a screen reader: the focus moved where it was not expected, the answers copied (see LiveRegion)
   const [announced, setAnnounced] = useState<Announcement | null>(null);
   const announce = useCallback((text: string) => setAnnounced({ text, at: Date.now() }), []);
+  /** The question just answered, put in error by its save: said, the focus having moved on from it */
+  const sayError = useCallback((name: string) => {
+    window.setTimeout(() => {
+      const field = store.fieldsByName()[name];
+      const text = field && errorAnnouncement(t, field, store.value(name), store.getState().infos[name]);
+      if (text) announce(text);
+    }, ERROR_SAY_DELAY);
+  }, [store, t, announce]);
 
   // Once, when the plot opens (a plot has a page of its own), and once the server said which questions are shown: the
   // first one needed and answered with keys takes the focus, to be answered from the keyboard, and the keys of the plots
@@ -346,6 +356,7 @@ function ReadyForm({ store, state, model, useRecordSync, height }: { store: Form
         if (!mine()) return;
         move.current = { ticket, from, landed };
         void within(store.whenSaved(), ADVANCE_WAIT).then(() => afterRender(() => {
+          sayError(name);
           if (!mine()) return;
           // not saved, or not answered in time: what is shown is not known
           const saveState = store.getState().saveState;
@@ -379,7 +390,7 @@ function ReadyForm({ store, state, model, useRecordSync, height }: { store: Form
         }));
       });
     });
-  }, [store, t, stepsNow, errorTabsNow, controlOf, focusTarget, dropMove, pressHeld, announce, toStep]);
+  }, [store, t, stepsNow, errorTabsNow, controlOf, focusTarget, dropMove, pressHeld, announce, toStep, sayError]);
 
   // A single choice answered with the mouse, or Enter in a box: once the server said what is shown now (an answer may show
   // the question that depends on it), the step done with goes on to the next one not done with (see stepAfterAnswer),
@@ -396,6 +407,7 @@ function ReadyForm({ store, state, model, useRecordSync, height }: { store: Form
     const ticket = ++clicks.current;
     const tabNow = store.getState().tab;
     void within(store.whenSaved(), ADVANCE_WAIT).then(() => afterRender(() => {
+      sayError(name);
       if (clicks.current !== ticket || store.getState().tab !== tabNow || !document.hasFocus()) return;
       const on = document.activeElement?.closest?.("[data-field]")?.getAttribute("data-field");
       if (on != null && on !== name) return;
@@ -413,7 +425,7 @@ function ReadyForm({ store, state, model, useRecordSync, height }: { store: Form
       const next = boxes.slice(at + 1).find((b) => store.value(b.getAttribute("data-field") ?? "").trim() === "");
       if (next) focusOwn(controlOf(next.getAttribute("data-field")));
     }));
-  }, [store, stepsNow, errorTabsNow, toStep, controlOf, focusOwn]);
+  }, [store, stepsNow, errorTabsNow, toStep, controlOf, focusOwn, sayError]);
 
   // Up and Down: to the question before or after, its answer chosen if it has one (see questionKey for where the keys
   // are the control's own). Down past the last question goes to the step button. Not in a table, whose cells Tab goes

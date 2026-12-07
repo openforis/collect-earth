@@ -67,6 +67,15 @@ export function shownError(t: Translate, field: Field, value: string, info: Fiel
   return info?.inError && !quiet ? errorText(t, field, value, info.errorMessage) || " " : null;
 }
 
+/**
+ * What a screen reader is told of a question just answered when the save put it in error ("Height: Enter a number
+ * under 100"): the focus has moved on, and the live region said "Saved". Null when it is not in error, or has nothing to say.
+ */
+export function errorAnnouncement(t: Translate, field: Field, value: string, info: FieldInfo | undefined): string | null {
+  const text = shownError(t, field, value, info)?.trim();
+  return text ? `${field.label}: ${text}` : null;
+}
+
 /** The message under a field in error: what to do when it is not answered yet, else the server's. */
 export function errorText(t: Translate, field: Field, value: string, message: string | null | undefined): string {
   // a calculated field is not answered: the server's message says what is wrong with what it was calculated from

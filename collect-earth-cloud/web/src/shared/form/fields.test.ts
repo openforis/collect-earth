@@ -2,7 +2,8 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { FieldView, type FieldProps } from "./fields";
+import { FieldView, type FieldProps, errorAnnouncement } from "./fields";
+import { translator } from "./i18n";
 import type { Field } from "./model";
 
 const page = (field: Field, more: Partial<FieldProps> = {}) =>
@@ -53,5 +54,18 @@ describe("the description of a question", () => {
 
   it("is not there when the question has none", () => {
     expect(page({ ...height, description: undefined })).not.toContain("-description");
+  });
+});
+
+describe("the error of a question just answered, said to a screen reader", () => {
+  const t = translator("en");
+  const height: Field = { kind: "field", name: "collect_real_height", type: "real", label: "Height" };
+  it("names the question and says its error", () => {
+    expect(errorAnnouncement(t, height, "120", { inError: true, errorMessage: "Enter a number under 100" })).toBe("Height: Enter a number under 100");
+  });
+  it("says nothing when it is not in error, or has nothing to say", () => {
+    expect(errorAnnouncement(t, height, "12", { inError: false })).toBeNull();
+    expect(errorAnnouncement(t, height, "12", undefined)).toBeNull();
+    expect(errorAnnouncement(t, height, "12", { inError: true, errorMessage: "" })).toBeNull();
   });
 });
