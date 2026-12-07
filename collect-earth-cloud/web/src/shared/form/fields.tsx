@@ -126,6 +126,28 @@ function Description({ title, children }: { title: string; children: ReactElemen
 
 /** The id of the message under a field, which its control is described by */
 const errorId = (field: Field) => `${field.name}-error`;
+/** The id of the description of a field, which its control is described by too */
+const descriptionId = (field: Field) => `${field.name}-description`;
+
+/** Read by a screen reader, not shown */
+export const VISUALLY_HIDDEN = {
+  position: "absolute", width: 1, height: 1, p: 0, m: "-1px", overflow: "hidden", clip: "rect(0 0 0 0)", whiteSpace: "nowrap", border: 0,
+} as const;
+
+/**
+ * The description of a question: its control is described by it (a screen reader says it), and it shows in a tooltip,
+ * over the info icon after the label (in a table, over the cell), on hover, and when the user moved the focus into the
+ * question from the keyboard, as an answer's (see Description)
+ */
+function DescriptionTip({ field, open, hover = true, children }: { field: Field; open: boolean; hover?: boolean; children: ReactElement }) {
+  const [hovered, setHovered] = useState(false);
+  return (
+    <Tooltip title={field.description} open={hovered || open} placement="top" describeChild disableFocusListener disableHoverListener={!hover}
+      onOpen={() => setHovered(true)} onClose={() => setHovered(false)}>
+      {children}
+    </Tooltip>
+  );
+}
 
 function ErrorMessage({ field, text }: { field: Field; text: string | null }) {
   return <ErrorLine id={errorId(field)} text={text} />;
@@ -150,8 +172,17 @@ export const FieldView = memo(function FieldView(props: FieldProps) {
   const { field, info, value, dense, quiet, required, copied, errorAt } = props;
   // typed in and not left yet (blur or Enter): what is wrong with it waits, the number may not be finished
   const [editing, setEditing] = useState(false);
+  // the focus moved into the question from the keyboard: its description shows
+  const [byKey, setByKey] = useState(false);
   if (info?.visible === false) return null;
   const error = shownError(t, field, value, info, quiet || editing);
+  const description = field.description
+    ? <Box component="span" id={descriptionId(field)} sx={VISUALLY_HIDDEN}>{field.description}</Box> : null;
+  const keyFocus = field.description ? {
+    onFocus: () => setByKey(focusMovedByKey(lastKey, performance.now())),
+    onBlur: (e: FocusEvent) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setByKey(false); },
+  } : undefined;
+  const describedBy = [error?.trim() ? errorAt ?? errorId(field) : null, description && descriptionId(field)].filter(Boolean).join(" ") || undefined;
   // Nothing to answer: the value goes on the label's line, one row instead of two
   if (field.readOnly && !dense) {
     return (
@@ -160,13 +191,14 @@ export const FieldView = memo(function FieldView(props: FieldProps) {
           <Typography variant="subtitle2" sx={{ fontWeight: 600, lineHeight: 1.3 }} title={field.description}>{field.label}</Typography>
           {extra?.(field.name)}
           <ReadOnlyValue {...props} />
+          {description}
         </Stack>
         <ErrorMessage field={field} text={error} />
       </Box>
     );
   }
-  return (
-    <Box data-field={field.name} data-error={error ? "true" : undefined} data-copied={copied || undefined}
+  const box = (
+    <Box data-field={field.name} data-error={error ? "true" : undefined} data-copied={copied || undefined} {...keyFocus}
       sx={{ minWidth: 0, ...(!dense && CURRENT_SX), ...(copied && COPIED_SX) }}>
       {!dense && (
         <Stack direction="row" spacing={0.5} sx={{ alignItems: "center", mb: 0.75 }}>
@@ -175,18 +207,21 @@ export const FieldView = memo(function FieldView(props: FieldProps) {
             {required && <RequiredMark />}
           </Typography>
           {field.description && (
-            <Tooltip title={field.description}>
-              <InfoOutlinedIcon fontSize="small" color="action" sx={{ fontSize: 16, cursor: "help" }} aria-label={field.description} />
-            </Tooltip>
+            <DescriptionTip field={field} open={byKey}>
+              <InfoOutlinedIcon fontSize="small" color="action" sx={{ fontSize: 16, cursor: "help" }} aria-hidden />
+            </DescriptionTip>
           )}
           {copied && <CopiedBadge />}
           {extra?.(field.name)}
         </Stack>
       )}
-      <Control {...props} error={!!error} describedBy={error?.trim() ? errorAt ?? errorId(field) : undefined} editing={editing} onEditing={setEditing} />
+      <Control {...props} error={!!error} describedBy={describedBy} editing={editing} onEditing={setEditing} />
       {!errorAt && <ErrorMessage field={field} text={error} />}
+      {description}
     </Box>
   );
+  // in a table, the cell has no icon: the mouse has the descriptions of its row and column in their headers
+  return dense && field.description ? <DescriptionTip field={field} open={byKey} hover={false}>{box}</DescriptionTip> : box;
 });
 
 /**

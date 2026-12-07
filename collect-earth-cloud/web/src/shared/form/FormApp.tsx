@@ -39,7 +39,7 @@ import { type RecordSync, type SaveIcon, type SaveView, saveView } from "./saveV
 import { type MessageKey, useT } from "./i18n";
 import { escapeBlurs, isCopyKey, isTyping, mayAdvance, mayTakeFocus, panelKey, questionKey, submitOnKey } from "./shortcuts";
 import { Logo } from "../Logo";
-import { Answered, AnsweredByKey, Copied, ErrorLine, FieldView, type LabelExtra, LabelExtraContext, errorText, shownError } from "./fields";
+import { Answered, AnsweredByKey, Copied, ErrorLine, FieldView, type LabelExtra, LabelExtraContext, VISUALLY_HIDDEN, errorText, shownError } from "./fields";
 import {
   type Field, type FocusTarget, type FormModel, type GroupItem, type InfoItem, type Item, type MultipleItem, type Step,
   type TableItem, type TableTotal, type TotalRule, advanceTarget, answeredWithKeys, answersToCopy, availableItems, columnFillTargets, columnTotal,
@@ -807,11 +807,6 @@ function ErrorSummary({ store, state, model, onGo }: { store: FormStore; state: 
   );
 }
 
-/** Read by a screen reader, not shown */
-const VISUALLY_HIDDEN = {
-  position: "absolute", width: 1, height: 1, p: 0, m: "-1px", overflow: "hidden", clip: "rect(0 0 0 0)", whiteSpace: "nowrap", border: 0,
-} as const;
-
 /** The banner pinned over the questions */
 const BANNER_SX = { mx: 1, mt: 1, alignItems: "center", [NARROW]: { mx: 0.5, mt: 0.5 } } as const;
 
@@ -1090,8 +1085,10 @@ function EntityTable({ store, state, item }: { store: FormStore; state: FormStat
   const calculated = item.columns.map((_, c) => item.rows.every((r) => r.fields[c]?.calculated));
   // In a narrow form the row labels wrap, down to their longest word, to leave the answers room to be read
   // A cell shows no label: its control is named after its row and column, or every row would read the same
+  // and described by its row's and its column's descriptions
   const cellFields = useMemo(() => new Map(item.rows.flatMap((r) =>
-    r.fields.map((f): [string, Field] => [f.name, { ...f, label: `${r.label} – ${f.label}` }]))), [item]);
+    r.fields.map((f, c): [string, Field] => [f.name, { ...f, label: `${r.label} – ${f.label}`,
+      description: [r.description, item.columns[c]?.description ?? f.description].filter(Boolean).join(". ") || undefined }]))), [item]);
   const rows = item.rows.filter((r) => r.fields.some((f) => isVisible(state.infos, f.name)));
   // A column whose rows all have the same message (a rule over the whole table, as the sum of its rows) says it once,
   // under its header: each cell stays outlined in red, without the message repeated under it

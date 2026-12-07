@@ -31,3 +31,27 @@ describe("a box with no number in it", () => {
     expect(html).not.toContain("aria-invalid");
   });
 });
+
+describe("the description of a question", () => {
+  const height: Field = { kind: "field", name: "collect_real_height", type: "real", label: "Height", description: "Of the tallest tree" };
+  const use: Field = { kind: "field", name: "collect_code_use", type: "code", label: "Use", description: "As seen in 2020",
+    code: { layout: "buttons", items: [{ id: 1, code: "F", label: "Forest" }] } };
+
+  it("describes its control, for a screen reader, which the info icon (hidden from it) does not", () => {
+    const html = page(height);
+    expect(html).toContain('id="collect_real_height-description"');
+    expect(html).toContain(">Of the tallest tree</span>");
+    expect(html).toMatch(/<input[^>]*aria-describedby="collect_real_height-description"/);
+    expect(html).toMatch(/<svg[^>]*aria-hidden="true"[^>]*data-testid="InfoOutlinedIcon"/);
+  });
+
+  it("describes a choice, after its error, and a table's cell", () => {
+    expect(page(use, { info: { inError: true, errorMessage: "Wrong" } }))
+      .toMatch(/role="radiogroup"[^>]*aria-describedby="collect_code_use-error collect_code_use-description"/);
+    expect(page(height, { dense: true })).toMatch(/<input[^>]*aria-describedby="collect_real_height-description"/);
+  });
+
+  it("is not there when the question has none", () => {
+    expect(page({ ...height, description: undefined })).not.toContain("-description");
+  });
+});
