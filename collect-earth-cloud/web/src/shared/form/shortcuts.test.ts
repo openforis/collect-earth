@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   type KeyPress, FOCUS_KEY_WINDOW, HANDS_FOCUS, choiceKey, escapeBlurs, focusMovedByKey, imageryKey, imageryNumber, isCopyKey, isFormMessage, isKeyboardClick,
-  isTypeAheadKey, isTyping, keyOfMessage, mayAdvance, mayTakeFocus, panelKey, questionKey, submitOnKey,
+  isPlainEnter, isTypeAheadKey, isTyping, keyOfMessage, mayAdvance, mayTakeFocus, panelKey, questionKey, submitOnKey,
 } from "./shortcuts";
 
 /** A stand-in for an element: what isTyping reads of one. */
@@ -34,6 +34,24 @@ describe("submitOnKey", () => {
     expect(submit).not.toHaveBeenCalled();
     expect(e.stopPropagation).not.toHaveBeenCalled();
     expect(e.preventDefault).not.toHaveBeenCalled();
+  });
+});
+
+describe("the Enter of an input method", () => {
+  const box = element("INPUT", { type: "text" });
+  it("confirms the text composed: it neither saves and goes on, nor submits", () => {
+    expect(isPlainEnter(press("Enter", box, { isComposing: true }))).toBe(false);
+    // Safari: the composition ended before the keydown, which has keyCode 229 only
+    expect(isPlainEnter(press("Enter", box, { keyCode: 229 }))).toBe(false);
+    const submit = vi.fn();
+    expect(submitOnKey(press("Enter", box, { ctrlKey: true, isComposing: true }), submit)).toBe(false);
+    expect(submit).not.toHaveBeenCalled();
+  });
+  it("is not taken for one otherwise: Enter alone saves and goes on, not with a modifier", () => {
+    expect(isPlainEnter(press("Enter", box, { keyCode: 13 }))).toBe(true);
+    expect(isPlainEnter(press("Enter", box, { shiftKey: true }))).toBe(false);
+    expect(isPlainEnter(press("Enter", box, { ctrlKey: true }))).toBe(false);
+    expect(isPlainEnter(press("a", box))).toBe(false);
   });
 });
 

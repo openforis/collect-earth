@@ -24,6 +24,9 @@ export interface KeyPress {
   defaultPrevented?: boolean;
   /** held down: the key again, which must not open plot after plot */
   repeat?: boolean;
+  /** pressed while an input method composes text (see isComposing) */
+  isComposing?: boolean;
+  keyCode?: number;
   target: EventTarget | null;
   preventDefault(): void;
   stopPropagation(): void;
@@ -133,9 +136,22 @@ export function isCopyKey(e: KeyPress): boolean {
     && !isTyping(e.target);
 }
 
-/** Ctrl+Enter (Cmd+Enter on a Mac): submit the plot. */
-export function isSubmitKey(e: Pick<KeyPress, "key" | "ctrlKey" | "metaKey">): boolean {
-  return e.key === "Enter" && (e.ctrlKey || e.metaKey);
+/**
+ * Whether a key is pressed while an input method (Japanese, Chinese, Korean...) composes text: its Enter confirms the
+ * text, it is not the form's. Safari ends the composition before its keydown, which then has keyCode 229 only.
+ */
+export function isComposing(e: Pick<KeyPress, "isComposing" | "keyCode">): boolean {
+  return !!e.isComposing || e.keyCode === 229;
+}
+
+/** Enter alone, in a box of one line: what is typed is saved, and the form goes on. Not the Enter of an input method. */
+export function isPlainEnter(e: Pick<KeyPress, "key" | "ctrlKey" | "metaKey" | "altKey" | "shiftKey" | "isComposing" | "keyCode">): boolean {
+  return e.key === "Enter" && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && !isComposing(e);
+}
+
+/** Ctrl+Enter (Cmd+Enter on a Mac): submit the plot. Not the Enter of an input method. */
+export function isSubmitKey(e: Pick<KeyPress, "key" | "ctrlKey" | "metaKey" | "isComposing" | "keyCode">): boolean {
+  return e.key === "Enter" && (e.ctrlKey || e.metaKey) && !isComposing(e);
 }
 
 /**

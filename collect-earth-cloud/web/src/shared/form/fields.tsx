@@ -21,7 +21,7 @@ import CloseIcon from "@mui/icons-material/Close";
 import ErrorOutlineIcon from "@mui/icons-material/ErrorOutlineOutlined";
 import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
 import { type MessageKey, type Translate, useT } from "./i18n";
-import { type PressedKey, choiceKey, focusMovedByKey, isKeyboardClick } from "./shortcuts";
+import { type PressedKey, choiceKey, focusMovedByKey, isKeyboardClick, isPlainEnter } from "./shortcuts";
 import {
   type CodeItem, type Field, type FieldInfo, clickCode, codeControl, coordinateFromInput, coordinateProblem, coordinateToInput, dateFromInput,
   dateToInput, normalizeNumber, numberProblem, parseCodes, plainMessage, qualify, rangeDraft, rangeFromInput, rangeToInput, requiredMessage,
@@ -572,7 +572,7 @@ function TextInput({ field, value, onChange, onDraftProblem, draftText, error, d
       onBlur={() => { if (typing.current) { typing.current = false; commit(draft, 0); } }}
       // Enter in a box of one line: what is typed is saved, and the form goes on (to the next question, or step)
       onKeyDown={(e) => {
-        if (multiline || e.key !== "Enter" || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+        if (multiline || !isPlainEnter(e.nativeEvent)) return;
         e.preventDefault();
         typing.current = false;
         commit(draft, 0);
