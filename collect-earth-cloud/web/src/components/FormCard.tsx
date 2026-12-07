@@ -27,6 +27,7 @@ export function FormCard({
   const submit = (event: FormEvent) => {
     event.preventDefault();
     onSubmit();
+    focusFirstInvalid(event.currentTarget);
   };
   const form = (
     <Stack component="form" spacing={2.5} onSubmit={submit} noValidate>
@@ -38,4 +39,12 @@ export function FormCard({
     </Stack>
   );
   return plain ? form : <Paper variant="outlined" sx={{ p: { xs: 2.5, sm: 4 } }}>{form}</Paper>;
+}
+
+/**
+ * After a submit, the first field the form's own checks marked wrong gets the focus, once React has drawn them:
+ * a screen reader then reads that field and its message, where nothing was said before.
+ */
+export function focusFirstInvalid(form: Element) {
+  window.setTimeout(() => form.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus(), 0);
 }

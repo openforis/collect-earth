@@ -18,6 +18,7 @@ import { useT, type MessageKey } from "../i18n";
 import { joinFormProblem, type JoinForm } from "../joinView";
 import { navigate, pathFor } from "../router";
 import { ErrorAlert } from "./ErrorAlert";
+import { focusFirstInvalid } from "./FormCard";
 import { WEBSITE_BUTTON, WEBSITE_HEADING } from "./HeroPanel";
 import { JoinSteps } from "./JoinSteps";
 import { PasswordField } from "./PasswordField";
@@ -109,6 +110,7 @@ export function CoordinatorJoin({ token, link }: { token: string; link: string }
         onSubmit={(event) => {
           event.preventDefault();
           void submit();
+          focusFirstInvalid(event.currentTarget);
         }}
       >
         <Typography variant="h2" id="join-here-title" sx={WEBSITE_HEADING}>
