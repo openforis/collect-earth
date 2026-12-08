@@ -724,3 +724,19 @@ export interface SurveyLastReviewAnswer {
   review: SurveyReviewAnswer | null;
   current: boolean;
 }
+
+/**
+ * POST /v1/projects/:pid/survey/ask (`text`: what the coordinator asks, in their words; `language`, `surveyLanguage` as
+ * the review's): the changes the AI assistant proposes, checked as the review's findings. Nothing is saved.
+ */
+export interface SurveyAskAnswer {
+  /** The revision of the survey the changes were made on */
+  revision: string;
+  request: string;
+  /** What the assistant proposes, or why it proposes nothing, in the dashboard's language */
+  reply: string;
+  /** Their ids a1, a2…; a finding whose change the survey check refused stays as advice */
+  findings: ReviewFinding[];
+  /** The survey was too large to send whole: the assistant saw part of it */
+  partial: boolean;
+}

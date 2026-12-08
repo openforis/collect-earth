@@ -12,11 +12,12 @@ import Checkbox from "@mui/material/Checkbox";
 import Chip from "@mui/material/Chip";
 import CircularProgress from "@mui/material/CircularProgress";
 import Stack from "@mui/material/Stack";
+import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import AutoAwesome from "@mui/icons-material/AutoAwesome";
 import CheckCircleOutline from "@mui/icons-material/CheckCircleOutlined";
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from "react";
-import type { ConditionRows, DesignRule, ReviewCategory, ReviewFinding, SurveyDesign, SurveyLastReviewAnswer, SurveyOperation, SurveyReviewAnswer } from "../api";
+import type { ConditionRows, DesignRule, ReviewCategory, ReviewFinding, SurveyDesign, SurveyAskAnswer, SurveyLastReviewAnswer, SurveyOperation, SurveyReviewAnswer } from "../api";
 import { useApp } from "../appContext";
 import { formatDate } from "../format";
 import type { MessageKey } from "../i18n";
@@ -39,6 +40,14 @@ export interface ReviewState {
   setDismissed: (id: string, dismissed: boolean) => void;
   /** Findings still to look at: open, not dismissed */
   open: number;
+  /** The last change asked for in words, and its proposals' states */
+  asked: SurveyAskAnswer | null;
+  asking: boolean;
+  askError: unknown;
+  ask: (text: string) => void;
+  askStates: ReadonlyMap<string, FindingState>;
+  askDismissed: ReadonlySet<string>;
+  setAskDismissed: (id: string, dismissed: boolean) => void;
 }
 
 /** The review's state for the designer: the last review read once the assistant is on, a new one on request */
@@ -46,10 +55,10 @@ export function useSurveyReview(help: SurveyHelp | null, design: SurveyDesign, s
   const [last, setLast] = useState<SurveyLastReviewAnswer | null>(null);
   const [loading, setLoading] = useState(false);
   const call = useCall<SurveyReviewAnswer>();
-  const asked = useRef(false);
+  const lastAsked = useRef(false);
   useEffect(() => {
-    if (!help || asked.current) return;
-    asked.current = true;
+    if (!help || lastAsked.current) return;
+    lastAsked.current = true;
     setLoading(true);
     help
       .lastReview()
@@ -84,7 +93,44 @@ export function useSurveyReview(help: SurveyHelp | null, design: SurveyDesign, s
       if (answer) setLast({ review: answer, current: true });
     });
   }, [help, call, surveyLanguage]);
-  return { review, loading, running: call.busy, error: call.error, run, states, dismissed, setDismissed, open };
+  // A change asked for in words: its proposals kept until the next request (dismissed ones in this page only)
+  const askCall = useCall<SurveyAskAnswer>();
+  const [asked, setAsked] = useState<SurveyAskAnswer | null>(null);
+  const [askDismissed, setAskDismissedSet] = useState<ReadonlySet<string>>(new Set());
+  const ask = useCallback(
+    (text: string) => {
+      if (!help) return;
+      void askCall.run(() => help.askChange(text, surveyLanguage)).then((answer) => {
+        if (!answer) return;
+        setAsked(answer);
+        setAskDismissedSet(new Set());
+      });
+    },
+    [help, askCall, surveyLanguage],
+  );
+  const setAskDismissed = useCallback((id: string, yes: boolean) => setAskDismissedSet((before) => (yes ? new Set([...before, id]) : new Set([...before].filter((x) => x !== id)))), []);
+  const askStates = useMemo(() => {
+    const texts = surveyTexts(design);
+    return new Map((asked?.findings ?? []).map((f) => [f.id, findingState(design, f, texts)] as const));
+  }, [design, asked]);
+  return {
+    review,
+    loading,
+    running: call.busy,
+    error: call.error,
+    run,
+    states,
+    dismissed,
+    setDismissed,
+    open,
+    asked,
+    asking: askCall.busy,
+    askError: askCall.error,
+    ask,
+    askStates,
+    askDismissed,
+    setAskDismissed,
+  };
 }
 
 const CATEGORY_KEYS: Record<ReviewCategory, MessageKey> = {
@@ -97,6 +143,9 @@ const CATEGORY_KEYS: Record<ReviewCategory, MessageKey> = {
 };
 
 type Select = NonNullable<ReturnType<typeof aboutOf>["select"]>;
+
+/** The longest change asked for in words (the server's MAX_ASK_REQUEST) */
+const MAX_REQUEST = 1000;
 
 export function ReviewPanel({ w, state, ai, revision, title, Section, onSelect, onApply }: {
   w: Words;
@@ -113,20 +162,113 @@ export function ReviewPanel({ w, state, ai, revision, title, Section, onSelect, 
 }) {
   const { t } = w;
   const { language: uiLanguage } = useApp();
-  const { review, states, dismissed } = state;
+  const { review } = state;
+  const [request, setRequest] = useState("");
+  const busy = state.running || state.asking;
+
+  return (
+    <Stack spacing={2}>
+      {title}
+      <Section title={t("survey.review.what")}>
+        <Typography variant="body2" sx={{ mb: 1 }}>{t("survey.review.intro")}</Typography>
+        <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>{t("survey.review.privacy")}</Typography>
+        {ai !== "on" ? (
+          <Alert severity="info">{t(ai === "off" ? "ai.switchedOff" : "ai.unavailable")} {t("survey.review.needs")}</Alert>
+        ) : (
+          <Stack spacing={1}>
+            <Box>
+              <Button variant={review ? "outlined" : "contained"} startIcon={state.running ? <CircularProgress size={16} /> : <AutoAwesome />} disabled={busy} onClick={state.run}>
+                {review ? t("survey.review.again") : t("survey.review.run")}
+              </Button>
+            </Box>
+            {state.running && <Typography variant="body2" role="status">{t("survey.review.running")}</Typography>}
+            {state.error !== null && !state.running && <HelpError error={state.error} />}
+          </Stack>
+        )}
+      </Section>
+      {ai === "on" && (
+        <Section title={t("survey.review.ask.title")}>
+          <Typography variant="body2" sx={{ mb: 1.5 }}>{t("survey.review.ask.help")}</Typography>
+          <Box
+            component="form"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (request.trim()) state.ask(request.trim());
+            }}
+          >
+            <TextField
+              fullWidth
+              multiline
+              minRows={2}
+              label={t("survey.review.ask.label")}
+              placeholder={t("survey.review.ask.placeholder")}
+              value={request}
+              onChange={(e) => setRequest(e.target.value.slice(0, MAX_REQUEST))}
+              helperText={t("survey.review.ask.length", { count: request.length, max: MAX_REQUEST })}
+            />
+            <Button type="submit" variant="contained" sx={{ mt: 1 }} startIcon={state.asking ? <CircularProgress size={16} /> : <AutoAwesome />} disabled={busy || request.trim() === ""}>
+              {t("survey.review.ask.button")}
+            </Button>
+          </Box>
+          {state.asking && <Typography variant="body2" role="status" sx={{ mt: 1 }}>{t("survey.review.ask.running")}</Typography>}
+          {state.askError !== null && !state.asking && <Box sx={{ mt: 1 }}><HelpError error={state.askError} /></Box>}
+          {state.asked && (
+            <Stack spacing={1.5} sx={{ mt: 2 }}>
+              <Typography variant="body2" sx={{ fontStyle: "italic" }}>“{state.asked.request}”</Typography>
+              {state.asked.reply && <Alert severity={state.asked.findings.length > 0 ? "info" : "warning"} icon={<AutoAwesome />}>{state.asked.reply}</Alert>}
+              {state.asked.partial && <Alert severity="warning">{t("survey.review.ask.partial")}</Alert>}
+              {revision !== null && state.asked.revision !== revision && <Alert severity="info">{t("survey.review.ask.changedSince")}</Alert>}
+              <FindingList w={w} findings={state.asked.findings} states={state.askStates} dismissed={state.askDismissed} onDismiss={state.setAskDismissed} filters={false} onSelect={onSelect} onApply={onApply} />
+            </Stack>
+          )}
+        </Section>
+      )}
+      {state.loading && !review && <CircularProgress size={20} aria-label={t("survey.review.loading")} />}
+      {review && (
+        <Section title={t("survey.review.findings")}>
+          <Stack spacing={1.5}>
+            <Typography variant="body2" color="text.secondary" role="status">
+              {t("survey.review.reviewed", { date: formatDate(review.reviewedAt, uiLanguage), count: review.findings.length })}
+            </Typography>
+            {revision !== null && review.revision !== revision && <Alert severity="info">{t("survey.review.changedSince")}</Alert>}
+            {review.failedParts > 0 && <Alert severity="warning">{t("survey.review.partial", { failed: review.failedParts, parts: review.parts })}</Alert>}
+            {review.leftParts > 0 && <Alert severity="warning">{t("survey.review.left", { count: review.leftParts })}</Alert>}
+            {review.findings.length === 0 && <Typography>{t("survey.review.none")}</Typography>}
+            <FindingList w={w} findings={review.findings} states={state.states} dismissed={state.dismissed} onDismiss={state.setDismissed} filters onSelect={onSelect} onApply={onApply} />
+          </Stack>
+        </Section>
+      )}
+    </Stack>
+  );
+}
+
+/**
+ * Findings to go through: by kind (`filters`), the applied and dismissed folded away; each applied alone, or those
+ * ticked together as one change
+ */
+function FindingList({ w, findings, states, dismissed, onDismiss, filters, onSelect, onApply }: {
+  w: Words;
+  findings: readonly ReviewFinding[];
+  states: ReadonlyMap<string, FindingState>;
+  dismissed: ReadonlySet<string>;
+  onDismiss: (id: string, dismissed: boolean) => void;
+  filters: boolean;
+  onSelect: (to: Select) => void;
+  onApply: (ops: SurveyOperation[]) => Promise<AddResult>;
+}) {
+  const { t } = w;
   const [category, setCategory] = useState<ReviewCategory | null>(null);
   const [showDone, setShowDone] = useState(false);
   const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
   const [applying, setApplying] = useState<string | null>(null);
   const [problem, setProblem] = useState<{ id: string; node: ReactNode } | null>(null);
-  // A new review: nothing ticked, every kind shown
+  // New findings: nothing ticked, every kind shown
   useEffect(() => {
     setTicked(new Set());
     setCategory(null);
     setProblem(null);
-  }, [review]);
+  }, [findings]);
 
-  const findings = review?.findings ?? [];
   const isOpen = (f: ReviewFinding) => states.get(f.id) === "open" && !dismissed.has(f.id);
   const counts = useMemo(() => openCounts(findings, states, dismissed), [findings, states, dismissed]);
   const done = findings.filter((f) => !isOpen(f)).length;
@@ -143,82 +285,50 @@ export function ReviewPanel({ w, state, ai, revision, title, Section, onSelect, 
     if (result.saved) setTicked((before) => new Set([...before].filter((id) => !list.some((f) => f.id === id))));
     else if (result.problem) setProblem({ id: key, node: result.problem });
   };
-
+  if (findings.length === 0) return null;
   return (
-    <Stack spacing={2}>
-      {title}
-      <Section title={t("survey.review.what")}>
-        <Typography variant="body2" sx={{ mb: 1 }}>{t("survey.review.intro")}</Typography>
-        <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>{t("survey.review.privacy")}</Typography>
-        {ai !== "on" ? (
-          <Alert severity="info">{t(ai === "off" ? "ai.switchedOff" : "ai.unavailable")} {t("survey.review.needs")}</Alert>
-        ) : (
-          <Stack spacing={1}>
-            <Box>
-              <Button variant={review ? "outlined" : "contained"} startIcon={state.running ? <CircularProgress size={16} /> : <AutoAwesome />} disabled={state.running || applying !== null} onClick={state.run}>
-                {review ? t("survey.review.again") : t("survey.review.run")}
-              </Button>
-            </Box>
-            {state.running && <Typography variant="body2" role="status">{t("survey.review.running")}</Typography>}
-            {state.error !== null && !state.running && <HelpError error={state.error} />}
-          </Stack>
-        )}
-      </Section>
-      {state.loading && !review && <CircularProgress size={20} aria-label={t("survey.review.loading")} />}
-      {review && (
-        <Section title={t("survey.review.findings")}>
-          <Stack spacing={1.5}>
-            <Typography variant="body2" color="text.secondary" role="status">
-              {t("survey.review.reviewed", { date: formatDate(review.reviewedAt, uiLanguage), count: findings.length })}
-            </Typography>
-            {revision !== null && review.revision !== revision && <Alert severity="info">{t("survey.review.changedSince")}</Alert>}
-            {review.failedParts > 0 && <Alert severity="warning">{t("survey.review.partial", { failed: review.failedParts, parts: review.parts })}</Alert>}
-            {review.leftParts > 0 && <Alert severity="warning">{t("survey.review.left", { count: review.leftParts })}</Alert>}
-            {findings.length === 0 && <Typography>{t("survey.review.none")}</Typography>}
-            {findings.length > 0 && (
-              <Box role="group" aria-label={t("survey.review.filter")} sx={{ display: "flex", flexWrap: "wrap", gap: 0.75 }}>
-                <Chip label={`${t("survey.review.all")} (${Object.values(counts).reduce((a, b) => a + b, 0)})`} color={category === null ? "primary" : "default"} onClick={() => setCategory(null)} aria-pressed={category === null} />
-                {CATEGORIES.filter((c) => findings.some((f) => f.category === c)).map((c) => (
-                  <Chip key={c} label={`${t(CATEGORY_KEYS[c])} (${counts[c]})`} color={category === c ? "primary" : "default"} onClick={() => setCategory(c)} aria-pressed={category === c} />
-                ))}
-              </Box>
-            )}
-            {chosen.length > 0 && (
-              <Box>
-                <Button variant="contained" disabled={applying !== null} startIcon={applying === "selected" ? <CircularProgress size={16} /> : undefined} onClick={() => void apply("selected", chosen)}>
-                  {t("survey.review.applySelected", { count: chosen.length })}
-                </Button>
-                {problem?.id === "selected" && <Box sx={{ mt: 1 }}>{problem.node}</Box>}
-              </Box>
-            )}
-            {shown.map((f) => (
-              <Finding
-                key={f.id}
-                w={w}
-                finding={f}
-                state={dismissed.has(f.id) && states.get(f.id) === "open" ? "dismissed" : (states.get(f.id) ?? "open")}
-                ticked={ticked.has(f.id)}
-                onTick={(yes) => setTicked((before) => (yes ? new Set([...before, f.id]) : new Set([...before].filter((id) => id !== f.id))))}
-                busy={applying !== null}
-                applying={applying === f.id}
-                problem={problem?.id === f.id ? problem.node : null}
-                onApply={() => void apply(f.id, [f])}
-                onDismiss={(yes) => state.setDismissed(f.id, yes)}
-                onSelect={onSelect}
-              />
-            ))}
-            {shown.length === 0 && findings.length > 0 && <Typography color="text.secondary">{t("survey.review.nothingLeft")}</Typography>}
-            {done > 0 && (
-              <Box>
-                <Button size="small" onClick={() => setShowDone((v) => !v)}>
-                  {showDone ? t("survey.review.hideDone") : t("survey.review.showDone", { count: done })}
-                </Button>
-              </Box>
-            )}
-          </Stack>
-        </Section>
+    <>
+      {filters && (
+        <Box role="group" aria-label={t("survey.review.filter")} sx={{ display: "flex", flexWrap: "wrap", gap: 0.75 }}>
+          <Chip label={`${t("survey.review.all")} (${Object.values(counts).reduce((a, b) => a + b, 0)})`} color={category === null ? "primary" : "default"} onClick={() => setCategory(null)} aria-pressed={category === null} />
+          {CATEGORIES.filter((c) => findings.some((f) => f.category === c)).map((c) => (
+            <Chip key={c} label={`${t(CATEGORY_KEYS[c])} (${counts[c]})`} color={category === c ? "primary" : "default"} onClick={() => setCategory(c)} aria-pressed={category === c} />
+          ))}
+        </Box>
       )}
-    </Stack>
+      {chosen.length > 0 && (
+        <Box>
+          <Button variant="contained" disabled={applying !== null} startIcon={applying === "selected" ? <CircularProgress size={16} /> : undefined} onClick={() => void apply("selected", chosen)}>
+            {t("survey.review.applySelected", { count: chosen.length })}
+          </Button>
+          {problem?.id === "selected" && <Box sx={{ mt: 1 }}>{problem.node}</Box>}
+        </Box>
+      )}
+      {shown.map((f) => (
+        <Finding
+          key={f.id}
+          w={w}
+          finding={f}
+          state={dismissed.has(f.id) && states.get(f.id) === "open" ? "dismissed" : (states.get(f.id) ?? "open")}
+          ticked={ticked.has(f.id)}
+          onTick={(yes) => setTicked((before) => (yes ? new Set([...before, f.id]) : new Set([...before].filter((id) => id !== f.id))))}
+          busy={applying !== null}
+          applying={applying === f.id}
+          problem={problem?.id === f.id ? problem.node : null}
+          onApply={() => void apply(f.id, [f])}
+          onDismiss={(yes) => onDismiss(f.id, yes)}
+          onSelect={onSelect}
+        />
+      ))}
+      {shown.length === 0 && <Typography color="text.secondary">{t("survey.review.nothingLeft")}</Typography>}
+      {done > 0 && (
+        <Box>
+          <Button size="small" onClick={() => setShowDone((v) => !v)}>
+            {showDone ? t("survey.review.hideDone") : t("survey.review.showDone", { count: done })}
+          </Button>
+        </Box>
+      )}
+    </>
   );
 }
 

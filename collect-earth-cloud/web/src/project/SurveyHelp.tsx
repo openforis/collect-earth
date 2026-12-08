@@ -21,7 +21,7 @@ import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import AutoAwesome from "@mui/icons-material/AutoAwesomeOutlined";
 import { createContext, useContext, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
-import type { ConditionRows, DesignList, DesignListItem, DesignRule, NewRule, SuggestedRelevance, SuggestedRule, SurveyHelpAnswer, SurveyHelpInput, SurveyLastReviewAnswer, SurveyOperation, SurveyReviewAnswer } from "../api";
+import type { ConditionRows, DesignList, DesignListItem, DesignRule, NewRule, SuggestedRelevance, SuggestedRule, SurveyHelpAnswer, SurveyHelpInput, SurveyAskAnswer, SurveyLastReviewAnswer, SurveyOperation, SurveyReviewAnswer } from "../api";
 import { ErrorAlert } from "../components/ErrorAlert";
 import { useApp } from "../appContext";
 import { startErrorText } from "../aiView";
@@ -39,6 +39,8 @@ export interface SurveyHelp {
   review: (surveyLanguage: string) => Promise<SurveyReviewAnswer>;
   /** The project's last review */
   lastReview: () => Promise<SurveyLastReviewAnswer>;
+  /** A change asked for in the coordinator's words, its new texts written in `surveyLanguage` where it writes one */
+  askChange: (text: string, surveyLanguage: string) => Promise<SurveyAskAnswer>;
   /** The dashboard's language: the explanations are written in it */
   language: string;
 }

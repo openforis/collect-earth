@@ -65,6 +65,7 @@ import {
   getSurveyOlder,
   getSurveyHelp,
   getSurveyReview,
+  askSurveyChange,
   reviewSurvey,
   getSurveyImpact,
   getSurveyUndo,
@@ -436,6 +437,7 @@ export function SurveyDesignCards({ projectId }: { projectId: string }) {
             ask: (input) => getSurveyHelp(projectId, input),
             review: (surveyLanguage) => reviewSurvey(projectId, { language: uiLanguage, surveyLanguage }),
             lastReview: () => getSurveyReview(projectId),
+            askChange: (text, surveyLanguage) => askSurveyChange(projectId, { text, language: uiLanguage, surveyLanguage }),
             language: uiLanguage,
           }
         : null,

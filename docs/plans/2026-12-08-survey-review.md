@@ -1,6 +1,6 @@
 # The AI review of a survey in the designer
 
-Date: 8 December 2026. Branch `ce-2026-GEW`. Stages 1 and 2 built; stages 3 and 4 planned.
+Date: 8 December 2026. Branch `ce-2026-GEW`. Stages 1 to 3 built; stage 4 planned.
 
 ## Goal
 
@@ -99,11 +99,21 @@ three templates, new surveys made from them, every survey the designer's tests w
 demonstration project are valid (`test/surveyXsd.test.ts`). The standard Collect Earth fields were already required
 by the survey check (`missingField`, `fieldKind`, `noKey`), which every change of the review also passes.
 
-## Stage 3: ask for a change
+## Stage 3: ask for a change (built)
 
-A box in the panel: the coordinator asks in their words ("shorten the labels on the Change card", "add a check that
-the coverages add up to 100"). The model answers changes of the same kinds, checked the same way, shown and applied
-as the review's.
+A section of the Review panel, **Ask for a change**: the coordinator writes what to change in their words (at most
+1,000 characters; "shorten the labels of the Change card", "add a check that the coverages add up to 100") and asks.
+`POST /v1/projects/:pid/survey/ask` sends the whole survey (the review's parts, up to 160,000 characters: the three
+templates fit whole; a larger survey is sent in part and the panel says so), its outline and the request, in one call
+of the designer's help (one of the day's follow-ups and questions). The model answers a reply and up to 60 changes of
+the review's kinds, changing a text in every language when it changes it in one; the server checks them as the
+review's findings (ids a1, a2…). The panel shows the reply and the changes with the review's cards: applied alone or
+ticked together as one change, Undo taking it back. A request no change can do (adding a language or a question,
+deleting, anything not about the survey) gets a reply saying so and no change.
+
+Found on the way and fixed for the review too: a question's name is its own within its table only (the IPCC and
+demonstration surveys have a `coverage` in two tables), so a column is sent with a `ref`, `table/column`, by which the
+model names it; a name alone is taken only when one question or table of the survey has it.
 
 ## Stage 4: a real run
 

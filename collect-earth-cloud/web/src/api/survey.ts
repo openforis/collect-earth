@@ -1,6 +1,6 @@
 // The survey designer (docs/plans/2026-11-18-survey-designer.md): the project's survey as the designer shows it.
 
-import type { ExpressionCheckAnswer, ExpressionCheckInput, SurveyChangeInput, SurveyDesignAnswer, SurveyHelpAnswer, SurveyHelpInput, SurveyImpactAnswer, SurveyNewInput, SurveyOlderAnswer, SurveyLastReviewAnswer, SurveyOperation, SurveyReviewAnswer, SurveyUndoAnswer, SurveyVersionsAnswer } from "../../../src/wire/survey";
+import type { ExpressionCheckAnswer, ExpressionCheckInput, SurveyChangeInput, SurveyDesignAnswer, SurveyHelpAnswer, SurveyHelpInput, SurveyImpactAnswer, SurveyNewInput, SurveyOlderAnswer, SurveyAskAnswer, SurveyLastReviewAnswer, SurveyOperation, SurveyReviewAnswer, SurveyUndoAnswer, SurveyVersionsAnswer } from "../../../src/wire/survey";
 import { p, request } from "./transport";
 
 export type {
@@ -53,6 +53,7 @@ export type {
   ReviewFinding,
   SurveyReviewAnswer,
   SurveyLastReviewAnswer,
+  SurveyAskAnswer,
 } from "../../../src/wire/survey";
 
 /** The project's survey, read-only: its pages, questions, lists, conditions and rules (coordinators). */
@@ -104,6 +105,11 @@ export function getSurveyHelp(projectId: string, input: SurveyHelpInput): Promis
  */
 export function reviewSurvey(projectId: string, input: { language: string; surveyLanguage: string }): Promise<SurveyReviewAnswer> {
   return request("POST", `${p(projectId)}/survey/review`, { json: input });
+}
+
+/** A change of the survey asked for in the coordinator's words: the changes the assistant proposes, checked; nothing saved */
+export function askSurveyChange(projectId: string, input: { text: string; language: string; surveyLanguage: string }): Promise<SurveyAskAnswer> {
+  return request("POST", `${p(projectId)}/survey/ask`, { json: input });
 }
 
 /** The project's last review, and whether the survey is still the one reviewed */

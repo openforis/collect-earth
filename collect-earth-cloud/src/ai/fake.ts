@@ -12,7 +12,7 @@ import { ANSWER_CHECK_SYSTEM, TOPIC_CHECK_SYSTEM } from './prompts.js';
 import { CHECK_SCHEMA } from './check.js';
 import { ANSWER_SCHEMA, REPORT_SCHEMA } from './run.js';
 import { VIEWS_SCHEMA, type AnalysisStructure } from './analysisViews.js';
-import { SURVEY_REVIEW_SCHEMA } from './surveyReview.js';
+import { SURVEY_ASK_SCHEMA, SURVEY_REVIEW_SCHEMA } from './surveyReview.js';
 import {
   DESCRIBE_SCHEMA,
   DESCRIPTION_SCHEMA,
@@ -98,6 +98,7 @@ function respond(req: AiRequest): { text: string | null; calls: AiCall[] } {
   if (req.responseSchema === DESCRIPTION_SCHEMA) return json(describeQuestion(req));
   if (req.responseSchema === ITEM_DESCRIPTIONS_SCHEMA) return json(describeItems(req));
   if (req.responseSchema === SURVEY_REVIEW_SCHEMA) return json(reviewSurvey(req));
+  if (req.responseSchema === SURVEY_ASK_SCHEMA) return json(askSurvey(req));
   // The tool loop: call the tools once, then say it is done.
   if (req.turns.some((t) => t.role === 'tool')) return { text: 'I have read what I need.', calls: [] };
   const finding = findingOf(req);
@@ -431,6 +432,8 @@ function answer(req: AiRequest) {
 
 interface ReviewedQuestion {
   name: string;
+  /** A table's column: table/column */
+  ref?: string;
   kind: 'question' | 'table';
   type?: string;
   label?: Record<string, string>;
@@ -458,7 +461,7 @@ function reviewSurvey(req: AiRequest): { findings: unknown[] } {
   if (labelled?.label) {
     const language = Object.keys(labelled.label)[1]!;
     findings.push({
-      about: { kind: 'question', name: labelled.name },
+      about: { kind: 'question', name: labelled.ref ?? labelled.name },
       category: 'translation',
       importance: 'high',
       text: `${PREFIX}the label in "${language}" could say the same as in the other languages more closely.`,
@@ -469,7 +472,7 @@ function reviewSurvey(req: AiRequest): { findings: unknown[] } {
   const number = numbers.find((q) => !(q.checks ?? []).length) ?? numbers[0];
   if (number) {
     findings.push({
-      about: { kind: 'question', name: number.name },
+      about: { kind: 'question', name: number.ref ?? number.name },
       category: 'check',
       importance: 'medium',
       text: `${PREFIX}a number with no range: 0 to 100 is likely.`,
@@ -478,9 +481,9 @@ function reviewSurvey(req: AiRequest): { findings: unknown[] } {
   }
   const first = questions[0];
   if (first) {
-    findings.push({ about: { kind: 'question', name: first.name }, category: 'wording', importance: 'low', text: `${PREFIX}its name could say more about what it asks (rename it by hand).` });
+    findings.push({ about: { kind: 'question', name: first.ref ?? first.name }, category: 'wording', importance: 'low', text: `${PREFIX}its name could say more about what it asks (rename it by hand).` });
     findings.push({
-      about: { kind: 'question', name: first.name },
+      about: { kind: 'question', name: first.ref ?? first.name },
       category: 'relevance',
       importance: 'low',
       text: `${PREFIX}shown only when it is answered (a condition the survey check refuses).`,
@@ -499,4 +502,41 @@ function reviewSurvey(req: AiRequest): { findings: unknown[] } {
   }
   findings.push({ about: { kind: 'question', name: 'no_such_question' }, category: 'mistake', importance: 'high', text: `${PREFIX}about a question the survey does not have.` });
   return { findings };
+}
+
+/**
+ * A change asked for, the same every time: a request about labels gets the first question's label, in every language
+ * it has, ending in " (shorter)"; a request about a check gets a range of 0 to 100 on the first number; anything else
+ * a reply that nothing can be proposed.
+ */
+function askSurvey(req: AiRequest): { reply: string; findings: unknown[] } {
+  const lines = firstText(req).split('\n');
+  const partsLine = lines.find((l) => l.startsWith('{"survey_parts"')) ?? '{}';
+  const requestLine = lines.find((l) => l.startsWith('{"request"')) ?? '{}';
+  const parts = (JSON.parse(partsLine) as { survey_parts?: Array<{ cards?: Array<{ items: ReviewedQuestion[] }> }> }).survey_parts ?? [];
+  const request = (JSON.parse(requestLine) as { request?: string }).request ?? '';
+  const questions = parts.flatMap((p) => p.cards ?? []).flatMap((c) => c.items).flatMap((i) => (i.kind === 'table' ? (i.columns ?? []) : [i]));
+  if (/label/i.test(request)) {
+    const q = questions.find((x) => x.label && Object.keys(x.label).length > 0);
+    if (q?.label) {
+      return {
+        reply: `${PREFIX}the first question's label, shorter, in each language.`,
+        findings: Object.entries(q.label).map(([language, text]) => ({
+          about: { kind: 'question', name: q.ref ?? q.name },
+          category: 'wording',
+          importance: 'medium',
+          text: `${PREFIX}a shorter label in "${language}".`,
+          change: { kind: 'text', part: 'label', language, text: `${text} (shorter)` },
+        })),
+      };
+    }
+  }
+  const number = questions.find((q) => q.type === 'integer' || q.type === 'decimal');
+  if (/check|range/i.test(request) && number) {
+    return {
+      reply: `${PREFIX}a range of 0 to 100.`,
+      findings: [{ about: { kind: 'question', name: number.ref ?? number.name }, category: 'check', importance: 'medium', text: `${PREFIX}between 0 and 100.`, change: { kind: 'rule', rule: { kind: 'range', flag: 'warning', message: 'Between 0 and 100 (test)', min: { number: 0, inclusive: true }, max: { number: 100, inclusive: true } } } }],
+    };
+  }
+  return { reply: `${PREFIX}nothing can be proposed for this request.`, findings: [] };
 }

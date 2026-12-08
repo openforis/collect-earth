@@ -9,7 +9,23 @@ import { aiAvailable } from '../ai/available.js';
 import { AI_LANGUAGES, type AiLanguage } from '../ai/prompts.js';
 import type { AiRunService } from '../ai/service.js';
 import { conditionOfModel, MAX_CODE_LENGTH, MAX_ITEM_DESCRIPTION, MAX_ITEM_LABEL, plain, ruleOfModel, translatedText } from '../ai/surveyHelp.js';
-import { MAX_FINDINGS, MAX_PART_FINDINGS, REVIEW_CATEGORIES, REVIEW_IMPORTANCE, reviewOutline, reviewParts, SURVEY_REVIEW_SCHEMA, surveyReviewSystem, surveyReviewTurn } from '../ai/surveyReview.js';
+import {
+  askParts,
+  MAX_ASK_FINDINGS,
+  MAX_ASK_REQUEST,
+  MAX_FINDINGS,
+  MAX_PART_FINDINGS,
+  REVIEW_CATEGORIES,
+  REVIEW_IMPORTANCE,
+  reviewOutline,
+  reviewParts,
+  SURVEY_ASK_SCHEMA,
+  SURVEY_REVIEW_SCHEMA,
+  surveyAskSystem,
+  surveyAskTurn,
+  surveyReviewSystem,
+  surveyReviewTurn,
+} from '../ai/surveyReview.js';
 import { readCep } from '../cep.js';
 import type { Config } from '../config.js';
 import { requireProjectMembership } from '../plugins/projectAuth.js';
@@ -28,6 +44,7 @@ import type {
   ReviewChange,
   ReviewFinding,
   SurveyDesign,
+  SurveyAskAnswer,
   SurveyLastReviewAnswer,
   SurveyOperation,
   SurveyProblem,
@@ -45,6 +62,8 @@ const MAX_FINDING_TEXT = 400;
 const PART_OUTPUT_TOKENS = 8192;
 /** The runs looked through for the last review */
 const RUNS_LOOKED_AT = 50;
+/** The output tokens of a request's call (more once when the model's thinking used them all) */
+const ASK_OUTPUT_TOKENS = 12_288;
 
 const allItems = (items: readonly DesignListItem[]): DesignListItem[] => items.flatMap((i) => [i, ...allItems(i.items)]);
 const same = (a: string | undefined, b: string) => (a ?? '').replace(/\s+/g, ' ').trim() === b.replace(/\s+/g, ' ').trim();
@@ -62,17 +81,28 @@ export interface Reviewed {
 }
 
 export function reviewed(design: SurveyDesign, survey: Buffer, records: readonly ImpactRecord[], surveyLanguage: string): Reviewed {
+  // A name is a question's own in its table only (two tables can each have a "coverage"): a column is named
+  // table/column, as the parts sent give it ("ref"); a name alone only when one question or table has it
   const nodes = new Map<string, DesignQuestion | DesignTable>();
-  for (const q of questionsOf(design)) nodes.set(q.name, q);
+  const byName = new Map<string, Array<DesignQuestion | DesignTable>>();
+  const add = (node: DesignQuestion | DesignTable) => byName.set(node.name, [...(byName.get(node.name) ?? []), node]);
   const shown = new Set<number>();
   const asked = (q: DesignQuestion) => !q.fixed && !q.formulas && !q.hidden && !q.key;
+  const inTables = new Set<number>();
   for (const item of design.pages.flatMap((p) => p.items)) {
     if (item.kind === 'table') {
-      nodes.set(item.name, item);
+      add(item);
       shown.add(item.id);
-      for (const c of item.columns) if (asked(c)) shown.add(c.id);
+      for (const c of item.columns) {
+        inTables.add(c.id);
+        add(c);
+        nodes.set(`${item.name}/${c.name}`, c);
+        if (asked(c)) shown.add(c.id);
+      }
     } else if (asked(item)) shown.add(item.id);
   }
+  for (const q of questionsOf(design)) if (!inTables.has(q.id) && !(byName.get(q.name) ?? []).includes(q)) add(q);
+  for (const [name, all] of byName) if (all.length === 1) nodes.set(name, all[0]!);
   return { design, survey, records, problems: checkSurvey(survey), surveyLanguage, nodes, shown };
 }
 
@@ -88,12 +118,12 @@ function aboutOf(raw: unknown, r: Reviewed): ReviewAbout | null {
     case 'question':
     case 'table': {
       const node = r.nodes.get(name);
-      return node ? { kind: 'node', id: node.id, name } : null;
+      return node ? { kind: 'node', id: node.id, name: node.name } : null;
     }
     case 'check': {
       const node = r.nodes.get(name);
       const n = typeof a.check === 'number' && Number.isInteger(a.check) ? a.check - 1 : -1;
-      return node && node.kind === 'question' && n >= 0 && n < node.rules.length ? { kind: 'rule', id: node.id, name, index: n } : null;
+      return node && node.kind === 'question' && n >= 0 && n < node.rules.length ? { kind: 'rule', id: node.id, name: node.name, index: n } : null;
     }
     case 'list':
       return r.design.lists.some((l) => l.name === name && !l.external) ? { kind: 'list', name } : null;
@@ -142,7 +172,7 @@ function textOf(about: ReviewAbout, part: 'label' | 'help' | 'message', language
  */
 function operationsOf(raw: unknown, about: ReviewAbout, r: Reviewed): Omit<ReviewChange, 'effects'> | null {
   const c = (raw ?? {}) as Record<string, unknown>;
-  const question = about.kind === 'node' ? r.nodes.get(about.name) : undefined;
+  const question = about.kind === 'node' ? [...r.nodes.values()].find((n) => n.id === about.id) : undefined;
   const askedQuestion = question?.kind === 'question' && r.shown.has(question.id) ? question : undefined;
   switch (c.kind) {
     case 'text': {
@@ -201,12 +231,14 @@ const CATEGORY_ORDER: Record<ReviewCategory, number> = { mistake: 0, translation
  * expression. A try takes some tens of milliseconds on a large survey: the server's other requests go between them.
  * The most important first, numbered.
  */
-export async function reviewFindings(outputs: ReadonlyArray<unknown | null>, r: Reviewed): Promise<ReviewFinding[]> {
+export async function reviewFindings(outputs: ReadonlyArray<unknown | null>, r: Reviewed, options: { perOutput?: number; prefix?: string } = {}): Promise<ReviewFinding[]> {
+  const perOutput = options.perOutput ?? MAX_PART_FINDINGS;
+  const prefix = options.prefix ?? 'f';
   const kept: Array<Omit<ReviewFinding, 'id'>> = [];
   const seen = new Set<string>();
   for (const output of outputs) {
     const list = (output as { findings?: unknown } | null)?.findings;
-    for (const raw of (Array.isArray(list) ? list : []).slice(0, MAX_PART_FINDINGS)) {
+    for (const raw of (Array.isArray(list) ? list : []).slice(0, perOutput)) {
       const f = (raw ?? {}) as Record<string, unknown>;
       const about = aboutOf(f.about, r);
       const text = plain(f.text, MAX_FINDING_TEXT);
@@ -234,7 +266,7 @@ export async function reviewFindings(outputs: ReadonlyArray<unknown | null>, r: 
     .map((f, i) => ({ f, i }))
     .sort((a, b) => IMPORTANCE_ORDER[a.f.importance] - IMPORTANCE_ORDER[b.f.importance] || CATEGORY_ORDER[a.f.category] - CATEGORY_ORDER[b.f.category] || a.i - b.i)
     .slice(0, MAX_FINDINGS)
-    .map(({ f }, i) => ({ id: `f${i + 1}`, ...f }));
+    .map(({ f }, i) => ({ id: `${prefix}${i + 1}`, ...f }));
 }
 
 export async function registerSurveyReviewRoutes(app: FastifyInstance, store: Store, config: Config, options: { runs: AiRunService }): Promise<void> {
@@ -293,6 +325,37 @@ export async function registerSurveyReviewRoutes(app: FastifyInstance, store: St
     });
     if (!out.ok) return sendOneCallRefusal(reply, out, settings);
     return reply.header('cache-control', 'no-store').send(out.answer);
+  });
+
+  app.post('/v1/projects/:pid/survey/ask', admin, async (request: FastifyRequest, reply: FastifyReply) => {
+    const { projectId, userId } = request.membership!;
+    if (!userId) return reply.code(403).send(SESSION_REQUIRED);
+    const [settings, enabled] = await Promise.all([store.getSettings(), store.isAiEnabled(projectId)]);
+    if (!aiAvailable(config, settings) || !runs.hasClient) return reply.code(409).send(UNAVAILABLE);
+    if (!enabled) return reply.code(409).send(NOT_ENABLED);
+    const body = (request.body ?? {}) as Record<string, unknown>;
+    const language = (AI_LANGUAGES as readonly string[]).includes(body.language as string) ? (body.language as AiLanguage) : null;
+    if (!language) return reply.code(400).send(bad(`language must be one of ${AI_LANGUAGES.join(', ')}`));
+    const asked = typeof body.text === 'string' ? plain(body.text, MAX_ASK_REQUEST + 1) : '';
+    if (!asked || asked.length > MAX_ASK_REQUEST) return reply.code(400).send(bad(`text: what to change, at most ${MAX_ASK_REQUEST} characters`));
+    const read = await served(projectId, reply);
+    if (!read) return reply;
+    const { survey, design } = read;
+    const surveyLanguage = typeof body.surveyLanguage === 'string' && design.languages.includes(body.surveyLanguage) ? body.surveyLanguage : design.languages[0]!;
+    const { parts, partial } = askParts(design);
+    if (parts.length === 0) return reply.code(409).send({ error: 'nothing_to_review', reason: 'The survey asks nothing yet: add a question first.' });
+    await runs.failStale(projectId);
+    const out = await runs.surveyHelp(
+      projectId,
+      userId,
+      { system: surveyAskSystem(language, surveyLanguage), turn: surveyAskTurn(reviewOutline(design), parts, asked), schema: SURVEY_ASK_SCHEMA, maxOutputTokens: ASK_OUTPUT_TOKENS },
+      settings,
+    );
+    if (!out.ok) return sendOneCallRefusal(reply, out, settings);
+    const records = (await store.listRecordSummaries(projectId)) as ImpactRecord[];
+    const findings = await reviewFindings([out.json], reviewed(design, survey, records, surveyLanguage), { perOutput: MAX_ASK_FINDINGS, prefix: 'a' });
+    const answer: SurveyAskAnswer = { revision: revisionOf(survey), request: asked, reply: plain((out.json as { reply?: unknown }).reply, 600), findings, partial };
+    return reply.header('cache-control', 'no-store').send(answer);
   });
 
   app.get('/v1/projects/:pid/survey/review', admin, async (request: FastifyRequest, reply: FastifyReply) => {

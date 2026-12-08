@@ -8,12 +8,13 @@ import { unzipSync } from 'fflate';
 import { afterEach, describe, expect, it } from 'vitest';
 import { AiError, type AiClient, type AiRequest } from '../../src/ai/client.js';
 import { createFakeClient } from '../../src/ai/fake.js';
-import { PART_CHARS, reviewOutline, reviewParts, SURVEY_REVIEW_SCHEMA } from '../../src/ai/surveyReview.js';
+import { askParts, PART_CHARS, reviewOutline, reviewParts, SURVEY_ASK_SCHEMA, SURVEY_REVIEW_SCHEMA } from '../../src/ai/surveyReview.js';
 import { zipCep } from '../../src/cep.js';
 import { LOCAL_OFF_ROUTES } from '../../src/local.js';
 import { surveyDesign } from '../../src/survey/design.js';
 import { newSurvey } from '../../src/survey/templates.js';
-import type { SurveyDesign, SurveyDesignAnswer, SurveyLastReviewAnswer, SurveyReviewAnswer } from '../../src/wire/survey.js';
+import { reviewed, reviewFindings } from '../../src/routes/surveyReview.js';
+import type { SurveyAskAnswer, SurveyDesign, SurveyDesignAnswer, SurveyLastReviewAnswer, SurveyReviewAnswer } from '../../src/wire/survey.js';
 import { FIXTURE_DATE, realDemoCep } from '../fixtures/cep.js';
 import { batchRequest, bearer, createProject, envelope, makeContext, setupPlatformAdmin, type TestContext } from '../helpers.js';
 import { aiResponse, scripted } from './fakeClient.js';
@@ -54,6 +55,22 @@ describe('the survey in parts', () => {
     expect(all).not.toContain('"fr":"Utilisation des terres 2024"');
     expect(all).toMatch(/"check":1,"flag":"error"/);
     expect(JSON.stringify(reviewOutline(ipcc))).toContain('"languages":["en","fr","pt","es"]');
+  });
+
+  it("names a table's column by its table: two tables can each have a column of the same name", async () => {
+    const survey = newSurvey({ template: 'ipcc', title: 'T', language: 'en', projectId: 'abcdef12', years: { first: 2000, last: 2024 } }).survey;
+    const design = surveyDesign(survey);
+    const sent = JSON.stringify(reviewParts(design).parts.map((p) => p.content));
+    expect(sent).toContain('"ref":"land_cover/coverage"');
+    expect(sent).toContain('"ref":"land_use/coverage"');
+    const about = (name: string) => ({ about: { kind: 'question', name }, category: 'wording', importance: 'low', text: name });
+    const findings = await reviewFindings([{ findings: [about('coverage'), about('land_use/coverage'), about('land_cover/coverage'), about('element')] }], reviewed(design, Buffer.from(survey), [], 'en'));
+    // "coverage" alone could be either: dropped; each ref names its own; a name only one question has is enough
+    expect(findings.map((f) => [f.text, f.about])).toEqual([
+      ['land_use/coverage', { kind: 'node', id: 63368, name: 'coverage' }],
+      ['land_cover/coverage', { kind: 'node', id: 17, name: 'coverage' }],
+      ['element', { kind: 'node', id: 16, name: 'element' }],
+    ]);
   });
 
   it('cuts a card too long for one part, never a table', () => {
@@ -224,5 +241,50 @@ describe('POST /survey/review', () => {
     expect(by('A check it does not have.')).toBeUndefined();
     // Mistakes and translations before checks, of the same importance
     expect(answer.findings.map((f) => f.text)).toEqual(['In a language the survey lacks.', 'No upper limit.', 'Says more in Spanish.', 'Delete it.', 'The same label again.']);
+  });
+
+  // Ask for a change (stage 3)
+  const ask = (text: string, token = owner.token) => ctx.app.inject({ method: 'POST', url: `/v1/projects/${pid}/survey/ask`, headers: bearer(token), payload: { language: 'en', surveyLanguage: 'en', text } });
+
+  it('asks for a change in words: the whole survey and the request sent once, never an answer; the changes checked as the review\'s', async () => {
+    await setUp();
+    const sent: AiRequest[] = [];
+    const fake = createFakeClient();
+    client = { generate: (req) => (sent.push(structuredClone(req)), fake.generate(req)) };
+    const res = await ask('Make the labels shorter');
+    expect(res.statusCode, res.body).toBe(200);
+    const answer = res.json() as SurveyAskAnswer;
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.responseSchema).toEqual(SURVEY_ASK_SCHEMA);
+    for (const secret of secrets) expect(JSON.stringify(sent[0])).not.toContain(secret);
+    expect(sent[0]!.turns[0]!.text).toContain('{"request":"Make the labels shorter"}');
+    expect(answer).toMatchObject({ revision: (await read()).revision, request: 'Make the labels shorter', reply: expect.stringContaining('shorter'), partial: false });
+    // One change per language of the label, each a text with what it says now
+    expect(answer.findings.length).toBe(design.languages.length);
+    expect(answer.findings.map((f) => f.id)).toEqual(answer.findings.map((_, i) => `a${i + 1}`));
+    expect(answer.findings.every((f) => f.change?.kind === 'text' && f.change.after!.endsWith('(shorter)'))).toBe(true);
+    // Applied together, as the designer saves them
+    const saved = await ctx.app.inject({ method: 'POST', url: `/v1/projects/${pid}/survey/design`, headers: bearer(owner.token), payload: { revision: answer.revision, operations: answer.findings.flatMap((f) => f.change!.operations) } });
+    expect(saved.statusCode, saved.body).toBe(200);
+    // A check: tried on the plots; a request nothing can do: a reply and no change
+    const check = (await ask('Add a check on the number')).json() as SurveyAskAnswer;
+    expect(check.findings[0]!.change!.effects).toContainEqual(expect.objectContaining({ kind: 'ruleFlags', flagged: 1, checked: 2 }));
+    expect((await ask('Write me a poem')).json()).toMatchObject({ findings: [], reply: expect.stringContaining('nothing') });
+    // One run each, of the designer's help
+    expect((await ctx.store.listAiRuns(pid, 10)).filter((r) => r.kind === 'survey')).toHaveLength(3);
+  });
+
+  it('refuses an empty or too long request, follows the switches, and is off in local mode', async () => {
+    await setUp(false);
+    expect((await ask('Shorter labels')).json().error).toBe('ai_not_enabled');
+    await ctx.app.inject({ method: 'PUT', url: `/v1/projects/${pid}/ai`, headers: bearer(owner.token), payload: { enabled: true } });
+    expect((await ask('   ')).statusCode).toBe(400);
+    expect((await ask('x'.repeat(1001))).statusCode).toBe(400);
+    const collector = await ctx.store.createUser({ username: 'collector', passwordHash: 'x', email: null });
+    await ctx.store.addMembership(pid, collector.id, 'operator');
+    expect((await ask('Shorter labels', await ctx.store.createSession(collector.id))).statusCode).toBe(403);
+    expect(LOCAL_OFF_ROUTES).toContain('POST /v1/projects/:pid/survey/ask');
+    // The templates' surveys are sent whole
+    expect(askParts(template('ipcc')).partial).toBe(false);
   });
 });
