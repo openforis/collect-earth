@@ -465,7 +465,7 @@ src/
   surveyOutline.ts     the survey's questions, answer options and help texts
   quality.ts           agreement figures (qualityService.ts, qualityWorker.ts: cache and worker thread)
   qualityReports.ts    the personal and team reports
-  ai/                  the AI assistant: client (Gemini on Vertex AI), tools, runs, limits, development fake
+  ai/                  the AI assistant: client (Gemini on Agent Platform), tools, runs, limits, development fake
   store/               Store interface + InMemoryStore + PostgresStore + migrate
 migrations/*.sql       schema + RLS (004: platform admin, settings, resets, invite revocation; 005: terms_accepted_at; 006: plot_assignments, csv_files.distribution; 007: rounds; 008: quality decisions and notes; 009: quality version counter; 010: retired usernames; 011: AI runs)
 test/                  isolation, sync, accounts, dashboard (in-memory store)

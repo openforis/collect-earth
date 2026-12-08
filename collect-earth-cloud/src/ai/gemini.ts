@@ -1,7 +1,7 @@
 /**
- * The AI client on Gemini, through Vertex AI, with Google's Gen AI SDK (`@google/genai`).
+ * The AI client on Gemini, through Gemini Enterprise Agent Platform (formerly Vertex AI), with Google's Gen AI SDK (`@google/genai`).
  *
- * - Vertex AI mode (`enterprise: true`), logging in with the API key when there is one
+ * - Agent Platform mode (`enterprise: true`), logging in with the API key when there is one
  *   (AI_VERTEX_API_KEY, sent by the SDK in the `x-goog-api-key` header), otherwise as the
  *   server's service account (Application Default Credentials) with AI_VERTEX_PROJECT and
  *   AI_VERTEX_REGION.
@@ -52,7 +52,7 @@ export function geminiClientOptions(config: Config): GoogleGenAIOptions {
       httpOptions,
     };
   }
-  throw new AiError('The AI assistant is not set up: no Vertex AI key and no project.');
+  throw new AiError('The AI assistant is not set up: no Agent Platform key and no project.');
 }
 
 /** A Gemini client for this server, or undefined when the AI assistant is not set up. */

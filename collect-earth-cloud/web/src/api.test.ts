@@ -889,7 +889,7 @@ describe("the AI assistant and the reports", () => {
   };
 
   it("reads and sets the project's switch", async () => {
-    const where = { provider: "Google Gemini (Vertex AI)", model: "gemini-x", region: "europe-west1" };
+    const where = { provider: "Google Gemini (Agent Platform)", model: "gemini-x", region: "europe-west1" };
     fetchMock.mockResolvedValueOnce(jsonResponse(200, { enabled: false, available: true, where }));
     expect(await getProjectAi("p1")).toEqual({ enabled: false, available: true, where });
     // switching answers the same as reading, so the card keeps saying where it runs

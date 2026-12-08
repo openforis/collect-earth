@@ -53,7 +53,7 @@ export interface AiRunLimits {
   loopToolMode: 'auto' | 'validated';
   /**
    * The final call: `none` declares the same tools with calling switched off (the history
-   * has function calls); `omit` sends no tools, should Vertex refuse the first.
+   * has function calls); `omit` sends no tools, should Agent Platform refuse the first.
    */
   finalTools: 'none' | 'omit';
 }
@@ -146,7 +146,7 @@ export const FAILURE_MESSAGES: Record<FailureCode, string> = {
   blocked: 'The AI model stopped without a usable answer.',
   invalid_answer: 'The AI model did not give a valid answer, twice.',
   ai_unavailable: 'The AI model could not be reached.',
-  ai_refused: "Google refused the server's credentials for the AI model: check the AI key (or the service account's Vertex AI User role) and that the Vertex AI API is enabled.",
+  ai_refused: "Google refused the server's credentials for the AI model: check the AI key (or the service account's Agent Platform User role) and that the Agent Platform API (aiplatform.googleapis.com) is enabled.",
   ai_model_missing: 'The AI model was not found: check AI_MODEL and AI_VERTEX_REGION.',
   ai_quota: "Google's quota for the AI model is used up for now.",
   ai_timeout: 'The AI model took too long to answer.',

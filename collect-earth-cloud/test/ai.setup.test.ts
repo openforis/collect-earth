@@ -189,8 +189,8 @@ describe('the AI switch of a project', () => {
     const on = await project('PUT', { enabled: true });
     expect(on.statusCode, on.body).toBe(200);
     // where the data is processed, for the coordinator's decision: in the switch's answer too, as in GET's
-    expect(on.json()).toMatchObject({ enabled: true, available: true, where: { provider: 'Google Gemini (Vertex AI)', region: 'global' } });
-    expect((await project('GET')).json()).toMatchObject({ enabled: true, available: true, where: { provider: 'Google Gemini (Vertex AI)', region: 'global' } });
+    expect(on.json()).toMatchObject({ enabled: true, available: true, where: { provider: 'Google Gemini (Agent Platform)', region: 'global' } });
+    expect((await project('GET')).json()).toMatchObject({ enabled: true, available: true, where: { provider: 'Google Gemini (Agent Platform)', region: 'global' } });
     expect(await ctx.store.isAiEnabled(pid)).toBe(true);
 
     // The owner switching it off for the server leaves the project's choice but makes it unavailable.

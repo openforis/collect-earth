@@ -120,23 +120,23 @@ export interface Config {
   /** How long a request waits for an automatic check draw; undefined = SAMPLING_INLINE_MS (5 s). Tests set it. */
   samplingInlineMs?: number;
   /**
-   * A Vertex AI API key for the AI assistant (AI_VERTEX_API_KEY). A secret: it is
+   * An Agent Platform API key for the AI assistant (AI_VERTEX_API_KEY). A secret: it is
    * never sent in a response nor written to the log.
    */
   aiVertexApiKey?: string;
-  /** The Google Cloud project for Vertex AI when the server logs in as its service account (AI_VERTEX_PROJECT). */
+  /** The Google Cloud project for Agent Platform when the server logs in as its service account (AI_VERTEX_PROJECT). */
   aiVertexProject?: string;
-  /** The Vertex AI location (AI_VERTEX_REGION); undefined = `global`. */
+  /** The Agent Platform location (AI_VERTEX_REGION); undefined = `global`. */
   aiVertexRegion?: string;
-  /** The Gemini model id on Vertex AI (AI_MODEL); undefined = DEFAULT_AI_MODEL. */
+  /** The Gemini model id on Agent Platform (AI_MODEL); undefined = DEFAULT_AI_MODEL. */
   aiModel?: string;
-  /** True when the assistant can reach Vertex AI: an API key, or a project (and region). */
+  /** True when the assistant can reach Agent Platform: an API key, or a project (and region). */
   aiConfigured?: boolean;
   /**
    * Development only (AI_FAKE=1): the assistant answers with a scripted fake that calls
    * the real tools and writes a report from their results, so the dashboard's panel can
-   * be tried without Vertex AI. Accepted only with the memory store; it makes
-   * `aiConfigured` true and is used instead of Vertex even when a key is set.
+   * be tried without Agent Platform. Accepted only with the memory store; it makes
+   * `aiConfigured` true and is used instead of Agent Platform even when a key is set.
    */
   aiFake?: boolean;
   /**
@@ -235,7 +235,7 @@ export const SATELLITE_TILES: MapTiles = {
 };
 
 /**
- * Gemini 3.8 Flash, as Vertex AI names it: "Model ID: gemini-3.8-flash", GA since
+ * Gemini 3.8 Flash, as Agent Platform names it: "Model ID: gemini-3.8-flash", GA since
  * 2 September 2026, on the global endpoint, with function calling, structured output
  * and system instructions (docs.cloud.google.com/gemini-enterprise-agent-platform/
  * models/gemini/3-8-flash, checked 30 October 2026). The only Gemini 3.8 text model.

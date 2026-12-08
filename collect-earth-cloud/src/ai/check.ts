@@ -1,7 +1,7 @@
 /**
  * The AI assistant's connection check: one tiny call to the model, sent when the AI is switched on (server settings,
  * project settings) and from the server settings' "Test the AI" button, so a missing key, a model the project cannot
- * use or the Vertex AI API left off are said at once, with what to do, instead of at the first real use.
+ * use or the Agent Platform API left off are said at once, with what to do, instead of at the first real use.
  *
  * The call carries no survey, no data and no plot: a fixed question and a fixed schema. It is not a run: it is not
  * stored, nor counted against a project's limits (it costs a few dozen tokens).
@@ -36,7 +36,7 @@ export async function checkModel(client: AiClient | null, now: () => number = Da
   const started = now();
   const took = () => Math.max(0, now() - started);
   if (!client) {
-    return { ok: false, ms: 0, code: 'ai_not_configured', message: 'The server has no Vertex AI settings (AI_VERTEX_API_KEY, or AI_VERTEX_PROJECT).' };
+    return { ok: false, ms: 0, code: 'ai_not_configured', message: 'The server has no Agent Platform settings (AI_VERTEX_API_KEY, or AI_VERTEX_PROJECT).' };
   }
   try {
     const res = await client.generate({
@@ -69,7 +69,7 @@ export async function checkModel(client: AiClient | null, now: () => number = Da
 
 /**
  * The check as the dashboard gets it. `owner`: the server owner, who gets Google's own reason and how the server
- * reaches Vertex AI; a coordinator gets the code only (Google's message can name the Google Cloud project).
+ * reaches Agent Platform; a coordinator gets the code only (Google's message can name the Google Cloud project).
  */
 export function checkAnswerOf(result: CheckResult, config: Config, model: string, owner: boolean): AiCheckAnswer {
   return {

@@ -68,7 +68,7 @@ export interface AlertWebhook {
 /** GET and PUT /v1/admin/settings: the settings as an administrator reads them. */
 export interface ShownSettings extends Omit<ServerSettings, 'alertWebhookUrl'> {
   alertWebhook: AlertWebhook | null;
-  /** Whether the server has its AI configuration (never the key or the Vertex settings). */
+  /** Whether the server has its AI configuration (never the key or the Agent Platform settings). */
   aiConfigured: boolean;
 }
 
