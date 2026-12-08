@@ -146,13 +146,13 @@ describe('toGeminiRequest', () => {
     expect(toGeminiRequest('m', { ...base, toolMode: 'validated' }).config!.toolConfig).toEqual({
       functionCallingConfig: { mode: FunctionCallingConfigMode.VALIDATED },
     });
-    const final = toGeminiRequest('m', { ...base, toolMode: 'none', responseSchema: { type: 'object' }, thinking: 'low', timeoutMs: 170_000 }).config!;
+    const final = toGeminiRequest('m', { ...base, toolMode: 'none', responseSchema: { type: 'object' }, thinking: 'medium', timeoutMs: 170_000 }).config!;
     expect(final.toolConfig).toEqual({ functionCallingConfig: { mode: FunctionCallingConfigMode.NONE } });
     expect(final.tools).toHaveLength(1);
     expect(final.responseJsonSchema).toEqual({ type: 'object' });
-    expect(final.thinkingConfig).toEqual({ thinkingLevel: ThinkingLevel.LOW });
+    expect(final.thinkingConfig).toEqual({ thinkingLevel: ThinkingLevel.MEDIUM });
     expect(final.httpOptions).toEqual({ timeout: 170_000 });
-    expect(toGeminiRequest('m', { ...base, thinking: 'low' }).config!.thinkingConfig).toEqual({ thinkingLevel: ThinkingLevel.LOW });
+    expect(toGeminiRequest('m', { ...base, thinking: 'medium' }).config!.thinkingConfig).toEqual({ thinkingLevel: ThinkingLevel.MEDIUM });
     expect(toGeminiRequest('m', base).config).not.toHaveProperty('httpOptions');
     expect(toGeminiRequest('m', base).config).not.toHaveProperty('thinkingConfig');
   });

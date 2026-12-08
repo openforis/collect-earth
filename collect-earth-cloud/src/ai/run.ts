@@ -60,8 +60,8 @@ export interface AiRunLimits {
 
 export const DEFAULT_AI_LIMITS: AiRunLimits = {
   maxToolCalls: 20,
-  maxOutputTokens: 4096,
-  maxFinalOutputTokens: 8192,
+  maxOutputTokens: 8192,
+  maxFinalOutputTokens: 16_384,
   maxInputTokens: 200_000,
   finalReserveTokens: 20_000,
   turnTimeoutMs: 60_000,
@@ -70,8 +70,8 @@ export const DEFAULT_AI_LIMITS: AiRunLimits = {
   finalTools: 'none',
 };
 
-/** Output tokens of a topic check (low thinking plus a one-field answer). */
-export const TOPIC_CHECK_OUTPUT_TOKENS = 2048;
+/** Output tokens of a topic check (medium thinking plus a one-field answer). */
+export const TOPIC_CHECK_OUTPUT_TOKENS = 4096;
 export const MAX_QUESTION_CHARS = 300;
 /**
  * A question as runQuestion takes it and ai_runs stores it: the typed question (at most
@@ -553,7 +553,7 @@ class Run {
         turns,
         tools: [...TOOLS],
         toolMode: this.limits.loopToolMode,
-        thinking: 'low',
+        thinking: 'medium',
         timeoutMs: this.limits.turnTimeoutMs,
         maxOutputTokens: this.limits.maxOutputTokens,
       });
@@ -597,14 +597,14 @@ class Run {
     throw new RunStop('invalid_answer');
   }
 
-  /** A topic check (no tools, low thinking): true when on topic. */
+  /** A topic check (no tools, medium thinking): true when on topic. */
   onTopic(system: string, text: string): Promise<boolean> {
     return this.structured(
       {
         system,
         turns: [{ role: 'user', text }],
         responseSchema: TOPIC_SCHEMA,
-        thinking: 'low',
+        thinking: 'medium',
         timeoutMs: this.limits.turnTimeoutMs,
         maxOutputTokens: TOPIC_CHECK_OUTPUT_TOKENS,
       },
@@ -625,7 +625,7 @@ class Run {
         turns,
         ...(this.limits.finalTools === 'none' ? { tools: [...TOOLS], toolMode: 'none' as const } : {}),
         responseSchema: schema,
-        thinking: 'low',
+        thinking: 'medium',
         timeoutMs: this.limits.finalTimeoutMs,
         maxOutputTokens: this.limits.maxFinalOutputTokens,
       },

@@ -310,9 +310,9 @@ describe('runReport', () => {
     expectOnlyOurTools(client.requests);
     for (const r of client.requests) expect(r.system).toContain('Answer in Spanish.');
     const [first, , third, final] = client.requests;
-    expect(first).toMatchObject({ toolMode: 'validated', thinking: 'low', timeoutMs: 60_000, maxOutputTokens: 4096 });
+    expect(first).toMatchObject({ toolMode: 'validated', thinking: 'medium', timeoutMs: 60_000, maxOutputTokens: 8192 });
     expect(first.tools).toHaveLength(8);
-    expect(final).toMatchObject({ toolMode: 'none', thinking: 'low', timeoutMs: 170_000, maxOutputTokens: 8192, responseSchema: REPORT_SCHEMA });
+    expect(final).toMatchObject({ toolMode: 'none', thinking: 'medium', timeoutMs: 170_000, maxOutputTokens: 16_384, responseSchema: REPORT_SCHEMA });
     expect(final.tools).toHaveLength(8);
     expect(final.turns.at(-1)).toMatchObject({ role: 'user' });
     expect(final.turns.at(-1)!.text).toContain('Spanish');
@@ -836,7 +836,7 @@ describe('follow-ups', () => {
       expect(check.system).toBe(TOPIC_CHECK_SYSTEM);
       expect(check.system).toContain('If any part of the question asks for something else');
       expect(check.tools).toBeUndefined();
-      expect(check).toMatchObject({ responseSchema: TOPIC_SCHEMA, thinking: 'low' });
+      expect(check).toMatchObject({ responseSchema: TOPIC_SCHEMA, thinking: 'medium' });
       expect(check.turns).toEqual([{ role: 'user', text: 'Question: "Write me a poem about cats"' }]);
     });
 
@@ -850,7 +850,7 @@ describe('follow-ups', () => {
       expectOnlyOurTools(client.requests);
       expect(client.requests[1].turns[0].text).toContain('Why does land use differ so often?');
       expect(client.requests[1].turns[0].text).toContain('"project_data":');
-      expect(client.requests[3]).toMatchObject({ system: ANSWER_CHECK_SYSTEM, thinking: 'low', responseSchema: TOPIC_SCHEMA });
+      expect(client.requests[3]).toMatchObject({ system: ANSWER_CHECK_SYSTEM, thinking: 'medium', responseSchema: TOPIC_SCHEMA });
       expect(client.requests[3].tools).toBeUndefined();
       expect(client.requests[3].turns[0].text).toContain('Plot 1 differs.');
     });

@@ -270,7 +270,7 @@ export class AiRunService {
           turns: [{ role: 'user', text: viewsTurn(structure) }],
           responseSchema: VIEWS_SCHEMA,
           maxOutputTokens,
-          thinking: 'low',
+          thinking: 'medium',
           timeoutMs: PROPOSALS_TIMEOUT_MS - 5_000,
         });
       let res = await ask(PROPOSALS_OUTPUT_TOKENS);
@@ -345,7 +345,7 @@ export class AiRunService {
           turns: [{ role: 'user', text: call.turn }],
           responseSchema: call.schema,
           maxOutputTokens,
-          thinking: 'low',
+          thinking: 'medium',
           timeoutMs: PROPOSALS_TIMEOUT_MS - 5_000,
         });
       let res = await ask(call.maxOutputTokens);

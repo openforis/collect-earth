@@ -57,7 +57,7 @@ export interface AiRequest {
    */
   toolMode?: 'auto' | 'validated' | 'none';
   /** How much the model may think before answering. Default: the model's own. (Gemini 3.8 Flash refuses MINIMAL.) */
-  thinking?: 'low';
+  thinking?: 'medium';
   /** This call's time limit; default the client's (60 s). */
   timeoutMs?: number;
   /**

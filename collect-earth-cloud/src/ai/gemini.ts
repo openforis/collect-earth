@@ -114,7 +114,7 @@ export function toGeminiRequest(model: string, req: AiRequest): GenerateContentP
     config.responseJsonSchema = req.responseSchema;
   }
   if (req.thinking) {
-    config.thinkingConfig = { thinkingLevel: ThinkingLevel.LOW };
+    config.thinkingConfig = { thinkingLevel: ThinkingLevel.MEDIUM };
   }
   if (req.timeoutMs !== undefined) {
     config.httpOptions = { timeout: req.timeoutMs };
