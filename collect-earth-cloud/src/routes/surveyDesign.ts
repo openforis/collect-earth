@@ -15,6 +15,7 @@ import { checkUploadFits } from '../limits.js';
 import { requireProjectMembership } from '../plugins/projectAuth.js';
 import type { Store } from '../store/store.js';
 import { checkSurvey, newProblems } from '../survey/check.js';
+import { newXsdErrors, xsdErrors } from '../survey/xsd.js';
 import { surveyDesign } from '../survey/design.js';
 import { operationFor, SurveyEdit, SurveyEditError } from '../survey/edit.js';
 import { restoreImpact, surveyImpact } from '../survey/impact.js';
@@ -36,6 +37,7 @@ import type {
   SurveyOlderAnswer,
   SurveyOperation,
   SurveyNewInput,
+  SurveyProblem,
   SurveyRestoreInput,
   SurveyRevisionAnswer,
   SurveyTemplate,
@@ -453,6 +455,14 @@ export async function registerSurveyDesignRoutes(app: FastifyInstance, store: St
     const problems = newProblems(checkSurvey(survey), edit.problems());
     if (problems.length > 0) {
       return reply.code(400).send({ error: 'survey_problems', reason: 'Collect Earth would not open the survey changed so', problems } satisfies SurveyChangeRefusal);
+    }
+    // Collect's survey schemas (schemas/README.md): only the errors the change brings, as the check above
+    const [schemaBefore, schemaAfter] = await Promise.all([xsdErrors(survey), xsdErrors(next)]);
+    const schemaErrors = newXsdErrors(schemaBefore, schemaAfter);
+    if (schemaErrors.length > 0) {
+      request.log.warn({ projectId, errors: schemaErrors.slice(0, 3).map((e) => e.message) }, "survey: a change refused by Collect's survey schemas");
+      const refused: SurveyProblem[] = schemaErrors.slice(0, 5).map((e) => ({ node: null, code: 'schema', values: { line: String(e.line ?? '?'), message: e.message.slice(0, 300) }, expression: null, beyondCollect: false }));
+      return reply.code(400).send({ error: 'survey_problems', reason: "Collect's survey schemas refuse the survey changed so", problems: refused } satisfies SurveyChangeRefusal);
     }
 
     // The same changes on the uploaded file's survey, where it differs: what it lacks (a field the server added) is

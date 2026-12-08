@@ -21,7 +21,7 @@ import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import AutoAwesome from "@mui/icons-material/AutoAwesomeOutlined";
 import { createContext, useContext, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
-import type { ConditionRows, DesignList, DesignListItem, DesignRule, NewRule, SuggestedRelevance, SuggestedRule, SurveyHelpAnswer, SurveyHelpInput, SurveyOperation } from "../api";
+import type { ConditionRows, DesignList, DesignListItem, DesignRule, NewRule, SuggestedRelevance, SuggestedRule, SurveyHelpAnswer, SurveyHelpInput, SurveyLastReviewAnswer, SurveyOperation, SurveyReviewAnswer } from "../api";
 import { ErrorAlert } from "../components/ErrorAlert";
 import { useApp } from "../appContext";
 import { startErrorText } from "../aiView";
@@ -35,6 +35,10 @@ import { listOptions } from "./surveyLogicView";
 /** The assistant's help, when it is switched on for the project; null otherwise */
 export interface SurveyHelp {
   ask: (input: SurveyHelpInput) => Promise<SurveyHelpAnswer>;
+  /** The AI review of the whole survey, its new messages and items written in `surveyLanguage` */
+  review: (surveyLanguage: string) => Promise<SurveyReviewAnswer>;
+  /** The project's last review */
+  lastReview: () => Promise<SurveyLastReviewAnswer>;
   /** The dashboard's language: the explanations are written in it */
   language: string;
 }
@@ -45,7 +49,7 @@ export const HelpContext = createContext<SurveyHelp | null>(null);
  * A call that failed, in words: the assistant busy or out of its daily or monthly allowance (with when it can be used
  * again), else the error box, which names why the AI model gave no answer.
  */
-function HelpError({ error }: { error: unknown }) {
+export function HelpError({ error }: { error: unknown }) {
   const t = useT();
   const { language } = useApp();
   const text = startErrorText(t, error, language);
@@ -59,7 +63,7 @@ function HelpError({ error }: { error: unknown }) {
 }
 
 /** What a call is doing: waiting, its answer, or its error */
-function useCall<T>() {
+export function useCall<T>() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const run = async (call: () => Promise<T>): Promise<T | null> => {

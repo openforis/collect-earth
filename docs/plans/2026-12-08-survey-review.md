@@ -1,6 +1,6 @@
 # The AI review of a survey in the designer
 
-Date: 8 December 2026. Branch `ce-2026-GEW`. Stage 1 built; stages 2 to 4 planned.
+Date: 8 December 2026. Branch `ce-2026-GEW`. Stages 1 and 2 built; stages 3 and 4 planned.
 
 ## Goal
 
@@ -68,15 +68,36 @@ check's message contradicting its check ("must be 100 %" for a check of at least
   question the survey lacks (dropped) and a change the survey check refuses, so the panel can be built and tested
   without Google.
 
-## Stage 2: the Review panel (next)
+## Stage 2: the Review panel (built)
 
-In the designer's outline, below Translations: "Review the survey" runs a review (it takes a minute or two on a large
-survey: the panel says so and shows the parts' progress as they end). The findings listed by importance, filterable
-by kind; each says what it is about (a link opens it in the outline), what is wrong, and its change: a text as before
-and after, a rule or a condition in the designer's words, an item. Apply one, or several ticked, as one change that
-Undo takes back, after the confirmation the designer shows when answers are affected; Dismiss; advice has only "Open".
-The last review comes back when the designer is opened again, with a note when the survey changed since (a change
-already applied, or a newer survey, is not offered again: the panel offers a new review).
+`web/src/project/SurveyReview.tsx`, `web/src/project/surveyReviewView.ts` (with its tests).
+
+- **Review** in the designer's outline, below Translations, with the number of suggestions left to look at; shown
+  when the AI assistant is set up on the server (the panel says when it is switched off for the project).
+- The panel says what the review does and that the model reads the survey only; **Review the survey** (then
+  **Review again**) runs one, which takes a minute or two on a large survey. The last review comes back when the
+  designer is opened again (GET), with a note when the survey changed since.
+- The suggestions, the most important first, filterable by kind with their counts: each says what it is about,
+  why, and its change: a text now and suggested (in its language), a check, a condition, required, an item added
+  with its description, and what it would do to the plots collected. **Apply** saves it as any change of the
+  designer: what it does to the plots asked about first, the bar naming it, **Undo** taking it back. Several ticked
+  apply as one change (a text written twice once). **Show it** opens what it is about in the outline; the review
+  stays. **Dismiss** folds it away (remembered in this browser); advice and changes the survey check refused say to
+  make them by hand.
+- A suggestion's state is read from the survey as it is now: applied once its change is there (from the panel, by
+  hand or by someone else), gone when what it is about was deleted. Undo opens it again.
+
+## Collect's schemas (added with stage 2, at the owner's request)
+
+Every survey the designer saves is also checked against Collect's XML Schemas, `idml3.xsd` and `idml3-ui.xsd`
+(`collect-earth-cloud/schemas/`, copied unchanged from Collect; `src/survey/xsd.ts`, with `xmllint-wasm`, about
+100 ms for the IPCC template, in a worker thread). A save that brings a new error is refused, as one the survey
+check refuses (code `schema`); an error the survey had already does not block a save. Collect's own templates differ
+from the schemas in three ways, which are not counted: the survey's `created` and `modified` attributes, its
+attributes of other namespaces (`collect:`, `collectearth:`), and `<referenceDataSchema>`. Apart from those, the
+three templates, new surveys made from them, every survey the designer's tests write, the CEO imports and the
+demonstration project are valid (`test/surveyXsd.test.ts`). The standard Collect Earth fields were already required
+by the survey check (`missingField`, `fieldKind`, `noKey`), which every change of the review also passes.
 
 ## Stage 3: ask for a change
 

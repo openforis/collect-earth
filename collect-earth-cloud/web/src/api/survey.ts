@@ -1,6 +1,6 @@
 // The survey designer (docs/plans/2026-11-18-survey-designer.md): the project's survey as the designer shows it.
 
-import type { ExpressionCheckAnswer, ExpressionCheckInput, SurveyChangeInput, SurveyDesignAnswer, SurveyHelpAnswer, SurveyHelpInput, SurveyImpactAnswer, SurveyNewInput, SurveyOlderAnswer, SurveyOperation, SurveyUndoAnswer, SurveyVersionsAnswer } from "../../../src/wire/survey";
+import type { ExpressionCheckAnswer, ExpressionCheckInput, SurveyChangeInput, SurveyDesignAnswer, SurveyHelpAnswer, SurveyHelpInput, SurveyImpactAnswer, SurveyNewInput, SurveyOlderAnswer, SurveyLastReviewAnswer, SurveyOperation, SurveyReviewAnswer, SurveyUndoAnswer, SurveyVersionsAnswer } from "../../../src/wire/survey";
 import { p, request } from "./transport";
 
 export type {
@@ -47,6 +47,12 @@ export type {
   SurveyUndoAnswer,
   SurveyVersionsAnswer,
   WordTarget,
+  ReviewAbout,
+  ReviewCategory,
+  ReviewChange,
+  ReviewFinding,
+  SurveyReviewAnswer,
+  SurveyLastReviewAnswer,
 } from "../../../src/wire/survey";
 
 /** The project's survey, read-only: its pages, questions, lists, conditions and rules (coordinators). */
@@ -90,6 +96,19 @@ export function getSurveyImpact(projectId: string, operations: SurveyOperation[]
 /** The AI assistant's help with the survey's rules, show-whens, lists and descriptions (coordinators, the assistant switched on): nothing is saved. */
 export function getSurveyHelp(projectId: string, input: SurveyHelpInput): Promise<SurveyHelpAnswer> {
   return request("POST", `${p(projectId)}/survey/help`, { json: input });
+}
+
+/**
+ * The AI review of the whole survey (docs/plans/2026-12-08-survey-review.md): findings, some with a change checked on
+ * the survey reviewed; one request to the assistant, which takes a minute or two on a large survey. Nothing is saved.
+ */
+export function reviewSurvey(projectId: string, input: { language: string; surveyLanguage: string }): Promise<SurveyReviewAnswer> {
+  return request("POST", `${p(projectId)}/survey/review`, { json: input });
+}
+
+/** The project's last review, and whether the survey is still the one reviewed */
+export function getSurveyReview(projectId: string): Promise<SurveyLastReviewAnswer> {
+  return request("GET", `${p(projectId)}/survey/review`);
 }
 
 /** A project without a project file starts from a template or a blank survey (coordinators); answers its survey. */

@@ -264,7 +264,9 @@ export type SurveyCheckCode =
   | 'nameSuffix'
   | 'longName'
   | 'nestedTable'
-  | 'unknownList';
+  | 'unknownList'
+  /** Collect's survey schemas (idml3.xsd, idml3-ui.xsd) refuse it: `line` in the survey, libxml2's `message` */
+  | 'schema';
 
 /** Something Collect or Collect Earth would refuse in a survey */
 export interface SurveyProblem {

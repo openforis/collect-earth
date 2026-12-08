@@ -117,6 +117,7 @@ export function problemText(p: Problem): string {
     case 'longName': return `${v.name}: the name, with those of its tables, is longer than ${v.max} characters.`;
     case 'nestedTable': return 'Collect Earth cannot have a table inside a table.';
     case 'unknownList': return `The list ${v.name} does not exist.`;
+    case 'schema': return `Collect's survey schema refuses it (line ${v.line}): ${v.message}`;
   }
 }
 

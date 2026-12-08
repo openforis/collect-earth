@@ -64,6 +64,8 @@ import {
   getSurveyDesign,
   getSurveyOlder,
   getSurveyHelp,
+  getSurveyReview,
+  reviewSurvey,
   getSurveyImpact,
   getSurveyUndo,
   listSurveyVersions,
@@ -158,6 +160,7 @@ import { ConditionDialog, ExpressionCheckContext, FormulasDialog, RequiredContro
 import { decodeTexts, importTexts, missingTexts, textsCsv, translationBatches, type MissingText } from "./surveyTextsView";
 import { csvBlob } from "../csv";
 import { ExplainButton, HelpContext, ListHelp, SuggestRulesDialog, TranslateDialog, WriteDescription, type SurveyHelp } from "./SurveyHelp";
+import { ReviewPanel, useSurveyReview } from "./SurveyReview";
 import { closeUnlessDraft, DraftContext, useDraft, useSubmit, type AddResult } from "./surveyDialogs";
 import { NewSurvey } from "./SurveyNew";
 import { SurveyPreview } from "./SurveyPreview";
@@ -427,7 +430,15 @@ export function SurveyDesignCards({ projectId }: { projectId: string }) {
     answer?.editable ? getProjectAi(projectId).catch(() => null) : Promise.resolve(null),
   );
   const help = useMemo<SurveyHelp | null>(
-    () => (ai.data?.enabled && ai.data.available ? { ask: (input) => getSurveyHelp(projectId, input), language: uiLanguage } : null),
+    () =>
+      ai.data?.enabled && ai.data.available
+        ? {
+            ask: (input) => getSurveyHelp(projectId, input),
+            review: (surveyLanguage) => reviewSurvey(projectId, { language: uiLanguage, surveyLanguage }),
+            lastReview: () => getSurveyReview(projectId),
+            language: uiLanguage,
+          }
+        : null,
     [ai.data, projectId, uiLanguage],
   );
   // The languages added and not saved yet are shown as the survey's, for their texts to be written
@@ -936,6 +947,7 @@ export function SurveyDesignCards({ projectId }: { projectId: string }) {
       {w && editing && (
         <Designer
           w={w}
+          revision={answer?.revision ?? null}
           discards={discards}
           openNode={openNode}
           onLanguage={setChosen}
@@ -1209,7 +1221,7 @@ export function SurveyDesignCards({ projectId }: { projectId: string }) {
 // Survey Designer lays a survey out), on a page of its own over the dashboard.
 
 /** What the designer's panel is about */
-type Selected = { kind: "survey" } | { kind: "translations" } | { kind: "page"; name: string } | { kind: "node"; id: number } | { kind: "list"; name: string };
+type Selected = { kind: "survey" } | { kind: "translations" } | { kind: "review" } | { kind: "page"; name: string } | { kind: "node"; id: number } | { kind: "list"; name: string };
 
 /** Whether the AI assistant can translate: on for the project, switched off for it, or not set up on the server */
 type AiState = "on" | "off" | "unavailable";
@@ -1363,12 +1375,14 @@ function marksOf(w: Words, q: DesignQuestion): ReactNode {
 const isHiddenTab = (page: { empty?: boolean; deletable?: boolean }) => page.empty === true && page.deletable !== true;
 
 /** The survey as a tree: its tabs with their attributes and entities, its code lists, and what is hidden from the form */
-const Outline = memo(function Outline({ w, selected, onSelect, missing }: {
+const Outline = memo(function Outline({ w, selected, onSelect, missing, review }: {
   w: Words;
   selected: Selected;
   onSelect: (to: Selected) => void;
   /** Texts not translated into the language chosen */
   missing: number;
+  /** The AI review's findings still to look at; null: no Review (the assistant is not set up on the server) */
+  review: number | null;
 }) {
   const { design, language, t } = w;
   const edit = useContext(EditContext);
@@ -1427,6 +1441,19 @@ const Outline = memo(function Outline({ w, selected, onSelect, missing }: {
             </Mark>
           )}
         />
+        {review !== null && (
+          <OutlineRow
+            chosen={selected.kind === "review"}
+            onChoose={() => onSelect({ kind: "review" })}
+            icon={<AutoAwesome />}
+            label={t("survey.review.title")}
+            marks={review > 0 && (
+              <Mark title={t("survey.review.toLookAt", { count: review })}>
+                <Box component="span" sx={{ typography: "caption", fontWeight: 600, color: "primary.main" }}>{review}</Box>
+              </Mark>
+            )}
+          />
+        )}
       </Box>
       <OutlineHeading
         action={
@@ -1687,11 +1714,12 @@ function TablePanel({ w: survey, table, siblings, page, onSelect }: { w: Words; 
 }
 
 /** The settings of what the outline has chosen */
-function DesignerPanel({ w, selected, onSelect, intro, translations }: { w: Words; selected: Selected; onSelect: (to: Selected) => void; intro: ReactNode; translations: ReactNode }) {
+function DesignerPanel({ w, selected, onSelect, intro, translations, review }: { w: Words; selected: Selected; onSelect: (to: Selected) => void; intro: ReactNode; translations: ReactNode; review: ReactNode }) {
   const { design, language, t } = w;
   const edit = useContext(EditContext);
   const text = (label: Record<string, string>, fallback: string) => textIn(label, language, design.languages) || fallback;
   if (selected.kind === "translations") return <>{translations}</>;
+  if (selected.kind === "review") return <>{review}</>;
   if (selected.kind === "page") {
     const pages = shownPages(design, true);
     const page = pages.find((p) => p.name === selected.name);
@@ -1920,8 +1948,10 @@ function TranslationsPanel({ w, rows, ai, onLanguage, addLanguage, spreadsheet }
  * The designer, on a page of its own over the dashboard (which is put out of reach meanwhile): the outline on the
  * left, the settings of what is chosen on the right, the languages and the preview above, what is saved below.
  */
-function Designer({ w, discards, openNode, onLanguage, addLanguage, onPreview, intro, bar, ai, spreadsheet }: {
+function Designer({ w, revision, discards, openNode, onLanguage, addLanguage, onPreview, intro, bar, ai, spreadsheet }: {
   w: Words;
+  /** The survey's revision: the AI review says when it reviewed another */
+  revision: string | null;
   /** Changed by each Discard: the panel shown is made again */
   discards: number;
   /** An attribute or entity to choose, from the preview (a new one each time it is asked) */
@@ -1943,6 +1973,10 @@ function Designer({ w, discards, openNode, onLanguage, addLanguage, onPreview, i
   // What is left to translate into the language chosen, as the Translations panel lists it
   const toTranslate = useMemo(() => missingTexts(design, language, t), [design, language, t]);
   const missing = toTranslate.length;
+  // The AI review: kept here, so that it stays while the coordinator looks at what a finding is about
+  const help = useContext(HelpContext);
+  const edit = useContext(EditContext);
+  const review = useSurveyReview(help, design, language);
   const [selected, setSelected] = useState<Selected>({ kind: "survey" });
   // On a narrow screen, one at a time: the outline, then the settings of what was chosen in it
   const narrow = useMediaQuery((theme: Theme) => theme.breakpoints.down("md"));
@@ -2004,6 +2038,7 @@ function Designer({ w, discards, openNode, onLanguage, addLanguage, onPreview, i
   const there =
     selected.kind === "survey" ||
     selected.kind === "translations" ||
+    selected.kind === "review" ||
     (selected.kind === "page" && design.pageOrder.includes(selected.name)) ||
     (selected.kind === "list" && design.lists.some((l) => l.name === selected.name)) ||
     found !== null;
@@ -2045,7 +2080,7 @@ function Designer({ w, discards, openNode, onLanguage, addLanguage, onPreview, i
       <Box sx={{ flex: 1, minHeight: 0, display: "flex" }}>
         {(!narrow || !showPanel) && (
           <Box sx={{ width: { xs: "100%", md: 360 }, flex: "none", overflowY: "auto", borderRight: { md: 1 }, borderColor: { md: "divider" }, bgcolor: "background.paper" }}>
-            <Outline w={w} selected={selected} onSelect={select} missing={missing} />
+            <Outline w={w} selected={selected} onSelect={select} missing={missing} review={ai === "unavailable" ? null : review.open} />
           </Box>
         )}
         {(!narrow || showPanel) && (
@@ -2074,6 +2109,18 @@ function Designer({ w, discards, openNode, onLanguage, addLanguage, onPreview, i
                 onSelect={select}
                 intro={intro}
                 translations={<TranslationsPanel w={w} rows={toTranslate} ai={ai} onLanguage={onLanguage} addLanguage={addLanguage} spreadsheet={spreadsheet} />}
+                review={
+                  <ReviewPanel
+                    w={w}
+                    state={review}
+                    ai={ai}
+                    revision={revision}
+                    title={<PanelTitle kind={t("survey.designer.survey")} label={t("survey.review.title")} />}
+                    Section={Group}
+                    onSelect={select}
+                    onApply={(ops) => (edit ? edit.submit(ops) : Promise.resolve({ saved: false }))}
+                  />
+                }
               />
             </Box>
           </Box>

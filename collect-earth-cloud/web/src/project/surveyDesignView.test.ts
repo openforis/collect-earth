@@ -77,7 +77,7 @@ describe("the survey check's problems", () => {
     syntax: true, unknownFunction: true, argumentCount: true, unknownQuestion: true, unknownField: true, insideField: true,
     insideQuestion: true, aboveThePlot: true, unknownVariable: true, noPlot: true, rootName: true, missingField: true,
     fieldKind: true, noKey: true, tooManyKeys: true, listTwice: true, codeTwice: true, questionTwice: true, badName: true,
-    nameSuffix: true, longName: true, nestedTable: true, unknownList: true,
+    nameSuffix: true, longName: true, nestedTable: true, unknownList: true, schema: true,
   } satisfies Record<SurveyCheckCode, true>;
 
   it("are worded in every language, with their values", () => {

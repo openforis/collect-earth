@@ -1,0 +1,343 @@
+// The designer's Review panel (docs/plans/2026-12-08-survey-review.md, stage 2): the AI assistant reviews the whole
+// survey (POST /survey/review) and the coordinator goes through its findings: what each is about (shown in the outline
+// on a click), what is wrong, and its change, applied alone or with others ticked as one change of the designer (what
+// it does to the plots collected asked about first, Undo taking it back), or dismissed. The last review comes back
+// when the designer is opened again. The review's state lives in the designer (useSurveyReview), so it stays while
+// the coordinator looks at what a finding is about.
+
+import Alert from "@mui/material/Alert";
+import Box from "@mui/material/Box";
+import Button from "@mui/material/Button";
+import Checkbox from "@mui/material/Checkbox";
+import Chip from "@mui/material/Chip";
+import CircularProgress from "@mui/material/CircularProgress";
+import Stack from "@mui/material/Stack";
+import Typography from "@mui/material/Typography";
+import AutoAwesome from "@mui/icons-material/AutoAwesome";
+import CheckCircleOutline from "@mui/icons-material/CheckCircleOutlined";
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from "react";
+import type { ConditionRows, DesignRule, ReviewCategory, ReviewFinding, SurveyDesign, SurveyLastReviewAnswer, SurveyOperation, SurveyReviewAnswer } from "../api";
+import { useApp } from "../appContext";
+import { formatDate } from "../format";
+import type { MessageKey } from "../i18n";
+import { flagsWords, HelpError, hidesWords, useCall, type SurveyHelp } from "./SurveyHelp";
+import type { AddResult } from "./surveyDialogs";
+import { conditionWords, languageNames, ruleWords, type Words } from "./surveyDesignView";
+import { surveyTexts } from "./surveyEditView";
+import { aboutOf, CATEGORIES, findingState, openCounts, operationsOf, readDismissed, writeDismissed, type FindingState } from "./surveyReviewView";
+
+/** The review as the designer keeps it: the last one, its findings' states in the survey as it is now, what was dismissed */
+export interface ReviewState {
+  review: SurveyReviewAnswer | null;
+  /** The last review was asked for and has not come yet */
+  loading: boolean;
+  running: boolean;
+  error: unknown;
+  run: () => void;
+  states: ReadonlyMap<string, FindingState>;
+  dismissed: ReadonlySet<string>;
+  setDismissed: (id: string, dismissed: boolean) => void;
+  /** Findings still to look at: open, not dismissed */
+  open: number;
+}
+
+/** The review's state for the designer: the last review read once the assistant is on, a new one on request */
+export function useSurveyReview(help: SurveyHelp | null, design: SurveyDesign, surveyLanguage: string): ReviewState {
+  const [last, setLast] = useState<SurveyLastReviewAnswer | null>(null);
+  const [loading, setLoading] = useState(false);
+  const call = useCall<SurveyReviewAnswer>();
+  const asked = useRef(false);
+  useEffect(() => {
+    if (!help || asked.current) return;
+    asked.current = true;
+    setLoading(true);
+    help
+      .lastReview()
+      .then(setLast)
+      .catch(() => setLast(null))
+      .finally(() => setLoading(false));
+  }, [help]);
+  const review = last?.review ?? null;
+  const key = review ? `${review.revision}.${review.reviewedAt}` : null;
+  const [dismissed, setDismissedSet] = useState<ReadonlySet<string>>(new Set());
+  useEffect(() => setDismissedSet(key ? readDismissed(key) : new Set()), [key]);
+  const setDismissed = useCallback(
+    (id: string, yes: boolean) =>
+      setDismissedSet((before) => {
+        const next = new Set(before);
+        if (yes) next.add(id);
+        else next.delete(id);
+        if (key) writeDismissed(key, next);
+        return next;
+      }),
+    [key],
+  );
+  const states = useMemo(() => {
+    const texts = surveyTexts(design);
+    return new Map((review?.findings ?? []).map((f) => [f.id, findingState(design, f, texts)] as const));
+  }, [design, review]);
+  const counts = useMemo(() => (review ? openCounts(review.findings, states, dismissed) : null), [review, states, dismissed]);
+  const open = counts ? Object.values(counts).reduce((a, b) => a + b, 0) : 0;
+  const run = useCallback(() => {
+    if (!help) return;
+    void call.run(() => help.review(surveyLanguage)).then((answer) => {
+      if (answer) setLast({ review: answer, current: true });
+    });
+  }, [help, call, surveyLanguage]);
+  return { review, loading, running: call.busy, error: call.error, run, states, dismissed, setDismissed, open };
+}
+
+const CATEGORY_KEYS: Record<ReviewCategory, MessageKey> = {
+  mistake: "survey.review.category.mistake",
+  translation: "survey.review.category.translation",
+  check: "survey.review.category.check",
+  relevance: "survey.review.category.relevance",
+  wording: "survey.review.category.wording",
+  structure: "survey.review.category.structure",
+};
+
+type Select = NonNullable<ReturnType<typeof aboutOf>["select"]>;
+
+export function ReviewPanel({ w, state, ai, revision, title, Section, onSelect, onApply }: {
+  w: Words;
+  state: ReviewState;
+  /** Whether the assistant is on for the project, switched off for it, or not set up on the server */
+  ai: "on" | "off" | "unavailable";
+  /** The survey's revision now: a review of another one says so */
+  revision: string | null;
+  title: ReactNode;
+  Section: ComponentType<{ title: string; children: ReactNode }>;
+  onSelect: (to: Select) => void;
+  /** A change saved as the designer saves one: what it does to the plots asked about first */
+  onApply: (ops: SurveyOperation[]) => Promise<AddResult>;
+}) {
+  const { t } = w;
+  const { language: uiLanguage } = useApp();
+  const { review, states, dismissed } = state;
+  const [category, setCategory] = useState<ReviewCategory | null>(null);
+  const [showDone, setShowDone] = useState(false);
+  const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
+  const [applying, setApplying] = useState<string | null>(null);
+  const [problem, setProblem] = useState<{ id: string; node: ReactNode } | null>(null);
+  // A new review: nothing ticked, every kind shown
+  useEffect(() => {
+    setTicked(new Set());
+    setCategory(null);
+    setProblem(null);
+  }, [review]);
+
+  const findings = review?.findings ?? [];
+  const isOpen = (f: ReviewFinding) => states.get(f.id) === "open" && !dismissed.has(f.id);
+  const counts = useMemo(() => openCounts(findings, states, dismissed), [findings, states, dismissed]);
+  const done = findings.filter((f) => !isOpen(f)).length;
+  const shown = findings.filter((f) => (category === null || f.category === category) && (showDone || isOpen(f)));
+  const chosen = findings.filter((f) => ticked.has(f.id) && isOpen(f) && f.change);
+
+  const apply = async (key: string, list: ReviewFinding[]) => {
+    const ops = operationsOf(list);
+    if (ops.length === 0) return;
+    setApplying(key);
+    setProblem(null);
+    const result = await onApply(ops);
+    setApplying(null);
+    if (result.saved) setTicked((before) => new Set([...before].filter((id) => !list.some((f) => f.id === id))));
+    else if (result.problem) setProblem({ id: key, node: result.problem });
+  };
+
+  return (
+    <Stack spacing={2}>
+      {title}
+      <Section title={t("survey.review.what")}>
+        <Typography variant="body2" sx={{ mb: 1 }}>{t("survey.review.intro")}</Typography>
+        <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>{t("survey.review.privacy")}</Typography>
+        {ai !== "on" ? (
+          <Alert severity="info">{t(ai === "off" ? "ai.switchedOff" : "ai.unavailable")} {t("survey.review.needs")}</Alert>
+        ) : (
+          <Stack spacing={1}>
+            <Box>
+              <Button variant={review ? "outlined" : "contained"} startIcon={state.running ? <CircularProgress size={16} /> : <AutoAwesome />} disabled={state.running || applying !== null} onClick={state.run}>
+                {review ? t("survey.review.again") : t("survey.review.run")}
+              </Button>
+            </Box>
+            {state.running && <Typography variant="body2" role="status">{t("survey.review.running")}</Typography>}
+            {state.error !== null && !state.running && <HelpError error={state.error} />}
+          </Stack>
+        )}
+      </Section>
+      {state.loading && !review && <CircularProgress size={20} aria-label={t("survey.review.loading")} />}
+      {review && (
+        <Section title={t("survey.review.findings")}>
+          <Stack spacing={1.5}>
+            <Typography variant="body2" color="text.secondary" role="status">
+              {t("survey.review.reviewed", { date: formatDate(review.reviewedAt, uiLanguage), count: findings.length })}
+            </Typography>
+            {revision !== null && review.revision !== revision && <Alert severity="info">{t("survey.review.changedSince")}</Alert>}
+            {review.failedParts > 0 && <Alert severity="warning">{t("survey.review.partial", { failed: review.failedParts, parts: review.parts })}</Alert>}
+            {review.leftParts > 0 && <Alert severity="warning">{t("survey.review.left", { count: review.leftParts })}</Alert>}
+            {findings.length === 0 && <Typography>{t("survey.review.none")}</Typography>}
+            {findings.length > 0 && (
+              <Box role="group" aria-label={t("survey.review.filter")} sx={{ display: "flex", flexWrap: "wrap", gap: 0.75 }}>
+                <Chip label={`${t("survey.review.all")} (${Object.values(counts).reduce((a, b) => a + b, 0)})`} color={category === null ? "primary" : "default"} onClick={() => setCategory(null)} aria-pressed={category === null} />
+                {CATEGORIES.filter((c) => findings.some((f) => f.category === c)).map((c) => (
+                  <Chip key={c} label={`${t(CATEGORY_KEYS[c])} (${counts[c]})`} color={category === c ? "primary" : "default"} onClick={() => setCategory(c)} aria-pressed={category === c} />
+                ))}
+              </Box>
+            )}
+            {chosen.length > 0 && (
+              <Box>
+                <Button variant="contained" disabled={applying !== null} startIcon={applying === "selected" ? <CircularProgress size={16} /> : undefined} onClick={() => void apply("selected", chosen)}>
+                  {t("survey.review.applySelected", { count: chosen.length })}
+                </Button>
+                {problem?.id === "selected" && <Box sx={{ mt: 1 }}>{problem.node}</Box>}
+              </Box>
+            )}
+            {shown.map((f) => (
+              <Finding
+                key={f.id}
+                w={w}
+                finding={f}
+                state={dismissed.has(f.id) && states.get(f.id) === "open" ? "dismissed" : (states.get(f.id) ?? "open")}
+                ticked={ticked.has(f.id)}
+                onTick={(yes) => setTicked((before) => (yes ? new Set([...before, f.id]) : new Set([...before].filter((id) => id !== f.id))))}
+                busy={applying !== null}
+                applying={applying === f.id}
+                problem={problem?.id === f.id ? problem.node : null}
+                onApply={() => void apply(f.id, [f])}
+                onDismiss={(yes) => state.setDismissed(f.id, yes)}
+                onSelect={onSelect}
+              />
+            ))}
+            {shown.length === 0 && findings.length > 0 && <Typography color="text.secondary">{t("survey.review.nothingLeft")}</Typography>}
+            {done > 0 && (
+              <Box>
+                <Button size="small" onClick={() => setShowDone((v) => !v)}>
+                  {showDone ? t("survey.review.hideDone") : t("survey.review.showDone", { count: done })}
+                </Button>
+              </Box>
+            )}
+          </Stack>
+        </Section>
+      )}
+    </Stack>
+  );
+}
+
+function Finding({ w, finding: f, state, ticked, onTick, busy, applying, problem, onApply, onDismiss, onSelect }: {
+  w: Words;
+  finding: ReviewFinding;
+  state: FindingState | "dismissed";
+  ticked: boolean;
+  onTick: (yes: boolean) => void;
+  busy: boolean;
+  applying: boolean;
+  problem: ReactNode;
+  onApply: () => void;
+  onDismiss: (yes: boolean) => void;
+  onSelect: (to: Select) => void;
+}) {
+  const { t, design, language } = w;
+  const about = aboutOf(design, f.about, language);
+  const open = state === "open";
+  const canApply = open && f.change !== null;
+  const titleId = `review-${f.id}`;
+  return (
+    <Box component="article" aria-labelledby={titleId} sx={{ p: 1.5, border: 1, borderColor: f.importance === "high" && open ? "warning.light" : "divider", borderRadius: 1, opacity: open ? 1 : 0.7 }}>
+      <Box sx={{ display: "flex", alignItems: "flex-start", gap: 1 }}>
+        {f.change && (
+          <Checkbox size="small" checked={ticked && canApply} disabled={!canApply || busy} onChange={(e) => onTick(e.target.checked)} slotProps={{ input: { "aria-label": t("survey.review.tick") } }} sx={{ p: 0.25, mt: -0.25 }} />
+        )}
+        <Box sx={{ flex: 1, minWidth: 0 }}>
+          <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", columnGap: 1, rowGap: 0.5, mb: 0.5 }}>
+            <Chip size="small" variant="outlined" label={t(CATEGORY_KEYS[f.category])} />
+            <Typography variant="caption" color={f.importance === "high" ? "warning.dark" : "text.secondary"} sx={{ fontWeight: f.importance === "high" ? 600 : 400 }}>
+              {t(`survey.review.importance.${f.importance}` as MessageKey)}
+            </Typography>
+            {state === "applied" && <Chip size="small" color="success" icon={<CheckCircleOutline />} label={t("survey.review.applied")} />}
+            {state === "dismissed" && <Chip size="small" label={t("survey.review.dismissed")} />}
+            {state === "gone" && <Chip size="small" label={t("survey.review.gone")} />}
+          </Box>
+          <Typography id={titleId} sx={{ fontWeight: 600, overflowWrap: "anywhere" }} lang={language}>
+            {f.about.kind === "survey" ? t("survey.review.aboutSurvey") : about.label}
+            {f.about.kind === "rule" && <Typography component="span" color="text.secondary">{` · ${t("survey.review.check", { n: f.about.index + 1 })}`}</Typography>}
+          </Typography>
+          <Typography variant="body2" sx={{ mt: 0.25 }}>{f.text}</Typography>
+          {f.change ? <ChangeWords w={w} finding={f} /> : (
+            <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5, fontStyle: "italic" }}>
+              {f.refused ? t("survey.review.refused") : t("survey.review.advice")}
+            </Typography>
+          )}
+          <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1, mt: 1 }}>
+            {canApply && (
+              <Button size="small" variant="outlined" disabled={busy} startIcon={applying ? <CircularProgress size={14} /> : undefined} onClick={onApply}>
+                {t("survey.review.apply")}
+              </Button>
+            )}
+            {about.select && (
+              <Button size="small" onClick={() => onSelect(about.select!)}>
+                {t("survey.review.show")}
+              </Button>
+            )}
+            {state === "open" && <Button size="small" color="inherit" disabled={busy} onClick={() => onDismiss(true)}>{t("survey.review.dismiss")}</Button>}
+            {state === "dismissed" && <Button size="small" color="inherit" onClick={() => onDismiss(false)}>{t("survey.review.restore")}</Button>}
+          </Box>
+          {problem && <Box sx={{ mt: 1 }}>{problem}</Box>}
+        </Box>
+      </Box>
+    </Box>
+  );
+}
+
+/** A finding's change in the designer's words: a text before and after, a rule, a condition, an item */
+function ChangeWords({ w, finding: f }: { w: Words; finding: ReviewFinding }) {
+  const { t } = w;
+  const { language: uiLanguage } = useApp();
+  const names = useMemo(() => languageNames(uiLanguage), [uiLanguage]);
+  const change = f.change!;
+  const op = change.operations[0];
+  const line = (label: string, text: ReactNode, lang?: string) => (
+    <Box sx={{ display: "flex", gap: 1, alignItems: "baseline" }}>
+      <Typography variant="caption" color="text.secondary" sx={{ flex: "none", minWidth: 88 }}>{label}</Typography>
+      <Typography variant="body2" sx={{ whiteSpace: "pre-line", overflowWrap: "anywhere" }} lang={lang}>{text}</Typography>
+    </Box>
+  );
+  const effects: string[] = [];
+  for (const e of change.effects) {
+    if (e.kind === "ruleFlags") effects.push(flagsWords(w, e.flagged, e.checked));
+    else if (e.kind === "hiddenAnswers") effects.push(hidesWords(w, e.answered));
+    else if (!effects.includes(t("survey.review.affects"))) effects.push(t("survey.review.affects"));
+  }
+  let what: ReactNode = null;
+  if (change.kind === "text" && change.language) {
+    const name = names(change.language);
+    what = (
+      <>
+        {line(t("survey.review.now", { language: name }), change.before ? `“${change.before}”` : t("survey.review.empty"), change.language)}
+        {line(t("survey.review.suggested", { language: name }), `“${change.after ?? ""}”`, change.language)}
+      </>
+    );
+  } else if (op?.op === "addRule") {
+    what = line(t("survey.review.addRule"), ruleWords(w, op.rule as DesignRule, undefined, true));
+  } else if (op?.op === "setShownWhen" && op.when) {
+    // The review proposes a condition, never "always" (null)
+    what = line(t("survey.review.change"), t("survey.shownWhen", { condition: conditionWords(w, op.when) }));
+  } else if (op?.op === "setRequired") {
+    const r = op.required;
+    what = line(t("survey.review.change"), r === true ? t("survey.review.requiredAlways") : r === false ? t("survey.review.requiredNever") : t("survey.review.requiredWhen", { condition: conditionWords(w, r as ConditionRows) }));
+  } else if (op?.op === "addItem") {
+    const description = change.operations.find((o) => o.op === "setText");
+    what = (
+      <>
+        {line(t("survey.review.addItem"), `${op.item.code} — ${Object.values(op.item.label)[0] ?? ""}`, change.language)}
+        {description?.op === "setText" && line(t("survey.termName.description"), description.text, change.language)}
+      </>
+    );
+  }
+  return (
+    <Box sx={{ mt: 0.75, p: 1, bgcolor: "action.hover", borderRadius: 1 }}>
+      {what}
+      {effects.map((e) => (
+        <Typography key={e} variant="caption" color="text.secondary" sx={{ display: "block", mt: 0.5 }}>{e}</Typography>
+      ))}
+    </Box>
+  );
+}

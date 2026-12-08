@@ -22,13 +22,14 @@ const STAND_INS = new Map([
   [join(src, 'store', 'postgres.ts'), join(src, 'localBuild', 'postgres.ts')],
   [join(src, 'store', 'migrate.ts'), join(src, 'localBuild', 'migrate.ts')],
   [join(src, 'ai', 'gemini.ts'), join(src, 'localBuild', 'gemini.ts')],
+  [join(src, 'survey', 'xsd.ts'), join(src, 'localBuild', 'xsd.ts')],
 ]);
 const PACKAGE_STAND_INS = new Map([
   ['nodemailer', join(src, 'localBuild', 'nodemailer.ts')],
   ['@sentry/node', join(src, 'localBuild', 'sentry.ts')],
 ]);
 /** Packages that must not end up in the bundle. */
-const CLOUD_ONLY_PACKAGES = ['pg', 'pg-connection-string', 'pg-pool', 'pg-protocol', '@google/genai', 'google-auth-library', 'nodemailer', '@sentry/node', '@sentry/core', '@opentelemetry/api'];
+const CLOUD_ONLY_PACKAGES = ['pg', 'pg-connection-string', 'pg-pool', 'pg-protocol', '@google/genai', 'google-auth-library', 'nodemailer', '@sentry/node', '@sentry/core', '@opentelemetry/api', 'xmllint-wasm'];
 
 const localStandIns = {
   name: 'local-stand-ins',
