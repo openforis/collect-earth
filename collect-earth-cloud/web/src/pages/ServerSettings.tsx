@@ -232,7 +232,7 @@ const AI_LIMIT_FIELDS: { key: AiLimitKey; label: MessageKey; help: MessageKey; m
   { key: "aiMonthlyTokens", label: "server.aiTokens", help: "server.aiTokensHelp.short", more: "server.aiTokensHelp" },
 ];
 
-/** The AI assistant on this server: its switch (once the server has its Vertex AI settings) and its three limits per project. */
+/** The AI assistant on this server: its switch (once the server has its Agent Platform settings) and its three limits per project. */
 function AiGroup({ settings, onSave }: { settings: ServerSettings; onSave: Save }) {
   const t = useT();
   const { language } = useApp();

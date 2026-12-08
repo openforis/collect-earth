@@ -77,7 +77,7 @@ async function main(): Promise<void> {
     app.log.warn('STORE_BACKEND=memory: data is not persisted across restarts');
   }
   if (config.aiFake) {
-    app.log.warn('AI_FAKE=1: the AI assistant is a scripted fake for development, not Gemini; it never calls Vertex AI');
+    app.log.warn('AI_FAKE=1: the AI assistant is a scripted fake for development, not Gemini; it never calls Agent Platform');
   }
   if (rlsLog) {
     app.log[rlsLog.level](rlsLog.message);

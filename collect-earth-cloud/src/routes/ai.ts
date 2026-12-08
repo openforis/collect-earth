@@ -77,7 +77,7 @@ export interface AiRouteOptions {
 /**
  * The AI assistant's project routes (admin): its switch, and its runs. The switch is
  * off by default, and can only be switched on while the assistant is available on the
- * server (Vertex configured and switched on by the server owner); switching it off is
+ * server (Agent Platform configured and switched on by the server owner); switching it off is
  * always allowed. Runs start with POST and run in the background; GET reads them. Both need a
  * person's session (403 user_session_required for a project token).
  */
@@ -98,7 +98,7 @@ export async function registerAiRoutes(app: FastifyInstance, store: Store, confi
   const aiState = (enabled: boolean, available: boolean): ProjectAi => ({
     enabled,
     available,
-    where: available ? { provider: 'Google Gemini (Vertex AI)', model: config.aiModel ?? DEFAULT_AI_MODEL, region: config.aiVertexRegion ?? DEFAULT_AI_REGION } : null,
+    where: available ? { provider: 'Google Gemini (Agent Platform)', model: config.aiModel ?? DEFAULT_AI_MODEL, region: config.aiVertexRegion ?? DEFAULT_AI_REGION } : null,
   });
 
   app.get('/v1/projects/:pid/ai', admin, async (request: FastifyRequest, reply: FastifyReply) => {

@@ -186,7 +186,7 @@ export async function registerAdminRoutes(
       termsUrl: settings.termsUrl,
       contactEmail: settings.contactEmail,
       serverName: settings.serverName,
-      // Whether the AI assistant can be switched on for a project. Never the key or the Vertex settings.
+      // Whether the AI assistant can be switched on for a project. Never the key or the Agent Platform settings.
       aiAvailable: aiAvailable(config, settings),
       // "Forgot your password?" mails a reset link (to an account's confirmed address): mail is set up.
       selfServiceReset: options.selfServiceReset === true,
@@ -338,7 +338,7 @@ export async function registerAdminRoutes(
   app.get(
     '/v1/admin/settings',
     { preHandler: requirePlatformAdmin(store) },
-    // aiConfigured: only whether the AI configuration is there (never the key or the Vertex settings).
+    // aiConfigured: only whether the AI configuration is there (never the key or the Agent Platform settings).
     async (_request: FastifyRequest, reply: FastifyReply) => reply.send(shownSettings(await store.getSettings(), config.aiConfigured === true)),
   );
 

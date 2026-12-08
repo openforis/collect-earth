@@ -72,7 +72,7 @@ npm run smoke:pg:sampling -- 55481
   migration makes it run again. Add new schema as a new numbered file.
 - **Quality figures** are computed off the request thread: `qualityService.ts` caches them and
   `qualityWorker.ts` runs in a worker thread (bundled separately by `build:local`).
-- **AI assistant** (`src/ai/`): Gemini on Vertex AI; `AI_FAKE=1` uses a development fake.
+- **AI assistant** (`src/ai/`): Gemini on Agent Platform (formerly Vertex AI); `AI_FAKE=1` uses a development fake.
 - **Mail** (`mail.ts`, `routes/mail.ts`): optional, `SMTP_URL`; nothing is sent without it.
 - **Grid generator** (`routes/grid.ts`): coordinators' `POST .../grid/areas`, `.../grid/outline` and `.../grid/columns`
   pass a request on to the Explorer's server (`EXPLORER_API_URL`; the columns add `EXPLORER_GRID_KEY` as `x-grid-key`),

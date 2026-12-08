@@ -115,7 +115,7 @@ export interface BuildServerOptions {
 /** How long the development fake (AI_FAKE=1) waits before each answer, so the panel's progress shows. */
 const FAKE_AI_DELAY_MS = 700;
 
-/** The AI client of this server: the development fake, Gemini on Vertex AI, or none. */
+/** The AI client of this server: the development fake, Gemini on Agent Platform, or none. */
 function aiClientOf(config: Config): AiClient | null {
   if (config.localMode) {
     return null;

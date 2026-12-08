@@ -44,10 +44,10 @@ managed Postgres (Option B).
 | `PG_STATEMENT_TIMEOUT_MS` | no | *(off)* | A statement of a project's transaction that runs longer is stopped, so a stuck query gives its connection back. At least 1000 |
 | `PG_POOL_MAX` | no | `10` | The most connections the server opens to PostgreSQL at once. Each sync (records:batch) holds one while it is written, so people syncing at the same moment wait for one beyond it: 20-30 suits a mapathon of 60 to 100 people, within the database's `max_connections` less its other clients' (Cloud SQL's smallest plans allow 25 to 50; keep a few for migrations and for you). With several server instances, each opens up to this many. On a shared-core database (`db-f1-micro`, `db-g1-small`) a larger pool does not help once its CPU is full: see "Is the database big enough?" |
 | `PROJECT_STATES_KEPT`, `MAP_BUILDS_KEPT` | no | `3`, `4` | Projects whose Progress state, and maps whose next pages, each instance keeps; 6 and 8 with 1 GiB (see "Memory") |
-| `AI_VERTEX_API_KEY` | no | (secret) | Optional AI assistant: a Vertex AI API key, restricted to the Vertex AI API. Wins over `AI_VERTEX_PROJECT` when both are set. See "AI assistant (optional)" |
-| `AI_VERTEX_PROJECT` | no | `my-project` | Optional AI assistant without a key: the Google Cloud project whose Vertex AI the server's service account calls |
-| `AI_VERTEX_REGION` | no | `global` | Vertex AI location, used with `AI_VERTEX_PROJECT` (default `global`) |
-| `AI_MODEL` | no | `gemini-3.8-flash` | The Gemini model id on Vertex AI (default `gemini-3.8-flash`) |
+| `AI_VERTEX_API_KEY` | no | (secret) | Optional AI assistant: an Agent Platform API key, restricted to the Agent Platform API (`aiplatform.googleapis.com`). Wins over `AI_VERTEX_PROJECT` when both are set. See "AI assistant (optional)" |
+| `AI_VERTEX_PROJECT` | no | `my-project` | Optional AI assistant without a key: the Google Cloud project whose Agent Platform the server's service account calls |
+| `AI_VERTEX_REGION` | no | `global` | Agent Platform location, used with `AI_VERTEX_PROJECT` (default `global`) |
+| `AI_MODEL` | no | `gemini-3.8-flash` | The Gemini model id on Agent Platform (default `gemini-3.8-flash`) |
 | `MAP_TILE_URL` | no | `https://tile.openstreetmap.org/{z}/{x}/{y}.png` | The base map of the dashboard's map of progress: a tile URL with `{z}`, `{x}` and `{y}` (https). Unset: OpenStreetMap's own tiles. See "The map's base map" |
 | `MAP_TILE_ATTRIBUTION` | with `MAP_TILE_URL` | `© OpenStreetMap contributors` | The text the tile source asks to show on the map (plain text, at most 300 characters) |
 | `MAP_TILE_ATTRIBUTION_URL` | no | `https://www.openstreetmap.org/copyright` | Where that text links to (https) |
@@ -66,7 +66,7 @@ managed Postgres (Option B).
 | `COLLECT_EARTH_LATEST_VERSION` | no | `1.23.20` | The Collect Earth release the server page counts as the latest: older ones are flagged outdated (System section, health line). Unset: the newest one the accounts use |
 | `DIGEST_SECRET` | no | `<random 32+ chars>` | What the weekly job may send in `x-digest-secret` to `POST /v1/internal/digest`. A secret |
 | `DIGEST_OIDC_AUDIENCE`, `DIGEST_OIDC_EMAIL` | no (together) | `https://ce-cloud.example.org/v1/internal/digest`, `ce-scheduler@<PROJECT>.iam.gserviceaccount.com` | The better way for the weekly job: Cloud Scheduler's OIDC token (`Authorization: Bearer`), accepted when Google signed it for this audience and this service account. With neither this nor `DIGEST_SECRET` the endpoint is off (404) |
-| `AI_FAKE` | never in production | `1` | Development only: a scripted stand-in for the model, so the AI panel can be tried without Vertex. Refused unless `STORE_BACKEND=memory`, and refused on Cloud Run (`K_SERVICE`) or with `NODE_ENV=production` |
+| `AI_FAKE` | never in production | `1` | Development only: a scripted stand-in for the model, so the AI panel can be tried without Agent Platform. Refused unless `STORE_BACKEND=memory`, and refused on Cloud Run (`K_SERVICE`) or with `NODE_ENV=production` |
 
 Generate a good admin key: `openssl rand -base64 32`.
 
@@ -707,18 +707,19 @@ null). What is said above of what a tile source learns holds for this one too.
 ## AI assistant (optional)
 
 An optional assistant on the Quality tab reviews a project's quality figures with
-Gemini on Google's Vertex AI and suggests guidance notes and plots to check again.
+Gemini on Google's Gemini Enterprise Agent Platform (formerly Vertex AI) and
+suggests guidance notes and plots to check again.
 It is off unless the server owner sets it up; without the settings below, the
 dashboard says it is not set up and nothing is ever sent to Google.
 
 **Setting it up** (Option A's names; replace `<PROJECT>` and `<REGION>`):
-1. **Enable the Vertex AI API.** Gemini is billed per use (tokens), on the project's
+1. **Enable the Agent Platform API (`aiplatform.googleapis.com`).** Gemini is billed per use (tokens), on the project's
    billing account:
    `gcloud services enable aiplatform.googleapis.com --project=<PROJECT>`.
-2. **Choose how the server logs in to Vertex AI**, one of:
-   - **An API key, restricted to the Vertex AI API.** Create it in the console
+2. **Choose how the server logs in to Agent Platform**, one of:
+   - **An API key, restricted to the Agent Platform API.** Create it in the console
      (*APIs & Services* → *Credentials* → *Create credentials* → *API key*, then
-     *API restrictions* → *Vertex AI API*), or
+     *API restrictions* → *Agent Platform API*), or
      `gcloud services api-keys create --display-name="Collect Earth Cloud AI" --api-target=service=aiplatform.googleapis.com --project=<PROJECT>`.
      Keep it in Secret Manager and give it to the service as `AI_VERTEX_API_KEY`:
      ```bash
@@ -731,7 +732,7 @@ dashboard says it is not set up and nothing is ever sent to Google.
        --update-secrets=AI_VERTEX_API_KEY=ce-ai-vertex-key:latest
      ```
    - **Or the service account, without a key.** Give the Cloud Run service account
-     the "Vertex AI User" role and tell the server the project and location:
+     the "Agent Platform User" role (`roles/aiplatform.user`) and tell the server the project and location:
      ```bash
      gcloud projects add-iam-policy-binding <PROJECT> --condition=None \
        --member=serviceAccount:ce-cloud-run@<PROJECT>.iam.gserviceaccount.com \
@@ -741,7 +742,7 @@ dashboard says it is not set up and nothing is ever sent to Google.
      ```
    When both are set, the key is used.
 3. **`AI_MODEL`** is optional: the default is `gemini-3.8-flash` (Gemini 3.8 Flash,
-   available in Vertex AI's `global`, `us` and `eu` locations).
+   available in Agent Platform's `global`, `us` and `eu` locations).
 4. **Set a billing budget alert** (*Billing* → *Budgets & alerts*), e.g. a few
    dollars a month with alerts at 50 % and 90 %, so an unexpected bill is seen
    early. The server's own limits (below) cap use per project, but only Google's
@@ -762,7 +763,7 @@ it each time it opens while the AI is on, and says under the switch when it fail
 coordinator's switch in a project's settings (`POST /v1/projects/:pid/ai/check`, which gives the code only and tells
 them to ask the server's administrator). The server's log has `ai: the connection check failed` with the code and
 Google's message. The same failures in use: when Google refuses the server's credentials (a wrong or unrestricted-elsewhere
-key, the service account without the "Vertex AI User" role, the Vertex AI API not enabled) the dashboard says so
+key, the service account without the "Agent Platform User" role, the Agent Platform API not enabled) the dashboard says so
 (`ai_refused`); a model not found where the server asks for it says to check `AI_MODEL` and `AI_VERTEX_REGION`
 (`ai_model_missing`). The server's log has the line `ai: the survey designer's help failed` with Google's own message.
 
@@ -789,7 +790,7 @@ it; never a plot, an answer or a person. What it proposes is checked by the serv
 coordinator's own change and only offered: nothing is saved until the coordinator applies
 or saves it.
 
-**Where it is processed.** Vertex AI processes what is sent in the location the
+**Where it is processed.** Agent Platform processes what is sent in the location the
 server asks for, and the project's Settings tab shows it to the coordinator:
 - with `AI_VERTEX_API_KEY`, the location is always `global`: Google may process a
   request in any of its regions;
@@ -801,7 +802,7 @@ Where a project's data must stay in a region (a country's rules, the data owner'
 agreement), set the server up with the service account (not a key) and
 `AI_VERTEX_REGION` to that area, or leave the assistant off.
 
-**Before allowing it on a server**, read Google's terms for Vertex AI and its
+**Before allowing it on a server**, read Google's terms for Agent Platform and its
 [data governance page](https://cloud.google.com/vertex-ai/generative-ai/docs/data-governance)
 (how prompts and answers are kept and whether they are used, on the terms of the
 Google Cloud account the server uses), and note in each project's agreement that the

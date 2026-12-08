@@ -1,5 +1,5 @@
 // The AI connection check (server settings, project settings) in words: what went wrong and what to do about it.
-// The server owner gets the advice for how this server reaches Vertex AI (a key or its service account) and the setup
+// The server owner gets the advice for how this server reaches Agent Platform (a key or its service account) and the setup
 // steps; a coordinator is told what happened and who can put it right.
 
 import type { AiCheckAnswer } from "./api";
@@ -19,7 +19,7 @@ export function checkProblemKey(answer: AiCheckAnswer): MessageKey {
   }
 }
 
-/** What the server owner does about it, for how the server reaches Vertex AI. */
+/** What the server owner does about it, for how the server reaches Agent Platform. */
 export function checkAdviceKey(answer: AiCheckAnswer): MessageKey {
   switch (answer.code) {
     case "ai_not_configured": return "aiCheck.advice.notConfigured";
