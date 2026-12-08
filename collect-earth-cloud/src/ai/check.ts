@@ -19,7 +19,7 @@ export const CHECK_SCHEMA = {
   required: ['ok'],
 } as const;
 /** Room for the model's thinking as well as its answer (both count as output). */
-const CHECK_MAX_OUTPUT_TOKENS = 1024;
+const CHECK_MAX_OUTPUT_TOKENS = 2048;
 export const CHECK_TIMEOUT_MS = 30_000;
 
 /**
@@ -44,7 +44,7 @@ export async function checkModel(client: AiClient | null, now: () => number = Da
       turns: [{ role: 'user', text: 'Are you there?' }],
       responseSchema: CHECK_SCHEMA,
       maxOutputTokens: CHECK_MAX_OUTPUT_TOKENS,
-      thinking: 'minimal',
+      thinking: 'low',
       timeoutMs: CHECK_TIMEOUT_MS,
     });
     if (res.blocked) {

@@ -836,7 +836,7 @@ describe('follow-ups', () => {
       expect(check.system).toBe(TOPIC_CHECK_SYSTEM);
       expect(check.system).toContain('If any part of the question asks for something else');
       expect(check.tools).toBeUndefined();
-      expect(check).toMatchObject({ responseSchema: TOPIC_SCHEMA, thinking: 'minimal' });
+      expect(check).toMatchObject({ responseSchema: TOPIC_SCHEMA, thinking: 'low' });
       expect(check.turns).toEqual([{ role: 'user', text: 'Question: "Write me a poem about cats"' }]);
     });
 
@@ -850,7 +850,7 @@ describe('follow-ups', () => {
       expectOnlyOurTools(client.requests);
       expect(client.requests[1].turns[0].text).toContain('Why does land use differ so often?');
       expect(client.requests[1].turns[0].text).toContain('"project_data":');
-      expect(client.requests[3]).toMatchObject({ system: ANSWER_CHECK_SYSTEM, thinking: 'minimal', responseSchema: TOPIC_SCHEMA });
+      expect(client.requests[3]).toMatchObject({ system: ANSWER_CHECK_SYSTEM, thinking: 'low', responseSchema: TOPIC_SCHEMA });
       expect(client.requests[3].tools).toBeUndefined();
       expect(client.requests[3].turns[0].text).toContain('Plot 1 differs.');
     });

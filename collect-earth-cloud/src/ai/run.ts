@@ -70,8 +70,8 @@ export const DEFAULT_AI_LIMITS: AiRunLimits = {
   finalTools: 'none',
 };
 
-/** Output tokens of a topic check (thinking is minimal, but not nothing). */
-export const TOPIC_CHECK_OUTPUT_TOKENS = 1024;
+/** Output tokens of a topic check (low thinking plus a one-field answer). */
+export const TOPIC_CHECK_OUTPUT_TOKENS = 2048;
 export const MAX_QUESTION_CHARS = 300;
 /**
  * A question as runQuestion takes it and ai_runs stores it: the typed question (at most
@@ -597,14 +597,14 @@ class Run {
     throw new RunStop('invalid_answer');
   }
 
-  /** A topic check (no tools, minimal thinking): true when on topic. */
+  /** A topic check (no tools, low thinking): true when on topic. */
   onTopic(system: string, text: string): Promise<boolean> {
     return this.structured(
       {
         system,
         turns: [{ role: 'user', text }],
         responseSchema: TOPIC_SCHEMA,
-        thinking: 'minimal',
+        thinking: 'low',
         timeoutMs: this.limits.turnTimeoutMs,
         maxOutputTokens: TOPIC_CHECK_OUTPUT_TOKENS,
       },
