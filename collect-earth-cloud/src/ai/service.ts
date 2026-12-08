@@ -82,6 +82,28 @@ export type HelpCallResult =
   | { ok: false; limit: 'daily' | 'monthly'; resetsAt: number }
   | { ok: false; failed: 'blocked' | 'invalid_answer' | CallFailure };
 
+/** A whole survey reviewed (src/ai/surveyReview.ts): its parts a few at a time, all within this long */
+export const REVIEW_TIMEOUT_MS = 170_000;
+export const REVIEW_CONCURRENCY = 3;
+
+/** A review's answer, built from the parts' JSON (null for a part that failed); or why there is none */
+export type ReviewCallsResult<T> =
+  | { ok: true; answer: T; runId: string }
+  | { ok: false; limit: 'busy' }
+  | { ok: false; limit: 'daily' | 'monthly'; resetsAt: number }
+  | { ok: false; failed: 'blocked' | 'invalid_answer' | CallFailure };
+
+/** One call of the designer's help or review: its system prompt, its one turn, the answer's schema */
+export interface HelpCall {
+  system: string;
+  turn: string;
+  schema: object;
+  maxOutputTokens: number;
+}
+
+/** What one call answered: its JSON, or why not; the tokens it used, and why the model stopped (for the log) */
+type JsonOutcome = { json: unknown; failed: null; inputTokens: number; outputTokens: number; stopped: null } | { json: null; failed: 'blocked' | 'invalid_answer' | CallFailure; inputTokens: number; outputTokens: number; stopped: string | null };
+
 export type StartResult =
   | { ok: true; runId: string }
   | { ok: false; limit: 'busy' }
@@ -333,48 +355,10 @@ export class AiRunService {
       return { ok: false, limit: started.limit, resetsAt: started.limit === 'daily' ? w.nextDay : w.nextMonth };
     }
     const runId = started.run.id;
-    let used = { inputTokens: 0, outputTokens: 0 };
-    let outcome: HelpCallResult;
-    /** Why the model gave no answer (its finish reason), for the log and the run: never the prompt or the answer */
-    let stopped: string | null = null;
-    try {
-      const timed = withDeadline(client, Date.now() + PROPOSALS_TIMEOUT_MS);
-      const ask = (maxOutputTokens: number) =>
-        timed.generate({
-          system: call.system,
-          turns: [{ role: 'user', text: call.turn }],
-          responseSchema: call.schema,
-          maxOutputTokens,
-          thinking: 'medium',
-          timeoutMs: PROPOSALS_TIMEOUT_MS - 5_000,
-        });
-      let res = await ask(call.maxOutputTokens);
-      used = { inputTokens: res.inputTokens, outputTokens: res.outputTokens };
-      // The model's thinking counts in its output: on a large survey it can use it all before the answer. Once more
-      // with room for both.
-      if (res.blocked && res.blockReason === 'MAX_TOKENS') {
-        this.log.info({ projectId, runId, maxOutputTokens: call.maxOutputTokens }, "ai: the survey designer's help ran out of output tokens, asked again with more");
-        res = await ask(Math.min(call.maxOutputTokens * HELP_RETRY_TOKENS_FACTOR, HELP_MAX_OUTPUT_TOKENS));
-        used = { inputTokens: used.inputTokens + res.inputTokens, outputTokens: used.outputTokens + res.outputTokens };
-      }
-      if (res.blocked || res.text === null) {
-        stopped = res.blockReason ?? 'no text';
-        this.log.warn({ projectId, runId, blockReason: stopped }, "ai: the survey designer's help got no usable answer");
-        outcome = { ok: false, failed: 'blocked' };
-      } else {
-        let json: unknown = null;
-        try {
-          json = JSON.parse(res.text);
-        } catch {
-          json = null;
-        }
-        outcome = json === null || typeof json !== 'object' ? { ok: false, failed: 'invalid_answer' } : { ok: true, json };
-        if (!outcome.ok) this.log.warn({ projectId, runId }, "ai: the survey designer's help got an answer that is not JSON");
-      }
-    } catch (err) {
-      this.log.warn({ err, projectId, runId }, 'ai: the survey designer\'s help failed');
-      outcome = { ok: false, failed: callFailureCode(err) };
-    }
+    const asked = await this.askJson(client, call, Date.now() + PROPOSALS_TIMEOUT_MS, { projectId, runId, what: "the survey designer's help" });
+    const used = { inputTokens: asked.inputTokens, outputTokens: asked.outputTokens };
+    const stopped = asked.stopped;
+    const outcome: HelpCallResult = asked.failed === null ? { ok: true, json: asked.json } : { ok: false, failed: asked.failed };
     const end = { ...used, toolCalls: [], finishedAt: this.now() };
     // The answer is about the survey's structure: it names no one and no plot
     await (outcome.ok
@@ -389,6 +373,112 @@ export class AiRunService {
           })
         : Promise.resolve());
     return outcome;
+  }
+
+  /**
+   * One call for its JSON answer, before `deadline`: once more with four times the output tokens (up to the most) when
+   * the model's thinking used them all before the answer, as it can on a large survey.
+   */
+  private async askJson(client: AiClient, call: HelpCall, deadline: number, at: { projectId: string; runId: string; what: string }): Promise<JsonOutcome> {
+    let used = { inputTokens: 0, outputTokens: 0 };
+    try {
+      const timed = withDeadline(client, deadline);
+      const ask = (maxOutputTokens: number) =>
+        timed.generate({
+          system: call.system,
+          turns: [{ role: 'user', text: call.turn }],
+          responseSchema: call.schema,
+          maxOutputTokens,
+          thinking: 'medium',
+          timeoutMs: Math.max(1000, deadline - Date.now() - 5_000),
+        });
+      let res = await ask(call.maxOutputTokens);
+      used = { inputTokens: res.inputTokens, outputTokens: res.outputTokens };
+      if (res.blocked && res.blockReason === 'MAX_TOKENS') {
+        this.log.info({ projectId: at.projectId, runId: at.runId, maxOutputTokens: call.maxOutputTokens }, `ai: ${at.what} ran out of output tokens, asked again with more`);
+        res = await ask(Math.min(call.maxOutputTokens * HELP_RETRY_TOKENS_FACTOR, HELP_MAX_OUTPUT_TOKENS));
+        used = { inputTokens: used.inputTokens + res.inputTokens, outputTokens: used.outputTokens + res.outputTokens };
+      }
+      if (res.blocked || res.text === null) {
+        const stopped = res.blockReason ?? 'no text';
+        this.log.warn({ projectId: at.projectId, runId: at.runId, blockReason: stopped }, `ai: ${at.what} got no usable answer`);
+        return { json: null, failed: 'blocked', ...used, stopped };
+      }
+      let json: unknown = null;
+      try {
+        json = JSON.parse(res.text);
+      } catch {
+        json = null;
+      }
+      if (json === null || typeof json !== 'object') {
+        this.log.warn({ projectId: at.projectId, runId: at.runId }, `ai: ${at.what} got an answer that is not JSON`);
+        return { json: null, failed: 'invalid_answer', ...used, stopped: null };
+      }
+      return { json, failed: null, ...used, stopped: null };
+    } catch (err) {
+      this.log.warn({ err, projectId: at.projectId, runId: at.runId }, `ai: ${at.what} failed`);
+      return { json: null, failed: callFailureCode(err), ...used, stopped: null };
+    }
+  }
+
+  /**
+   * A whole survey reviewed in the designer (src/ai/surveyReview.ts): one call per part, REVIEW_CONCURRENCY at a time,
+   * all in one run of the kind `survey_review`, which counts once against the day's follow-ups and questions (and its
+   * tokens against the month's). `build` makes the answer from each part's JSON (null for a part that failed); it is
+   * stored as the run's result. The run fails only when every part did.
+   */
+  async surveyReview<T>(
+    projectId: string,
+    userId: string,
+    calls: readonly HelpCall[],
+    settings: ServerSettings,
+    build: (outputs: Array<unknown | null>) => Promise<T>,
+  ): Promise<ReviewCallsResult<T>> {
+    const client = this.options.client;
+    if (!client) {
+      throw new Error('the AI assistant is not set up');
+    }
+    const w = this.window(settings);
+    const started = await this.store.startAiRun(projectId, { kind: 'survey_review', startedBy: userId, model: this.options.model }, w);
+    if (!started.ok) {
+      if (started.limit === 'busy') return { ok: false, limit: 'busy' };
+      return { ok: false, limit: started.limit, resetsAt: started.limit === 'daily' ? w.nextDay : w.nextMonth };
+    }
+    const runId = started.run.id;
+    const deadline = Date.now() + REVIEW_TIMEOUT_MS;
+    const outcomes: JsonOutcome[] = new Array(calls.length);
+    let next = 0;
+    const worker = async () => {
+      while (next < calls.length) {
+        const i = next++;
+        outcomes[i] = await this.askJson(client, calls[i]!, deadline, { projectId, runId, what: `the survey review (part ${i + 1} of ${calls.length})` });
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(REVIEW_CONCURRENCY, calls.length) }, worker));
+    const used = { inputTokens: 0, outputTokens: 0 };
+    for (const o of outcomes) {
+      used.inputTokens += o.inputTokens;
+      used.outputTokens += o.outputTokens;
+    }
+    const end = { ...used, toolCalls: [], finishedAt: this.now() };
+    const firstFailure = outcomes.find((o) => o.failed !== null);
+    if (calls.length === 0 || outcomes.every((o) => o.failed !== null)) {
+      const failed = firstFailure && firstFailure.failed !== null ? firstFailure.failed : 'invalid_answer';
+      const stopped = firstFailure?.stopped ?? null;
+      await this.store.finishAiRun(projectId, runId, { ...end, status: 'failed', result: null, error: stopped ? `${FAILURE_MESSAGES[failed]} (${stopped})` : FAILURE_MESSAGES[failed], errorCode: failed });
+      return { ok: false, failed };
+    }
+    let answer: T;
+    try {
+      answer = await build(outcomes.map((o) => o.json));
+    } catch (err) {
+      this.log.error({ err, projectId, runId }, 'ai: the survey review could not be put together');
+      await this.store.finishAiRun(projectId, runId, { ...end, status: 'failed', result: null, error: FAILURE_MESSAGES.server_error, errorCode: 'server_error' });
+      throw err;
+    }
+    // The answer is about the survey: it names no one and no plot
+    await this.store.finishAiRun(projectId, runId, { ...end, status: 'done', result: { result: answer, pseudonyms: {}, plots: {} }, error: null, errorCode: null });
+    return { ok: true, answer, runId };
   }
 
   /** Fails the project's runs left running too long (on every start, list and read). */

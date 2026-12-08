@@ -86,6 +86,7 @@ import type {
   SurveyEffect,
   SurveyHelpAnswer,
   SurveyOperation,
+  SurveyProblem,
 } from '../wire/survey.js';
 import { NOT_ENABLED, SESSION_REQUIRED, sendOneCallRefusal, UNAVAILABLE } from './ai.js';
 
@@ -94,7 +95,7 @@ const isString = (v: unknown, max: number): v is string => typeof v === 'string'
 const LANGUAGE = /^[a-z]{2,3}(_[A-Z]{2})?$/;
 
 /** Every question of the survey, a table's columns among them */
-function questionsOf(design: SurveyDesign): DesignQuestion[] {
+export function questionsOf(design: SurveyDesign): DesignQuestion[] {
   return [
     ...design.pages.flatMap((p) => p.items.flatMap((i) => (i.kind === 'table' ? i.columns : [i]))),
     ...design.fromPlotFile,
@@ -104,13 +105,14 @@ function questionsOf(design: SurveyDesign): DesignQuestion[] {
 }
 
 /** A change checked as a coordinator's on the survey, and what it does to the plots collected; the reason when it fails */
-function tried(survey: Buffer, op: SurveyOperation, records: readonly ImpactRecord[]): SurveyEffect[] | string {
+export function tried(survey: Buffer, change: SurveyOperation | readonly SurveyOperation[], records: readonly ImpactRecord[], before?: SurveyProblem[]): SurveyEffect[] | string {
+  const ops = Array.isArray(change) ? [...change] : [change as SurveyOperation];
   try {
     const edit = new SurveyEdit(survey);
-    edit.apply(op);
+    for (const op of ops) edit.apply(op);
     // Only problems it brings: a survey uploaded with known ones takes rules as the save does
-    if (newProblems(checkSurvey(survey), edit.problems()).length > 0) return 'The survey check refuses it.';
-    return surveyImpact(survey, [op], records, edit.bytes()).effects;
+    if (newProblems(before ?? checkSurvey(survey), edit.problems()).length > 0) return 'The survey check refuses it.';
+    return surveyImpact(survey, ops, records, edit.bytes()).effects;
   } catch (err) {
     if (err instanceof SurveyEditError) return err.message;
     throw err;

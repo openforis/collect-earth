@@ -12,6 +12,7 @@ import { ANSWER_CHECK_SYSTEM, TOPIC_CHECK_SYSTEM } from './prompts.js';
 import { CHECK_SCHEMA } from './check.js';
 import { ANSWER_SCHEMA, REPORT_SCHEMA } from './run.js';
 import { VIEWS_SCHEMA, type AnalysisStructure } from './analysisViews.js';
+import { SURVEY_REVIEW_SCHEMA } from './surveyReview.js';
 import {
   DESCRIBE_SCHEMA,
   DESCRIPTION_SCHEMA,
@@ -96,6 +97,7 @@ function respond(req: AiRequest): { text: string | null; calls: AiCall[] } {
   if (req.responseSchema === REVIEW_SCHEMA) return json(reviewList(req));
   if (req.responseSchema === DESCRIPTION_SCHEMA) return json(describeQuestion(req));
   if (req.responseSchema === ITEM_DESCRIPTIONS_SCHEMA) return json(describeItems(req));
+  if (req.responseSchema === SURVEY_REVIEW_SCHEMA) return json(reviewSurvey(req));
   // The tool loop: call the tools once, then say it is done.
   if (req.turns.some((t) => t.role === 'tool')) return { text: 'I have read what I need.', calls: [] };
   const finding = findingOf(req);
@@ -425,4 +427,76 @@ function answer(req: AiRequest) {
     plots: finding.plots,
     note: null,
   };
+}
+
+interface ReviewedQuestion {
+  name: string;
+  kind: 'question' | 'table';
+  type?: string;
+  label?: Record<string, string>;
+  checks?: unknown[];
+  columns?: ReviewedQuestion[];
+}
+interface ReviewedList {
+  name: string;
+  items: Array<{ code: string; label?: Record<string, string> }>;
+}
+
+/**
+ * A review of one part of the survey, the same every time: in a part with cards, a label written again in the second
+ * language for the first question with one, a range for the first number with no check (else the first number), and advice to rename a
+ * question (no change); in a part with lists, an item added to the first list; in every part, a finding about a
+ * question the survey does not have (the server drops it) and a show-when of a question on itself (the server refuses
+ * the change and keeps the finding as advice).
+ */
+function reviewSurvey(req: AiRequest): { findings: unknown[] } {
+  const line = firstText(req).split('\n').find((l) => l.startsWith('{"review_part"')) ?? '{}';
+  const part = (JSON.parse(line) as { review_part?: { cards?: Array<{ items: ReviewedQuestion[] }>; lists?: ReviewedList[] } }).review_part ?? {};
+  const questions = (part.cards ?? []).flatMap((c) => c.items).flatMap((i) => (i.kind === 'table' ? (i.columns ?? []) : [i]));
+  const findings: unknown[] = [];
+  const labelled = questions.find((q) => q.label && Object.keys(q.label).length > 1);
+  if (labelled?.label) {
+    const language = Object.keys(labelled.label)[1]!;
+    findings.push({
+      about: { kind: 'question', name: labelled.name },
+      category: 'translation',
+      importance: 'high',
+      text: `${PREFIX}the label in "${language}" could say the same as in the other languages more closely.`,
+      change: { kind: 'text', part: 'label', language, text: `${labelled.label[language]} (test)` },
+    });
+  }
+  const numbers = questions.filter((q) => q.type === 'integer' || q.type === 'decimal');
+  const number = numbers.find((q) => !(q.checks ?? []).length) ?? numbers[0];
+  if (number) {
+    findings.push({
+      about: { kind: 'question', name: number.name },
+      category: 'check',
+      importance: 'medium',
+      text: `${PREFIX}a number with no range: 0 to 100 is likely.`,
+      change: { kind: 'rule', rule: { kind: 'range', flag: 'warning', message: 'Between 0 and 100 (test)', min: { number: 0, inclusive: true }, max: { number: 100, inclusive: true } } },
+    });
+  }
+  const first = questions[0];
+  if (first) {
+    findings.push({ about: { kind: 'question', name: first.name }, category: 'wording', importance: 'low', text: `${PREFIX}its name could say more about what it asks (rename it by hand).` });
+    findings.push({
+      about: { kind: 'question', name: first.name },
+      category: 'relevance',
+      importance: 'low',
+      text: `${PREFIX}shown only when it is answered (a condition the survey check refuses).`,
+      change: { kind: 'shownWhen', when: { kind: 'all', parts: [{ question: first.name, test: 'answered' }] } },
+    });
+  }
+  const list = (part.lists ?? [])[0];
+  if (list) {
+    findings.push({
+      about: { kind: 'list', name: list.name },
+      category: 'structure',
+      importance: 'medium',
+      text: `${PREFIX}no catch-all item for an answer the list does not have.`,
+      change: { kind: 'item', item: { code: 'fake_other', label: 'Other (test)', description: 'Anything the other items do not cover (test).' } },
+    });
+  }
+  findings.push({ about: { kind: 'question', name: 'no_such_question' }, category: 'mistake', importance: 'high', text: `${PREFIX}about a question the survey does not have.` });
+  return { findings };
 }

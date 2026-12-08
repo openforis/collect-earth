@@ -657,3 +657,68 @@ export interface ExpressionCheckInput {
 }
 
 export type ExpressionCheckAnswer = { ok: true } | { ok: false; code: SurveyCheckCode; values: Record<string, string>; beyondCollect: boolean };
+
+/** What a finding of the AI review is about (src/ai/surveyReview.ts) */
+export type ReviewAbout =
+  | { kind: 'survey' }
+  | { kind: 'page'; name: string }
+  /** A question or a table, by its id */
+  | { kind: 'node'; id: number; name: string }
+  /** A rule (a check) of a question: its place among the question's rules, from 0 */
+  | { kind: 'rule'; id: number; name: string; index: number }
+  | { kind: 'list'; name: string }
+  | { kind: 'item'; list: string; code: string };
+
+export type ReviewCategory = 'mistake' | 'wording' | 'translation' | 'check' | 'relevance' | 'structure';
+
+/**
+ * A change a finding proposes: the designer's operations, checked on the survey reviewed (each finding's alone) as a
+ * coordinator's change is, and what they would do to the plots collected. `text`: a text of the survey (`before` and
+ * `after` in `language`); `rule`, `shownWhen`, `required`: of the question or table the finding is about; `item`: an
+ * item added to a list (with its description when the model wrote one).
+ */
+export interface ReviewChange {
+  kind: 'text' | 'rule' | 'shownWhen' | 'required' | 'item';
+  operations: SurveyOperation[];
+  effects: SurveyEffect[];
+  language?: string;
+  before?: string;
+  after?: string;
+}
+
+export interface ReviewFinding {
+  /** Its own within the review: f1, f2… */
+  id: string;
+  about: ReviewAbout;
+  category: ReviewCategory;
+  importance: 'high' | 'medium' | 'low';
+  /** What is wrong and why, in the dashboard's language */
+  text: string;
+  /** null: advice only (deleting, renaming, a change the model did not or could not write) */
+  change: ReviewChange | null;
+  /** The change the model proposed and the survey check refused: why (the finding stays, as advice) */
+  refused?: string;
+}
+
+/**
+ * POST /v1/projects/:pid/survey/review (`language`: the dashboard's, for the findings; `surveyLanguage`: the language
+ * new messages and items are written in); GET gives the last one. One run of the AI assistant, counted once.
+ */
+export interface SurveyReviewAnswer {
+  /** The revision of the survey reviewed: a change applies to it, and a newer survey needs a new review */
+  revision: string;
+  reviewedAt: number;
+  surveyLanguage: string;
+  /** The most important first; at most MAX_FINDINGS */
+  findings: ReviewFinding[];
+  /** How many parts the survey was sent in, how many of them got no answer, and how many were too many to send */
+  parts: number;
+  failedParts: number;
+  leftParts: number;
+}
+
+/** GET /v1/projects/:pid/survey/review: the project's last review, and whether the survey is still the one reviewed */
+export interface SurveyLastReviewAnswer {
+  review: SurveyReviewAnswer | null;
+  current: boolean;
+}

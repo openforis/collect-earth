@@ -405,6 +405,8 @@ describe('cross-tenant isolation', () => {
       { method: 'POST' as const, url: `/v1/projects/${b.projectId}/survey/design`, payload: { revision: 'x', operations: [{ op: 'addLanguage', language: 'fr' }] } },
       { method: 'POST' as const, url: `/v1/projects/${b.projectId}/survey/design/impact`, payload: { operations: [{ op: 'deleteQuestion', id: 1 }] } },
       { method: 'POST' as const, url: `/v1/projects/${b.projectId}/survey/help`, payload: { task: 'suggest', language: 'en' } },
+      { method: 'POST' as const, url: `/v1/projects/${b.projectId}/survey/review`, payload: { language: 'en' } },
+      { method: 'GET' as const, url: `/v1/projects/${b.projectId}/survey/review` },
       { method: 'POST' as const, url: `/v1/projects/${b.projectId}/survey/new`, payload: { template: 'blank', title: 'x', language: 'en' } },
       { method: 'GET' as const, url: `/v1/projects/${b.projectId}/survey/revision` },
       { method: 'POST' as const, url: `/v1/projects/${b.projectId}/survey/check`, payload: { id: 1, kind: 'boolean', text: 'true()' } },

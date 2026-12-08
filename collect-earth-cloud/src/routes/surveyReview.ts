@@ -1,0 +1,318 @@
+// The AI review of a whole survey in the designer (docs/plans/2026-12-08-survey-review.md, stage 1). POST reviews the
+// survey served: it is sent to the model in parts (src/ai/surveyReview.ts), all in one run of the AI assistant; each
+// finding is kept only when it names something of the survey, and its change only when it is one the designer makes
+// (a text, a rule, a show-when, required, an item added), checked as a coordinator's on the survey reviewed and tried
+// on the plots collected (tried, as the designer's other help). Nothing is saved to the survey here: the coordinator
+// applies a change in the designer, which saves it as any change. GET gives the project's last review.
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import { aiAvailable } from '../ai/available.js';
+import { AI_LANGUAGES, type AiLanguage } from '../ai/prompts.js';
+import type { AiRunService } from '../ai/service.js';
+import { conditionOfModel, MAX_CODE_LENGTH, MAX_ITEM_DESCRIPTION, MAX_ITEM_LABEL, plain, ruleOfModel, translatedText } from '../ai/surveyHelp.js';
+import { MAX_FINDINGS, MAX_PART_FINDINGS, REVIEW_CATEGORIES, REVIEW_IMPORTANCE, reviewOutline, reviewParts, SURVEY_REVIEW_SCHEMA, surveyReviewSystem, surveyReviewTurn } from '../ai/surveyReview.js';
+import { readCep } from '../cep.js';
+import type { Config } from '../config.js';
+import { requireProjectMembership } from '../plugins/projectAuth.js';
+import type { Store } from '../store/store.js';
+import { checkSurvey } from '../survey/check.js';
+import { surveyDesign } from '../survey/design.js';
+import { MAX_TEXT } from '../survey/edit.js';
+import type { ImpactRecord } from '../survey/impact.js';
+import type {
+  DesignList,
+  DesignListItem,
+  DesignQuestion,
+  DesignTable,
+  ReviewAbout,
+  ReviewCategory,
+  ReviewChange,
+  ReviewFinding,
+  SurveyDesign,
+  SurveyLastReviewAnswer,
+  SurveyOperation,
+  SurveyProblem,
+  SurveyReviewAnswer,
+  WordTarget,
+} from '../wire/survey.js';
+import { NOT_ENABLED, SESSION_REQUIRED, sendOneCallRefusal, UNAVAILABLE } from './ai.js';
+import { revisionOf } from './surveyDesign.js';
+import { questionsOf, tried } from './surveyHelp.js';
+
+const bad = (reason: string) => ({ error: 'bad_request', reason });
+/** The longest text of a finding kept */
+const MAX_FINDING_TEXT = 400;
+/** The output tokens one part's call starts with (more once when the model's thinking used them all) */
+const PART_OUTPUT_TOKENS = 8192;
+/** The runs looked through for the last review */
+const RUNS_LOOKED_AT = 50;
+
+const allItems = (items: readonly DesignListItem[]): DesignListItem[] => items.flatMap((i) => [i, ...allItems(i.items)]);
+const same = (a: string | undefined, b: string) => (a ?? '').replace(/\s+/g, ' ').trim() === b.replace(/\s+/g, ' ').trim();
+
+/** The survey reviewed, what the findings can name in it, and what their changes are tried on */
+export interface Reviewed {
+  design: SurveyDesign;
+  survey: Buffer;
+  records: readonly ImpactRecord[];
+  problems: SurveyProblem[];
+  surveyLanguage: string;
+  /** Questions and tables by name; the ones the form asks (what a rule, a show-when or required can be given to) */
+  nodes: Map<string, DesignQuestion | DesignTable>;
+  shown: Set<number>;
+}
+
+export function reviewed(design: SurveyDesign, survey: Buffer, records: readonly ImpactRecord[], surveyLanguage: string): Reviewed {
+  const nodes = new Map<string, DesignQuestion | DesignTable>();
+  for (const q of questionsOf(design)) nodes.set(q.name, q);
+  const shown = new Set<number>();
+  const asked = (q: DesignQuestion) => !q.fixed && !q.formulas && !q.hidden && !q.key;
+  for (const item of design.pages.flatMap((p) => p.items)) {
+    if (item.kind === 'table') {
+      nodes.set(item.name, item);
+      shown.add(item.id);
+      for (const c of item.columns) if (asked(c)) shown.add(c.id);
+    } else if (asked(item)) shown.add(item.id);
+  }
+  return { design, survey, records, problems: checkSurvey(survey), surveyLanguage, nodes, shown };
+}
+
+/** What a finding of the model names, in the survey; null when it names nothing of it */
+function aboutOf(raw: unknown, r: Reviewed): ReviewAbout | null {
+  const a = (raw ?? {}) as { kind?: unknown; name?: unknown; check?: unknown; code?: unknown };
+  const name = typeof a.name === 'string' ? a.name.trim() : '';
+  switch (a.kind) {
+    case 'survey':
+      return { kind: 'survey' };
+    case 'card':
+      return [...r.design.pages, ...r.design.emptyPages].some((p) => p.name === name) ? { kind: 'page', name } : null;
+    case 'question':
+    case 'table': {
+      const node = r.nodes.get(name);
+      return node ? { kind: 'node', id: node.id, name } : null;
+    }
+    case 'check': {
+      const node = r.nodes.get(name);
+      const n = typeof a.check === 'number' && Number.isInteger(a.check) ? a.check - 1 : -1;
+      return node && node.kind === 'question' && n >= 0 && n < node.rules.length ? { kind: 'rule', id: node.id, name, index: n } : null;
+    }
+    case 'list':
+      return r.design.lists.some((l) => l.name === name && !l.external) ? { kind: 'list', name } : null;
+    case 'item': {
+      const list = r.design.lists.find((l) => l.name === name && !l.external);
+      const code = typeof a.code === 'string' ? a.code.trim() : '';
+      return list && allItems(list.items).some((i) => i.code === code) ? { kind: 'item', list: name, code } : null;
+    }
+    default:
+      return null;
+  }
+}
+
+/** A text of what a finding is about, as the survey has it now, and where a new one is written */
+function textOf(about: ReviewAbout, part: 'label' | 'help' | 'message', language: string, r: Reviewed): { target: WordTarget; current: string } | null {
+  const node = (id: number) => [...r.nodes.values()].find((n) => n.id === id);
+  switch (about.kind) {
+    case 'survey':
+      return part === 'label' ? { target: { kind: 'title' }, current: r.design.title[language] ?? '' } : null;
+    case 'page': {
+      const page = [...r.design.pages, ...r.design.emptyPages].find((p) => p.name === about.name);
+      return page && part === 'label' ? { target: { kind: 'page', name: about.name }, current: page.label[language] ?? '' } : null;
+    }
+    case 'node': {
+      const n = node(about.id);
+      return n && part !== 'message' ? { target: { kind: 'node', id: about.id }, current: (part === 'label' ? n.label : n.help)[language] ?? '' } : null;
+    }
+    case 'rule': {
+      const n = node(about.id);
+      return n?.kind === 'question' && part === 'message' ? { target: { kind: 'rule', node: about.id, index: about.index }, current: n.rules[about.index]?.message[language] ?? '' } : null;
+    }
+    case 'list': {
+      const list = r.design.lists.find((l) => l.name === about.name);
+      return list && part === 'label' ? { target: { kind: 'list', name: about.name }, current: list.label[language] ?? '' } : null;
+    }
+    case 'item': {
+      const item = allItems(r.design.lists.find((l) => l.name === about.list)?.items ?? []).find((i) => i.code === about.code);
+      return item && part !== 'message' ? { target: { kind: 'item', list: about.list, code: about.code }, current: (part === 'label' ? item.label : item.help)[language] ?? '' } : null;
+    }
+  }
+}
+
+/**
+ * The model's change as the designer's operations, for what the finding is about: null when it is none of the changes
+ * the review may propose there, or changes nothing. Checked after (tried).
+ */
+function operationsOf(raw: unknown, about: ReviewAbout, r: Reviewed): Omit<ReviewChange, 'effects'> | null {
+  const c = (raw ?? {}) as Record<string, unknown>;
+  const question = about.kind === 'node' ? r.nodes.get(about.name) : undefined;
+  const askedQuestion = question?.kind === 'question' && r.shown.has(question.id) ? question : undefined;
+  switch (c.kind) {
+    case 'text': {
+      const part = c.part === 'label' ? 'label' : c.part === 'description' ? 'help' : c.part === 'message' ? 'message' : null;
+      const language = typeof c.language === 'string' && r.design.languages.includes(c.language) ? c.language : null;
+      if (!part || !language) return null;
+      const written = translatedText(c.text, MAX_TEXT);
+      const text = part === 'label' ? written.replace(/\s+/g, ' ') : written;
+      const at = textOf(about, part, language, r);
+      if (!at || !text || same(at.current, text)) return null;
+      return { kind: 'text', operations: [{ op: 'setText', target: at.target, part, language, text }], language, before: at.current, after: text };
+    }
+    case 'rule': {
+      const rule = askedQuestion ? ruleOfModel(c.rule, r.surveyLanguage) : null;
+      return askedQuestion && rule ? { kind: 'rule', operations: [{ op: 'addRule', id: askedQuestion.id, rule }] } : null;
+    }
+    case 'shownWhen': {
+      const when = conditionOfModel(c.when);
+      return question && r.shown.has(question.id) && when ? { kind: 'shownWhen', operations: [{ op: 'setShownWhen', id: question.id, when }] } : null;
+    }
+    case 'required': {
+      if (!askedQuestion) return null;
+      const now = askedQuestion.required;
+      if (c.required === 'always') return now === 'always' ? null : { kind: 'required', operations: [{ op: 'setRequired', id: askedQuestion.id, required: true }] };
+      if (c.required === 'never') return now === 'never' ? null : { kind: 'required', operations: [{ op: 'setRequired', id: askedQuestion.id, required: false }] };
+      const when = c.required === 'when' ? conditionOfModel(c.when) : null;
+      return when ? { kind: 'required', operations: [{ op: 'setRequired', id: askedQuestion.id, required: when }] } : null;
+    }
+    case 'item': {
+      const listName = about.kind === 'list' ? about.name : about.kind === 'item' ? about.list : null;
+      const list: DesignList | undefined = listName ? r.design.lists.find((l) => l.name === listName && !l.external) : undefined;
+      const i = (c.item ?? {}) as Record<string, unknown>;
+      const code = typeof i.code === 'string' ? i.code.trim() : '';
+      const label = translatedText(i.label, MAX_ITEM_LABEL).replace(/\s+/g, ' ');
+      if (!list || !code || code.length > MAX_CODE_LENGTH || !label) return null;
+      const under = typeof i.under === 'string' && i.under.trim() ? i.under.trim() : undefined;
+      if (under && !allItems(list.items).some((x) => x.code === under)) return null;
+      const operations: SurveyOperation[] = [{ op: 'addItem', list: list.name, item: { code, label: { [r.surveyLanguage]: label } }, ...(under ? { under } : {}) }];
+      const description = translatedText(i.description, MAX_ITEM_DESCRIPTION);
+      if (description) operations.push({ op: 'setText', target: { kind: 'item', list: list.name, code }, part: 'help', language: r.surveyLanguage, text: description });
+      return { kind: 'item', operations, language: r.surveyLanguage, after: label };
+    }
+    default:
+      return null;
+  }
+}
+
+const IMPORTANCE_ORDER = { high: 0, medium: 1, low: 2 } as const;
+const CATEGORY_ORDER: Record<ReviewCategory, number> = { mistake: 0, translation: 1, check: 2, relevance: 3, wording: 4, structure: 5 };
+
+/**
+ * The findings of every part answered (null: a part that got no answer), checked: each names something of the
+ * survey, says something, and is said once; its change, when it has one, is tried alone on the survey reviewed (a
+ * change the survey check refuses leaves the finding as advice, with why). A text is not tried: what it is written on
+ * and its language are the survey's (textOf), it is never empty nor too long, and a text changes no answer and no
+ * expression. A try takes some tens of milliseconds on a large survey: the server's other requests go between them.
+ * The most important first, numbered.
+ */
+export async function reviewFindings(outputs: ReadonlyArray<unknown | null>, r: Reviewed): Promise<ReviewFinding[]> {
+  const kept: Array<Omit<ReviewFinding, 'id'>> = [];
+  const seen = new Set<string>();
+  for (const output of outputs) {
+    const list = (output as { findings?: unknown } | null)?.findings;
+    for (const raw of (Array.isArray(list) ? list : []).slice(0, MAX_PART_FINDINGS)) {
+      const f = (raw ?? {}) as Record<string, unknown>;
+      const about = aboutOf(f.about, r);
+      const text = plain(f.text, MAX_FINDING_TEXT);
+      if (!about || !text) continue;
+      const category = (REVIEW_CATEGORIES as readonly string[]).includes(f.category as string) ? (f.category as ReviewCategory) : 'wording';
+      const importance = (REVIEW_IMPORTANCE as readonly string[]).includes(f.importance as string) ? (f.importance as ReviewFinding['importance']) : 'medium';
+      const proposed = f.change ? operationsOf(f.change, about, r) : null;
+      const key = JSON.stringify([about, proposed?.operations ?? text]);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      let change: ReviewChange | null = null;
+      let refused: string | undefined;
+      if (proposed?.kind === 'text') change = { ...proposed, effects: [] };
+      else if (proposed) {
+        await new Promise((resolve) => setImmediate(resolve));
+        const effects = tried(r.survey, proposed.operations, r.records, r.problems);
+        if (typeof effects === 'string') refused = effects;
+        else change = { ...proposed, effects };
+      }
+      kept.push({ about, category, importance, text, change, ...(refused ? { refused } : {}) });
+    }
+  }
+  // A stable sort: within the same importance and kind, the parts' order (the form's)
+  return kept
+    .map((f, i) => ({ f, i }))
+    .sort((a, b) => IMPORTANCE_ORDER[a.f.importance] - IMPORTANCE_ORDER[b.f.importance] || CATEGORY_ORDER[a.f.category] - CATEGORY_ORDER[b.f.category] || a.i - b.i)
+    .slice(0, MAX_FINDINGS)
+    .map(({ f }, i) => ({ id: `f${i + 1}`, ...f }));
+}
+
+export async function registerSurveyReviewRoutes(app: FastifyInstance, store: Store, config: Config, options: { runs: AiRunService }): Promise<void> {
+  const admin = { preHandler: requireProjectMembership(store, 'admin') };
+  const { runs } = options;
+
+  /** The survey served, read; or the refusal sent */
+  async function served(projectId: string, reply: FastifyReply): Promise<{ survey: Buffer; design: SurveyDesign } | null> {
+    const cep = await store.getCep(projectId);
+    if (!cep) {
+      await reply.code(404).send({ error: 'no_project_file', reason: 'Upload the project file first.' });
+      return null;
+    }
+    try {
+      const files = readCep(cep);
+      const survey = Buffer.from(files.entries.get(files.surveyPath)!);
+      return { survey, design: surveyDesign(survey) };
+    } catch {
+      // A project file or a survey that cannot be read (CepError, or the survey's own reading)
+      await reply.code(409).send({ error: 'survey_unreadable', reason: 'The survey of the project file cannot be read.' });
+      return null;
+    }
+  }
+
+  app.post('/v1/projects/:pid/survey/review', admin, async (request: FastifyRequest, reply: FastifyReply) => {
+    const { projectId, userId } = request.membership!;
+    if (!userId) return reply.code(403).send(SESSION_REQUIRED);
+    const [settings, enabled] = await Promise.all([store.getSettings(), store.isAiEnabled(projectId)]);
+    if (!aiAvailable(config, settings) || !runs.hasClient) return reply.code(409).send(UNAVAILABLE);
+    if (!enabled) return reply.code(409).send(NOT_ENABLED);
+    const body = (request.body ?? {}) as Record<string, unknown>;
+    const language = (AI_LANGUAGES as readonly string[]).includes(body.language as string) ? (body.language as AiLanguage) : null;
+    if (!language) return reply.code(400).send(bad(`language must be one of ${AI_LANGUAGES.join(', ')}`));
+    const read = await served(projectId, reply);
+    if (!read) return reply;
+    const { survey, design } = read;
+    const surveyLanguage = typeof body.surveyLanguage === 'string' && design.languages.includes(body.surveyLanguage) ? body.surveyLanguage : design.languages[0]!;
+    const { parts, left } = reviewParts(design);
+    if (parts.length === 0) return reply.code(409).send({ error: 'nothing_to_review', reason: 'The survey asks nothing yet: add a question first.' });
+    await runs.failStale(projectId);
+    const outline = reviewOutline(design);
+    const system = surveyReviewSystem(language, surveyLanguage);
+    const calls = parts.map((part) => ({ system, turn: surveyReviewTurn(outline, part), schema: SURVEY_REVIEW_SCHEMA, maxOutputTokens: PART_OUTPUT_TOKENS }));
+    const records = (await store.listRecordSummaries(projectId)) as ImpactRecord[];
+    const out = await runs.surveyReview(projectId, userId, calls, settings, async (outputs) => {
+      const findings = await reviewFindings(outputs, reviewed(design, survey, records, surveyLanguage));
+      return {
+        revision: revisionOf(survey),
+        reviewedAt: Date.now(),
+        surveyLanguage,
+        findings,
+        parts: parts.length,
+        failedParts: outputs.filter((o) => o === null).length,
+        leftParts: left,
+      } satisfies SurveyReviewAnswer;
+    });
+    if (!out.ok) return sendOneCallRefusal(reply, out, settings);
+    return reply.header('cache-control', 'no-store').send(out.answer);
+  });
+
+  app.get('/v1/projects/:pid/survey/review', admin, async (request: FastifyRequest, reply: FastifyReply) => {
+    const { projectId, userId } = request.membership!;
+    if (!userId) return reply.code(403).send(SESSION_REQUIRED);
+    const send = (answer: SurveyLastReviewAnswer) => reply.header('cache-control', 'no-store').send(answer);
+    const last = (await store.listAiRuns(projectId, RUNS_LOOKED_AT)).find((run) => run.kind === 'survey_review' && run.status === 'done');
+    const row = last ? await store.getAiRun(projectId, last.id) : null;
+    const review = ((row?.result as { result?: SurveyReviewAnswer } | null)?.result ?? null) as SurveyReviewAnswer | null;
+    if (!review) return send({ review: null, current: false });
+    const cep = await store.getCep(projectId);
+    let current = false;
+    if (cep) {
+      try {
+        const files = readCep(cep);
+        current = revisionOf(files.entries.get(files.surveyPath)!) === review.revision;
+      } catch {
+        current = false;
+      }
+    }
+    return send({ review, current });
+  });
+}
