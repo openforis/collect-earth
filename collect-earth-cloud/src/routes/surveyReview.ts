@@ -70,6 +70,8 @@ const PART_OUTPUT_TOKENS = 8192;
 const RUNS_LOOKED_AT = 50;
 /** The output tokens of a request's call (more once when the model's thinking used them all) */
 const ASK_OUTPUT_TOKENS = 12_288;
+/** A request sends the whole survey: Gemini took more than the help's 90 s (504) on the multipurpose template */
+const ASK_TIMEOUT_MS = 170_000;
 
 const allItems = (items: readonly DesignListItem[]): DesignListItem[] => items.flatMap((i) => [i, ...allItems(i.items)]);
 const same = (a: string | undefined, b: string) => (a ?? '').replace(/\s+/g, ' ').trim() === b.replace(/\s+/g, ' ').trim();
@@ -286,7 +288,8 @@ export async function reviewFindings(outputs: ReadonlyArray<unknown | null>, r: 
     for (const raw of (Array.isArray(list) ? list : []).slice(0, perOutput)) {
       const f = findingOfModel(raw);
       const about = aboutOf(f.about, r);
-      const text = plain(f.text, MAX_FINDING_TEXT);
+      // "<" and ">" kept: a finding quotes conditions (change_yr < base_year) and placeholders (<Forest type I>)
+      const text = translatedText(f.text, MAX_FINDING_TEXT).replace(/\s+/g, ' ');
       if (!about || !text) continue;
       const category = (REVIEW_CATEGORIES as readonly string[]).includes(f.category as string) ? (f.category as ReviewCategory) : 'wording';
       const importance = (REVIEW_IMPORTANCE as readonly string[]).includes(f.importance as string) ? (f.importance as ReviewFinding['importance']) : 'medium';
@@ -403,7 +406,7 @@ export async function registerSurveyReviewRoutes(app: FastifyInstance, store: St
     const out = await runs.surveyHelp(
       projectId,
       userId,
-      { system: surveyAskSystem(language, surveyLanguage), turn: surveyAskTurn(reviewOutline(design), parts, asked), schema: SURVEY_ASK_SCHEMA, maxOutputTokens: ASK_OUTPUT_TOKENS, withoutSchemaIfRefused: true },
+      { system: surveyAskSystem(language, surveyLanguage), turn: surveyAskTurn(reviewOutline(design), parts, asked), schema: SURVEY_ASK_SCHEMA, maxOutputTokens: ASK_OUTPUT_TOKENS, withoutSchemaIfRefused: true, timeoutMs: ASK_TIMEOUT_MS },
       settings,
     );
     if (!out.ok) return sendOneCallRefusal(reply, out, settings);

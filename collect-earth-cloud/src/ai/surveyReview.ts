@@ -165,15 +165,23 @@ export function reviewParts(design: SurveyDesign, maxChars = PART_CHARS): { part
       lists.push(whole);
       continue;
     }
+    // Each piece says it is one, with the list's first-level items (code and label in the first language) so that the
+    // model does not take a piece for the whole list (it found "Other land" missing from the first piece of one)
+    const items = whole.items as Array<Record<string, unknown>>;
+    const first = design.languages[0] ?? 'en';
+    const firstLevel = items.filter((i) => i.under === undefined).map((i) => `${i.code as string}: ${(i.label as Record<string, string> | undefined)?.[first] ?? ''}`);
+    const pieces: Array<Array<Record<string, unknown>>> = [];
     let piece: Array<Record<string, unknown>> = [];
-    for (const item of whole.items as Array<Record<string, unknown>>) {
-      if (piece.length > 0 && size({ ...whole, items: [...piece, item] }) > maxChars) {
-        lists.push({ ...whole, items: piece });
+    const header = { ...whole, piece: '1 of 9', firstLevelItems: firstLevel };
+    for (const item of items) {
+      if (piece.length > 0 && size({ ...header, items: [...piece, item] }) > maxChars) {
+        pieces.push(piece);
         piece = [];
       }
       piece.push(item);
     }
-    if (piece.length > 0) lists.push({ ...whole, items: piece });
+    if (piece.length > 0) pieces.push(piece);
+    pieces.forEach((p, i) => lists.push({ ...whole, piece: `${i + 1} of ${pieces.length}`, firstLevelItems: firstLevel, items: p }));
   }
   pack(lists, (some) => ({ lists: some }), (some) => [...new Set(some.map((l) => l.name as string))].join(', '));
   parts.forEach((p, i) => (p.key = `part${i + 1}`));
@@ -256,6 +264,8 @@ export function surveyReviewSystem(lang: AiLanguage, surveyLanguage: string): st
     '- mistakes: a translation that says something else than the text in the other languages (another class, another number, another meaning); a check\'s message that contradicts what the check checks (a message saying 100 % for a check of at least 80); a placeholder left in a text ("<Forest type I>", "XX", "TODO"); a year or a number written in a text that the survey\'s years or checks contradict; a label or a description in the wrong language; spelling mistakes and missing accents.',
     '- wording: labels that are unclear, ambiguous or much longer than the others; terms used differently across the survey; descriptions that do not help decide from the imagery; a question with no description where one is needed to answer it consistently.',
     '- checks, relevance and structure: a number with no sensible range (a percentage without 0 to 100), percentages of a table that should add up, a year of change before the base year; a detail asked whatever the answer it depends on (a forest type when the land use is not forest); a list without a catch-all ("Other", "Not sure") where one is usual, or with overlapping items.',
+    "Read each language of a text on its own: a mistake is often in one language only, or in two languages differently (a check's message wrong in Spanish one way and in French another).",
+    'A list too long for one part comes in pieces ("piece": "1 of 2"): its "items" are that piece only, and "firstLevelItems" lists all its first-level items; never report an item as missing from a piece.',
     `Do not report texts that are only missing in a language (the designer translates those in bulk), nor a question or text that is fine. At most ${MAX_PART_FINDINGS} findings for this part, the most important first; none when the part is fine.`,
     'Each finding names what it is about: "about" is "survey", "card", "question", "table", "check", "list" or "item"; "name" is the card\'s, question\'s, table\'s or list\'s name (a table\'s column by its "ref"; for a check, its question\'s; for an item, its list\'s), "" for the survey; "check" is the check\'s number for a check, else 0; "code" is the item\'s code for an item, else "". Only names and codes of the survey.',
     `Write "text" in ${languageName(lang)}: what is wrong and why, in one or two plain sentences (under 300 characters), naming things by their labels.`,

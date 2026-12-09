@@ -147,3 +147,30 @@ for a request), where the help schemas that pass allow 8 complex items or 30 sma
 - a review whose every part failed is said as a failure of the model (502, `modelStatus`), and is not offered as the
   last review.
 
+
+### Third run: the first reviews by Gemini (9 December 2026)
+
+Two projects on the owner's server, from the multipurpose and IPCC templates, with twelve mistakes found by hand in
+the first week of December put back through the designer. Gemini 3.8 Flash, the dashboard in English.
+
+- **Time**: multipurpose 33 s (2 parts), IPCC 129 s (5 parts).
+- **The twelve: 10 found**, each with the right change where one fits: the placeholder "<Forest type I>" (→ "Dense
+  forest"), the three French labels naming other classes (→ "Culture annuelle", "Culture pérenne", "Autre"), the
+  English description written in French (translated), "LU <ANNÉE DE FIN>" (→ "UT 2024"), the Spanish typos of a check's
+  message, the Spanish coverage message saying 100 % for a check of at least 80, the message naming 2019, "Dinamica".
+  **Missed**: "Etablissements" (its accent), and the French coverage message ("au moins 45-49") in the same check
+  whose Spanish one it found.
+- **Found besides, and real** (checked in `templates/collect_earth_ipcc.idm.xml`): "O > P" for Other land → Wetland in
+  Portuguese and Spanish; three Portuguese labels in Spanish ("Ganadería", "Plaga", "Asentamientos"); "Abbattage",
+  "Miniería", "brod-con", "Terre cultivéee" and a dozen more typos and missing accents; a check with no message; the
+  coverage list without 50 points; the multipurpose template's placeholders ("XX ha", "period I", "driver I") and lists
+  labelled with their names ("cyclical_system").
+- **Wrong**: two findings on the IPCC land-use list, "lacks Other land" and "only Other land": the list is sent in two
+  pieces and each was read as the whole list. Advice of opinion, not wrong: a 0 % canopy cover item, a comment required
+  when the interpreter is not confident.
+- **Requests**: "add a check that the coverages add up to 100" was rightly answered that the coverage is a choice, not a
+  number (no change); "shorten the labels of the Change card" and "write descriptions for the land use subdivision
+  items" ran out of time at Google (504 after 85 s): a request sends the whole survey.
+
+Changed after it: a request may take 170 s; a list in pieces says so ("piece": "1 of 2") with all its first-level items;
+the prompt asks to read each language of a text on its own; a finding keeps "<" and ">" (a condition, a placeholder).

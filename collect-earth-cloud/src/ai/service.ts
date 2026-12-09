@@ -104,6 +104,8 @@ export interface HelpCall {
    * wanted, and the caller checks the answer as it checks any (the AI review's calls)
    */
   withoutSchemaIfRefused?: boolean;
+  /** How long the call may take, when longer than the help's (PROPOSALS_TIMEOUT_MS) */
+  timeoutMs?: number;
 }
 
 /** What one call answered: its JSON, or why not; the tokens it used, and why the model stopped (for the log) */
@@ -360,7 +362,7 @@ export class AiRunService {
       return { ok: false, limit: started.limit, resetsAt: started.limit === 'daily' ? w.nextDay : w.nextMonth };
     }
     const runId = started.run.id;
-    const asked = await this.askJson(client, call, Date.now() + PROPOSALS_TIMEOUT_MS, { projectId, runId, what: "the survey designer's help" });
+    const asked = await this.askJson(client, call, Date.now() + (call.timeoutMs ?? PROPOSALS_TIMEOUT_MS), { projectId, runId, what: "the survey designer's help" });
     const used = { inputTokens: asked.inputTokens, outputTokens: asked.outputTokens };
     const stopped = asked.stopped;
     const outcome: HelpCallResult = asked.failed === null ? { ok: true, json: asked.json } : { ok: false, failed: asked.failed, ...(asked.status !== undefined ? { status: asked.status } : {}) };

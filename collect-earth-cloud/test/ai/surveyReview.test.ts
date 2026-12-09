@@ -96,6 +96,23 @@ describe('the survey in parts', () => {
     }
   });
 
+  it('sends a list too long for one part in pieces that say so, each with the whole list\'s first level', () => {
+    const lists = reviewParts(template('ipcc')).parts.flatMap((p) => (p.content.lists ?? []) as Array<{ name: string; piece?: string; firstLevelItems?: string[]; items: Array<{ code: string }> }>);
+    const pieces = lists.filter((l) => l.name === 'land_uses');
+    expect(pieces.length).toBeGreaterThan(1);
+    expect(pieces.map((p) => p.piece)).toEqual(pieces.map((_, i) => `${i + 1} of ${pieces.length}`));
+    for (const p of pieces) expect(p.firstLevelItems).toEqual(expect.arrayContaining([expect.stringMatching(/^F: /), expect.stringMatching(/^O: /)]));
+    // A list that fits is sent whole, without either
+    expect(lists.find((l) => l.name === 'plot_type')).not.toHaveProperty('piece');
+  });
+
+  it('keeps "<" and ">" in what a finding says', async () => {
+    const survey = newSurvey({ template: 'multipurpose', title: 'T', language: 'en', projectId: 'abcdef12', years: { first: 2000, last: 2024 } }).survey;
+    const design = surveyDesign(survey);
+    const findings = await reviewFindings([{ findings: [{ about: { kind: 'survey' }, category: 'mistake', importance: 'high', text: 'The check change_yr < base_year names <Forest type I>.' }] }], reviewed(design, Buffer.from(survey), [], 'en'));
+    expect(findings[0]!.text).toBe('The check change_yr < base_year names <Forest type I>.');
+  });
+
   it('cuts a card too long for one part, never a table', () => {
     const design = template('ipcc');
     const { parts } = reviewParts(design, 4000);
