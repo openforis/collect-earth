@@ -210,51 +210,39 @@ export function reviewOutline(design: SurveyDesign): Record<string, unknown> {
 export const REVIEW_CATEGORIES = ['mistake', 'wording', 'translation', 'check', 'relevance', 'structure'] as const;
 export const REVIEW_IMPORTANCE = ['high', 'medium', 'low'] as const;
 
-export const SURVEY_REVIEW_SCHEMA = {
+/**
+ * One finding as the model writes it: one flat object, every field required ("none", "" or 0 where it does not apply).
+ * Gemini refused (HTTP 400) the first schemas, a finding of nested objects with optional fields in an array of at most
+ * 25: its guidance names exactly these (optional fields, nesting, limits on arrays of complex items) as what makes a
+ * schema too large to serve. The server reads it back as nested (findingOfModel) and keeps at most so many.
+ */
+const FINDING = {
   type: 'object',
   properties: {
-    findings: {
-      type: 'array',
-      maxItems: MAX_PART_FINDINGS,
-      items: {
-        type: 'object',
-        properties: {
-          about: {
-            type: 'object',
-            properties: {
-              kind: { type: 'string', enum: ['survey', 'card', 'question', 'table', 'check', 'list', 'item'] },
-              name: STRING,
-              check: { type: 'integer' },
-              code: STRING,
-            },
-            required: ['kind'],
-          },
-          category: { type: 'string', enum: [...REVIEW_CATEGORIES] },
-          importance: { type: 'string', enum: [...REVIEW_IMPORTANCE] },
-          text: STRING,
-          change: {
-            type: 'object',
-            properties: {
-              kind: { type: 'string', enum: ['text', 'rule', 'shownWhen', 'required', 'item'] },
-              part: { type: 'string', enum: ['label', 'description', 'message'] },
-              language: STRING,
-              text: STRING,
-              // A rule and a condition as JSON text: their schemas nested here made Gemini refuse the whole schema
-              rule: STRING,
-              when: STRING,
-              answer: { type: 'string', enum: ['always', 'never', 'when'] },
-              code: STRING,
-              label: STRING,
-              description: STRING,
-              under: STRING,
-            },
-            required: ['kind'],
-          },
-        },
-        required: ['about', 'category', 'importance', 'text'],
-      },
-    },
+    about: { type: 'string', enum: ['survey', 'card', 'question', 'table', 'check', 'list', 'item'] },
+    name: STRING,
+    check: { type: 'integer' },
+    code: STRING,
+    category: { type: 'string', enum: [...REVIEW_CATEGORIES] },
+    importance: { type: 'string', enum: [...REVIEW_IMPORTANCE] },
+    text: STRING,
+    change: { type: 'string', enum: ['none', 'text', 'rule', 'shownWhen', 'required', 'item'] },
+    part: { type: 'string', enum: ['none', 'label', 'description', 'message'] },
+    language: STRING,
+    value: STRING,
+    rule: STRING,
+    when: STRING,
+    answer: { type: 'string', enum: ['none', 'always', 'never', 'when'] },
+    newCode: STRING,
+    description: STRING,
+    under: STRING,
   },
+  required: ['about', 'name', 'check', 'code', 'category', 'importance', 'text', 'change', 'part', 'language', 'value', 'rule', 'when', 'answer', 'newCode', 'description', 'under'],
+};
+
+export const SURVEY_REVIEW_SCHEMA = {
+  type: 'object',
+  properties: { findings: { type: 'array', items: FINDING } },
   required: ['findings'],
 };
 
@@ -269,14 +257,14 @@ export function surveyReviewSystem(lang: AiLanguage, surveyLanguage: string): st
     '- wording: labels that are unclear, ambiguous or much longer than the others; terms used differently across the survey; descriptions that do not help decide from the imagery; a question with no description where one is needed to answer it consistently.',
     '- checks, relevance and structure: a number with no sensible range (a percentage without 0 to 100), percentages of a table that should add up, a year of change before the base year; a detail asked whatever the answer it depends on (a forest type when the land use is not forest); a list without a catch-all ("Other", "Not sure") where one is usual, or with overlapping items.',
     `Do not report texts that are only missing in a language (the designer translates those in bulk), nor a question or text that is fine. At most ${MAX_PART_FINDINGS} findings for this part, the most important first; none when the part is fine.`,
-    'Each finding names what it is about ("about"): {"kind":"survey"}; {"kind":"card","name":<card name>}; {"kind":"question" or "table","name":<its name; a table\'s column by its "ref">}; {"kind":"check","name":<the question\'s name, or a column\'s "ref">,"check":<the check\'s number>}; {"kind":"list","name":<list name>}; {"kind":"item","name":<list name>,"code":<item code>}. Only names and codes of the survey.',
+    'Each finding names what it is about: "about" is "survey", "card", "question", "table", "check", "list" or "item"; "name" is the card\'s, question\'s, table\'s or list\'s name (a table\'s column by its "ref"; for a check, its question\'s; for an item, its list\'s), "" for the survey; "check" is the check\'s number for a check, else 0; "code" is the item\'s code for an item, else "". Only names and codes of the survey.',
     `Write "text" in ${languageName(lang)}: what is wrong and why, in one or two plain sentences (under 300 characters), naming things by their labels.`,
-    'Give a "change" when one fixes the finding, one of:',
-    '- {"kind":"text","part":"label"|"description"|"message","language":<a language of the survey>,"text":<the whole new text>}: a new text for what the finding is about, in that language (a label of the survey, a card, a question, a table, a list or an item; a description of a question, a table or an item; the message of a check). The text keeps the style of the survey\'s other texts in that language.',
-    `- {"kind":"rule","rule":<a rule, as JSON text>} for a question: a check it lacks. ${RULE_WORDS.join(' ')} The JSON: {"kind":"range"|"length"|"total","flag":"error"|"warning","message":<text>,"min":{"number":<n>} or {"question":<name>} with "inclusive":true|false,"max":<the same>,"minChars":<n>,"maxChars":<n>,"totalTest":"atLeast"|"atMost"|"exactly","total":<n>,"when":<a condition>}, with only the fields its kind needs. Write its "message" in the survey language "${surveyLanguage}".`,
-    `- {"kind":"shownWhen","when":<a condition, as JSON text>} for a question or a table: when it is shown. ${CONDITION_WORDS} The JSON: {"kind":"all"|"any","parts":[{"question":<name>,"test":<test>,"value":<value>}]}.`,
-    '- {"kind":"required","answer":"always"|"never"|"when","when":<a condition as JSON text, for "when">} for a question: whether an answer is required.',
-    `- {"kind":"item","code","label","description","under"} for a list: an item it lacks (a code new in the list, in the style of its codes; "under": the code of the item it goes under, for a list of two levels), its label and description in the survey language "${surveyLanguage}".`,
+    'Give a change when one fixes the finding ("change"), else "change":"none". Every other field is always written: "none", "" or 0 where it does not apply. The changes:',
+    '- "change":"text": a new text for what the finding is about: "part" "label", "description" or "message" (a label of the survey, a card, a question, a table, a list or an item; a description of a question, a table or an item; the message of a check), "language" a language of the survey, "value" the whole new text. It keeps the style of the survey\'s other texts in that language.',
+    `- "change":"rule" for a question: a check it lacks, "rule" written as JSON text. ${RULE_WORDS.join(' ')} The JSON: {"kind":"range"|"length"|"total","flag":"error"|"warning","message":<text>,"min":{"number":<n>} or {"question":<name>} with "inclusive":true|false,"max":<the same>,"minChars":<n>,"maxChars":<n>,"totalTest":"atLeast"|"atMost"|"exactly","total":<n>,"when":<a condition>}, with only the fields its kind needs. Write its "message" in the survey language "${surveyLanguage}".`,
+    `- "change":"shownWhen" for a question or a table: when it is shown, "when" a condition written as JSON text. ${CONDITION_WORDS} The JSON: {"kind":"all"|"any","parts":[{"question":<name>,"test":<test>,"value":<value>}]}.`,
+    '- "change":"required" for a question: whether an answer is required, "answer" "always", "never" or "when" (then "when": a condition as JSON text).',
+    `- "change":"item" for a list: an item it lacks, "newCode" its code (new in the list, in the style of its codes), "value" its label and "description" its description in the survey language "${surveyLanguage}", "under" the code of the item it goes under for a list of two levels, else "".`,
     'Never propose deleting, renaming or changing the kind of a question, a table, a list or an item as a change: answers already collected depend on them. Say it in the text of a finding without a change when it is needed.',
   ].join('\n');
 }
@@ -327,7 +315,7 @@ export const SURVEY_ASK_SCHEMA = {
   type: 'object',
   properties: {
     reply: STRING,
-    findings: { ...(SURVEY_REVIEW_SCHEMA.properties.findings as object), maxItems: MAX_ASK_FINDINGS },
+    findings: SURVEY_REVIEW_SCHEMA.properties.findings,
   },
   required: ['reply', 'findings'],
 };

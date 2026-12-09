@@ -57,6 +57,7 @@ import type {
   WordTarget,
 } from '../wire/survey.js';
 import { NOT_ENABLED, SESSION_REQUIRED, sendOneCallRefusal, UNAVAILABLE } from './ai.js';
+import { FAILURE_MESSAGES } from '../ai/run.js';
 import { revisionOf } from './surveyDesign.js';
 import { questionsOf, tried } from './surveyHelp.js';
 
@@ -236,6 +237,34 @@ function operationsOf(raw: unknown, about: ReviewAbout, r: Reviewed): Omit<Revie
   }
 }
 
+/**
+ * A finding as the model writes it (one flat object, src/ai/surveyReview.ts FINDING: "none", "" or 0 where a field does
+ * not apply) read as the nested finding the checks take; one already nested is taken as it is
+ */
+export function findingOfModel(raw: unknown): Record<string, unknown> {
+  const f = (raw ?? {}) as Record<string, unknown>;
+  if (typeof f.about !== 'string') return f;
+  const given = (v: unknown) => (typeof v === 'string' && v.trim() !== '' && v !== 'none' ? v : undefined);
+  const about = { kind: f.about, name: given(f.name), check: typeof f.check === 'number' && f.check > 0 ? f.check : undefined, code: given(f.code) };
+  const kind = given(f.change);
+  const change = kind
+    ? {
+        kind,
+        part: given(f.part),
+        language: given(f.language),
+        text: f.value,
+        rule: given(f.rule),
+        when: given(f.when),
+        answer: given(f.answer),
+        code: given(f.newCode),
+        label: f.value,
+        description: f.description,
+        under: given(f.under),
+      }
+    : undefined;
+  return { about, category: f.category, importance: f.importance, text: f.text, ...(change ? { change } : {}) };
+}
+
 const IMPORTANCE_ORDER = { high: 0, medium: 1, low: 2 } as const;
 const CATEGORY_ORDER: Record<ReviewCategory, number> = { mistake: 0, translation: 1, check: 2, relevance: 3, wording: 4, structure: 5 };
 
@@ -255,7 +284,7 @@ export async function reviewFindings(outputs: ReadonlyArray<unknown | null>, r: 
   for (const output of outputs) {
     const list = (output as { findings?: unknown } | null)?.findings;
     for (const raw of (Array.isArray(list) ? list : []).slice(0, perOutput)) {
-      const f = (raw ?? {}) as Record<string, unknown>;
+      const f = findingOfModel(raw);
       const about = aboutOf(f.about, r);
       const text = plain(f.text, MAX_FINDING_TEXT);
       if (!about || !text) continue;
@@ -325,11 +354,14 @@ export async function registerSurveyReviewRoutes(app: FastifyInstance, store: St
     await runs.failStale(projectId);
     const outline = reviewOutline(design);
     const system = surveyReviewSystem(language, surveyLanguage);
-    const calls: HelpCall[] = parts.map((part) => ({ system, turn: surveyReviewTurn(outline, part), schema: SURVEY_REVIEW_SCHEMA, maxOutputTokens: PART_OUTPUT_TOKENS }));
+    const calls: HelpCall[] = parts.map((part) => ({ system, turn: surveyReviewTurn(outline, part), schema: SURVEY_REVIEW_SCHEMA, maxOutputTokens: PART_OUTPUT_TOKENS, withoutSchemaIfRefused: true }));
     // And the survey summed up, from its outline, in the same run (last): none when that call fails
     calls.push({ system: surveySummarySystem(language), turn: surveySummaryTurn(outline), schema: SURVEY_SUMMARY_SCHEMA, maxOutputTokens: SUMMARY_OUTPUT_TOKENS });
     const records = (await store.listRecordSummaries(projectId)) as ImpactRecord[];
-    const out = await runs.surveyReview(projectId, userId, calls, settings, async (all) => {
+    let partsFailed: { failed: string; status?: number } | null = null;
+    const out = await runs.surveyReview(projectId, userId, calls, settings, async (all, failures) => {
+      // Every part of the survey failed (the summary alone answered): no review, said as a failure of the model
+      if (failures.slice(0, parts.length).every((f) => f !== null)) partsFailed = failures[0] ?? null;
       const outputs = all.slice(0, parts.length);
       const summary = plain((all[parts.length] as { summary?: unknown } | null)?.summary, MAX_SUMMARY_CHARS) || null;
       const findings = await reviewFindings(outputs, reviewed(design, survey, records, surveyLanguage));
@@ -345,6 +377,8 @@ export async function registerSurveyReviewRoutes(app: FastifyInstance, store: St
       } satisfies SurveyReviewAnswer;
     });
     if (!out.ok) return sendOneCallRefusal(reply, out, settings);
+    const failed = partsFailed as { failed: string; status?: number } | null;
+    if (failed) return sendOneCallRefusal(reply, { failed: failed.failed as keyof typeof FAILURE_MESSAGES, ...(failed.status !== undefined ? { status: failed.status } : {}) }, settings);
     return reply.header('cache-control', 'no-store').send(out.answer);
   });
 
@@ -369,7 +403,7 @@ export async function registerSurveyReviewRoutes(app: FastifyInstance, store: St
     const out = await runs.surveyHelp(
       projectId,
       userId,
-      { system: surveyAskSystem(language, surveyLanguage), turn: surveyAskTurn(reviewOutline(design), parts, asked), schema: SURVEY_ASK_SCHEMA, maxOutputTokens: ASK_OUTPUT_TOKENS },
+      { system: surveyAskSystem(language, surveyLanguage), turn: surveyAskTurn(reviewOutline(design), parts, asked), schema: SURVEY_ASK_SCHEMA, maxOutputTokens: ASK_OUTPUT_TOKENS, withoutSchemaIfRefused: true },
       settings,
     );
     if (!out.ok) return sendOneCallRefusal(reply, out, settings);
@@ -383,9 +417,16 @@ export async function registerSurveyReviewRoutes(app: FastifyInstance, store: St
     const { projectId, userId } = request.membership!;
     if (!userId) return reply.code(403).send(SESSION_REQUIRED);
     const send = (answer: SurveyLastReviewAnswer) => reply.header('cache-control', 'no-store').send(answer);
-    const last = (await store.listAiRuns(projectId, RUNS_LOOKED_AT)).find((run) => run.kind === 'survey_review' && run.status === 'done');
-    const row = last ? await store.getAiRun(projectId, last.id) : null;
-    const review = ((row?.result as { result?: SurveyReviewAnswer } | null)?.result ?? null) as SurveyReviewAnswer | null;
+    // The last review with something reviewed: one whose every part failed is not one
+    let review: SurveyReviewAnswer | null = null;
+    for (const run of (await store.listAiRuns(projectId, RUNS_LOOKED_AT)).filter((x) => x.kind === 'survey_review' && x.status === 'done')) {
+      const row = await store.getAiRun(projectId, run.id);
+      const result = ((row?.result as { result?: SurveyReviewAnswer } | null)?.result ?? null) as SurveyReviewAnswer | null;
+      if (result && result.failedParts < result.parts) {
+        review = result;
+        break;
+      }
+    }
     if (!review) return send({ review: null, current: false });
     const cep = await store.getCep(projectId);
     let current = false;

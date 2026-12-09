@@ -132,3 +132,18 @@ string field, parsed and checked by the server as before; required is `answer`; 
 test keeps the schema shallow and free of keyword names. A refusal of the model now says its HTTP status
 (`modelStatus`), never its words, which can quote the request.
 
+### Second run (9 December 2026)
+
+Still refused, now with the model's status said: HTTP 400, every part (the summary added meanwhile, one more call on
+the outline with a one-field schema, answered, which hid it: the review came back "done" with every part failed).
+Gemini's guidance names what makes a schema too large to serve: optional fields, nesting, and limits on arrays of
+complex items. The review's finding still had optional fields under a nested object, in an array of at most 25 (60
+for a request), where the help schemas that pass allow 8 complex items or 30 small ones. Now:
+
+- a finding is one flat object whose fields are all required ("none", "" or 0 where one does not apply), with no limit
+  on the array (the prompt and the server keep the count); the server reads it back as before (`findingOfModel`);
+- a call of the review or of a request that the model refuses (400) is asked once more without the schema, the prompt
+  saying to answer the JSON only; the answer is checked as any;
+- a review whose every part failed is said as a failure of the model (502, `modelStatus`), and is not offered as the
+  last review.
+

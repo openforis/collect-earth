@@ -99,6 +99,11 @@ export interface HelpCall {
   turn: string;
   schema: object;
   maxOutputTokens: number;
+  /**
+   * When the model refuses the schema itself (HTTP 400), ask once more without it: the system prompt says the JSON
+   * wanted, and the caller checks the answer as it checks any (the AI review's calls)
+   */
+  withoutSchemaIfRefused?: boolean;
 }
 
 /** What one call answered: its JSON, or why not; the tokens it used, and why the model stopped (for the log) */
@@ -341,7 +346,7 @@ export class AiRunService {
   async surveyHelp(
     projectId: string,
     userId: string,
-    call: { system: string; turn: string; schema: object; maxOutputTokens: number },
+    call: HelpCall,
     settings: ServerSettings,
   ): Promise<HelpCallResult> {
     const client = this.options.client;
@@ -383,16 +388,25 @@ export class AiRunService {
     let used = { inputTokens: 0, outputTokens: 0 };
     try {
       const timed = withDeadline(client, deadline);
+      let schema: object | undefined = call.schema;
       const ask = (maxOutputTokens: number) =>
         timed.generate({
-          system: call.system,
+          system: schema ? call.system : `${call.system}\nAnswer with the JSON object only, with no text before or after it.`,
           turns: [{ role: 'user', text: call.turn }],
-          responseSchema: call.schema,
+          ...(schema ? { responseSchema: schema } : {}),
           maxOutputTokens,
           thinking: 'medium',
           timeoutMs: Math.max(1000, deadline - Date.now() - 5_000),
         });
-      let res = await ask(call.maxOutputTokens);
+      let res: AiResponse;
+      try {
+        res = await ask(call.maxOutputTokens);
+      } catch (err) {
+        if (!(call.withoutSchemaIfRefused && err instanceof AiError && err.status === 400)) throw err;
+        this.log.warn({ projectId: at.projectId, runId: at.runId }, `ai: ${at.what}: the model refused the request (400), asked again without the answer's schema`);
+        schema = undefined;
+        res = await ask(call.maxOutputTokens);
+      }
       used = { inputTokens: res.inputTokens, outputTokens: res.outputTokens };
       if (res.blocked && res.blockReason === 'MAX_TOKENS') {
         this.log.info({ projectId: at.projectId, runId: at.runId, maxOutputTokens: call.maxOutputTokens }, `ai: ${at.what} ran out of output tokens, asked again with more`);
@@ -406,7 +420,9 @@ export class AiRunService {
       }
       let json: unknown = null;
       try {
-        json = JSON.parse(res.text);
+        // Without a schema the model may wrap the JSON in a fence or a sentence: the object from its first { to its last }
+        const text = schema ? res.text : res.text.slice(res.text.indexOf('{'), res.text.lastIndexOf('}') + 1);
+        json = JSON.parse(text);
       } catch {
         json = null;
       }
@@ -433,7 +449,7 @@ export class AiRunService {
     userId: string,
     calls: readonly HelpCall[],
     settings: ServerSettings,
-    build: (outputs: Array<unknown | null>) => Promise<T>,
+    build: (outputs: Array<unknown | null>, failures: Array<{ failed: string; status?: number } | null>) => Promise<T>,
   ): Promise<ReviewCallsResult<T>> {
     const client = this.options.client;
     if (!client) {
@@ -471,7 +487,10 @@ export class AiRunService {
     }
     let answer: T;
     try {
-      answer = await build(outcomes.map((o) => o.json));
+      answer = await build(
+        outcomes.map((o) => o.json),
+        outcomes.map((o) => (o.failed === null ? null : { failed: o.failed, ...(o.status !== undefined ? { status: o.status } : {}) })),
+      );
     } catch (err) {
       this.log.error({ err, projectId, runId }, 'ai: the survey review could not be put together');
       await this.store.finishAiRun(projectId, runId, { ...end, status: 'failed', result: null, error: FAILURE_MESSAGES.server_error, errorCode: 'server_error' });

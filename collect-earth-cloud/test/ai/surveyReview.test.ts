@@ -87,6 +87,12 @@ describe('the survey in parts', () => {
       };
       walk(schema);
       expect(names.filter((n) => ['required', 'type', 'properties', 'items', 'enum'].includes(n))).toEqual([]);
+      // The findings: no limit on the array, one flat object of required fields (Gemini refused optional nested ones)
+      const findings = (schema.properties as Record<string, { maxItems?: number; items: { properties: Record<string, { type: string }>; required: string[] } }>).findings;
+      if (!findings) continue; // the summary's
+      expect(findings.maxItems).toBeUndefined();
+      expect(Object.values(findings.items.properties).every((p) => p.type !== 'object' && p.type !== 'array')).toBe(true);
+      expect([...findings.items.required].sort()).toEqual(Object.keys(findings.items.properties).sort());
     }
   });
 
@@ -335,5 +341,51 @@ describe('POST /survey/review', () => {
     expect(refused.statusCode).toBe(502);
     expect(refused.json()).toEqual({ error: 'ai_failed', code: 'ai_unavailable', reason: expect.any(String), modelStatus: 400 });
     expect(refused.body).not.toContain('secret words');
+  });
+
+  it('says the model failed when every part of the survey failed, though the summary answered; such a review is not the last one', async () => {
+    await setUp();
+    const parts = reviewParts(design).parts.length;
+    const fake = createFakeClient();
+    // Every call about a part refused, with its schema and without (the summary's call answers)
+    client = { generate: (req) => (req.system.startsWith('You review the survey') ? Promise.reject(new AiError('bad request', { status: 400 })) : fake.generate(req)) };
+    const res = await review();
+    expect(res.statusCode).toBe(502);
+    expect(res.json()).toMatchObject({ error: 'ai_failed', modelStatus: 400 });
+    expect(parts).toBeGreaterThan(0);
+    expect((await last()).review).toBeNull();
+  });
+
+  it('reads the flat finding the model writes, "none", "" and 0 where a field does not apply', async () => {
+    const { findingOfModel } = await import('../../src/routes/surveyReview.js');
+    const flat = { about: 'check', name: 'integer_demo', check: 1, code: '', category: 'mistake', importance: 'high', text: 'Wrong message.', change: 'text', part: 'message', language: 'en', value: 'At most 100', rule: '', when: '', answer: 'none', newCode: '', description: '', under: '' };
+    expect(findingOfModel(flat)).toEqual({
+      about: { kind: 'check', name: 'integer_demo', check: 1, code: undefined },
+      category: 'mistake',
+      importance: 'high',
+      text: 'Wrong message.',
+      change: { kind: 'text', part: 'message', language: 'en', text: 'At most 100', rule: undefined, when: undefined, answer: undefined, code: undefined, label: 'At most 100', description: '', under: undefined },
+    });
+    expect(findingOfModel({ ...flat, change: 'none' })).not.toHaveProperty('change');
+  });
+
+  it('asks once more without the schema when the model refuses it, and reads the JSON it writes then', async () => {
+    await setUp();
+    const fake = createFakeClient();
+    const sent: AiRequest[] = [];
+    client = {
+      generate: async (req) => {
+        sent.push(req);
+        if (req.responseSchema) throw new AiError('schema refused', { status: 400 });
+        // Without the schema: the JSON in a fence, as a model may write it
+        const answer = await fake.generate({ ...req, responseSchema: SURVEY_ASK_SCHEMA });
+        return { ...answer, text: 'Here it is:\n```json\n' + answer.text + '\n```' };
+      },
+    };
+    const res = await ask('Make the labels shorter');
+    expect(res.statusCode, res.body).toBe(200);
+    expect((res.json() as SurveyAskAnswer).findings.length).toBeGreaterThan(0);
+    expect(sent.map((r) => r.responseSchema === undefined)).toEqual([false, true]);
+    expect(sent[1]!.system).toContain('Answer with the JSON object only');
   });
 });

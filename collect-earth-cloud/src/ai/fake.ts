@@ -97,9 +97,12 @@ function respond(req: AiRequest): { text: string | null; calls: AiCall[] } {
   if (req.responseSchema === REVIEW_SCHEMA) return json(reviewList(req));
   if (req.responseSchema === DESCRIPTION_SCHEMA) return json(describeQuestion(req));
   if (req.responseSchema === ITEM_DESCRIPTIONS_SCHEMA) return json(describeItems(req));
-  if (req.responseSchema === SURVEY_REVIEW_SCHEMA) return json(reviewSurvey(req));
+  if (req.responseSchema === SURVEY_REVIEW_SCHEMA) return json({ findings: reviewSurvey(req).findings.map(flatFinding) });
   if (req.responseSchema === SURVEY_SUMMARY_SCHEMA) return json({ summary: 'A survey of land use and its changes, plot by plot, read from the imagery. (The development stand-in for the AI assistant wrote this.)' });
-  if (req.responseSchema === SURVEY_ASK_SCHEMA) return json(askSurvey(req));
+  if (req.responseSchema === SURVEY_ASK_SCHEMA) {
+    const asked = askSurvey(req);
+    return json({ reply: asked.reply, findings: asked.findings.map(flatFinding) });
+  }
   // The tool loop: call the tools once, then say it is done.
   if (req.turns.some((t) => t.role === 'tool')) return { text: 'I have read what I need.', calls: [] };
   const finding = findingOf(req);
@@ -540,4 +543,30 @@ function askSurvey(req: AiRequest): { reply: string; findings: unknown[] } {
     };
   }
   return { reply: `${PREFIX}nothing can be proposed for this request.`, findings: [] };
+}
+
+/** A finding written nested, as the model writes it: one flat object, "none", "" or 0 where a field does not apply */
+function flatFinding(raw: unknown): Record<string, unknown> {
+  const f = raw as { about: { kind: string; name?: string; check?: number; code?: string }; category: string; importance: string; text: string; change?: Record<string, unknown> };
+  const c = f.change ?? {};
+  const str = (v: unknown) => (typeof v === 'string' ? v : '');
+  return {
+    about: f.about.kind,
+    name: f.about.name ?? '',
+    check: f.about.check ?? 0,
+    code: f.about.code ?? '',
+    category: f.category,
+    importance: f.importance,
+    text: f.text,
+    change: f.change ? str(c.kind) : 'none',
+    part: str(c.part) || 'none',
+    language: str(c.language),
+    value: str(c.text) || str(c.label),
+    rule: str(c.rule),
+    when: str(c.when),
+    answer: str(c.answer) || 'none',
+    newCode: str(c.code),
+    description: str(c.description),
+    under: str(c.under),
+  };
 }
