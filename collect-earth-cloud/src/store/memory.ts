@@ -269,6 +269,7 @@ export class InMemoryStore implements Store {
   private readonly userLastActiveAt = new Map<string, number>();
   private readonly userDisabledBy = new Map<string, string>();
   private readonly memberships = new Map<string, Role>(); // `${projectId} ${userId}` -> role
+  private readonly joinedAt = new Map<string, number>(); // the same key -> when they joined (ms)
   /** `${projectId} ${userId}` -> left out of the results (Member.excluded). */
   private readonly excludedMembers = new Map<string, { at: number; reason: string | null }>();
   private readonly invites = new Map<string, InviteEntry>(); // invite token hash -> entry
@@ -1746,7 +1747,10 @@ export class InMemoryStore implements Store {
   // --- Memberships ---
 
   async addMembership(projectId: string, userId: string, role: Role): Promise<void> {
-    this.memberships.set(InMemoryStore.memberId(projectId, userId), role);
+    const id = InMemoryStore.memberId(projectId, userId);
+    // Joined when first added (a member again after being removed joins anew); a new role keeps the day
+    if (!this.memberships.has(id)) this.joinedAt.set(id, Date.now());
+    this.memberships.set(id, role);
   }
 
   async getMembership(projectId: string, userId: string): Promise<TokenMembership | null> {
@@ -1759,9 +1763,9 @@ export class InMemoryStore implements Store {
     for (const [key, role] of this.memberships) {
       const [projectId, memberUserId] = key.split(' ');
       if (memberUserId === userId) {
-        const project = this.projects.get(projectId)?.project;
-        if (project) {
-          result.push({ projectId, projectName: project.name, role, status: project.status });
+        const entry = this.projects.get(projectId);
+        if (entry) {
+          result.push({ projectId, projectName: entry.project.name, role, status: entry.project.status, createdAt: entry.createdAt, joinedAt: this.joinedAt.get(key) ?? entry.createdAt });
         }
       }
     }

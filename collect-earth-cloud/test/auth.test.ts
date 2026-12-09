@@ -62,7 +62,7 @@ describe('accounts, invites and join', () => {
       headers: { authorization: `Bearer ${sessionToken}` },
     });
     expect(me.json().memberships).toEqual([
-      { projectId: project.projectId, projectName: 'Bolivia NFI', role: 'operator', status: 'active' },
+      { projectId: project.projectId, projectName: 'Bolivia NFI', role: 'operator', status: 'active', createdAt: expect.any(Number), joinedAt: expect.any(Number) },
     ]);
 
     // A session token grants access to its project's scoped routes.
