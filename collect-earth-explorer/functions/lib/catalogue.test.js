@@ -94,7 +94,11 @@ test("both series types list exactly the named indices of the catalogue, NDVI fi
   assert.deepEqual(catalogue.bands["landsat-series"], ["blue", "green", "red", "nir", "swir1", "swir2"]);
   assert.deepEqual(catalogue.bands["sentinel2-series"], ["blue", "green", "red", "nir", "swir1", "swir2", "rededge1", "rededge2", "rededge3"]);
   assert.deepEqual(catalogue.bands["hls-series"], catalogue.bands["landsat-series"]);
-  assert.deepEqual(catalogue.charts["hls-series"].params, catalogue.charts["landsat-series"].params, "the HLS chart takes the Landsat chart's parameters");
+  // Apart from Landsat's start in 2000 (Landsat 5 was not gathered everywhere before); HLS begins in 2013.
+  const { from, ...landsatStart } = catalogue.charts["landsat-series"].params.startYear;
+  assert.equal(from, 2000);
+  const landsat = { ...catalogue.charts["landsat-series"].params, startYear: landsatStart };
+  assert.deepEqual(catalogue.charts["hls-series"].params, landsat, "the HLS chart takes the Landsat chart's parameters");
 });
 
 test("the HLS chart is opt-in: not in the standard configuration or any preset", () => {

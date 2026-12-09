@@ -14,18 +14,16 @@ const children = (d: Data) => <div data-testid="body">{d.points.length} points</
 
 describe("ChartCard", () => {
   it("renders only the header when idle", () => {
-    render(<ChartCard title="T" state={state({ status: "idle" })} onDownload={() => {}}>{children}</ChartCard>);
+    render(<ChartCard title="T" state={state({ status: "idle" })}>{children}</ChartCard>);
     expect(screen.getByRole("heading", { name: "T" })).toBeTruthy();
     expect(screen.queryByText(/Computing/)).toBeNull();
     expect(screen.queryByTestId("body")).toBeNull();
-    expect(screen.queryByRole("button", { name: "Download CSV" })).toBeNull();
   });
 
   it("shows a computing placeholder while loading", () => {
-    render(<ChartCard title="T" state={state({ status: "loading" })} onDownload={() => {}}>{children}</ChartCard>);
+    render(<ChartCard title="T" state={state({ status: "loading" })}>{children}</ChartCard>);
     expect(screen.getByText(/Computing…/)).toBeTruthy();
     expect(screen.queryByTestId("body")).toBeNull();
-    expect(screen.queryByRole("button", { name: "Download CSV" })).toBeNull();
   });
 
   it("shows the error message and a Retry button that calls state.retry for a plain Error", () => {
@@ -52,36 +50,23 @@ describe("ChartCard", () => {
     expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
   });
 
-  it("renders children and the CSV button when done", () => {
-    const onDownload = vi.fn();
-    render(<ChartCard title="T" state={state({ status: "done", data: { points: [1, 2, 3] } })} onDownload={onDownload}>{children}</ChartCard>);
+  it("renders children when done", () => {
+    render(<ChartCard title="T" state={state({ status: "done", data: { points: [1, 2, 3] } })}>{children}</ChartCard>);
     expect(screen.getByTestId("body").textContent).toBe("3 points");
-    fireEvent.click(screen.getByRole("button", { name: "Download CSV" }));
-    expect(onDownload).toHaveBeenCalledTimes(1);
   });
 
-  it("omits the CSV button when done without onDownload, and renders controls", () => {
+  it("renders controls when done", () => {
     render(
       <ChartCard title="T" state={state({ status: "done", data: { points: [] } })} controls={<span>ctl</span>}>
         {children}
       </ChartCard>,
     );
-    expect(screen.queryByRole("button", { name: "Download CSV" })).toBeNull();
     expect(screen.getByText("ctl")).toBeTruthy();
   });
 
-  it("the CSV button is a labelled icon button", () => {
-    render(<ChartCard title="T" state={state({ status: "done", data: { points: [] } })} onDownload={() => {}}>{children}</ChartCard>);
-    const button = screen.getByRole("button", { name: "Download CSV" });
-    expect(button.textContent).toBe("");
-    expect(button.querySelector("svg")).toBeTruthy();
-    expect(button.getAttribute("title")).toBeTruthy();
-  });
-
   it("the title is a level-2 heading that describes the card's buttons", () => {
-    render(<ChartCard title="T" state={state({ status: "done", data: { points: [] } })} onDownload={() => {}} onToggle={() => {}}>{children}</ChartCard>);
+    render(<ChartCard title="T" state={state({ status: "done", data: { points: [] } })} onToggle={() => {}}>{children}</ChartCard>);
     expect(screen.getByRole("heading", { level: 2, name: "T" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Download CSV", description: "T" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Fold chart", description: "T" })).toBeTruthy();
   });
 
@@ -93,16 +78,15 @@ describe("ChartCard", () => {
   it("with onToggle has a fold button; folded it shows only the header with the title", () => {
     const onToggle = vi.fn();
     const done = state({ status: "done", data: { points: [1] } });
-    const { rerender } = render(<ChartCard title="T" state={done} onDownload={() => {}} controls={<span>ctl</span>} onToggle={onToggle}>{children}</ChartCard>);
+    const { rerender } = render(<ChartCard title="T" state={done} controls={<span>ctl</span>} onToggle={onToggle}>{children}</ChartCard>);
     const fold = screen.getByRole("button", { name: "Fold chart" });
     expect(fold.getAttribute("aria-expanded")).toBe("true");
     fireEvent.click(fold);
     expect(onToggle).toHaveBeenCalledTimes(1);
-    rerender(<ChartCard title="T" state={done} onDownload={() => {}} controls={<span>ctl</span>} open={false} onToggle={onToggle}>{children}</ChartCard>);
+    rerender(<ChartCard title="T" state={done} controls={<span>ctl</span>} open={false} onToggle={onToggle}>{children}</ChartCard>);
     expect(screen.getByRole("heading", { name: "T" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Show chart" }).getAttribute("aria-expanded")).toBe("false");
     expect(screen.queryByTestId("body")).toBeNull();
     expect(screen.queryByText("ctl")).toBeNull();
-    expect(screen.queryByRole("button", { name: "Download CSV" })).toBeNull();
   });
 });

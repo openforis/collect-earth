@@ -17,8 +17,8 @@
       "title": "Landsat yearly composite",
       "params": {
         "label": { "type": "text", "max": 60 },
-        "years": { "type": "yearRange", "min": 1984 },
-        "year": { "type": "year", "min": 1984 },
+        "years": { "type": "yearRange", "min": 1984, "from": 2000 },
+        "year": { "type": "year", "min": 1984, "from": 2000 },
         "bands": { "type": "choice", "values": ["false-colour", "true-colour"], "default": "false-colour" },
         "maxCloud": { "type": "int", "min": 1, "max": 100, "default": 50 }
       }
@@ -55,7 +55,7 @@
         "unusual": { "type": "bool", "default": false },
         "season": { "type": "bool", "default": false },
         "maxCloud": { "type": "choice", "values": ["any", "80", "60", "40", "20", "10"], "default": "40" },
-        "startYear": { "type": "year", "min": 1984 },
+        "startYear": { "type": "year", "min": 1984, "from": 2000 },
         "endYear": { "type": "year", "min": 1984 },
         "collapsed": { "type": "bool", "default": false }
       }

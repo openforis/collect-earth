@@ -3,7 +3,6 @@ import { render, screen, fireEvent } from "@testing-library/react";
 import type { Data, PlotMouseEvent } from "plotly.js";
 import { PlotProvider, usePlot } from "../../state/PlotContext";
 import { resolveConfig } from "../../lib/config";
-import * as csv from "../../lib/csv";
 import type { ForestLoss } from "../../lib/forestLoss";
 import ForestLossCard from "./ForestLossCard";
 
@@ -69,15 +68,11 @@ describe("ForestLossCard", () => {
     expect(screen.getByText("Tree cover in 2000: 80 %. Loss: 41.6 ha, 42 % of the plot. GLAD alerts do not cover this plot.")).toBeTruthy();
   });
 
-  it("shows only the entry's years, in the title too, and downloads them as CSV", async () => {
-    const download = vi.spyOn(csv, "downloadText").mockImplementation(() => {});
+  it("shows only the entry's years, in the title too", async () => {
     setup({ startYear: 2010, endYear: 2024 });
     await screen.findByTestId("plot");
     expect(screen.getByRole("heading").textContent).toBe("Forest loss (ha) 2010–2024");
     expect(captured.at(-1)!.data.map((d) => d.name)).toEqual(["Hansen yearly loss", "RADD confirmed", "RADD unconfirmed"]);
-    fireEvent.click(screen.getByRole("button", { name: "Download CSV" }));
-    expect(download.mock.calls[0]).toEqual(["demo-forest-loss.csv", "date,source,ha,confirmed\n2024,Hansen,41.5,\n2024-08-20,RADD,0.2,false\n2024-08-31,RADD,0.5,true\n"]);
-    download.mockRestore();
   });
 
   it("a click on a Hansen year compares the Landsat years around it", async () => {

@@ -7,9 +7,8 @@ import { useApi } from "../../hooks/useApi";
 import { postApi } from "../../lib/api";
 import { usePlot } from "../../state/PlotContext";
 import { useFold, type CardProps } from "../../lib/folds";
-import { downloadText } from "../../lib/csv";
 import { chartRequest, withYears } from "../../lib/config";
-import { alertsByMonth, forestLossCsv, inPeriod, type ForestLoss } from "../../lib/forestLoss";
+import { alertsByMonth, inPeriod, type ForestLoss } from "../../lib/forestLoss";
 import { t, type Key } from "../../lib/i18n";
 
 const DAY = 86400000;
@@ -29,7 +28,7 @@ const SOURCES = [
  */
 export default function ForestLossCard(props: CardProps) {
   const { params } = props;
-  const { plot, start, end, plotId, canCompareAround, compareAround } = usePlot();
+  const { plot, start, end, canCompareAround, compareAround } = usePlot();
   const fold = useFold("forest-loss", props);
   const { path, body } = chartRequest({ type: "forest-loss", params }, { plot, start, end });
   const state = useApi<ForestLoss>((s) => postApi(path, body, s), [plot], { enabled: fold.live });
@@ -103,7 +102,6 @@ export default function ForestLossCard(props: CardProps) {
       state={state}
       open={fold.open}
       onToggle={fold.toggle}
-      onDownload={() => downloadText(`${plotId || "plot"}-forest-loss.csv`, forestLossCsv(shown!))}
     >
       {() => (
         <>

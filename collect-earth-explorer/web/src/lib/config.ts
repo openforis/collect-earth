@@ -2,7 +2,8 @@ import catalogueJson from "../../../functions/catalogue.json";
 import type { PlotBody } from "./api";
 import { t, type Key } from "./i18n";
 
-export type Spec = { type: string; min?: number; max?: number; values?: unknown[]; default?: unknown };
+/** `from`: where a year slider or a chart starts unless the entry says otherwise (Landsat: 2000, Landsat 5 was not gathered everywhere before). */
+export type Spec = { type: string; min?: number; max?: number; from?: number; values?: unknown[]; default?: unknown };
 type Kind = "layers" | "charts";
 type Entry = { type: string; params: Record<string, unknown> };
 export type LayerEntry = Entry;
@@ -145,7 +146,10 @@ export function chartRequest(entry: ChartEntry, p: PlotBody, today = new Date().
     : dataset !== undefined && dataset !== "era5-land" ? { dataset }
     : index !== undefined && index !== "NDVI" ? { index } : {};
   // The entry's years win over the address's dates. The API's end is exclusive, and a future one is clamped to today.
-  const start = startYear !== undefined ? `${startYear}-01-01` : undefined;
+  // Without its own startYear, a type with a `from` starts there when the address's period runs across it.
+  const from = catalogue.charts[entry.type].params.startYear?.from;
+  const floor = from !== undefined && p.start < `${from}-01-01` && p.end > `${from}-01-01` && !((endYear as number) < from) ? `${from}-01-01` : undefined;
+  const start = startYear !== undefined ? `${startYear}-01-01` : floor;
   const end = endYear !== undefined ? `${(endYear as number) + 1}-01-01` : undefined;
   // One year alone that contradicts the address's other date: that side means everything available (the address defaults).
   const period = {
@@ -171,9 +175,12 @@ export const indexLabel = (params: ChartEntry["params"], custom = t("config.cust
 /** The allowed values of a layer type's choice parameter `name`, from the catalogue. */
 export const layerChoices = (type: string, name: string) => catalogue.layers[type].params[name].values as string[];
 
-/** The years an entry's slider offers: its `years`, else its type's first year to the plot's end year. */
+/** The years an entry's slider offers: its `years`, else its type's first year (`from`, else `min`) to the plot's end year. */
 export function yearRange(entry: LayerEntry, end: string): [number, number] {
-  return (entry.params.years as [number, number] | undefined) ?? [catalogue.layers[entry.type].params.year.min!, new Date(end).getUTCFullYear()];
+  const { min, from } = catalogue.layers[entry.type].params.year;
+  const last = new Date(end).getUTCFullYear();
+  // A plot whose period ends before the type's `from` still gets the years it has.
+  return (entry.params.years as [number, number] | undefined) ?? [from !== undefined && from <= last ? from : min!, last];
 }
 
 /** Whether the plot's period ends before the entry's first year (Sentinel-1 on a plot ending in 2012): it has no image to show. */

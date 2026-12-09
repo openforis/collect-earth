@@ -4,7 +4,6 @@ import type { ReactNode } from "react";
 import { PlotProvider, usePlot } from "../../state/PlotContext";
 import type { PlotParams } from "../../lib/urlParams";
 import { resolveConfig } from "../../lib/config";
-import * as csv from "../../lib/csv";
 import type { Point } from "../../lib/csv";
 import IndexSeriesCard from "./IndexSeriesCard";
 import ModisCard from "./ModisCard";
@@ -165,9 +164,8 @@ describe("series cards", () => {
     });
   });
 
-  it("HlsCard posts to /api/series/hls, a click selects the scene with its HLS sensor, years compare on the Landsat layer, the CSV keeps sensor and cloud", async () => {
+  it("HlsCard posts to /api/series/hls, a click selects the scene with its HLS sensor, years compare on the Landsat layer", async () => {
     fetchMock.mockResolvedValue(json({ points: [{ date: T0, value: 0.5, sensor: "HLS S30", cloud: 5, id: "x" }] }));
-    const download = vi.spyOn(csv, "downloadText").mockImplementation(() => {});
     setup(<HlsCard params={paramsOf("hls-series")} />);
     expect(screen.getByRole("heading", { name: /HLS NDVI/ })).toBeTruthy();
 
@@ -180,9 +178,6 @@ describe("series cards", () => {
     // The standard layers: Landsat is entry 1.
     fireEvent.doubleClick(chart);
     expect(screen.getByTestId("compare").textContent).toBe("1@2019 | 1@2021");
-    fireEvent.click(screen.getByRole("button", { name: "Download CSV" }));
-    expect(download.mock.calls.at(-1)).toEqual(["demo-hls-ndvi.csv", "date,value,sensor,cloud\n2021-01-01,0.5,HLS S30,5\n"]);
-    download.mockRestore();
   });
 
   it("HlsCard offers no Compare years without a Landsat layer", async () => {
@@ -278,14 +273,13 @@ describe("series cards", () => {
     expect(screen.getByTestId("compare-scenes").textContent).toBe("");
   });
 
-  it("the cloud select filters what the chart gets (keeping points without cloud), is shared by both cards, and the CSV keeps all", async () => {
+  it("the cloud select filters what the chart gets (keeping points without cloud), and is shared by both cards", async () => {
     const points = [
       { ...POINT, cloud: 5 },
       { ...POINT, date: T0 + 86400000, cloud: 50 },
       { ...POINT, date: T0 + 2 * 86400000 },
     ];
     fetchMock.mockImplementation(async () => json({ points }));
-    const download = vi.spyOn(csv, "downloadText").mockImplementation(() => {});
     setup(
       <>
         <LandsatNdviCard params={paramsOf("landsat-series")} />
@@ -304,11 +298,6 @@ describe("series cards", () => {
     expect(selects[1].value).toBe("any");
     expect(counts()).toEqual(["3", "3"]);
     expect(localStorage.getItem("explorer.maxCloud")).toBe("any");
-    fireEvent.click(screen.getAllByRole("button", { name: "Download CSV" })[0]);
-    expect(download.mock.calls.at(-1)![1]).toBe(
-      "date,value,sensor,cloud\n2021-01-01,0.5,LANDSAT_8,5\n2021-01-02,0.5,LANDSAT_8,50\n2021-01-03,0.5,LANDSAT_8,\n",
-    );
-    download.mockRestore();
   });
 
   it("a survey's cloud limit is where the select starts", async () => {
@@ -347,13 +336,12 @@ describe("series cards", () => {
     expect(Object.keys(lastRequest().body).sort()).toEqual(["end", "plot", "start"]);
   });
 
-  it("an index entry posts its index and names the title, series and CSV after it", async () => {
+  it("an index entry posts its index and names the title and series after it", async () => {
     fetchMock.mockImplementation(async () => json({ points: [POINT] }));
-    const download = vi.spyOn(csv, "downloadText").mockImplementation(() => {});
-    for (const [Card, type, url, title, file] of [
-      [LandsatNdviCard, "landsat-series", "/api/series/landsat", "Landsat NDMI", "demo-landsat-ndmi.csv"],
-      [Sentinel2NdviCard, "sentinel2-series", "/api/series/sentinel2", "Sentinel-2 NDMI", "demo-sentinel2-ndmi.csv"],
-      [HlsCard, "hls-series", "/api/series/hls", "HLS NDMI", "demo-hls-ndmi.csv"],
+    for (const [Card, type, url, title] of [
+      [LandsatNdviCard, "landsat-series", "/api/series/landsat", "Landsat NDMI"],
+      [Sentinel2NdviCard, "sentinel2-series", "/api/series/sentinel2", "Sentinel-2 NDMI"],
+      [HlsCard, "hls-series", "/api/series/hls", "HLS NDMI"],
     ] as const) {
       fetchMock.mockClear();
       const { unmount } = render(
@@ -366,22 +354,18 @@ describe("series cards", () => {
       expect(chart.getAttribute("data-name")).toBe("NDMI");
       expectPlotPost(url);
       expect(lastRequest().body.index).toBe("NDMI");
-      fireEvent.click(screen.getByRole("button", { name: "Download CSV" }));
-      expect(download.mock.calls.at(-1)![0]).toBe(file);
       unmount();
     }
-    download.mockRestore();
   });
 
   it("a formula entry posts the formula without spaces instead of an index, and names the chart after its name or Custom index", async () => {
     fetchMock.mockImplementation(async () => json({ points: [POINT] }));
-    const download = vi.spyOn(csv, "downloadText").mockImplementation(() => {});
-    for (const [Card, type, url, sensor, file] of [
-      [LandsatNdviCard, "landsat-series", "/api/series/landsat", "Landsat", "landsat"],
-      [Sentinel2NdviCard, "sentinel2-series", "/api/series/sentinel2", "Sentinel-2", "sentinel2"],
-      [HlsCard, "hls-series", "/api/series/hls", "HLS", "hls"],
+    for (const [Card, type, url, sensor] of [
+      [LandsatNdviCard, "landsat-series", "/api/series/landsat", "Landsat"],
+      [Sentinel2NdviCard, "sentinel2-series", "/api/series/sentinel2", "Sentinel-2"],
+      [HlsCard, "hls-series", "/api/series/hls", "HLS"],
     ] as const) {
-      for (const [name, label, csvName] of [["NDRE", "NDRE", "ndre"], [undefined, "Custom index", "custom-index"]] as const) {
+      for (const [name, label] of [["NDRE", "NDRE"], [undefined, "Custom index"]] as const) {
         fetchMock.mockClear();
         const { unmount } = render(
           <PlotProvider params={params} config={resolveConfig(undefined, 2026)}>
@@ -394,30 +378,22 @@ describe("series cards", () => {
         expectPlotPost(url);
         expect(Object.keys(lastRequest().body).sort()).toEqual(["end", "formula", "plot", "start"]);
         expect(lastRequest().body.formula).toBe("nir/red");
-        fireEvent.click(screen.getByRole("button", { name: "Download CSV" }));
-        expect(download.mock.calls.at(-1)![0]).toBe(`demo-${file}-${csvName}.csv`);
         unmount();
       }
     }
-    download.mockRestore();
   });
 
-  it("ModisCard with index EVI posts it and names the title, series and CSV after it", async () => {
+  it("ModisCard with index EVI posts it and names the title and series after it", async () => {
     fetchMock.mockResolvedValue(json({ ndvi: [{ date: T0, value: 0.4 }], fires: [] }));
-    const download = vi.spyOn(csv, "downloadText").mockImplementation(() => {});
     setup(<ModisCard params={paramsOf("modis", { index: "EVI" })} />);
     expect(screen.getByRole("heading", { name: "MODIS EVI" })).toBeTruthy();
     const chart = await screen.findByTestId("series-chart");
     expect(chart.getAttribute("data-name")).toBe("MODIS EVI");
     expect(lastRequest().body.index).toBe("EVI");
-    fireEvent.click(screen.getByRole("button", { name: "Download CSV" }));
-    expect(download.mock.calls.at(-1)![0]).toBe("demo-modis-evi.csv");
-    download.mockRestore();
   });
 
-  it("Sentinel1Card posts its band, names the title, series and CSV after it, and a click selects nothing", async () => {
+  it("Sentinel1Card posts its band, names the title and series after it, and a click selects nothing", async () => {
     fetchMock.mockImplementation(async () => json({ points: [{ date: T0, value: -14.2 }, { date: T0 + 86400000 * 12, value: -13.1 }] }));
-    const download = vi.spyOn(csv, "downloadText").mockImplementation(() => {});
     const { unmount } = render(
       <PlotProvider params={params} config={resolveConfig(undefined, 2026)}>
         <Sentinel1Card params={paramsOf("sentinel1-series", { collapsed: false })} />
@@ -432,20 +408,16 @@ describe("series cards", () => {
     expect(Object.keys(lastRequest().body).sort()).toEqual(["band", "end", "plot", "start"]);
     fireEvent.click(chart);
     expect(screen.getByTestId("scene").textContent).toBe("");
-    fireEvent.click(screen.getByRole("button", { name: "Download CSV" }));
-    expect(download.mock.calls.at(-1)![0]).toBe("demo-sentinel1-vh.csv");
     unmount();
 
     setup(<Sentinel1Card params={paramsOf("sentinel1-series", { collapsed: false, band: "VV" })} />);
     expect(screen.getByRole("heading", { name: "Sentinel-1 VV (dB)" })).toBeTruthy();
     await screen.findByTestId("series-chart");
     expect(lastRequest().body.band).toBe("VV");
-    download.mockRestore();
   });
 
   it("PrecipitationCard posts plot, start and end to /api/series/precipitation and draws bars", async () => {
     fetchMock.mockImplementation(async () => json({ points: [{ date: T0, value: 97 }, { date: Date.UTC(2021, 1, 1), value: 46.6 }] }));
-    const download = vi.spyOn(csv, "downloadText").mockImplementation(() => {});
     setup(<PrecipitationCard params={paramsOf("precipitation", { collapsed: false })} />);
     expect(screen.getByRole("heading", { name: "Rainfall (mm)" })).toBeTruthy();
     const chart = await screen.findByTestId("series-chart");
@@ -455,21 +427,14 @@ describe("series cards", () => {
     expect(Object.keys(lastRequest().body).sort()).toEqual(["end", "plot", "start"]);
     fireEvent.click(chart);
     expect(screen.getByTestId("scene").textContent).toBe("");
-    fireEvent.click(screen.getByRole("button", { name: "Download CSV" }));
-    expect(download.mock.calls.at(-1)![0]).toBe("demo-rainfall.csv");
-    download.mockRestore();
   });
 
-  it("a rainfall card on CHIRPS sends the dataset, names it, puts it in the CSV name and says when it has no data", async () => {
+  it("a rainfall card on CHIRPS sends the dataset, names it and says when it has no data", async () => {
     fetchMock.mockImplementation(async () => json({ points: [] }));
-    const download = vi.spyOn(csv, "downloadText").mockImplementation(() => {});
     setup(<PrecipitationCard params={paramsOf("precipitation", { collapsed: false, dataset: "chirps" })} />);
     await screen.findByText(/CHIRPS has no data for this plot/);
     expect(lastRequest().body.dataset).toBe("chirps");
     expect(screen.getByRole("heading").getAttribute("title")).toBe("Monthly rainfall, CHIRPS");
-    fireEvent.click(screen.getByRole("button", { name: "Download CSV" }));
-    expect(download.mock.calls.at(-1)![0]).toBe("demo-rainfall-chirps.csv");
-    download.mockRestore();
   });
 
   it("Against normal stays disabled under ten years of each month, and on ten years shows the differences", async () => {

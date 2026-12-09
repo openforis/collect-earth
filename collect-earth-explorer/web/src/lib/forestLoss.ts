@@ -34,12 +34,3 @@ export function alertsByMonth(alerts: Alert[], source: Alert["source"]): { month
   }
   return [...months.values()].sort((a, b) => a.month - b.month);
 }
-
-/** The CSV download: Hansen's years, then the alerts by date. */
-export function forestLossCsv(d: ForestLoss): string {
-  const rows = [
-    ...d.hansen.map((h) => `${h.year},Hansen,${h.ha},`),
-    ...d.alerts.map((a) => `${new Date(a.date).toISOString().slice(0, 10)},${a.source},${a.ha},${a.confirmed}`),
-  ];
-  return "date,source,ha,confirmed\n" + rows.map((r) => r + "\n").join("");
-}

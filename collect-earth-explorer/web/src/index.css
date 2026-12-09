@@ -28,6 +28,12 @@ input[type="radio"], input[type="checkbox"], input[type="range"] { accent-color:
 
 .viewer { display: flex; height: 100%; }
 .map-pane { position: relative; flex: 1; min-width: 0; overflow: hidden; }
+/* The handle on the map's right edge that folds the side pane away and brings it back. */
+.pane-toggle, .pane-toggle:hover { position: absolute; z-index: 2; right: 0; top: 50%; transform: translateY(-50%); display: flex; align-items: center; justify-content: center; width: 22px; height: 56px; padding: 0; border-radius: 8px 0 0 8px; background: #fff; color: var(--heading); box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.1); }
+.pane-toggle:hover { background: #f2f2f2; }
+/* Folded: out of sight but still laid out at its width, so the charts keep their size (Plotly measures its box) and are ready when it comes back. */
+.viewer { position: relative; }
+.pane-folded .side-pane { position: absolute; top: 0; right: 0; bottom: 0; visibility: hidden; }
 .side-pane { width: 420px; overflow-y: auto; scrollbar-gutter: stable; padding: 0 16px 12px; background: var(--sand); box-sizing: border-box; }
 /* One row over the site's blue band, edge to edge of the pane: the emblem, the plot with its dates (under it when they do not fit) and Help. */
 .brand { display: flex; align-items: center; gap: 8px; margin: 0 -16px 12px; padding: 6px 16px; background: #fff; border-bottom: 4px solid var(--of-blue); }
@@ -104,6 +110,10 @@ input[type="radio"], input[type="checkbox"], input[type="range"] { accent-color:
   .map-pane { height: 50vh; flex: none; }
   /* Scrolls on its own under the map instead of growing the page. */
   .side-pane { width: auto; flex: 1; min-height: 0; }
+  .pane-folded .map-pane { height: auto; flex: 1; }
+  .pane-folded .side-pane { left: 0; top: 50vh; }
+  /* The pane is under the map: the handle points down to fold it, up to bring it back. */
+  .pane-toggle svg { transform: rotate(90deg); }
   /* Clear of the redraw button and the zoom control on its right. */
   .layers-panel { max-width: calc(100% - 96px); max-height: calc(100% - 16px); overflow-y: auto; box-sizing: border-box; }
 }
@@ -121,7 +131,7 @@ input[type="radio"], input[type="checkbox"], input[type="range"] { accent-color:
 /* A long title (a survey's years, in a longer language) wraps under itself beside the controls: cut, it lost its years. */
 .chart-card-header h2 { margin: 0; min-width: 0; font-size: 13px; line-height: 1.35; overflow-wrap: anywhere; text-wrap: balance; }
 .chart-card-actions { display: flex; gap: 6px; align-items: center; flex: none; }
-/* The CSV and fold buttons: a 24 px icon on white. */
+/* Icon buttons (fold, swap, move): a 24 px icon on white. */
 .icon-button { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; background: none; color: var(--heading); }
 .icon-button:hover { background: var(--sand); }
 .chart-fold svg { transition: transform 0.15s; }

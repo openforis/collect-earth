@@ -5,7 +5,7 @@ import SeriesChart from "./SeriesChart";
 import { useApi } from "../../hooks/useApi";
 import { postApi } from "../../lib/api";
 import { usePlot } from "../../state/PlotContext";
-import { pointsToCsv, downloadText, type Point } from "../../lib/csv";
+import type { Point } from "../../lib/csv";
 import { chartRequest, withYears } from "../../lib/config";
 import { usePref } from "../../lib/prefs";
 import { againstNormal } from "../../lib/seriesStats";
@@ -31,7 +31,7 @@ const anomalyRange = (points: Point[]): [number, number] => {
  */
 export default function PrecipitationCard(props: CardProps) {
   const { params } = props;
-  const { plot, start, end, plotId } = usePlot();
+  const { plot, start, end } = usePlot();
   const fold = useFold("precipitation", props);
   const dataset = params.dataset as string;
   const datasetName = DATASET_NAMES[dataset];
@@ -44,7 +44,6 @@ export default function PrecipitationCard(props: CardProps) {
   const anomaly = useMemo(() => points && againstNormal(points), [points]);
   const shown = anomalyOn && anomaly ? anomaly : undefined;
   const colors = useMemo(() => shown?.map((p) => (p.value < 0 ? DRY_COLOR : RAIN_COLOR)), [shown]);
-  const suffix = dataset === "era5-land" ? "" : `-${dataset}`;
   return (
     <ChartCard
       title={withYears(t("rain.title"), params)}
@@ -52,7 +51,6 @@ export default function PrecipitationCard(props: CardProps) {
       state={state}
       open={fold.open}
       onToggle={fold.toggle}
-      onDownload={() => downloadText(`${plotId || "plot"}-rainfall${suffix}.csv`, pointsToCsv(state.data!.points))}
       controls={
         state.status === "done" && (
           <span className="chart-chips">

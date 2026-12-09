@@ -145,11 +145,4 @@ describe("CcdcCard", () => {
       label: "Landsat 2021-01-01",
     });
   });
-
-  it("offers a CSV download once the data is loaded", async () => {
-    setup();
-    expect(screen.queryByRole("button", { name: "Download CSV" })).toBeNull();
-    await screen.findByTestId("ccdc-chart");
-    expect(screen.getByRole("button", { name: "Download CSV" })).toBeTruthy();
-  });
 });

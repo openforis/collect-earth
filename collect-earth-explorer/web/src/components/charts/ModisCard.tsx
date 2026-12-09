@@ -5,7 +5,7 @@ import SeriesChart from "./SeriesChart";
 import { useApi } from "../../hooks/useApi";
 import { postApi } from "../../lib/api";
 import { usePlot } from "../../state/PlotContext";
-import { pointsToCsv, downloadText, type Point } from "../../lib/csv";
+import type { Point } from "../../lib/csv";
 import { chartRequest, withYears } from "../../lib/config";
 import { usePref } from "../../lib/prefs";
 import { RAIN_COLOR } from "./PrecipitationCard";
@@ -18,7 +18,7 @@ interface Modis {
 
 export default function ModisCard(props: CardProps) {
   const { params } = props;
-  const { plot, start, end, plotId } = usePlot();
+  const { plot, start, end } = usePlot();
   const index = params.index as string;
   const fold = useFold("modis", props);
   const { path, body } = chartRequest({ type: "modis", params }, { plot, start, end });
@@ -46,7 +46,6 @@ export default function ModisCard(props: CardProps) {
       state={state}
       open={fold.open}
       onToggle={fold.toggle}
-      onDownload={() => downloadText(`${plotId || "plot"}-modis-${index.toLowerCase()}.csv`, pointsToCsv(state.data!.ndvi))}
       controls={
         <>
           {rain && rainState.status === "error" && <span>{t("modis.rainUnavailable")}</span>}

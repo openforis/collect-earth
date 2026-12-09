@@ -161,6 +161,23 @@ describe("App", () => {
     expect(callsTo(fetchMock, "/api/tiles/landsat")).toHaveLength(0);
   });
 
+  it("folds the side pane away from the map's edge, brings it back, and remembers it for the next plot", async () => {
+    window.history.replaceState({}, "", PLOT_URL);
+    const first = render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: "Hide the charts" }));
+    const show = screen.getByRole("button", { name: "Show the charts" });
+    expect(show.getAttribute("aria-expanded")).toBe("false");
+    // Still there, out of sight: the charts keep their data and size.
+    expect(document.getElementById("side-pane")?.closest(".pane-folded")).toBeTruthy();
+    expect(screen.getByTestId("card-landsat")).toBeTruthy();
+    first.unmount();
+    render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: "Show the charts" }));
+    expect(screen.getByRole("button", { name: "Hide the charts" }).getAttribute("aria-expanded")).toBe("true");
+    expect(document.querySelector(".pane-folded")).toBeNull();
+    expect(await screen.findByText(TILE.label)).toBeTruthy();
+  });
+
   it("reads the plot from the address fragment Collect Earth builds", async () => {
     window.history.replaceState({}, "", `/#geoJson=${encodeURIComponent(GEOJSON)};plotId=frag;startTime=2000-01-01;`);
     render(<App />);

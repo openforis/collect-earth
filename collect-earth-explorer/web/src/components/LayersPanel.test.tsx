@@ -108,7 +108,7 @@ describe("LayersPanel", () => {
     expect(screen.getAllByRole("slider")).toEqual([s2Slider()]);
     fireEvent.click(radio(/Landsat 2024/));
     expect(screen.getAllByRole("slider")).toEqual([slider()]);
-    expect(slider().min).toBe("1984");
+    expect(slider().min).toBe("2000");
     expect(slider().max).toBe("2025");
     expect(slider().value).toBe("2024");
   });

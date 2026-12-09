@@ -3,7 +3,7 @@ import Plotly from "plotly.js-basic-dist-min";
 import { dayNames, lang, monthNames, t } from "../lib/i18n";
 
 // The page's language for Plotly (chartStyle CONFIG.locale): month and day names in dates, the toolbar's tooltips.
-// Numbers keep Plotly's decimal point, as in the CSV.
+// Numbers keep Plotly's decimal point.
 if (lang !== "en")
   Plotly.register({
     moduleType: "locale",

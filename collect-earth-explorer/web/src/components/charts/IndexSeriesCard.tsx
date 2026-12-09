@@ -5,27 +5,27 @@ import { useApi } from "../../hooks/useApi";
 import { postApi } from "../../lib/api";
 import { usePlot, type Scene } from "../../state/PlotContext";
 import { useFold, type CardProps } from "../../lib/folds";
-import { pointsToCsv, downloadText, type Point } from "../../lib/csv";
+import type { Point } from "../../lib/csv";
 import { chartRequest, indexLabel, normaliseFormula, withYears } from "../../lib/config";
 import { t } from "../../lib/i18n";
 import { sceneLabel } from "../../lib/seriesStats";
 
 /**
  * Per index series type: the title's sensor name (also a scene label's when the point names none), the scene sensor
- * of a clicked point, the CSV file name part and extra columns, and the composite layer "Compare years" uses.
+ * of a clicked point, and the composite layer "Compare years" uses.
  */
 const SERIES = {
-  "landsat-series": { name: "Landsat", sensor: "landsat", file: "landsat", columns: ["sensor", "cloud"], layer: "landsat" },
-  "sentinel2-series": { name: "Sentinel-2", sensor: "sentinel2", file: "sentinel2", columns: ["cloud"], layer: "sentinel2" },
+  "landsat-series": { name: "Landsat", sensor: "landsat", layer: "landsat" },
+  "sentinel2-series": { name: "Sentinel-2", sensor: "sentinel2", layer: "sentinel2" },
   // There is no HLS layer: its years are compared on the Landsat composites.
-  "hls-series": { name: "HLS", sensor: "hls", file: "hls", columns: ["sensor", "cloud"], layer: "landsat" },
+  "hls-series": { name: "HLS", sensor: "hls", layer: "landsat" },
 } as const;
 
 /** The Landsat, Sentinel-2 and HLS index series cards. */
 export default function IndexSeriesCard({ type, ...props }: CardProps & { type: keyof typeof SERIES }) {
   const { params, index: position = 0 } = props;
-  const { name, sensor, file, columns, layer } = SERIES[type];
-  const { plot, start, end, plotId, scene, compare, compareScene, setScene, canCompareAround, compareAround, compareScenes } = usePlot();
+  const { name, sensor, layer } = SERIES[type];
+  const { plot, start, end, scene, compare, compareScene, setScene, canCompareAround, compareAround, compareScenes } = usePlot();
   const toScene = (p: Point): Scene => ({ sensor, timeStart: p.date, label: sceneLabel(name, p) });
   const index = params.index as string;
   const formula = params.formula === undefined ? undefined : normaliseFormula(params.formula as string);
@@ -33,7 +33,7 @@ export default function IndexSeriesCard({ type, ...props }: CardProps & { type: 
   const fold = useFold(type, props);
   const { path, body } = chartRequest({ type, params }, { plot, start, end });
   const state = useApi<{ points: Point[] }>((s) => postApi(path, body, s), [plot, start, end, index, formula], { enabled: fold.live });
-  // The chart gets the points under the cloud limit; the CSV keeps them all.
+  // The chart gets the points under the cloud limit.
   const cloud = useCloudFilter(state.data?.points, params.maxCloud as string);
   usePublishSummary(position, fold.open, state.status, cloud.points);
   return (
@@ -44,7 +44,6 @@ export default function IndexSeriesCard({ type, ...props }: CardProps & { type: 
       open={fold.open}
       onToggle={fold.toggle}
       controls={cloud.control}
-      onDownload={() => downloadText(`${plotId || "plot"}-${file}-${indexLabel(params, "Custom index").toLowerCase().replace(/\s+/g, "-")}.csv`, pointsToCsv(state.data!.points, [...columns]))}
     >
       {(d) => (
         <SeriesChart

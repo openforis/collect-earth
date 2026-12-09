@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { chartRequest, resolveConfig } from "./config";
+import { chartRequest, resolveConfig, yearRange } from "./config";
 import { layerRequest } from "../components/LayerSources";
 
 const MAX_YEAR = 2026;
@@ -191,6 +191,21 @@ describe("resolveConfig", () => {
     expect(chartRequest(r.charts[0], p)).toEqual({ path: "series/precipitation", body: p });
     // The MODIS request does not change with the rainfall overlay.
     expect(chartRequest(r.charts[1], p)).toEqual({ path: "series/modis", body: p });
+  });
+
+  it("starts Landsat at 2000 (its `from`) unless the entry or the address says otherwise", () => {
+    const p = { plot: { type: "Polygon" as const, coordinates: [] }, start: "1984-01-01", end: "2024-06-01" };
+    const body = (entry: object, q = p) => chartRequest(resolve({ v: 1, charts: [entry] }).charts[0], q).body;
+    expect(body({ type: "landsat-series" })).toEqual({ ...p, start: "2000-01-01" });
+    expect(body({ type: "landsat-series", startYear: 1990 })).toEqual({ ...p, start: "1990-01-01" });
+    expect(body({ type: "landsat-series", endYear: 1995 })).toEqual({ ...p, end: "1996-01-01" });
+    expect(body({ type: "landsat-series" }, { ...p, start: "2010-01-01" })).toEqual({ ...p, start: "2010-01-01" });
+    expect(body({ type: "landsat-series" }, { ...p, end: "1998-01-01" })).toEqual({ ...p, end: "1998-01-01" });
+    expect(body({ type: "sentinel2-series" })).toEqual(p);
+    const landsat = resolve({ v: 1, layers: [{ type: "landsat" }] }).layers[0];
+    expect(yearRange(landsat, "2024-06-01")).toEqual([2000, 2024]);
+    expect(yearRange(landsat, "1995-06-01")).toEqual([1984, 1995]);
+    expect(yearRange({ ...landsat, params: { ...landsat.params, years: [1985, 2020] } }, "2024-06-01")).toEqual([1985, 2020]);
   });
 
   it("sends a rainfall dataset other than ERA5-Land, never the analysis switches", () => {

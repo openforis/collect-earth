@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { alertsByMonth, forestLossCsv, inPeriod, type ForestLoss } from "./forestLoss";
+import { alertsByMonth, inPeriod, type ForestLoss } from "./forestLoss";
 
 const day = (y: number, m: number, d: number) => Date.UTC(y, m, d);
 const data: ForestLoss = {
@@ -32,11 +32,5 @@ describe("alertsByMonth", () => {
       { month: day(2024, 8, 1), confirmed: 2, unconfirmed: 0 },
       { month: day(2026, 0, 1), confirmed: 0, unconfirmed: 1 },
     ]);
-  });
-});
-
-describe("forestLossCsv", () => {
-  it("lists Hansen's years then the alerts by date, with source, ha and confirmed", () => {
-    expect(forestLossCsv({ ...data, alerts: data.alerts.slice(0, 1) })).toBe("date,source,ha,confirmed\n2018,Hansen,1,\n2024,Hansen,41.5,\n2024-08-31,RADD,0.5,true\n");
   });
 });

@@ -263,12 +263,13 @@ function EntryFields({ kind, entry, errors, onChange }: { kind: Kind; entry: Ent
       ) : (
         has("year") && field("year")
       )}
+      {specs.year?.from !== undefined && <p className="configure-hint">{ct("fromHint", { year: String(specs.year.from) })}</p>}
       {has("startYear") && (
         <fieldset className="configure-group">
           <legend>{ct("period")}</legend>
           {field("startYear")}
           {field("endYear")}
-          <p className="configure-hint">{ct("periodHint")}</p>
+          <p className="configure-hint">{ct(specs.startYear.from !== undefined ? "fromHint" : "periodHint", { year: String(specs.startYear.from) })}</p>
         </fieldset>
       )}
       {analyses.length > 0 && (
@@ -412,7 +413,7 @@ function ParamField({ type, name, value, error, fresh, onChange }: {
       );
     case "int":
     case "year": {
-      const placeholder = spec.default !== undefined ? String(spec.default) : name !== "year" ? undefined : type === "sentinel2" ? ct("last12") : ct("lastYear");
+      const placeholder = spec.default !== undefined ? String(spec.default) : spec.from !== undefined && name === "startYear" ? String(spec.from) : name !== "year" ? undefined : type === "sentinel2" ? ct("last12") : ct("lastYear");
       return (
         <Field id={id} label={label} error={text} fresh={fresh}>
           {(a11y) => <input {...a11y} type="number" min={spec.min} max={max} step={1} value={shown} placeholder={placeholder} onChange={(e) => onChange(toNumber(e.target.value))} />}
@@ -428,7 +429,7 @@ function ParamField({ type, name, value, error, fresh, onChange }: {
           <legend>{label}</legend>
           <label>
             {ct("from")}
-            <input type="number" min={spec.min} max={max} step={1} value={from ?? ""} placeholder={String(spec.min)} aria-invalid={rangeText ? true : undefined}
+            <input type="number" min={spec.min} max={max} step={1} value={from ?? ""} placeholder={String(catalogue[kind][type].params.year?.from ?? spec.min)} aria-invalid={rangeText ? true : undefined}
               onChange={(e) => set(toNumber(e.target.value), to)} />
           </label>
           <label>

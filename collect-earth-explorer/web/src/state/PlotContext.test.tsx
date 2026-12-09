@@ -151,9 +151,9 @@ describe("PlotProvider / usePlot", () => {
     act(() => landsat.current.setCompare(true));
     expect(landsat.current.rightYearOf(0)).toBe(2009);
     // At the first year: the year after.
-    const first = renderHook(() => usePlot(), { wrapper: withLayers([{ type: "landsat", year: 1984 }]) }).result;
+    const first = renderHook(() => usePlot(), { wrapper: withLayers([{ type: "landsat", year: 2000 }]) }).result;
     act(() => first.current.setCompare(true));
-    expect(first.current.rightYearOf(0)).toBe(1985);
+    expect(first.current.rightYearOf(0)).toBe(2001);
   });
 
   it("the first tick on a fixed window leaves the right's layer; on the scene it puts the scene there with none of its own", () => {
@@ -337,7 +337,7 @@ describe("the view remembered between plots", () => {
     const open = () => renderHook(() => usePlot(), { wrapper }).result.current;
     stored({ compareLayer: 1, rightYears: { 0: "x", 1: 1900 } });
     const a = open();
-    expect([a.rightYearOf(0), a.rightYearOf(1)]).toEqual([LAST_12_MONTHS, 1984]);
+    expect([a.rightYearOf(0), a.rightYearOf(1)]).toEqual([LAST_12_MONTHS, 2000]);
     // Stored by the live site: no right-hand years.
     stored({ compareLayer: 1, years: { 1: 2012 } });
     expect(open().rightYearOf(1)).toBe(2012);

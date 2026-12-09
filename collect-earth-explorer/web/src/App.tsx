@@ -23,7 +23,7 @@ import PrecipitationCard from "./components/charts/PrecipitationCard";
 import Sentinel1Card from "./components/charts/Sentinel1Card";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { t, type Key } from "./lib/i18n";
-import { endForSession, sessionNumber } from "./lib/prefs";
+import { endForSession, sessionNumber, usePref } from "./lib/prefs";
 
 // One component per catalogue chart type. The cards are small and part of the page's own chunk, so each asks for its
 // data in the first render, with the map; only Plotly (about 1.2 MB), which draws the answers, is a chunk apart
@@ -92,12 +92,14 @@ function Viewer() {
     setGuide(false);
     help.current?.focus();
   };
+  // The side pane folded away for a wider map, remembered between plots; the handle on the map's edge brings it back.
+  const [pane, setPane] = usePref("explorer.sidePane", true);
   const title = t("plot.title", { id: plotId || t("plot.noId") });
   useEffect(() => {
     document.title = `${title} · Collect Earth Explorer`;
   }, [title]);
   return (
-    <main className="viewer">
+    <main className={pane ? "viewer" : "viewer pane-folded"}>
       <div className="map-pane">
         {showDifference ? (
           <MapView key="difference" plot={plot} home={home} tileUrl={change.data?.tileUrl} />
@@ -107,6 +109,12 @@ function Viewer() {
           <MapView key="single" plot={plot} home={home} tileUrl={tiles.data?.tileUrl} onMap={setMap} />
         )}
         <LayersPanel />
+        <button className="pane-toggle" aria-expanded={pane} aria-controls="side-pane" aria-label={t(pane ? "pane.hide" : "pane.show")}
+          title={t(pane ? "pane.hide" : "pane.show")} onClick={() => setPane(!pane)}>
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d={pane ? "M6 3l5 5-5 5" : "M10 3L5 8l5 5"} />
+          </svg>
+        </button>
         {map && !compare && <RedrawControl map={map} />}
         <div className="map-status">
           {showDifference ? (
@@ -119,7 +127,7 @@ function Viewer() {
           )}
         </div>
       </div>
-      <div className="side-pane">
+      <div className="side-pane" id="side-pane">
         {/* One row, so the pane's height goes to the charts: the emblem alone (the tab's icon) stands for the logo. */}
         <header className="brand">
           <a href="https://collectearth.org" target="_blank" rel="noreferrer">

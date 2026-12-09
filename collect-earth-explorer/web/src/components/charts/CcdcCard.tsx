@@ -5,14 +5,13 @@ import CcdcChart, { type CcdcBand, type CcdcData } from "./CcdcChart";
 import { useApi } from "../../hooks/useApi";
 import { postApi } from "../../lib/api";
 import { usePlot } from "../../state/PlotContext";
-import { pointsToCsv, downloadText } from "../../lib/csv";
 import { chartRequest, withYears } from "../../lib/config";
 import { t } from "../../lib/i18n";
 import { sceneLabel } from "../../lib/seriesStats";
 
 export default function CcdcCard(props: CardProps) {
   const { params } = props;
-  const { plot, start, end, plotId, scene, compare, compareScene, setScene } = usePlot();
+  const { plot, start, end, scene, compare, compareScene, setScene } = usePlot();
   // The entry's band is only the initial choice; the select changes it.
   const [band, setBand] = useState<CcdcBand>(params.band as CcdcBand);
   const fold = useFold("ccdc", props);
@@ -32,7 +31,6 @@ export default function CcdcCard(props: CardProps) {
       open={fold.open}
       onToggle={fold.toggle}
       controls={controls}
-      onDownload={() => downloadText(`${plotId || "plot"}-ccdc-${band}.csv`, pointsToCsv(state.data!.observed))}
     >
       {(d) => (
         <CcdcChart
