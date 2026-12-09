@@ -137,6 +137,28 @@ public class CloudController {
 		}
 	}
 
+	public static class SignInRequest {
+		/** The server's address; none for Open Foris's own (CloudService.DEFAULT_SERVER) */
+		public String server;
+		public String username;
+		public String password;
+		/** Two-step sign-in's code, once the server asked for it */
+		public String code;
+	}
+
+	/**
+	 * Signs in to a cloud server with a user name and a password, no invitation (Project > Switch project): the sign-in
+	 * is kept, and the account's cloud projects are the answer, each opened with POST /api/cloud/projects/open.
+	 */
+	@PostMapping("/api/cloud/signIn")
+	public Map<String, Object> signIn(@RequestBody SignInRequest request) {
+		try {
+			return Collections.singletonMap("projects", cloud.signIn(request.server, request.username, request.password, request.code));
+		} catch (InvalidCloudRequestException e) {
+			throw new ApiException(e.getCode(), e.getMessage());
+		}
+	}
+
 	public static class TokenRequest {
 		public String url;
 		public String username;

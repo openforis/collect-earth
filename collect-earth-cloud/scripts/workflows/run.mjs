@@ -1,5 +1,5 @@
 // The workflows of Collect Earth, run with real desktops against a real cloud server on PostgreSQL.
-// node run.mjs [scenario...]   (all by default: alone office cloud alone-to-cloud office-to-cloud office-back mapathon two-computers plots-update standalone accounts invitations)
+// node run.mjs [scenario...]   (all by default: alone office cloud alone-to-cloud office-to-cloud office-back mapathon two-computers plots-update standalone accounts invitations home)
 // What it needs and how to start it: README.md beside it.
 import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
@@ -644,6 +644,93 @@ with zipfile.ZipFile(src) as a, zipfile.ZipFile(dst,'w',zipfile.ZIP_DEFLATED) as
     } finally {
       await browser.close();
     }
+  },
+
+  // 13. Office by day, home in the evening: one person, the same project, two computers. At home they sign in with
+  // their user name and password (no invitation link at hand) and go on where they left; a plot saved on both ends
+  // with the later save on both; a plot deleted on one leaves the other
+  async home() {
+    const token = await coordinator();
+    // The office computer, started first: a first start installs the demonstration's plot file, which the project gets
+    for (const who of ['h-office', 'h-home']) rmSync(`${E}/home-${who}`, { recursive: true, force: true });
+    await startDesktop('h-office');
+    const pid = (await cloud('POST', '/v1/projects', { name: 'Home' }, token)).json.projectId;
+    await cloud('PUT', `/v1/projects/${pid}/cep`, readFileSync(CEP), token, 'application/zip');
+    const csv = await cloud('PUT', `/v1/projects/${pid}/csv-files/home.csv`, demoPlotFile(), token, 'text/csv');
+    await cloud('PUT', `/v1/projects/${pid}/status`, { status: 'active' }, token);
+    const link = await cloud('POST', `/v1/projects/${pid}/invites`, { role: 'operator', maxUses: 10, plots: { csvFileId: csv.json?.id ?? csv.json?.csvFile?.id, mode: 'share', count: 5 } }, token);
+    const coverage = async (id) =>
+      (await fetch(`http://localhost:8028/earth/placemark-info-expanded?id=${encodeURIComponent(id)}`).then((r) => r.json())).inputFieldInfoByParameterName?.['collect_entity_land_cover[trees].code_coverage']?.value;
+    const cloudCoverage = (plot) => sql('cloud', `select summary::text from records where project_id='${pid}' and record_key='${plot}' and operator='hana' and not deleted`).join(' ');
+    const syncState = async () => (await desk('GET', '/api/cloud/state')).json;
+
+    // The office: hana joins with the link, gets her 5 plots, does three
+    const joined = await joinFromDesktop(link.json.joinUrl, 'hana', 'hana-password', true);
+    check('home: hana joins at the office with the link', joined.join?.status === 200, JSON.stringify(joined.join?.json).slice(0, 200));
+    await waitRestart();
+    await sleep(6000);
+    const plots = await plotIds();
+    check('home: the office computer has her 5 plots', plots.length === 5, plots.join(' '));
+    for (const p of plots.slice(0, 3)) await savePlot(p, '40');
+    await syncNow();
+    check('home: the three plots she did at the office are in the cloud', plots.slice(0, 3).every((p) => cloudRows(pid).includes(`${p}:hana`)), cloudRows(pid).join(' '));
+
+    // Home: a computer that never joined. Her user name and password, no link
+    await startDesktop('h-home');
+    let st = await syncState();
+    check('home: a new installation is signed in nowhere', st?.project?.mode === 'local' && st?.accounts?.length === 0 && typeof st?.defaultServer === 'string', JSON.stringify(st).slice(0, 300));
+    const wrong = await desk('POST', '/api/cloud/signIn', { server: CLOUD, username: 'hana', password: 'not-her-password' });
+    check('home: a wrong password is refused, and nothing is kept', wrong.status >= 400 && (await syncState())?.accounts?.length === 0, `HTTP ${wrong.status} ${JSON.stringify(wrong.json).slice(0, 200)}`);
+    const signedIn = await desk('POST', '/api/cloud/signIn', { server: `${CLOUD}/`, username: ' hana ', password: 'hana-password' });
+    const listed = signedIn.json?.projects ?? [];
+    check('home: she signs in with her user name and password and sees her project', signedIn.status === 200 && listed.some((x) => x.projectId === pid && x.projectName === 'Home' && x.role === 'operator' && !x.onThisComputer), JSON.stringify(signedIn.json).slice(0, 300));
+    const opened = await desk('POST', '/api/cloud/projects/open', { projectId: pid, server: listed.find((x) => x.projectId === pid)?.server });
+    check('home: the project opens from the list', opened.status === 200 && opened.json?.restart === true, JSON.stringify(opened.json).slice(0, 200));
+    await waitRestart();
+    await sleep(8000);
+    st = await syncState();
+    const atHome = sqliteRecords('h-home');
+    check('home: her plots are the same five, and the three done at the office are there with their answers',
+      (await plotIds()).join(' ') === plots.join(' ') && plots.slice(0, 3).every((p) => atHome.includes(p)) && (await coverage(plots[0])) === '40' && st?.project?.account === 'hana' && st?.sync?.fetching === false,
+      `${atHome.join(' ')} | ${await coverage(plots[0])} | ${JSON.stringify(st?.sync)}`);
+    // She goes on: a new plot, and one done at the office changed
+    await sleep(1500);
+    await savePlot(plots[3], '60');
+    await savePlot(plots[0], '80');
+    let sync = await syncNow();
+    check('home: what she does at home reaches the cloud', cloudRows(pid).includes(`${plots[3]}:hana`) && cloudCoverage(plots[0]).includes('80') && sync?.failed === 0, `${cloudRows(pid).join(' ')} ${JSON.stringify(sync)}`);
+    // The connection drops (signed out stands in for it): she saves a plot that does not leave the computer
+    await desk('POST', '/api/cloud/signOut', { server: st.project.server });
+    await savePlot(plots[1], '20');
+    await sleep(4000);
+    st = await syncState();
+    check('home: a save made without the connection waits on the computer', st?.sync?.pending >= 1 && !cloudCoverage(plots[1]).includes('20'), JSON.stringify(st?.sync));
+
+    // The office, next morning: the evening's work is there; she does the same plot again, later, and deletes one
+    await startDesktop('h-office');
+    await sleep(10000);
+    check('home: next morning the office computer has the evening’s work', sqliteRecords('h-office').includes(plots[3]) && (await coverage(plots[0])) === '80', `${sqliteRecords('h-office').join(' ')} | ${await coverage(plots[0])}`);
+    await savePlot(plots[1], '90');
+    sync = await syncNow();
+    check('home: the plot she saves again at the office is in the cloud', cloudCoverage(plots[1]).includes('90') && sync?.failed === 0, cloudCoverage(plots[1]).slice(0, 200));
+    const keys = (await desk('POST', '/api/tools/deletePlots/check', { path: '' })).json?.expected ?? [];
+    const toDelete = `${E}/home-delete.csv`;
+    writeFileSync(toDelete, `${keys.join(',')}\n${plots[2]}\n`);
+    const deleted = await job('/api/jobs/deletePlots', { path: toDelete });
+    await syncNow();
+    check('home: a plot she deletes at the office is deleted in the cloud', deleted?.result?.deleted === 1 && !cloudRows(pid).includes(`${plots[2]}:hana`), `${JSON.stringify(deleted?.result)} ${cloudRows(pid).join(' ')}`);
+
+    // Home again, the connection back: the older save is refused by the server, and the later one (the office's) comes
+    await startDesktop('h-home');
+    const again = await desk('POST', '/api/cloud/login', { username: 'hana', password: 'hana-password' });
+    sync = await syncNow();
+    for (let i = 0; i < 20 && (await coverage(plots[1])) !== '90'; i++) await sleep(1500);
+    st = await syncState();
+    check('home: the plot saved on both computers ends with the later save on both, and nothing stays failed',
+      again.status === 200 && (await coverage(plots[1])) === '90' && cloudCoverage(plots[1]).includes('90') && st?.sync?.failed === 0 && st?.sync?.pending === 0,
+      `${await coverage(plots[1])} | ${JSON.stringify(st?.sync)}`);
+    check('home: the plot deleted at the office is gone at home too', !sqliteRecords('h-home').includes(plots[2]), sqliteRecords('h-home').join(' '));
+    check('home: the cloud has her four plots once each', cloudRows(pid).length === 4, cloudRows(pid).join(' '));
   },
 };
 

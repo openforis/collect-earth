@@ -129,6 +129,13 @@ public class CloudService {
 	private MyPlotsService myPlots;
 
 	@Autowired(required = false)
+	public void setOwnRecords(CloudOwnRecordsFetcher ownRecords) {
+		this.ownRecords = ownRecords;
+	}
+
+	private CloudOwnRecordsFetcher ownRecords;
+
+	@Autowired(required = false)
 	public void setMyPlots(MyPlotsService myPlots) {
 		this.myPlots = myPlots;
 	}
@@ -599,6 +606,47 @@ public class CloudService {
 		return username.trim();
 	}
 
+	/** The cloud server offered when none is typed: Open Foris's own */
+	public static final String DEFAULT_SERVER = "https://cloud.collectearth.org"; //$NON-NLS-1$
+
+	/**
+	 * Signs in to a cloud server with an account's user name and password, with no invitation: someone who collects in
+	 * the office installs Collect Earth at home, signs in, and opens their project from the list ({@link #myProjects()},
+	 * which the answer is). The server's address may come without its "https://"; none means {@link #DEFAULT_SERVER}.
+	 * Only the sign-in is kept (one account per server): no project changes, and the operator's name stays until a
+	 * project is opened.
+	 */
+	public List<Map<String, Object>> signIn(String server, String username, String password, String code) throws InvalidCloudRequestException {
+		String url = serverAddress(server);
+		JoinRequest credentials = new JoinRequest();
+		credentials.username = username;
+		credentials.password = password;
+		String name = StringUtils.trimToEmpty(username);
+		String token = authenticate(() -> login(url, name, password, code, null), credentials);
+		properties.saveCloudToken(url, name, token);
+		return myProjects();
+	}
+
+	/** A server's address as typed, with "https://" when it has no scheme; {@link #DEFAULT_SERVER} when nothing is typed */
+	static String serverAddress(String typed) throws InvalidCloudRequestException {
+		String url = LocalPropertiesService.normalizeServer(typed);
+		if (url.isEmpty()) {
+			return DEFAULT_SERVER;
+		}
+		if (!url.matches("(?i)^https?://.*")) { //$NON-NLS-1$
+			url = "https://" + url; //$NON-NLS-1$
+		}
+		try {
+			java.net.URI uri = java.net.URI.create(url);
+			if (StringUtils.isBlank(uri.getHost())) {
+				throw new IllegalArgumentException("no host"); //$NON-NLS-1$
+			}
+		} catch (IllegalArgumentException e) {
+			throw new InvalidCloudRequestException("cloud.urlInvalid", Messages.getString("CloudSignIn.serverInvalid")); //$NON-NLS-1$ //$NON-NLS-2$
+		}
+		return url;
+	}
+
 	/**
 	 * The open project's cloud state, its sync's, and the servers signed in to (the contract of GET /api/cloud/state):
 	 * {@code project} (mode local or cloud, name, server, serverName, cloudProjectId, cloudProjectName, account,
@@ -634,6 +682,9 @@ public class CloudService {
 			syncState.put("lastError", StringUtils.trimToNull(status.getLastError()));
 			syncState.put("online", sync.isOnline());
 			syncState.put("needsSignIn", !signedIn);
+			// The person's plots are being brought from the cloud project (the first start on this computer, or newer
+			// saves of their other one): until they are here, plots done elsewhere show as not done
+			syncState.put("fetching", ownRecords != null && ownRecords.isFetching());
 		}
 		List<Map<String, Object>> accounts = new ArrayList<>();
 		properties.getCloudAccounts().forEach((url, username) -> {
@@ -647,6 +698,8 @@ public class CloudService {
 		answer.put("project", project);
 		answer.put("sync", syncState);
 		answer.put("accounts", accounts);
+		// The server the sign-in offers when none is typed
+		answer.put("defaultServer", DEFAULT_SERVER);
 		return answer;
 	}
 
@@ -874,8 +927,12 @@ public class CloudService {
 		return answer;
 	}
 
+	/** Synchronize now, both ways: what waits here is sent, and the person's newer saves of another computer are brought */
 	public void syncNow() {
 		sync.syncNowAsync();
+		if (ownRecords != null) {
+			ownRecords.checkSoon();
+		}
 	}
 
 	/**

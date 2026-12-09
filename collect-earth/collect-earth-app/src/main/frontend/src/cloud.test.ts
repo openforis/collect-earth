@@ -40,6 +40,9 @@ describe("the project chip", () => {
 
   it("counts the plots waiting, offline or not", () => {
     expect(projectChip(cloud({ pending: 3 }), t, when)).toMatchObject({ icon: "waiting", status: "3 waiting to send", color: "warning" });
+    // The person's plots being brought from the cloud (the first start on this computer): said until they are here
+    expect(projectChip(cloud({ fetching: true }), t, when)).toMatchObject({ icon: "waiting", status: "Bringing your plots from the cloud…" });
+    expect(projectChip(cloud({ fetching: true, pending: 2 }), t, when)).toMatchObject({ status: "2 waiting to send" });
     expect(projectChip(cloud({ pending: 3, online: false }), t, when)).toMatchObject({ icon: "offline", status: "Offline · 3 waiting", color: "warning" });
     expect(projectChip(cloud({ online: false }), t, when)).toMatchObject({ icon: "offline", status: "Offline" });
     // Not known to be offline: only what waits

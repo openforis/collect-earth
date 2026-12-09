@@ -17,6 +17,7 @@ import FolderOpenOutlinedIcon from "@mui/icons-material/FolderOpenOutlined";
 import ForestOutlinedIcon from "@mui/icons-material/ForestOutlined";
 import ForumOutlinedIcon from "@mui/icons-material/ForumOutlined";
 import GavelOutlinedIcon from "@mui/icons-material/GavelOutlined";
+import LoginOutlinedIcon from "@mui/icons-material/LoginOutlined";
 import GroupAddOutlinedIcon from "@mui/icons-material/GroupAddOutlined";
 import HelpOutlineOutlinedIcon from "@mui/icons-material/HelpOutlineOutlined";
 import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
@@ -39,6 +40,7 @@ export const MENU_ICONS: Record<string, SvgIconComponent> = {
   tips: LightbulbOutlinedIcon,
   importCep: FileOpenOutlinedIcon,
   projects: SwapHorizOutlinedIcon,
+  cloudSignIn: LoginOutlinedIcon,
   joinCloud: GroupAddOutlinedIcon,
   cloudStatus: CloudSyncOutlinedIcon,
   language: TranslateOutlinedIcon,

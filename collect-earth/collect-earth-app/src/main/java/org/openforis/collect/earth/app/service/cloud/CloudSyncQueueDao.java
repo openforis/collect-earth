@@ -284,6 +284,15 @@ public class CloudSyncQueueDao {
 		mark(item, "sync_status = ?, last_error = ?", STATUS_CONFLICT, abbreviate(error)); //$NON-NLS-1$
 	}
 
+	/**
+	 * A record in conflict (the server keeps a newer save of the person's) now has that newer save here: nothing of it
+	 * is left to send. Only a conflict is settled: a version waiting to go stays as it is.
+	 */
+	public synchronized void settleConflict(String recordKey, String surveyUri, String cloudProjectId, Date settledOn) {
+		jdbc().update("UPDATE " + TABLE + " SET sync_status = ?, synced_on = ?, last_error = NULL WHERE record_key = ?" + SCOPE //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+				+ " AND sync_status = ?", STATUS_SYNCED, toTimestamp(settledOn), recordKey, surveyUri, StringUtils.trimToEmpty(cloudProjectId), STATUS_CONFLICT); //$NON-NLS-1$
+	}
+
 	/** Marks the item's version only: a save made while it was being sent queued a newer one, which must still go. */
 	private void mark(QueueItem item, String set, Object... values) {
 		List<Object> args = new ArrayList<>(Arrays.asList(values));

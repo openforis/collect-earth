@@ -145,14 +145,21 @@ export async function registerCollectBackupRoutes(
       return null;
     }
     // Only the person's rows are read: every Collect Earth asks every few minutes
-    return (await store.listOperatorRecordKeys(projectId, user.username)).map((r) => ({ ...r, operator: user.username }));
+    return Object.assign((await store.listOperatorRecordKeys(projectId, user.username)).map((r) => ({ ...r, operator: user.username })), { username: user.username });
   };
   app.get('/v1/projects/:pid/my-records', { preHandler: requireProjectMembership(store) }, async (request: FastifyRequest, reply: FastifyReply) => {
     const records = await ownRecords(request, reply);
     if (records === null) return reply;
-    return reply
-      .header('cache-control', 'no-store')
-      .send({ records: records.length, keys: records.map((r) => r.recordKey), modifiedOn: records.map((r) => r.modifiedOn) } satisfies MyRecordsAnswer);
+    // The plots they deleted too (on any of their computers), and the server's clock, for the computer to check its own
+    const gone = await store.listOperatorDeletedKeys(request.membership!.projectId, records.username);
+    return reply.header('cache-control', 'no-store').send({
+      records: records.length,
+      keys: records.map((r) => r.recordKey),
+      modifiedOn: records.map((r) => r.modifiedOn),
+      deleted: gone.map((r) => r.recordKey),
+      deletedOn: gone.map((r) => r.deletedOn),
+      now: now(),
+    } satisfies MyRecordsAnswer);
   });
   app.get('/v1/projects/:pid/my-records.zip', { preHandler: requireProjectMembership(store) }, async (request: FastifyRequest, reply: FastifyReply) => {
     const projectId = request.membership!.projectId;

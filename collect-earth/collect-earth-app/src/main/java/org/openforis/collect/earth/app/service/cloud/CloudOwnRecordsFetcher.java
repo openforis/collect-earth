@@ -22,6 +22,7 @@ import org.openforis.collect.earth.app.service.EarthSurveyService;
 import org.openforis.collect.earth.app.service.LocalPropertiesService;
 import org.openforis.collect.earth.app.service.LocalPropertiesService.EarthProperty;
 import org.openforis.collect.earth.app.service.cloud.CloudApiClient.OwnRecords;
+import org.openforis.collect.earth.app.service.cloud.CloudApiClient.OwnRecordsOnServer;
 import org.openforis.collect.earth.app.service.notices.Notice;
 import org.openforis.collect.earth.app.service.notices.NoticeService;
 import org.openforis.collect.earth.app.view.Messages;
@@ -48,6 +49,16 @@ import org.springframework.stereotype.Component;
  * their other computer), and never while it has changes here not sent yet; a record here under another name is never
  * replaced (a colleague's, on a computer several people collected on). The records brought are not sent back as new
  * work. A failure keeps the request for the next start.
+ * <p>
+ * One person on two computers (the office's by day, their own in the evening), with the same answer:
+ * <ul>
+ * <li>a save of this computer the server refused because it keeps a newer one of the person's (the plot was saved here,
+ * not sent, then saved again on the other computer) is replaced by that newer save, and its conflict is over: the
+ * person's latest work is on both computers, and nothing stays "failed";</li>
+ * <li>a plot the person deleted on the other computer is taken off this one too, unless it was saved here since;</li>
+ * <li>the server's clock is compared with this computer's: saves are ordered by their times, so a clock that is minutes
+ * off is said once per start.</li>
+ * </ul>
  */
 @Component
 public class CloudOwnRecordsFetcher implements ApplicationListener<ContextRefreshedEvent> {
@@ -78,7 +89,25 @@ public class CloudOwnRecordsFetcher implements ApplicationListener<ContextRefres
 	@Autowired(required = false)
 	public void setSync(CloudSyncService sync) {
 		this.sync = sync;
+		// A save the server refused for a newer one of the person's: that newer one is brought at once, not at the next
+		// check, so the plot is not left "failed" for minutes
+		sync.setConflictListener(this::checkSoon);
 	}
+
+	private volatile ScheduledExecutorService executor;
+
+	/**
+	 * A check in a few seconds, not at the next one in up to ten minutes: after a save was refused for a newer one, and
+	 * when the person asks to synchronize now. Nothing before the start, nor in a local project.
+	 */
+	public void checkSoon() {
+		ScheduledExecutorService running = executor;
+		if (running != null && !running.isShutdown()) {
+			running.schedule(this::check, CHECK_SOON_SECONDS, TimeUnit.SECONDS);
+		}
+	}
+
+	static final long CHECK_SOON_SECONDS = 2;
 
 	/**
 	 * Whether the record here with that id is the person's (their username, or a name typed here before the join): a
@@ -125,25 +154,32 @@ public class CloudOwnRecordsFetcher implements ApplicationListener<ContextRefres
 		}
 		// One thread: at the start (once the survey is loaded), then every CHECK_MINUTES while Collect Earth runs, so plots
 		// a coordinator gives meanwhile (a typed name's, People > Names typed in Collect Earth) come without a restart
-		ScheduledExecutorService executor = Executors.newSingleThreadScheduledExecutor(r -> {
+		ScheduledExecutorService executor = this.executor = Executors.newSingleThreadScheduledExecutor(r -> {
 			Thread t = new Thread(r, "CollectEarth-own-cloud-records"); //$NON-NLS-1$
 			t.setDaemon(true);
 			return t;
 		});
+		// From now until the first plots are here, the pages say they are being brought: until then the plots the person
+		// did on another computer show as not done
+		firstFetch = asked;
 		executor.execute(() -> {
-			if (!waitForSurvey()) {
-				if (asked) {
-					requestAtNextStart(properties);
+			try {
+				if (!waitForSurvey()) {
+					if (asked) {
+						requestAtNextStart(properties);
+					}
+					return;
 				}
-				return;
-			}
-			if (asked) {
-				fetch(false);
-			} else {
+				if (asked) {
+					fetch(false);
+				}
+				// Also after the first fetch: what the person deleted elsewhere, and this computer's clock
 				Set<String> wanted = keysToFetch();
 				if (!wanted.isEmpty()) {
 					fetch(false, wanted);
 				}
+			} finally {
+				firstFetch = false;
 			}
 		});
 		executor.scheduleWithFixedDelay(this::check, CHECK_MINUTES, CHECK_MINUTES, TimeUnit.MINUTES);
@@ -181,7 +217,13 @@ public class CloudOwnRecordsFetcher implements ApplicationListener<ContextRefres
 			return false;
 		}
 		String state = sync.recordState(recordKey);
-		return "pending".equals(state) || "failed".equals(state); //$NON-NLS-1$ //$NON-NLS-2$
+		// A conflict is a save the server refused for a newer one of the person's: it is never sent, so nothing waits
+		return "pending".equals(state) || ("failed".equals(state) && !sync.inConflict(recordKey)); //$NON-NLS-1$ //$NON-NLS-2$
+	}
+
+	/** The save here that the server refused for a newer one of the person's: replaced by it, the conflict is over */
+	private boolean inConflictHere(String recordKey) {
+		return sync != null && sync.inConflict(recordKey);
 	}
 
 	/**
@@ -197,14 +239,17 @@ public class CloudOwnRecordsFetcher implements ApplicationListener<ContextRefres
 	Set<String> keysToFetch() {
 		Set<String> wanted = new LinkedHashSet<>();
 		try {
-			Map<String, Long> there = api.ownRecordKeys(api.cloudDestination());
-			if (there.isEmpty()) {
+			OwnRecordsOnServer onServer = api.ownRecordsOnServer(api.cloudDestination());
+			checkClock(onServer.getServerTime(), System.currentTimeMillis());
+			Map<String, Long> there = onServer.getSaved();
+			if (there.isEmpty() && onServer.getDeleted().isEmpty()) {
 				return wanted;
 			}
 			Map<String, CollectRecordSummary> here = new HashMap<>();
 			for (CollectRecordSummary summary : surveys.getRecordSummariesSavedSince(new Date(0))) {
 				here.put(String.join(",", summary.getRootEntityKeyValues()), summary);
 			}
+			takeAwayDeleted(onServer.getDeleted(), here);
 			for (Map.Entry<String, Long> e : there.entrySet()) {
 				CollectRecordSummary mine = here.get(e.getKey());
 				if (mine == null || (e.getValue() > modifiedAt(mine) + NEWER_MS && replaceable(e.getKey(), mine))) {
@@ -251,6 +296,8 @@ public class CloudOwnRecordsFetcher implements ApplicationListener<ContextRefres
 	synchronized int fetch(boolean quiet, Set<String> keys) {
 		File file = null;
 		XMLDataImportProcess process = null;
+		List<String> settled = new ArrayList<>();
+		fetching = true;
 		try {
 			OwnRecords own = keys == null ? api.downloadOwnRecords(api.cloudDestination()) : api.downloadOwnRecords(api.cloudDestination(), keys);
 			file = own.getFile();
@@ -282,10 +329,22 @@ public class CloudOwnRecordsFetcher implements ApplicationListener<ContextRefres
 				data.importRecordsFrom(file, process, newer);
 				toImport += newer.size();
 				surveys.flushAndForgetWorkingRecords();
+				// A save here the server had refused for the newer one just brought: nothing of it is left to send
+				for (DataImportSummaryItem item : newer) {
+					String key = String.join(",", item.getRecordSummary().getRootEntityKeyValues());
+					if (inConflictHere(key)) {
+						sync.settleConflict(key);
+						settled.add(key);
+					}
+				}
 			}
 			reload.run();
-			logger.info("Brought {} of the account's own records from the cloud project to this computer", toImport); //$NON-NLS-1$
-			notify(Notice.INFO, MessageFormat.format(Messages.getString("CloudFetch.done"), toImport)); //$NON-NLS-1$
+			logger.info("Brought {} of the account's own records from the cloud project to this computer ({} replaced an older save here the server had refused)", toImport, settled.size()); //$NON-NLS-1$
+			String message = MessageFormat.format(Messages.getString("CloudFetch.done"), toImport); //$NON-NLS-1$
+			if (!settled.isEmpty()) {
+				message += " " + MessageFormat.format(Messages.getString("CloudFetch.newerElsewhere"), settled.size(), plotsNamed(settled)); //$NON-NLS-1$ //$NON-NLS-2$
+			}
+			notify(Notice.INFO, message);
 			return toImport;
 		} catch (Exception e) {
 			logger.warn("The account's own records could not be brought from the cloud project: {}", e.getMessage()); //$NON-NLS-1$
@@ -295,10 +354,89 @@ public class CloudOwnRecordsFetcher implements ApplicationListener<ContextRefres
 			}
 			return -1;
 		} finally {
+			fetching = false;
 			IOUtils.closeQuietly(process);
 			if (file != null) {
 				FileUtils.deleteQuietly(file);
 			}
+		}
+	}
+
+	/** The person's plots are being brought to this computer now: the pages say so, as plots done elsewhere show empty until then */
+	private volatile boolean fetching;
+
+	/** The first fetch after joining or opening the project has not ended yet */
+	private volatile boolean firstFetch;
+
+	public boolean isFetching() {
+		return fetching || firstFetch;
+	}
+
+	/** At most this many plots are named in a notice */
+	private static final int NAMED = 5;
+
+	private static String plotsNamed(List<String> keys) {
+		String named = String.join(", ", keys.subList(0, Math.min(NAMED, keys.size()))); //$NON-NLS-1$
+		return keys.size() > NAMED ? named + "…" : named; //$NON-NLS-1$
+	}
+
+	/**
+	 * The plots the person deleted on their other computer are taken off this one too (and out of {@code here}): only
+	 * their own copy, saved no later than the deletion, with nothing of it waiting to be sent. A plot saved here since
+	 * stays: it is sent as new work and is the person's plot again.
+	 */
+	private void takeAwayDeleted(Map<String, Long> deleted, Map<String, CollectRecordSummary> here) {
+		List<String[]> gone = new ArrayList<>();
+		List<String> names = new ArrayList<>();
+		long latest = 0;
+		for (Map.Entry<String, Long> e : deleted.entrySet()) {
+			CollectRecordSummary mine = here.get(e.getKey());
+			if (mine != null && modifiedAt(mine) <= e.getValue() && replaceable(e.getKey(), mine)) {
+				gone.add(mine.getRootEntityKeyValues().toArray(new String[0]));
+				names.add(e.getKey());
+				latest = Math.max(latest, e.getValue());
+			}
+		}
+		if (gone.isEmpty()) {
+			return;
+		}
+		int taken;
+		synchronized (surveys) {
+			// Each is deleted only if still saved no later than the latest deletion: a save landing meanwhile keeps it
+			taken = surveys.deleteRecordsSavedBefore(gone, new Date(latest + 1));
+		}
+		if (taken > 0) {
+			names.forEach(here::remove);
+			reload.run();
+			logger.info("Took {} plots the person deleted on another computer off this one", taken); //$NON-NLS-1$
+			notify(Notice.INFO, MessageFormat.format(Messages.getString("CloudFetch.deletedElsewhere"), taken, plotsNamed(names))); //$NON-NLS-1$
+		}
+	}
+
+	/** How far this computer's clock may be from the server's before the person is told: two minutes */
+	static final long CLOCK_TOLERANCE_MS = 120_000;
+	/** The notice's kind */
+	public static final String CLOCK_NOTICE = "cloudClock";
+	private boolean clockSaid;
+
+	/**
+	 * Saves are ordered by the times the computers give them: a clock minutes off makes an older save of this computer
+	 * win over the person's later one on another computer, or lose to it. Said once per start, with what to do.
+	 */
+	void checkClock(Long serverTime, long now) {
+		if (serverTime == null || clockSaid) {
+			return;
+		}
+		long off = now - serverTime;
+		if (Math.abs(off) <= CLOCK_TOLERANCE_MS) {
+			return;
+		}
+		clockSaid = true;
+		long minutes = Math.max(1, Math.round(Math.abs(off) / 60_000.0));
+		logger.warn("This computer's clock is {} minutes {} the cloud server's", minutes, off > 0 ? "ahead of" : "behind"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+		if (notices != null) {
+			notices.post(new Notice(CLOCK_NOTICE, Notice.WARNING, Messages.getString("CloudClock.title"), //$NON-NLS-1$
+					MessageFormat.format(Messages.getString(off > 0 ? "CloudClock.ahead" : "CloudClock.behind"), minutes))); //$NON-NLS-1$ //$NON-NLS-2$
 		}
 	}
 

@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
@@ -25,6 +25,10 @@ interface Props {
   texts: Texts | null;
   /** Said over the fields: the join's project, or why the login is asked for */
   intro?: string | null;
+  /** Instead of "Cloud login" (the sign-in with no invitation) */
+  title?: string;
+  /** Shown over the user name (the sign-in's server) */
+  before?: ReactNode;
   /** The invitation offers to register as well (CloudLoginDialog of the Swing menu) */
   canRegister?: boolean;
   /** What to do with the credentials; rejects with the server's refusal, which the dialog shows */
@@ -33,7 +37,7 @@ interface Props {
 }
 
 /** The cloud login (CloudLoginDialog): the user name and the password, Log in and, with an invitation, Register. */
-export function CloudLoginDialog({ open, texts, intro, canRegister = false, onSubmit, onCancel }: Props) {
+export function CloudLoginDialog({ open, texts, intro, title, before, canRegister = false, onSubmit, onCancel }: Props) {
   const t = useT();
   const s = (key: string) => serverText(texts, key);
   const [username, setUsername] = useState("");
@@ -71,11 +75,12 @@ export function CloudLoginDialog({ open, texts, intro, canRegister = false, onSu
   return (
     <Dialog open={open} onClose={busy ? undefined : onCancel} fullWidth maxWidth="xs" data-testid="cloud-login-dialog">
       <Box component="form" onSubmit={onEnter}>
-        <DialogTitle>{s("CloudLoginDialog.title")}</DialogTitle>
+        <DialogTitle>{title ?? s("CloudLoginDialog.title")}</DialogTitle>
         <DialogContent>
           <Stack spacing={2} sx={{ mt: 1 }}>
             {intro && <DialogContentText sx={{ whiteSpace: "pre-line" }}>{intro}</DialogContentText>}
             {error && <Alert severity="error">{error}</Alert>}
+            {before}
             <TextField autoFocus label={s("CloudLoginDialog.usernameLabel")} value={username} onChange={(e) => setUsername(e.target.value)} size="small" autoComplete="username" />
             {/* With an invitation the password may be a new account's: its rule said under it */}
             <TextField label={s("CloudLoginDialog.passwordLabel")} type="password" value={password} onChange={(e) => setPassword(e.target.value)} size="small" autoComplete="current-password"

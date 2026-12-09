@@ -14,7 +14,7 @@ export interface Menu { id: string; label: string; items: MenuItem[] }
 // The entries built so far: the others show, disabled, until their stage of docs/plans/2026-10-28-html-ui-design.md
 const BUILT = new Set(["quit", "properties", "export", "import",
   "analyse", "lulucf", "loadKml", "dataFolder", "myDashboard", "missingPlots", "divideCsv", "deletePlots", "sendToCloud",
-  "importCep", "projects", "joinCloud", "cloudStatus", "language", "surveyGuide", "manual", "support", "log", "showExceptions", "updates", "disclaimer", "about",
+  "importCep", "projects", "cloudSignIn", "joinCloud", "cloudStatus", "language", "surveyGuide", "manual", "support", "log", "showExceptions", "updates", "disclaimer", "about",
   "showAround", "whatChanged", "tips"]);
 
 /**
@@ -61,6 +61,8 @@ function allMenus(app: MenuContext): Menu[] {
       item("importCep", "CollectEarthMenu.0"),
       // The projects loaded before, to go back to one (the Settings page has the same list)
       item("projects", "CollectEarthMenu.switchProject"),
+      // With the account's user name and password, no invitation: their cloud projects on this computer too
+      item("cloudSignIn", "CloudSignIn.menuItem"),
       item("joinCloud", "CollectEarthMenu.joinCloudProject"),
       // Only a cloud project has a sync to show
       unless(!app.cloud, item("cloudStatus", "CloudSyncStatusDialog.menuItem"), "CloudSyncStatusDialog.localProject"),
