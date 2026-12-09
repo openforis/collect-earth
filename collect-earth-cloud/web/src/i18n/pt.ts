@@ -1236,7 +1236,7 @@ export const pt: Catalogue = {
   "survey.preview.open": "Pré-visualizar o formulário",
   "survey.preview.title": "O formulário, tal como o veem as pessoas que coletam os dados",
   "survey.preview.note": "O próprio formulário do Collect Earth, tal como o preenchem as pessoas que coletam os dados. Teste respostas: os atributos aparecem e são ocultados segundo a sua relevância, e as verificações avisam quando uma resposta não passa nelas. Nada é salvo e não há parcela: os valores do arquivo de parcelas estão vazios.",
-  "survey.preview.notTried": "Não testados nesta pré-visualização: {names}. As suas condições, verificações ou cálculos estão escritos como expressões, que só o Collect Earth calcula: teste-os lá com uma parcela de formação.",
+  "survey.preview.notTried": "Não testados nesta pré-visualização: {names}. As suas condições, verificações ou cálculos usam o que só o Collect Earth conhece (tabelas do servidor, datas, verificações de outros tipos): teste-os lá com uma parcela de formação.",
   "survey.preview.required": "É necessária uma resposta",
   "survey.preview.reset": "Apagar as respostas",
   "survey.new.title": "Desenhar a pesquisa aqui",

@@ -1236,7 +1236,7 @@ export const fr: Catalogue = {
   "survey.preview.open": "Aperçu du formulaire",
   "survey.preview.title": "Le formulaire, tel que le voient les personnes qui collectent",
   "survey.preview.note": "Le formulaire même de Collect Earth, tel que le remplissent les personnes qui collectent. Essayez des réponses : les attributs s'affichent et se masquent selon leur pertinence, et les contrôles signalent quand une réponse ne les respecte pas. Rien n'est enregistré, et il n'y a pas de parcelle : les valeurs du fichier de parcelles sont vides.",
-  "survey.preview.notTried": "Non essayés dans cet aperçu : {names}. Leurs conditions, contrôles ou calculs sont écrits sous forme d'expressions, que seul Collect Earth évalue : essayez-les là-bas avec une parcelle de formation.",
+  "survey.preview.notTried": "Non essayés dans cet aperçu : {names}. Leurs conditions, contrôles ou calculs utilisent ce que seul Collect Earth connaît (des tables du serveur, des dates, des contrôles d'autres types) : essayez-les là-bas avec une parcelle de formation.",
   "survey.preview.required": "Une réponse est obligatoire",
   "survey.preview.reset": "Effacer les réponses",
   "survey.new.title": "Concevoir l'enquête ici",

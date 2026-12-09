@@ -35,7 +35,8 @@ export interface ConditionPart {
  * Earth's hidden fields); or, for a condition the designer cannot show as rows, the expression as written
  */
 export type DesignCondition =
-  | { kind: 'all' | 'any'; parts: ConditionPart[] }
+  /** written: the expression as the survey has it, which the form's preview evaluates as Collect does (rows cannot say what "is not" gives on no answer) */
+  | { kind: 'all' | 'any'; parts: ConditionPart[]; written?: string }
   | { kind: 'never' }
   | { kind: 'advanced'; text: string };
 
@@ -146,6 +147,11 @@ export interface DesignQuestion {
   showReadOnly?: true;
   /** From the plot file and shown as a line of the form's header (collectearth:includeinheader) */
   inHeader?: true;
+  /**
+   * The defaults of an attribute that is asked (not calculated): while it is not answered, Collect fills it with the
+   * first one whose condition holds (the form's preview does the same)
+   */
+  defaults?: Formula[];
   /**
    * The key of a row the person collecting adds, numbered as the row is added (a default idm:position($context)):
    * 1, 2, 3... filled by Collect, never asked, so the form leaves it out

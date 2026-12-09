@@ -106,6 +106,13 @@ npm run smoke:pg:sampling -- 55481
   tests (vitest `setupFiles`, and `CATALOGUES` for checks across languages) and the stand-alone analysis page. Wording is deliberately plain for non-technical users
   ("people", not "members"; "plot files", not "CSV assignments"; "project file", not "CEP"; Setup › Plots calls
   the project's plots as a whole "the sampling design").
+- **The designer's form preview** (`web/src/project/previewFormServer.ts`) answers Collect Earth's own form in the
+  browser. Its record settles as Collect settles one (`previewRecord.ts`: relevance, calculated values, defaults,
+  sub-list answers, on the plot and on the rows a person adds), with Collect's expressions evaluated by
+  `src/survey/evaluate.ts` (Collect's own rules, read from collect-core's sources). It is held to the real Collect
+  Earth: `collect-earth-app/src/test/resources/designer/form-answers/*.json` is what Collect Earth answered to a
+  scenario (`scripts/record-form-answers.mts` records it from a running one), replayed by `previewRecord.test.ts`. A
+  change of either file is checked against that, not against what seems right.
 - **Shared with Collect Earth** (`web/src/shared/`): its theme, logo and plot preview, and its web form (`shared/form/`,
   with its own texts in five languages and its tests): Collect Earth's frontend builds and tests them too, with its own
   React and MUI, so a change there changes the desktop's form. They import only React, MUI and each other.

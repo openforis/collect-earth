@@ -95,6 +95,8 @@ const FIELD_TYPE: Partial<Record<QuestionType, FieldType>> = {
   integer: 'integer', decimal: 'real', text: 'text', memo: 'memo',
 };
 
+/** The prefix of a question's parameter name (collect_<prefix><name>, or <prefix><name> in a table's row); undefined for a kind the form cannot save */
+export const parameterPrefix = (q: DesignQuestion): string | undefined => prefixOf(q);
 const prefixOf = (q: DesignQuestion) => (q.type === 'range' ? (q.integerRange ? 'integer_range_' : 'real_range_') : PREFIX[q.type]);
 const fieldTypeOf = (q: DesignQuestion) => (q.type === 'range' ? (q.integerRange ? 'integerRange' : 'realRange') : FIELD_TYPE[q.type]);
 

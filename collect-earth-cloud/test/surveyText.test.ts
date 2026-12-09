@@ -71,7 +71,7 @@ describe('formulas, conditions and rules as text', () => {
       { op: 'setExpression', id: id('short_text_demo'), part: 'required', text: 'elevation > 1000' },
     );
     expect(find(out, 'integer_demo').shownWhen).toEqual({ kind: 'advanced', text: "starts-with(short_text_demo, 'P')" });
-    expect(find(out, 'short_text_demo').required).toEqual({ when: { kind: 'all', parts: [{ question: 'elevation', test: 'gt', value: 1000 }] } });
+    expect(find(out, 'short_text_demo').required).toMatchObject({ when: { kind: 'all', parts: [{ question: 'elevation', test: 'gt', value: 1000 }] } });
     expect(new SurveyEdit(out).problems()).toEqual([]);
     const back = apply(out, { op: 'setExpression', id: id('integer_demo'), part: 'shownWhen', text: null }, { op: 'setExpression', id: id('short_text_demo'), part: 'required', text: null });
     expect(find(back, 'integer_demo').shownWhen).toBeNull();
@@ -85,7 +85,7 @@ describe('formulas, conditions and rules as text', () => {
       { op: 'setFormulas', id: id('calculated_slope_class'), formulas: [{ value: 'FLAT', when: 'slope <= 5' }, { value: 'STEEP' }] },
       { op: 'setExpression', id: id('memo_text_demo'), part: 'shownWhen', text: 'yes_no_demo = true() and integer_demo > 6' },
     );
-    expect(find(out, 'integer_demo').rules[1]).toEqual({
+    expect(find(out, 'integer_demo').rules[1]).toMatchObject({
       flag: 'warning',
       message: { en: 'Not 13' },
       // Written as text, read back as rows where the rows say it exactly

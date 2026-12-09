@@ -136,7 +136,7 @@ describe('tables', () => {
       { op: 'addRule', id: question(built, 'share').id, rule: { flag: 'error', message: {}, when: null, kind: 'range', min: null, max: below } },
     );
     // as the builder writes them (parent()/trees, the table has no trees): rows, a question
-    expect(question(shown, 'burnt').shownWhen).toEqual(when);
+    expect(question(shown, 'burnt').shownWhen).toMatchObject(when);
     expect(question(shown, 'share').rules[0]).toMatchObject({ max: below });
     // the table's share renamed trees: parent()/trees is the plot's, trees the table's
     const shadowed = Buffer.from(shown.toString('latin1').replace('name="share"', 'name="trees"'), 'latin1');

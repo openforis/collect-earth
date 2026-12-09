@@ -1236,7 +1236,7 @@ export const tr: Catalogue = {
   "survey.preview.open": "Formun önizlemesi",
   "survey.preview.title": "Veri toplayanların gördüğü şekliyle form",
   "survey.preview.note": "Collect Earth'ün kendi formu, veri toplayanların doldurduğu şekliyle. Yanıtları deneyin: öznitelikler geçerliliklerine göre görünür ve gizlenir, denetimler bir yanıt onlardan geçmediğinde uyarır. Hiçbir şey kaydedilmez ve parsel yoktur: parsel dosyasından gelen değerler boştur.",
-  "survey.preview.notTried": "Bu önizlemede denenmeyenler: {names}. Koşulları, denetimleri veya hesaplamaları ifade olarak yazılmıştır ve bunları yalnızca Collect Earth hesaplar: onları orada bir eğitim parseliyle deneyin.",
+  "survey.preview.notTried": "Bu önizlemede denenmeyenler: {names}. Koşulları, denetimleri veya hesaplamaları yalnızca Collect Earth'ün bildiklerini kullanır (sunucunun tabloları, tarihler, başka türden denetimler): onları orada bir eğitim parseliyle deneyin.",
   "survey.preview.required": "Yanıt zorunlu",
   "survey.preview.reset": "Yanıtları temizle",
   "survey.new.title": "Anketi burada tasarlayın",

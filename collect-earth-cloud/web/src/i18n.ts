@@ -1239,7 +1239,7 @@ const en = {
   "survey.preview.open": "Preview the form",
   "survey.preview.title": "The form, as people collecting see it",
   "survey.preview.note": "Collect Earth's own form, as people collecting fill it in. Try answers: attributes show and hide by their relevance, and checks say when an answer fails them. Nothing is saved, and there is no plot: values from the plot file are empty.",
-  "survey.preview.notTried": "Not tried in this preview: {names}. Their conditions, checks or calculations are written as expressions, which only Collect Earth works out: try them there with a training plot.",
+  "survey.preview.notTried": "Not tried in this preview: {names}. Their conditions, checks or calculations use what only Collect Earth knows (tables of the server, dates, checks of other kinds): try them there with a training plot.",
   "survey.preview.required": "An answer is required",
   "survey.preview.reset": "Clear the answers",
   "survey.new.title": "Design the survey here",

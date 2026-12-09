@@ -230,7 +230,8 @@ class DesignReader {
   private condition(text: string | undefined, scope: XmlElement, plot: XmlElement): DesignCondition | null {
     if (text === undefined || text.trim() === '' || text.trim() === 'true()') return null;
     if ([...text.matchAll(/parent\(\)\/([a-z][a-z0-9_]*)/g)].some((m) => this.shadowed(scope, plot, m[1]))) return { kind: 'advanced', text: text.trim() };
-    return readCondition(text, this.lookup(scope, plot));
+    const read = readCondition(text, this.lookup(scope, plot));
+    return read.kind === 'all' || read.kind === 'any' ? { ...read, written: text.trim() } : read;
   }
 
   private typeOf(e: XmlElement): QuestionType {
@@ -282,6 +283,7 @@ class DesignReader {
       uses: isCalculated ? [...used] : [],
       notExported: attrLocal(this.doc, e, 'includeInDataExport', this.collect) === 'false',
       fixed: isFixed(attrValue(this.doc, e, 'name') ?? '', attrValue(this.doc, e, 'key') === 'true'),
+      ...(!isCalculated && formulas.length > 0 ? { defaults: formulas } : {}),
       ...this.formOnly(e),
     };
   }
