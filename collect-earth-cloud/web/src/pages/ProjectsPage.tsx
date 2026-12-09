@@ -1,3 +1,4 @@
+import Alert from "@mui/material/Alert";
 import Button from "@mui/material/Button";
 import Card from "@mui/material/Card";
 import CardActionArea from "@mui/material/CardActionArea";
@@ -28,8 +29,13 @@ import Description from "@mui/icons-material/Description";
 import FolderOpen from "@mui/icons-material/FolderOpen";
 import Public from "@mui/icons-material/Public";
 import Unarchive from "@mui/icons-material/Unarchive";
-import { useState, type FormEvent, type ReactNode } from "react";
-import { copyProject, createProject, listProjects, type Membership } from "../api";
+import { useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { copyProject, createProject, listProjects, startSurvey, type Membership, type SurveyNewInput } from "../api";
+import { cepSurveyName, fileBaseName, handOverProjectFile } from "../newProjectView";
+import { NewSurvey } from "../project/SurveyNew";
+import { languageNames } from "../project/surveyDesignView";
+import { queryClient } from "../queryClient";
+import { FileDrop } from "../components/FileDrop";
 import { useApp } from "../appContext";
 import { AppShell } from "../components/AppShell";
 import { EmptyState } from "../components/EmptyState";
@@ -43,59 +49,116 @@ import { useT } from "../i18n";
 import { linkProps, navigate, pathFor } from "../router";
 import { useLoad } from "../useLoad";
 
-function NewProjectDialog({ open, start, onClose }: { open: boolean; start: "designer" | "cep"; onClose: () => void }) {
+/**
+ * New project › New survey: the survey is made here (a template or blank, its name, its language) and the project
+ * takes its name. The project is made first, then its survey; when the survey fails the project made is used again.
+ */
+function NewSurveyDialog({ onClose }: { onClose: () => void }) {
   const t = useT();
-  const { refreshMe } = useApp();
+  const { language, refreshMe } = useApp();
+  const names = useMemo(() => languageNames(language), [language]);
+  const made = useRef<string | null>(null);
+
+  const make = async (input: SurveyNewInput) => {
+    made.current ??= (await createProject(input.title)).projectId;
+    return startSurvey(made.current, input);
+  };
+
+  return (
+    <Dialog open onClose={onClose} fullWidth maxWidth="sm">
+      <DialogTitle>{t("projects.fromDesigner")}</DialogTitle>
+      <DialogContent>
+        <Stack spacing={2} sx={{ pt: 1 }}>
+          <Typography color="text.secondary">{t("projects.fromDesigner.dialog")}</Typography>
+          <NewSurvey
+            bare
+            make={make}
+            language={language}
+            names={names}
+            onMade={async (answer) => {
+              const projectId = made.current!;
+              queryClient.setQueryData(["project", projectId, "getSurveyDesign"], answer);
+              await refreshMe();
+              // Setup › Survey form, the new survey open in the designer
+              navigate(pathFor({ name: "project", projectId, tab: "setup", view: "survey" }) + "?survey=edit");
+            }}
+          />
+        </Stack>
+      </DialogContent>
+      <DialogActions>
+        <Button onClick={onClose}>{t("common.cancel")}</Button>
+      </DialogActions>
+    </Dialog>
+  );
+}
+
+/**
+ * New project › Import a survey: the project file (.cep) first; the project is named as its survey (which can be
+ * changed), and the file is uploaded by Setup › Survey form, as when it is dropped there.
+ */
+function ImportSurveyDialog({ onClose }: { onClose: () => void }) {
+  const t = useT();
+  const { language, refreshMe } = useApp();
+  const [file, setFile] = useState<File | null>(null);
+  const [wrongType, setWrongType] = useState(false);
   const [name, setName] = useState("");
+  const [fromSurvey, setFromSurvey] = useState(false);
   const [error, setError] = useState<unknown>(null);
-  const [empty, setEmpty] = useState(false);
   const [busy, setBusy] = useState(false);
+
+  const choose = async ([chosen]: File[]) => {
+    setError(null);
+    const isCep = chosen.name.toLowerCase().endsWith(".cep");
+    setWrongType(!isCep);
+    if (!isCep) return;
+    setFile(chosen);
+    const surveyName = await cepSurveyName(chosen, language);
+    setFromSurvey(surveyName !== null);
+    setName(surveyName ?? fileBaseName(chosen.name));
+  };
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
+    if (!file || !name.trim()) return;
     setError(null);
-    if (!name.trim()) {
-      setEmpty(true);
-      return;
-    }
     setBusy(true);
     try {
       const created = await createProject(name.trim());
+      handOverProjectFile(created.projectId, file);
       await refreshMe();
-      // Setup › Survey form, on the tab of the start chosen: a new survey, or a project file to import (FileTab)
-      navigate(pathFor({ name: "project", projectId: created.projectId, tab: "setup", view: "survey" }) + (start === "cep" ? "?survey=import" : ""));
+      navigate(pathFor({ name: "project", projectId: created.projectId, tab: "setup", view: "survey" }) + "?survey=import");
     } catch (err) {
       setError(err);
-    } finally {
       setBusy(false);
     }
   };
 
   return (
-    <Dialog open={open} onClose={onClose} fullWidth maxWidth="sm">
+    <Dialog open onClose={onClose} fullWidth maxWidth="sm">
       <form onSubmit={submit} noValidate>
-        <DialogTitle>{t(start === "cep" ? "projects.fromCep" : "projects.fromDesigner")}</DialogTitle>
+        <DialogTitle>{t("projects.fromCep")}</DialogTitle>
         <DialogContent>
           <Stack spacing={2} sx={{ pt: 1 }}>
-            <TextField
-              label={t("projects.nameLabel")}
-              helperText={empty ? t("error.required") : t("projects.nameHelp")}
-              error={empty}
-              value={name}
-              onChange={(e) => {
-                setName(e.target.value);
-                setEmpty(false);
-              }}
-              autoFocus
-              required
-              slotProps={{ htmlInput: { maxLength: 200 } }}
-            />
+            <Typography color="text.secondary">{t("projects.fromCep.dialog")}</Typography>
+            <FileDrop label={t("file.drop")} buttonLabel={t("file.choose")} accept=".cep" disabled={busy} onFiles={(files) => void choose(files)} />
+            {wrongType && <Alert severity="warning" role="alert">{t("file.wrongType")}</Alert>}
+            {file && (
+              <TextField
+                label={t("projects.nameLabel")}
+                helperText={!name.trim() ? t("error.required") : t(fromSurvey ? "projects.nameFromSurvey" : "projects.nameFromFile", { file: file.name })}
+                error={!name.trim()}
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                required
+                slotProps={{ htmlInput: { maxLength: 200 } }}
+              />
+            )}
             <ErrorAlert error={error} />
           </Stack>
         </DialogContent>
         <DialogActions>
           <Button onClick={onClose}>{t("common.cancel")}</Button>
-          <Button type="submit" variant="contained" disabled={busy}>
+          <Button type="submit" variant="contained" disabled={busy || !file || !name.trim()}>
             {t("projects.create")}
           </Button>
         </DialogActions>
@@ -293,9 +356,8 @@ export function ProjectsPage() {
           }}
         />
       )}
-      {(start === "cep" || start === "designer") && (
-        <NewProjectDialog open start={start} onClose={() => setStart(null)} />
-      )}
+      {start === "designer" && <NewSurveyDialog onClose={() => setStart(null)} />}
+      {start === "cep" && <ImportSurveyDialog onClose={() => setStart(null)} />}
       {/* A project collected in Collect Earth, from a backup of its data (docs/plans/2026-11-11-backup-import.md) */}
       {start === "backup" && <BackupImportDialog onClose={() => setStart(null)} />}
       {/* For organizations moving from Collect Earth Online: its survey and rules (docs/plans/2026-11-09-ceo-bridge.md) */}

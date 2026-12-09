@@ -382,7 +382,8 @@ function ChangeError({ error }: { error: unknown }) {
 export function SurveyDesignCards({ projectId }: { projectId: string }) {
   const t = useT();
   const { language: uiLanguage } = useApp();
-  const [editing, setEditing] = useState(false);
+  // New project › New survey opens the survey it made in the designer (?survey=edit)
+  const [editing, setEditing] = useState(() => new URLSearchParams(window.location.search).get("survey") === "edit");
   // While the survey is edited it is read again only when the coordinator says (a connection back is no reason)
   const loaded = useLoad(["project", projectId, "getSurveyDesign"], () => getSurveyDesign(projectId), { refetchOnReconnect: !editing });
   const answer = loaded.data;

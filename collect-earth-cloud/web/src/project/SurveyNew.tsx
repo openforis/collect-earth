@@ -14,7 +14,7 @@ import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import FormControlLabel from "@mui/material/FormControlLabel";
 import { useState } from "react";
-import { startSurvey, type SurveyDesignAnswer, type SurveyTemplate } from "../api";
+import { startSurvey, type SurveyDesignAnswer, type SurveyNewInput, type SurveyTemplate } from "../api";
 import { ErrorAlert } from "../components/ErrorAlert";
 import { useT, type MessageKey } from "../i18n";
 import { COMMON_LANGUAGES } from "./surveyEditView";
@@ -29,8 +29,12 @@ const TEMPLATES: Array<{ id: SurveyTemplate; name: MessageKey; help: MessageKey;
 /** The years first offered: from 2000 to last year */
 const LAST_YEAR = new Date().getFullYear() - 1;
 
-export function NewSurvey({ projectId, language, names, onMade }: {
-  projectId: string;
+export function NewSurvey({ projectId, make: makeSurvey, bare = false, language, names, onMade }: {
+  /** The project to make it in; or `make`, which makes it (New project: the project is made first, named as the survey) */
+  projectId?: string;
+  make?: (input: SurveyNewInput) => Promise<SurveyDesignAnswer>;
+  /** In a dialog: no frame and no heading of its own */
+  bare?: boolean;
   /** The dashboard's language: the survey's first offered */
   language: string;
   names: (code: string) => string;
@@ -51,21 +55,15 @@ export function NewSurvey({ projectId, language, names, onMade }: {
     setBusy(true);
     setError(null);
     try {
-      onMade(await startSurvey(projectId, { template, title: title.trim(), language: written, ...(chosen.years ? { years } : {}) }));
+      const input: SurveyNewInput = { template, title: title.trim(), language: written, ...(chosen.years ? { years } : {}) };
+      onMade(await (makeSurvey ? makeSurvey(input) : startSurvey(projectId!, input)));
     } catch (err) {
       setError(err);
     } finally {
       setBusy(false);
     }
   };
-  return (
-    <Paper variant="outlined" sx={{ p: 2 }}>
-      <Typography variant="h3" gutterBottom>
-        {t("survey.new.title")}
-      </Typography>
-      <Typography color="text.secondary" sx={{ mb: 2 }}>
-        {t("survey.new.explain")}
-      </Typography>
+  const form = (
       <Stack spacing={2}>
         <RadioGroup value={template} onChange={(e) => setTemplate(e.target.value as SurveyTemplate)} aria-label={t("survey.new.template")}>
           {TEMPLATES.map((x) => (
@@ -111,6 +109,17 @@ export function NewSurvey({ projectId, language, names, onMade }: {
           </Button>
         </Box>
       </Stack>
+  );
+  if (bare) return form;
+  return (
+    <Paper variant="outlined" sx={{ p: 2 }}>
+      <Typography variant="h3" gutterBottom>
+        {t("survey.new.title")}
+      </Typography>
+      <Typography color="text.secondary" sx={{ mb: 2 }}>
+        {t("survey.new.explain")}
+      </Typography>
+      {form}
     </Paper>
   );
 }

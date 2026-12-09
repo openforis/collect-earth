@@ -17,7 +17,8 @@ import Tabs from "@mui/material/Tabs";
 import Typography from "@mui/material/Typography";
 import Download from "@mui/icons-material/Download";
 import InsertDriveFile from "@mui/icons-material/InsertDriveFile";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { takeProjectFile } from "../newProjectView";
 import { ApiError, cepGridFiles, downloadOriginalCep, getOverview, getRoundInfo, listCsvFiles, mergeGridFiles, setReassessmentCode, uploadCsvFile, uploadProjectFile, type RoundInfo } from "../api";
 import { useApp } from "../appContext";
 import { ErrorAlert } from "../components/ErrorAlert";
@@ -268,6 +269,12 @@ export function FileTab({ projectId }: { projectId: string }) {
       setProgress(null);
     }
   };
+
+  // The project file chosen in New project › Import a survey: uploaded here, once, as when it is dropped
+  useEffect(() => {
+    const handed = takeProjectFile(projectId);
+    if (handed) void upload([handed]);
+  }, [projectId]);
 
   const cep = overview.data?.cep ?? null;
   const noSurvey = overview.data !== null && cep === null;
