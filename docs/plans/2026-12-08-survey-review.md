@@ -213,7 +213,9 @@ small (21k, 19k and 6k characters a call), so size is not why; the server's log 
 (`partFailures`: each failed part's code, status and why the model stopped). The findings: the item 2023 of the years
 labelled "2024" in every language, the placeholders left ("< < XX ha>", "<Grassland Type II>", "<driver I>",
 "< period I>"), lists labelled with their names, "fire" in lower case, "=> 5 years", and the French "parcelle
-forestière" for a forest patch: right, and all already corrected in today's templates. Wrong: three "high" findings
+forestière" for a forest patch: right. Today's multipurpose template has the year, the lists' labels and "fire"
+right and keeps the placeholders on purpose (each country fills them); "=> 5" (French, Spanish, Portuguese) and
+"parcelle forestière" are still in it. Wrong: three "high" findings
 said the change table's checks and conditions name fields that do not exist (`to_lu`, `change_num`,
 `from_lu_actual`). They exist: a key and calculated columns left off the form, which the review sent nowhere (parts
 hold only what is asked, and the outline did not name them). The outline now names them (`hidden`, and a table's
