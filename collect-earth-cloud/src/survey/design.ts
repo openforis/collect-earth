@@ -32,6 +32,8 @@ import { attrValue, childElements, childrenNamed, firstChild, readXml, textValue
  */
 const FIXED = new Set(['id', 'operator', 'location', 'plot_file', 'actively_saved', 'actively_saved_on', 'round', NOTE_NAME, PERIOD_STATUS_NAME]);
 export const isFixed = (name: string, key: boolean): boolean => key || FIXED.has(name);
+/** The default that numbers the rows the person collecting adds: the row's position among its entity's (1, 2, 3...) */
+export const ROW_NUMBER = 'idm:position($context)';
 
 /** Every element under e, e left out */
 function* descendantsOf(e: XmlElement): Generator<XmlElement> {
@@ -284,11 +286,24 @@ class DesignReader {
     };
   }
 
+  /**
+   * The key of a row the person collecting adds, numbered by Collect: a key of a multiple entity whose first default,
+   * under no condition, is the row's position (SurveyFormModelBuilder.isRowNumber)
+   */
+  private isRowNumber(e: XmlElement): boolean {
+    if (attrValue(this.doc, e, 'key') !== 'true' || e.name !== 'number') return false;
+    if (!e.parent || e.parent.name !== 'entity' || attrValue(this.doc, e.parent, 'multiple') !== 'true') return false;
+    const first = childrenNamed(e, 'default')[0];
+    if (!first || (attrValue(this.doc, first, 'if') ?? '').trim() !== '') return false;
+    return (attrValue(this.doc, first, 'expr') ?? '').replace(/\s+/g, '') === ROW_NUMBER;
+  }
+
   /** What only the form shows (DesignQuestion's last fields), as Collect reads it */
   private formOnly(e: XmlElement): Partial<DesignQuestion> {
     const out: Partial<DesignQuestion> = {};
     if (attrLocal(this.doc, e, 'hide', this.ui) === 'true') out.uiHide = true;
     if (attrValue(this.doc, e, 'multiple') === 'true') out.multiple = true;
+    if (this.isRowNumber(e)) out.rowNumber = true;
     if (e.name === 'range' && attrValue(this.doc, e, 'type') === 'integer') out.integerRange = true;
     if (e.name === 'boolean' && attrValue(this.doc, e, 'affirmativeOnly') === 'true') out.affirmativeOnly = true;
     if (attrLocal(this.doc, e, 'showreadonlyfield', this.earth) === 'true') out.showReadOnly = true;

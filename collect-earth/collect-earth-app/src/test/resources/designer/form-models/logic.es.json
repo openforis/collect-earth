@@ -500,12 +500,6 @@
           "fields" : [
             {
               "kind" : "field",
-              "name" : "collect_entity_change[$index].integer_change_num",
-              "type" : "integer",
-              "label" : "Número de cambio"
-            },
-            {
-              "kind" : "field",
               "name" : "collect_entity_change[$index].code_previous_label",
               "type" : "code",
               "label" : "Uso de la tierra 2023",

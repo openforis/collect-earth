@@ -105,9 +105,16 @@ describe("the preview's form server", () => {
     const { store, info } = await open(logic);
     expect(info("collect_entity_change[1].integer_change_num")).toBeUndefined();
     await store.addEntity("change");
-    expect(info("collect_entity_change[1].integer_change_num")).toMatchObject({ visible: true, inError: true });
+    // the key numbers the rows, as Collect fills it: never a field of the form, and never in error
+    expect(info("collect_entity_change[1].integer_change_num")).toMatchObject({ value: "1", inError: false });
+    expect(store.getState().model?.tabs.flatMap((tab) => tab.items).find((i) => i.kind === "multiple")?.fields.map((f) => f.name))
+      .not.toContain("collect_entity_change[$index].integer_change_num");
     await answer(store, "collect_entity_change[1].code_lu_change_type", "lu_change");
     expect(info("collect_entity_change[1].code_from_lu")?.visible).toBe(true);
+    await store.addEntity("change");
+    expect(info("collect_entity_change[2].integer_change_num")?.value).toBe("2");
+    await store.deleteEntity("change");
+    expect(info("collect_entity_change[2].integer_change_num")).toBeUndefined();
     await store.deleteEntity("change");
     expect(info("collect_entity_change[1].integer_change_num")).toBeUndefined();
   });

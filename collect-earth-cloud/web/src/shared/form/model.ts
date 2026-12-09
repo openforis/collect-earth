@@ -250,8 +250,8 @@ export function indexedField(field: Field, index: number): Field {
 
 /** How many entities of a multiple item the server knows about (from the indexed names it returned). */
 export function entityCount(item: MultipleItem, infos: Record<string, FieldInfo>): number {
-  const prefix = item.fields[0]?.name.split("$index")[0];
-  if (!prefix) return 0;
+  // an entity with nothing to ask yet (only the key that numbers its rows) has rows all the same
+  const prefix = item.fields[0]?.name.split("$index")[0] ?? `collect_entity_${item.entity}[`;
   let max = 0;
   for (const name of Object.keys(infos)) {
     if (!name.startsWith(prefix)) continue;

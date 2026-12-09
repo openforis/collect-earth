@@ -434,12 +434,6 @@
           "fields" : [
             {
               "kind" : "field",
-              "name" : "collect_entity_change[$index].integer_change_num",
-              "type" : "integer",
-              "label" : "Change Num"
-            },
-            {
-              "kind" : "field",
               "name" : "collect_entity_change[$index].code_previous_label",
               "type" : "code",
               "label" : "Land Use (recent year)",

@@ -146,6 +146,11 @@ export interface DesignQuestion {
   showReadOnly?: true;
   /** From the plot file and shown as a line of the form's header (collectearth:includeinheader) */
   inHeader?: true;
+  /**
+   * The key of a row the person collecting adds, numbered as the row is added (a default idm:position($context)):
+   * 1, 2, 3... filled by Collect, never asked, so the form leaves it out
+   */
+  rowNumber?: true;
 }
 
 /** Where a field or table of the plot is in the form: its page (tab) and its index among the plot's children */
@@ -161,7 +166,7 @@ export interface DesignTable {
   name: string;
   label: Localized;
   help: Localized;
-  /** The rows: one per item of this list; null: rows the interpreter adds */
+  /** The rows: one per item of this list; null: rows the interpreter adds (numbered when a column is a `rowNumber`) */
   rowsList: string | null;
   /** Laid out as a table, or as a block of questions per row */
   layout: 'table' | 'block' | 'group';
@@ -374,7 +379,11 @@ export type SurveyOperation =
    * A table on a page: one row per answer of the list `rows`, which is the row's key; its columns are added after,
    * as questions of the table
    */
-  | { op: 'addTable'; label: Localized; page: string; rows: string; name?: string; before?: number }
+  /**
+   * An entity of several rows. `rows`: one row per item of that list; without it, the person collecting adds the rows,
+   * which are numbered automatically (the key, labelled `keyLabel`, else after the entity)
+   */
+  | { op: 'addTable'; label: Localized; page: string; rows?: string; keyLabel?: Localized; name?: string; before?: number }
   /** A table nothing outside it uses, with its columns */
   | { op: 'deleteTable'; id: number }
   | { op: 'moveItem'; list: string; code: string; before?: string }

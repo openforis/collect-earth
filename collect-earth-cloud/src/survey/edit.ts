@@ -24,7 +24,7 @@ import {
   type XmlElement,
 } from './xmlTree.js';
 import type { ConditionRows, NewQuestionType, NewRule, SurveyOperation } from '../wire/survey.js';
-import { isFixed } from './design.js';
+import { isFixed, ROW_NUMBER } from './design.js';
 import { codeUsers } from './codeUses.js';
 import { SurveyEditError } from './errors.js';
 import { conditionExpression, listCodes, ruleCheck, type LogicScope } from './logic.js';
@@ -792,9 +792,10 @@ export class SurveyEdit {
   }
 
   /**
-   * A table on a page of the plot: one row per answer of the list's first level, the answer as the row's key (as
-   * Collect Earth's templates make them: an enumerated multiple entity, laid out as a table). Its columns are added
-   * as questions with its id.
+   * An entity of several rows on a page of the plot, its columns added as questions with its id. With `rows`: one row
+   * per answer of the list's first level, the answer as the row's key (as Collect Earth's templates make them: an
+   * enumerated multiple entity, laid out as a table). Without: the person collecting adds the rows, and the key numbers
+   * them (a number whose default is the row's position, which Collect fills as the row is added: never asked).
    */
   addTable(op: Extract<SurveyOperation, { op: 'addTable' }>): XmlElement {
     const plot = this.rootEntity();
@@ -803,16 +804,35 @@ export class SurveyEdit {
     const name = op.name ?? this.nameFrom(labels, 'table');
     checkName(name);
     if (this.schemaNames().has(name)) throw new SurveyEditError(`There is a question ${name} already.`, 'nameTaken', { what: 'question', name });
+    const ui = this.uiPrefix();
+    if (!ui) throw new SurveyEditError('The survey has no pages: add them in Collect\'s Survey Designer.');
+    const taken = this.schemaNames();
+    taken.add(name);
+    if (op.rows === undefined) {
+      const id = this.nextId();
+      // Named and labelled after the entity: "change_num", "Change #" (the exports' column; the form never shows it)
+      const keyLabels = op.keyLabel && Object.values(op.keyLabel).some((t) => t.trim() !== '')
+        ? this.checkedLabels(op.keyLabel)
+        : Object.fromEntries(Object.entries(labels).map(([language, text]) => [language, `${text} #`]));
+      const key = newElement(
+        'number',
+        [['id', String(this.nextId())], ['name', uniqueName(`${name.slice(0, 36)}_num`, taken)], ['required', 'true'], ['key', 'true'], ['type', 'integer']],
+        [...this.labelsOf(keyLabels, 'instance'), newElement('default', [['expr', ROW_NUMBER]])],
+      );
+      const entity = newElement(
+        'entity',
+        [['id', String(id)], ['name', name], ['multiple', 'true'], [`${ui}:tab`, op.page], [`${ui}:layout`, 'table']],
+        [...this.labelsOf(labels, 'instance'), key],
+      );
+      insertElement(this.doc, plot, entity, this.placeOnPage(plot, op.page, null, op.before));
+      return entity;
+    }
     const list = this.list(op.rows);
     if (attrValue(this.doc, list, 'lookup') !== undefined) throw new SurveyEditError(`The answers of ${op.rows} come from a table of the server: rows need a list of the survey.`);
     const items = firstChild(list, 'items');
     if (!items || childrenNamed(items, 'item').length === 0) throw new SurveyEditError(`The list ${op.rows} has no answers to make rows of.`);
-    const ui = this.uiPrefix();
-    if (!ui) throw new SurveyEditError('The survey has no pages: add them in Collect\'s Survey Designer.');
     const collect = this.collectPrefix();
     const id = this.nextId();
-    const taken = this.schemaNames();
-    taken.add(name);
     // The row's key: named after the table, labelled with the list's name
     const listLabels: Record<string, string> = {};
     for (const l of childrenNamed(list, 'label')) {

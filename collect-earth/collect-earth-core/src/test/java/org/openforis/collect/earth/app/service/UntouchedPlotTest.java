@@ -217,6 +217,27 @@ class UntouchedPlotTest {
 		assertEquals(PlotStatus.IN_PROGRESS, AbstractEarthSurveyService.getPlotStatus(lastSaved()));
 	}
 
+	/**
+	 * The key that numbers the rows is no field of the form (SurveyFormModelBuilder.isRowNumber): the form's saves come
+	 * without it, and the answers come back with it, which is how the form counts the rows
+	 */
+	@Test
+	void aRowAddedIsNumberedAndKeepsItsNumberThroughTheFormsSaves() {
+		open();
+		assertTrue(service.updatePlacemarkAddNewEntity(PLOT, "change", plotValues(), SESSION).isSuccess());
+		PlacemarkLoadResult added = service.updatePlacemarkAddNewEntity(PLOT, "change", plotValues(), SESSION);
+		assertEquals("1", added.getInputFieldInfoByParameterName().get("collect_entity_change[1].integer_change_num").getValue());
+		assertEquals("2", added.getInputFieldInfoByParameterName().get("collect_entity_change[2].integer_change_num").getValue());
+
+		Map<String, String> parameters = plotValues();
+		parameters.put("collect_entity_change[2].integer_change_year", "2019");
+		PlacemarkLoadResult saved = service.updatePlacemarkData(PLOT, parameters, SESSION, true);
+		assertTrue(saved.isSuccess());
+		assertEquals("2", saved.getInputFieldInfoByParameterName().get("collect_entity_change[2].integer_change_num").getValue());
+		assertEquals("2019", saved.getInputFieldInfoByParameterName().get("collect_entity_change[2].integer_change_year").getValue());
+		assertFalse(saved.getInputFieldInfoByParameterName().get("collect_entity_change[2].integer_change_num").isInError());
+	}
+
 	private CollectRecord lastSaved() {
 		return recordManager.saved.get(recordManager.saved.size() - 1);
 	}
@@ -290,6 +311,41 @@ class UntouchedPlotTest {
 		Entity tree = (Entity) updater.addEntity(root, "trees").getChanges().get(0).getNode();
 		updater.updateAttribute((TextAttribute) tree.getChild("tree_no"), new TextValue("7"));
 		assertTrue(AbstractEarthSurveyService.hasCollectorInput(record), "the key of a row added is typed");
+	}
+
+	/**
+	 * A key whose default is the row's position (idm:position($context)): Collect fills it as the row is added, so the
+	 * form never asks it (SurveyFormModelBuilder.isRowNumber), and it is no answer of the operator's
+	 */
+	@Test
+	public void theRowsAddedAreNumberedByCollect() throws Exception {
+		CollectSurvey survey;
+		try (InputStream idml = getClass().getResourceAsStream("/row_keys_survey.idm.xml")) {
+			survey = (CollectSurvey) new CollectSurveyIdmlBinder(
+					new CollectSurveyContext(new ExpressionFactory(), validator(), new InMemoryCodeListService())).unmarshal(idml);
+		}
+		CollectRecord record = new CollectRecord(survey, null, "plot");
+		RecordUpdater updater = new RecordUpdater();
+		updater.initializeNewRecord(record);
+		Entity root = record.getRootEntity();
+		updater.updateAttribute((TextAttribute) root.getChild("id"), new TextValue("105"));
+
+		updater.addEntity(root, "change");
+		updater.addEntity(root, "change");
+		assertEquals(Integer.valueOf(1), rowNumber(root, 0));
+		assertEquals(Integer.valueOf(2), rowNumber(root, 1));
+		assertFalse(AbstractEarthSurveyService.hasCollectorInput(record), "a number Collect gave is no answer");
+
+		// the last row taken off and one added again: numbered as the one it replaces
+		updater.deleteNode(root.getChild("change", 1));
+		updater.addEntity(root, "change");
+		assertEquals(Integer.valueOf(2), rowNumber(root, 1));
+	}
+
+	private static Integer rowNumber(Entity root, int index) {
+		Entity row = (Entity) root.getChild("change", index);
+		org.openforis.idm.model.IntegerAttribute number = (org.openforis.idm.model.IntegerAttribute) row.getChild("change_num");
+		return number.getValue() == null ? null : number.getValue().getValue();
 	}
 
 	@Test

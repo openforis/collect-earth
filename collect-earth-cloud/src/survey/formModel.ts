@@ -189,7 +189,7 @@ class Builder {
       items.push({ kind: 'multiple', entity: table.name, label: this.label(table), ...this.description(table.help), fields: this.childFields(table, `${prefix}[$index].`) });
       return;
     }
-    const columns = table.columns.filter((c) => !c.uiHide && c !== enumerator);
+    const columns = table.columns.filter((c) => !c.uiHide && c !== enumerator && !c.rowNumber);
     const rowItems = this.lists.get(table.rowsList!) ?? [];
     const out: TableItem = {
       kind: 'table',
@@ -259,7 +259,8 @@ class Builder {
 
   private childFields(table: DesignTable, prefix: string): Field[] {
     const fields: Field[] = [];
-    for (const c of table.columns.filter((c) => !c.uiHide)) {
+    // a row's number is Collect's to fill: not asked
+    for (const c of table.columns.filter((c) => !c.uiHide && !c.rowNumber)) {
       const field = this.field(c, prefix + this.childPrefix(c), table.columns);
       if (field) fields.push(field);
     }

@@ -479,7 +479,7 @@ export function rebaseChange(ops: readonly SurveyOperation[], before: SurveyDesi
         break;
       case "addTable":
         if (op.before !== undefined || !pages.has(op.page)) return null;
-        if (!lists.has(op.rows) && !ops.some((o) => o.op === "addList" && o.name === op.rows)) return null;
+        if (op.rows !== undefined && !lists.has(op.rows) && !ops.some((o) => o.op === "addList" && o.name === op.rows)) return null;
         out.push(op);
         break;
       case "addItem": {

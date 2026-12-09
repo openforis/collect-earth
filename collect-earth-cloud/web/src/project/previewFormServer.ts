@@ -120,8 +120,16 @@ export function previewFormServer(w: Words): FormServer {
     for (const table of tables) {
       const key = table.columns.find((c) => c.key && c.list === table.rowsList);
       for (const item of key ? w.lists.get(table.rowsList!)?.items ?? [] : []) ((all.rows[table.name] ??= {})[item.code] ??= {})[key!.name] = item.code;
+      // and a row added, its number in the key that numbers the rows
+      for (const [row, number] of rowNumbers(table)) ((all.rows[table.name] ??= {})[row] ??= {})[number.name] = row;
     }
     return all;
+  };
+
+  /** The rows added to an entity whose key numbers them ("1", "2"...), with that key */
+  const rowNumbers = (table: DesignTable): Array<[string, DesignQuestion]> => {
+    const number = table.columns.find((c) => c.rowNumber);
+    return number ? Array.from({ length: counts.get(table.name) ?? 0 }, (_, i) => [String(i + 1), number]) : [];
   };
 
   const infos = (): Record<string, FieldInfo> => {
@@ -163,6 +171,12 @@ export function previewFormServer(w: Words): FormServer {
         if (message !== null) Object.assign(info, { inError: true, errorMessage: message });
       }
       result[field.name] = info;
+    }
+    // A row's number is no field of the form, and Collect Earth answers with it all the same: the form counts the rows by it
+    for (const table of tables) {
+      for (const [row, number] of rowNumbers(table)) {
+        result[`collect_entity_${table.name}[${row}].integer_${number.name}`] = { value: row, visible: true, inError: false, errorMessage: null };
+      }
     }
     return result;
   };

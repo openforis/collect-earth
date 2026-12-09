@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { surveyDesign } from '../src/survey/design.js';
 import { SurveyEdit, SurveyEditError } from '../src/survey/edit.js';
+import { formModel } from '../src/survey/formModel.js';
 import { surveyImpact } from '../src/survey/impact.js';
 import type { DesignItem, DesignQuestion, DesignTable, SurveyOperation } from '../src/wire/survey.js';
 
@@ -68,6 +69,36 @@ describe('tables', () => {
     const gone = apply(withTotal, del);
     expect(items(gone).some((i) => i.name === 'land_use_in_the_plot')).toBe(false);
     expect(new SurveyEdit(gone).problems()).toEqual([]);
+  });
+
+  it('adds an entity whose rows the person collecting adds, numbered by its key, which the form never asks', () => {
+    const withRows = apply(basic, { op: 'addTable', label: { en: 'Change', es: 'Cambio' }, page: 'plot_tab' });
+    const t = table(withRows, 'change');
+    expect(t).toMatchObject({ kind: 'table', rowsList: null, layout: 'table' });
+    expect(t.columns.map((c) => [c.name, c.type, c.key, c.rowNumber, c.fixed, c.label])).toEqual([['change_num', 'integer', true, true, true, { en: 'Change #', es: 'Cambio #' }]]);
+    expect(withRows.toString('latin1')).toMatch(
+      /<entity id="\d+" name="change" multiple="true" ui:tab="plot_tab" ui:layout="table">[\s\S]*?<number id="\d+" name="change_num" required="true" key="true" type="integer">[\s\S]*?<default expr="idm:position\(\$context\)" \/>\s*<\/number>/,
+    );
+    const out = apply(withRows, { op: 'addQuestion', type: 'integer', label: { en: 'Year' }, table: t.id });
+    expect(new SurveyEdit(out).problems()).toEqual([]);
+    // the form: a block per row added, with the year only
+    const item = formModel(surveyDesign(out), 'en', 'x').tabs.flatMap((tab) => tab.items).find((i) => i.kind === 'multiple');
+    expect(item).toMatchObject({ kind: 'multiple', entity: 'change', fields: [{ name: 'collect_entity_change[$index].integer_year' }] });
+    // the key is the designer's to keep, and labelled as asked
+    expect(refused(out, { op: 'deleteQuestion', id: question(out, 'change_num').id })).toMatch(/Collect Earth needs/);
+    // deleted with its key and columns
+    expect(items(apply(out, { op: 'deleteTable', id: t.id })).some((i) => i.name === 'change')).toBe(false);
+    const named = apply(basic, { op: 'addTable', label: { en: 'Change' }, keyLabel: { en: 'Change number' }, page: 'plot_tab' });
+    expect(question(named, 'change_num').label).toEqual({ en: 'Change number' });
+  });
+
+  it('reads a numbered key only when the row\'s position is its first default, under no condition', () => {
+    const withRows = apply(basic, { op: 'addTable', label: { en: 'Change' }, page: 'plot_tab' }).toString('latin1');
+    const read = (xml: string) => question(Buffer.from(xml, 'latin1'), 'change_num').rowNumber;
+    expect(read(withRows.replace('idm:position($context)', ' idm:position( $context ) '))).toBe(true);
+    expect(read(withRows.replace('<default expr="idm:position($context)" />', '<default expr="idm:position($context)" if="1 = 1" />'))).toBeUndefined();
+    expect(read(withRows.replace('idm:position($context)', 'idm:position($context) + 1'))).toBeUndefined();
+    expect(read(withRows.replace(' key="true" type="integer"', ' type="integer"'))).toBeUndefined();
   });
 
   it('refuses rows from an unknown or empty list, a name taken; a table\'s own condition goes with it', () => {
@@ -152,12 +183,15 @@ describe('sub-lists', () => {
       { op: 'addQuestion', type: 'choice', label: { en: 'Land use' }, page: 'plot_tab', list: 'land_uses' },
       { op: 'addQuestion', type: 'choice', label: { en: 'Subdivision' }, page: 'plot_tab', parent: 'land_use' },
       { op: 'addTable', label: { en: 'Cover' }, page: 'tab_1312', rows: 'land_uses' },
+      // rows the person collecting adds, numbered by their key
+      { op: 'addTable', label: { en: 'Change', es: 'Cambio' }, page: 'tab_1312' },
     );
     const t = table(withTable, 'cover');
     const trial = apply(
       withTable,
       { op: 'addQuestion', type: 'integer', label: { en: 'Share' }, table: t.id },
       { op: 'addQuestion', type: 'choice', label: { en: 'Kind' }, table: t.id, list: 'demo_codelist' },
+      { op: 'addQuestion', type: 'integer', label: { en: 'Year of the change' }, table: table(withTable, 'change').id },
     );
     const withRule = apply(trial, { op: 'addRule', id: question(trial, 'share').id, rule: { flag: 'error', message: {}, when: { kind: 'all', parts: [{ question: 'kind', test: 'is', value: 'A' }] }, kind: 'total', test: 'exactly', total: 100 } });
     expect(new SurveyEdit(withRule).problems()).toEqual([]);

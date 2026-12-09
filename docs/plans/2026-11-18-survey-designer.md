@@ -577,6 +577,20 @@ choice question can offer "the answers under the answer to" another choice of on
 (Collect's `parent`, the same list). `designer/tables.idm.xml` (the basic template with a two-level list, a sub-list
 question and a table with a total under a condition) passes `DesignedSurveyIdmlTest`.
 
+**Rows the person collecting adds, numbered by their key (9 Dec).** Collect's templates number such rows with a key
+that nobody types: `<number key="true" type="integer"><default expr="idm:position($context)" /></number>` (the
+Multipurpose template's `change/change_num`). The designer reads it as that (`DesignQuestion.rowNumber`,
+`design.ts` `isRowNumber`: a number, key of a multiple entity, whose first default, under no condition, is the row's
+position): the entity says "Key: Change Num. It numbers the rows automatically (1, 2, 3…)", the attribute carries the
+chip "Key: numbered automatically" and a key mark in the outline. The form leaves it out, on the desktop
+(`SurveyFormModelBuilder.isRowNumber`) and in the preview (`formModel.ts`): Collect fills it as the row is added
+(`RecordUpdater.addEntity`; `UntouchedPlotTest` checks 1, 2, and 2 again after the last row is taken off and one
+added, and that the form's saves, which come without it, keep it), and the form counts the rows by the names the
+server answers with (`entityCount`), the key's among them. "Add an entity" now asks how the entity gets its rows:
+**the person collecting adds them** (the choice made already: `addTable` without `rows` writes a multiple entity with
+`ui:layout="table"`, not enumerated, and the numbered key `<entity>_num`, labelled `keyLabel` or "<label> #"), or one
+row for each item of a code list (as before). `designer/tables.idm.xml` has one of each.
+
 **Stage 4b, done (18 Nov), the assistant's help.** With the AI assistant switched on for the project, the rule dialog
 has "Or describe the rule in your words" ("at most 100", "after the base year"): Gemini answers a rule in the
 builder's structure (a JSON schema of range, length or total, limits, error or warning, message, condition rows), the

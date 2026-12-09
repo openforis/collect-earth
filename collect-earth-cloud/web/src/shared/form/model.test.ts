@@ -142,6 +142,8 @@ describe("server responses", () => {
     expect(entityCount(item, {})).toBe(0);
     expect(entityCount(item, { "collect_entity_tree[2].real_height": {}, "collect_entity_tree[1].real_height": {} })).toBe(2);
     expect(indexedField(item.fields[0], 2).name).toBe("collect_entity_tree[2].real_height");
+    // nothing to ask yet (only the key that numbers the rows, which is no field): the rows are counted all the same
+    expect(entityCount({ ...item, fields: [] }, { "collect_entity_tree[3].integer_tree_num": {}, "collect_entity_trees[9].x": {} })).toBe(3);
   });
 });
 
