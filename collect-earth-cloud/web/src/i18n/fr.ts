@@ -256,6 +256,8 @@ export const fr: Catalogue = {
   "projects.fromCep": "Importer une enquête",
   "projects.fromCep.help": "Une enquête que vous avez déjà dans un fichier de projet (.cep), fait dans le concepteur d'enquêtes de Collect : choisissez le fichier, et le projet prend le nom de son enquête.",
   "projects.fromDesigner.dialog": "Choisissez comment l'enquête commence et donnez-lui un nom : le projet porte le nom de l'enquête. L'enquête s'ouvre ensuite dans le concepteur.",
+  "projects.aiSwitch": "Activer l'assistant IA pour ce projet",
+  "projects.aiHelp": "Il aide à écrire les règles, les traductions et les descriptions de l'enquête, et examine la qualité des données. Il peut être activé ou désactivé plus tard dans les réglages du projet.",
   "projects.fromCep.dialog": "Choisissez le fichier de projet (.cep). Le projet porte le nom de son enquête ; vous pouvez le changer ci-dessous.",
   "projects.nameFromSurvey": "Le nom de l'enquête de {file}.",
   "projects.nameFromFile": "{file} ne nomme pas son enquête : le nom du fichier est utilisé.",

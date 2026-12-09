@@ -256,6 +256,8 @@ export const es: Catalogue = {
   "projects.fromCep": "Importar una encuesta",
   "projects.fromCep.help": "Una encuesta que ya tiene en un archivo de proyecto (.cep), hecho en el diseñador de encuestas de Collect: elija el archivo, y el proyecto toma el nombre de su encuesta.",
   "projects.fromDesigner.dialog": "Elija cómo empieza la encuesta y dele un nombre: el proyecto lleva el nombre de la encuesta. Luego la encuesta se abre en el diseñador.",
+  "projects.aiSwitch": "Activar el asistente de IA para este proyecto",
+  "projects.aiHelp": "Ayuda a escribir las reglas, traducciones y descripciones de la encuesta, y revisa la calidad de los datos. Puede activarse o desactivarse más tarde en los ajustes del proyecto.",
   "projects.fromCep.dialog": "Elija el archivo de proyecto (.cep). El proyecto lleva el nombre de su encuesta; puede cambiarlo abajo.",
   "projects.nameFromSurvey": "El nombre de la encuesta de {file}.",
   "projects.nameFromFile": "{file} no da nombre a su encuesta: se usa el nombre del archivo.",

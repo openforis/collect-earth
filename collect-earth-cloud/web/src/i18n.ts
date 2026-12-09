@@ -259,6 +259,8 @@ const en = {
   "projects.fromCep": "Import a survey",
   "projects.fromCep.help": "A survey you already have in a project file (.cep), made in Collect's Survey Designer: choose the file, and the project takes its survey's name.",
   "projects.fromDesigner.dialog": "Choose how the survey starts and give it a name: the project is called by the survey's name. The survey then opens in the designer.",
+  "projects.aiSwitch": "Turn on the AI assistant for this project",
+  "projects.aiHelp": "It helps write the survey's rules, translations and descriptions, and reviews the quality of the data. It can be switched on or off later in the project's settings.",
   "projects.fromCep.dialog": "Choose the project file (.cep). The project is called by its survey's name; you can change it below.",
   "projects.nameFromSurvey": "The name of the survey in {file}.",
   "projects.nameFromFile": "{file} does not name its survey: the file's name is used.",

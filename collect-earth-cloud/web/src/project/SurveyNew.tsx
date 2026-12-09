@@ -13,7 +13,7 @@ import Stack from "@mui/material/Stack";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import FormControlLabel from "@mui/material/FormControlLabel";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { startSurvey, type SurveyDesignAnswer, type SurveyNewInput, type SurveyTemplate } from "../api";
 import { ErrorAlert } from "../components/ErrorAlert";
 import { useT, type MessageKey } from "../i18n";
@@ -29,12 +29,16 @@ const TEMPLATES: Array<{ id: SurveyTemplate; name: MessageKey; help: MessageKey;
 /** The years first offered: from 2000 to last year */
 const LAST_YEAR = new Date().getFullYear() - 1;
 
-export function NewSurvey({ projectId, make: makeSurvey, bare = false, language, names, onMade }: {
+export function NewSurvey({ projectId, make: makeSurvey, bare = false, blocked = false, extra, language, names, onMade }: {
   /** The project to make it in; or `make`, which makes it (New project: the project is made first, named as the survey) */
   projectId?: string;
   make?: (input: SurveyNewInput) => Promise<SurveyDesignAnswer>;
   /** In a dialog: no frame and no heading of its own */
   bare?: boolean;
+  /** Something else in the dialog still needs an answer: the survey cannot be made yet */
+  blocked?: boolean;
+  /** Shown above the button (New project: the AI assistant's question) */
+  extra?: ReactNode;
   /** The dashboard's language: the survey's first offered */
   language: string;
   names: (code: string) => string;
@@ -102,9 +106,10 @@ export function NewSurvey({ projectId, make: makeSurvey, bare = false, language,
             </Typography>
           </Box>
         )}
+        {extra}
         {error !== null && <ErrorAlert error={error} />}
         <Box>
-          <Button variant="contained" disabled={busy || title.trim() === "" || !yearsOk} onClick={() => void make()}>
+          <Button variant="contained" disabled={busy || blocked || title.trim() === "" || !yearsOk} onClick={() => void make()}>
             {t("survey.new.make")}
           </Button>
         </Box>

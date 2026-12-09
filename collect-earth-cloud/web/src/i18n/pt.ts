@@ -256,6 +256,8 @@ export const pt: Catalogue = {
   "projects.fromCep": "Importar uma pesquisa",
   "projects.fromCep.help": "Uma pesquisa que você já tem em um arquivo de projeto (.cep), feito no desenhador de pesquisas do Collect: escolha o arquivo, e o projeto recebe o nome da sua pesquisa.",
   "projects.fromDesigner.dialog": "Escolha como a pesquisa começa e dê-lhe um nome: o projeto leva o nome da pesquisa. A pesquisa abre depois no desenhador.",
+  "projects.aiSwitch": "Ativar o assistente de IA para este projeto",
+  "projects.aiHelp": "Ajuda a escrever as regras, traduções e descrições da pesquisa, e revê a qualidade dos dados. Pode ser ativado ou desativado mais tarde nas configurações do projeto.",
   "projects.fromCep.dialog": "Escolha o arquivo de projeto (.cep). O projeto leva o nome da sua pesquisa; você pode mudá-lo abaixo.",
   "projects.nameFromSurvey": "O nome da pesquisa de {file}.",
   "projects.nameFromFile": "{file} não dá nome à sua pesquisa: é usado o nome do arquivo.",

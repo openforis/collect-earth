@@ -32,12 +32,14 @@ import FolderOpen from "@mui/icons-material/FolderOpen";
 import Public from "@mui/icons-material/Public";
 import Unarchive from "@mui/icons-material/Unarchive";
 import { useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { copyProject, createProject, listProjects, startSurvey, surveyMatches, type Membership, type SurveyMatch, type SurveyNewInput } from "../api";
+import { checkProjectAi, copyProject, createProject, listProjects, setProjectAi, startSurvey, surveyMatches, type AiCheckAnswer, type Membership, type SurveyMatch, type SurveyNewInput } from "../api";
 import { cepSurvey, fileBaseName, freeName, handOverProjectFile } from "../newProjectView";
 import { NewSurvey } from "../project/SurveyNew";
 import { languageNames } from "../project/surveyDesignView";
 import { queryClient } from "../queryClient";
 import { FileDrop } from "../components/FileDrop";
+import { AiCheckDialog } from "../components/AiCheckDialog";
+import { Explain } from "../components/Explain";
 import { useApp } from "../appContext";
 import { AppShell } from "../components/AppShell";
 import { EmptyState } from "../components/EmptyState";
@@ -57,13 +59,36 @@ import { useLoad } from "../useLoad";
  */
 function NewSurveyDialog({ onClose }: { onClose: () => void }) {
   const t = useT();
-  const { language, refreshMe } = useApp();
+  const { language, refreshMe, info } = useApp();
   const names = useMemo(() => languageNames(language), [language]);
   const made = useRef<string | null>(null);
+  // The AI assistant, asked here when the server offers it: switched on once the survey is made, after the same
+  // agreement and test request as in the project's settings (SettingsTab's AiCard)
+  const [wantAi, setWantAi] = useState(false);
+  const [agreed, setAgreed] = useState(false);
+  const [aiCheck, setAiCheck] = useState<{ answer: AiCheckAnswer | null; error: unknown } | null>(null);
 
   const make = async (input: SurveyNewInput) => {
     made.current ??= (await createProject(input.title)).projectId;
     return startSurvey(made.current, input);
+  };
+
+  const openSurvey = () =>
+    navigate(pathFor({ name: "project", projectId: made.current!, tab: "setup", view: "survey" }) + "?survey=edit");
+
+  const switchAiOn = async (projectId: string): Promise<boolean> => {
+    try {
+      const answer = await checkProjectAi(projectId);
+      if (!answer.ok) {
+        setAiCheck({ answer, error: null });
+        return false;
+      }
+      await setProjectAi(projectId, true);
+      return true;
+    } catch (error) {
+      setAiCheck({ answer: null, error });
+      return false;
+    }
   };
 
   return (
@@ -77,12 +102,32 @@ function NewSurveyDialog({ onClose }: { onClose: () => void }) {
             make={make}
             language={language}
             names={names}
+            blocked={wantAi && !agreed}
+            extra={
+              info.aiAvailable ? (
+                <Box>
+                  <FormControlLabel
+                    control={<Switch checked={wantAi} onChange={(e) => { setWantAi(e.target.checked); setAgreed(false); }} />}
+                    label={t("projects.aiSwitch")}
+                  />
+                  <Typography variant="body2" color="text.secondary">{t("projects.aiHelp")}</Typography>
+                  {wantAi && (
+                    <Stack spacing={1} sx={{ mt: 1, pl: 2, borderLeft: 3, borderColor: "divider" }}>
+                      <Explain variant="body2" text={t("settings.aiSent.short")} more={t("settings.aiSent")} />
+                      <Typography variant="body2">{t("settings.aiConfirmTerms")}</Typography>
+                      <FormControlLabel control={<Checkbox checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />} label={t("settings.aiConfirmCheck")} />
+                    </Stack>
+                  )}
+                </Box>
+              ) : null
+            }
             onMade={async (answer) => {
               const projectId = made.current!;
               queryClient.setQueryData(["project", projectId, "getSurveyDesign"], answer);
               await refreshMe();
-              // Setup › Survey form, the new survey open in the designer
-              navigate(pathFor({ name: "project", projectId, tab: "setup", view: "survey" }) + "?survey=edit");
+              // The survey is made whatever the AI says: when its test fails, the dialog says so before the survey opens
+              if (wantAi && agreed && !(await switchAiOn(projectId))) return;
+              openSurvey();
             }}
           />
         </Stack>
@@ -90,6 +135,18 @@ function NewSurveyDialog({ onClose }: { onClose: () => void }) {
       <DialogActions>
         <Button onClick={onClose}>{t("common.cancel")}</Button>
       </DialogActions>
+      <AiCheckDialog
+        open={aiCheck !== null}
+        checking={false}
+        answer={aiCheck?.answer ?? null}
+        error={aiCheck?.error ?? null}
+        owner={false}
+        onRetry={() => {
+          setAiCheck(null);
+          void switchAiOn(made.current!).then((on) => on && openSurvey());
+        }}
+        onClose={openSurvey}
+      />
     </Dialog>
   );
 }

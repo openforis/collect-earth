@@ -256,6 +256,8 @@ export const tr: Catalogue = {
   "projects.fromCep": "Bir anketi içe aktarın",
   "projects.fromCep.help": "Bir proje dosyasında (.cep) zaten bulunan, Collect'in anket tasarımcısında hazırlanmış bir anket: dosyayı seçin, proje anketinin adını alır.",
   "projects.fromDesigner.dialog": "Anketin nasıl başlayacağını seçin ve ona bir ad verin: proje, anketin adını taşır. Anket ardından tasarımcıda açılır.",
+  "projects.aiSwitch": "Bu proje için yapay zekâ asistanını aç",
+  "projects.aiHelp": "Anketin kurallarını, çevirilerini ve açıklamalarını yazmaya yardım eder, verilerin kalitesini gözden geçirir. Daha sonra projenin ayarlarından açılıp kapatılabilir.",
   "projects.fromCep.dialog": "Proje dosyasını (.cep) seçin. Proje, anketinin adını taşır; aşağıda değiştirebilirsiniz.",
   "projects.nameFromSurvey": "{file} içindeki anketin adı.",
   "projects.nameFromFile": "{file} anketine bir ad vermiyor: dosyanın adı kullanılıyor.",
