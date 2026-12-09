@@ -191,5 +191,16 @@ multipurpose template (lists labelled with their names, "fire", the English labe
 Spanish and Portuguese "temporarily unstocked"), 47 in the IPCC template (Other land → Wetland "O > P" in Portuguese
 and Spanish, three Portuguese labels in Spanish, a check with no message, a wetland description copied from Other
 land, "Palm Oil", typos, accents and agreements in four languages) and 6 in the demonstration template (a check of more
-than 5 characters said "at least 5"). Not changed: the multipurpose `base_year`, fixed at 2025 whatever the project's
-years (a project whose years go past 2025 refuses its later years of change): to look at apart.
+than 5 characters said "at least 5"). The multipurpose `base_year`, which a review found "inverted" and which looked fixed at 2025 in the template, is
+right: the template's years list ends in 2025, and a new project's last year replaces both (`SurveyEdit.setYears`
+sets the calculated codes of the years list too; a test now says so). A change must be dated before it, as Collect's
+template has it.
+
+### Fifth run (9 December 2026)
+
+With every check also in a part of its own: **11 of the 12** found, both coverage messages among them (the Spanish
+"100 %" and the French "45-49"); only "Etablissements" (its missing accent) missed, in every run. Multipurpose 47 s
+(3 parts), IPCC 153 s (6 parts, three at a time: two rounds and one). No wrong finding. It found more of the IPCC
+template's own (French accents of five conversions, "la première onglet", "Peste" for pests, the Spanish
+"Recuperación de la Degradación" for recovery and reforestation, "occupation des sols" in a list's name), corrected in
+the template.

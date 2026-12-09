@@ -1005,7 +1005,7 @@ DO NOT MODIFY THE CATEGORY/CONVERSION structure as this is key for the rest of t
             <label xml:lang="pt">F &gt; A</label>
             <label xml:lang="es">F &gt; A</label>
             <description xml:lang="en">Forest becoming Settlement</description>
-            <description xml:lang="fr">Terres forestieres devenues Établissements</description>
+            <description xml:lang="fr">Terres foresti&#232;res devenues Établissements</description>
             <description xml:lang="pt">Terras florestais convertidas em Assentamento</description>
             <description xml:lang="es">Tierra forestal convertida a Asentamiento</description>
           </item>
@@ -1224,7 +1224,7 @@ DO NOT MODIFY THE CATEGORY/CONVERSION structure as this is key for the rest of t
             <label xml:lang="pt">TA &gt; P</label>
             <label xml:lang="es">C &gt; P</label>
             <description xml:lang="en">Cropland becoming Grassland</description>
-            <description xml:lang="fr">Terres cultivees devenues prairies</description>
+            <description xml:lang="fr">Terres cultiv&#233;es devenues prairies</description>
             <description xml:lang="pt">Terras agrícolas convertidas em Pastagens</description>
             <description xml:lang="es">Tierra de cultivo convertida a Pastizal</description>
           </item>
@@ -1235,7 +1235,7 @@ DO NOT MODIFY THE CATEGORY/CONVERSION structure as this is key for the rest of t
             <label xml:lang="pt">F &gt; P</label>
             <label xml:lang="es">F &gt; P</label>
             <description xml:lang="en">Forest becoming Grassland</description>
-            <description xml:lang="fr">Terres forestieres devenues prairies</description>
+            <description xml:lang="fr">Terres foresti&#232;res devenues prairies</description>
             <description xml:lang="pt">Florestas convertidas em Pastagens</description>
             <description xml:lang="es">Tierra forestal convertida a Pastizal</description>
           </item>
@@ -1297,7 +1297,7 @@ DO NOT MODIFY THE CATEGORY/CONVERSION structure as this is key for the rest of t
             <label xml:lang="pt">TA &gt; U</label>
             <label xml:lang="es">C &gt; H</label>
             <description xml:lang="en">Cropland becoming Wetland</description>
-            <description xml:lang="fr">Terres cultivees devenues terres humides</description>
+            <description xml:lang="fr">Terres cultiv&#233;es devenues terres humides</description>
             <description xml:lang="pt">Áreas agrícolas convertidas em área úmida</description>
             <description xml:lang="es">Tierra de cultivo convertida a Humedal</description>
           </item>
@@ -1308,7 +1308,7 @@ DO NOT MODIFY THE CATEGORY/CONVERSION structure as this is key for the rest of t
             <label xml:lang="pt">F &gt; U</label>
             <label xml:lang="es">F &gt; H</label>
             <description xml:lang="en">Forest becoming Wetland</description>
-            <description xml:lang="fr">Terres forestieres devenues terres humides</description>
+            <description xml:lang="fr">Terres foresti&#232;res devenues terres humides</description>
             <description xml:lang="pt">Áreas florestais convertidas em área úmida</description>
             <description xml:lang="es">Tierra forestal convertida a Humedal</description>
           </item>
@@ -2906,7 +2906,7 @@ Código script GEE:
     </list>
     <list id="2006650" name="plot_type">
       <label type="item" xml:lang="en">Distribution of land use in the plot</label>
-      <label type="item" xml:lang="fr">Distribution de l'occupation des sols dans la parcelle</label>
+      <label type="item" xml:lang="fr">Distribution de l'utilisation des terres dans la parcelle</label>
       <label type="item" xml:lang="es">Distribución del uso del suelo en la parcela</label>
       <label type="item" xml:lang="pt">Distribuição do uso da terra na parcela</label>
       <description xml:lang="pt">Distribuição do uso da terra no parcela</description>
@@ -3011,7 +3011,7 @@ Código script GEE:
           <item id="2012541">
             <code xml:lang="en">pests</code>
             <label xml:lang="en">Pests</label>
-            <label xml:lang="fr">Peste</label>
+            <label xml:lang="fr">Ravageurs</label>
             <label xml:lang="pt">Pragas</label>
             <label xml:lang="es">Plaga</label>
           </item>
@@ -3056,7 +3056,7 @@ Código script GEE:
           <label xml:lang="en">Recovery/Reforestation</label>
           <label xml:lang="fr">Récupération/Reboisement</label>
           <label xml:lang="pt">Recuperação/Reflorestamento</label>
-          <label xml:lang="es">Recuperación de la Degradación</label>
+          <label xml:lang="es">Recuperaci&#243;n/Reforestaci&#243;n</label>
           <item id="2012548">
             <code xml:lang="en">natural</code>
             <label xml:lang="en">Natural</label>
@@ -3781,7 +3781,7 @@ The GAUL data might be inadequate if the Administrative Units of the country hav
             <message xml:lang="pt">Você deve especificar a cobertura da terra da área de cultivo</message>
           </check>
           <check flag="error" if="lu='G' and (parent()/land_cover[element='grass']/percentage  + parent()/land_cover[element='shrubs']/percentage) =0" expr="percentage!= 'na'">
-            <message xml:lang="fr">S'il y a des prairies comme utilisation des terres, vous devez spécifier la couverture d'herbe ou d'arbustes dans la première onglet</message>
+            <message xml:lang="fr">S'il y a des prairies comme utilisation des terres, vous devez sp&#233;cifier la couverture d'herbe ou d'arbustes dans le premier onglet</message>
             <message>If there is grassland as land use, you must specify grass or shrub cover in the first tab</message>
             <message xml:lang="es">Si hay pastizal como uso del suelo, debe especificar la cobertura de pasto o arbustos en la primera pestaña</message>
             <message xml:lang="pt">Se houver pastagem como uso da terra, você deve especificar grama ou cobertura arbustiva na primeira guia</message>

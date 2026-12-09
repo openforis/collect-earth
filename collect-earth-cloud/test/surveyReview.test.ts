@@ -322,6 +322,9 @@ describe('the second review', () => {
         const list = design.lists.find((l) => l.name === 'years')!;
         for (const item of list.items) for (const label of Object.values(item.label)) expect(label, `${template} ${years.last} ${item.code}`).toBe(item.code);
         expect(list.items.map((i) => Number(i.code)).sort((a, b) => a - b).at(-1)).toBe(years.last);
+        // The base year (the change's year must be before it) is the last year chosen, whatever the template says
+        const base = [...design.calculated, ...design.hidden].find((q) => q.name === 'base_year');
+        if (template === 'multipurpose') expect(base?.formulas).toEqual([{ value: String(years.last), expression: null, when: null }]);
         if (template === 'ipcc') {
           const labels = [...design.pages.flatMap((p) => p.items), ...design.calculated, ...design.hidden].flatMap((q) => Object.values(q.label));
           expect(labels).toContain(`Land Use ${years.last}`);
