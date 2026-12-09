@@ -8,6 +8,7 @@ import DialogContent from "@mui/material/DialogContent";
 import Divider from "@mui/material/Divider";
 import Paper from "@mui/material/Paper";
 import Stack from "@mui/material/Stack";
+import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import Tooltip from "@mui/material/Tooltip";
 import CloudOutlinedIcon from "@mui/icons-material/CloudOutlined";
@@ -17,9 +18,10 @@ import { ApiError } from "../../apiClient";
 import { errorText } from "../../appBar";
 import { cloudProjectServers, roleOf } from "../../cloud";
 import { useT } from "../../i18n";
-import { cloudProjects, openCloudProject, type CloudProject } from "../../projectApi";
+import { cloudProjects, cloudSignIn, openCloudProject, type CloudProject } from "../../projectApi";
 import { serverText, type Texts } from "../../serverTexts";
 import { ProjectsCard } from "../settings/ProjectsCard";
+import { CloudLoginDialog } from "./CloudLoginDialog";
 
 interface Props {
   open: boolean;
@@ -27,6 +29,10 @@ interface Props {
   onClose: () => void;
   /** A project loaded: Collect Earth restarts with it */
   onRestarting: () => void;
+  /** Opened to sign in (Project > Sign in to Collect Earth Cloud, or the join's "no link"): the sign-in shows at once */
+  signIn?: boolean;
+  /** The cloud server the sign-in offers (the cloud state's defaultServer) */
+  defaultServer?: string | null;
 }
 
 /**
@@ -34,10 +40,18 @@ interface Props {
  * computer or cloud), and the cloud projects of the user signed in here, with your role, their server when they are on
  * several, and those already on this computer; each opened with a click.
  */
-export function ProjectsDialog({ open, texts, onClose, onRestarting }: Props) {
+export function ProjectsDialog({ open, texts, onClose, onRestarting, signIn = false, defaultServer }: Props) {
   const s = (key: string) => serverText(texts, key);
   const [message, setMessage] = useState<string | null>(null);
-  useEffect(() => { if (open) setMessage(null); }, [open]);
+  // The sign-in with the account's user name and password (no invitation): someone who collects in the office signs in
+  // on their own computer and opens their project from the list, with their plots as they left them
+  const [signingIn, setSigningIn] = useState(false);
+  const [server, setServer] = useState("");
+  const [signedIn, setSignedIn] = useState<{ projects: number } | null>(null);
+  const [listed, setListed] = useState(0);
+  useEffect(() => {
+    if (open) { setMessage(null); setSignedIn(null); setServer(defaultServer ?? ""); setSigningIn(signIn); }
+  }, [open, signIn, defaultServer]);
 
   return (
     <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth data-testid="projects-dialog">
@@ -45,7 +59,21 @@ export function ProjectsDialog({ open, texts, onClose, onRestarting }: Props) {
         {message && <Alert severity="info" sx={{ mb: 1.5 }}>{message}</Alert>}
         {/* Mounted only while open, so the lists are fresh each time */}
         {open && <ProjectsCard texts={texts} onRestarting={onRestarting} onMessage={setMessage} />}
-        {open && <CloudProjects texts={texts} onRestarting={onRestarting} />}
+        {open && <CloudProjects key={listed} texts={texts} onRestarting={onRestarting} />}
+        {signedIn?.projects === 0 && <Alert severity="info" sx={{ mt: 2 }} data-testid="cloud-sign-in-none">{s("CloudSignIn.none")}</Alert>}
+        <Stack sx={{ mt: 2, alignItems: "flex-start" }}>
+          <Button variant="outlined" size="small" startIcon={<CloudOutlinedIcon />} onClick={() => setSigningIn(true)} data-testid="cloud-sign-in">
+            {s("CloudSignIn.button")}
+          </Button>
+        </Stack>
+        <CloudLoginDialog open={open && signingIn} texts={texts} title={s("CloudSignIn.title")} intro={s("CloudSignIn.intro")} onCancel={() => setSigningIn(false)}
+          before={<TextField label={s("CloudSignIn.server")} helperText={s("CloudSignIn.serverHelp")} value={server} onChange={(e) => setServer(e.target.value)}
+            size="small" slotProps={{ htmlInput: { spellCheck: false, "data-testid": "cloud-sign-in-server" } }} />}
+          onSubmit={(c) => cloudSignIn(server.trim(), c.username, c.password, c.code).then((projects) => {
+            setSigningIn(false);
+            setSignedIn({ projects: projects.length });
+            setListed((n) => n + 1);
+          })} />
       </DialogContent>
       <DialogActions>
         <Button onClick={onClose}>{s("OptionWizard.24")}</Button>

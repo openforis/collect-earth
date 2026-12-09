@@ -38,6 +38,14 @@ export interface CloudProject {
 export const cloudProjects = (signal?: AbortSignal) => apiGet<{ projects: CloudProject[] }>("cloud/projects", signal).then((r) => r.projects);
 
 /** Opens one of them, with the sign-in kept: Collect Earth restarts with it. The server says which one when several are signed in. */
+/**
+ * Signs in to a cloud server with an account's user name and password, no invitation (`server` empty: the one Collect
+ * Earth offers): the sign-in is kept and the account's cloud projects come back. With `code` once the server asked for
+ * two-step sign-in's (cloud.secondStepRequired).
+ */
+export const cloudSignIn = (server: string, username: string, password: string, code?: string) =>
+  apiPost<{ projects: CloudProject[] }>("cloud/signIn", { server, username, password, ...(code ? { code } : {}) }).then((r) => r.projects);
+
 export const openCloudProject = (projectId: string, server?: string | null, othersConfirmed?: boolean) =>
   apiPost<{ restart: boolean }>("cloud/projects/open", { projectId, ...(server ? { server } : {}), ...(othersConfirmed ? { othersConfirmed } : {}) });
 

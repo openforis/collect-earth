@@ -33,8 +33,14 @@ export interface CloudSync {
   lastError: string | null;
   online: boolean | null;
   needsSignIn: boolean;
+  /** The person's plots are being brought from the cloud project (the first start here, or newer saves of their other computer); absent from an older Collect Earth */
+  fetching?: boolean;
 }
-export interface CloudState { project: CloudProject; sync: CloudSync | null; accounts: CloudAccount[] }
+export interface CloudState {
+  project: CloudProject; sync: CloudSync | null; accounts: CloudAccount[];
+  /** The cloud server the sign-in offers when none is typed; absent from an older Collect Earth */
+  defaultServer?: string | null;
+}
 export type { RecordSync };
 
 /** How often the app bar reads the state of a cloud project while the window is shown */
@@ -90,6 +96,8 @@ export function projectChip(state: CloudState, t: Translate, when: (iso: string)
   if (s.failed > 0) return chip("failed", t("cloud.failed", { count: s.failed }), "warning");
   if (s.online === false) return chip("offline", s.pending > 0 ? t("cloud.offline", { count: s.pending }) : t("cloud.offlineNone"), "warning");
   if (s.pending > 0) return chip("waiting", t("cloud.waiting", { count: s.pending }), "warning");
+  // Until they are here, plots done on the person's other computer show as not done
+  if (s.fetching) return chip("waiting", t("cloud.fetching"), "default");
   return chip("sent", null, "success", "status", t("cloud.allSent"));
 }
 

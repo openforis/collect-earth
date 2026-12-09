@@ -9,15 +9,22 @@ import type { RecordChange, RecordEnvelope, RecordEventInput, RecordRow, StoreSt
  * Rules:
  *  - No existing row: always store (a tombstone with no prior record is still stored).
  *  - Incoming strictly older than stored: reject as `stale`, keep the stored row.
+ *  - A time more than FUTURE_TOLERANCE_MS after `receivedAt` (a clock running ahead) counts as `receivedAt`.
  *  - Otherwise (newer or equal): store. Equal timestamps are treated as an
  *    idempotent re-send and overwrite, so a retried batch converges.
  */
+/** How far ahead of the server's clock a save's time may be and still be taken as it is (the clocks' small difference) */
+export const FUTURE_TOLERANCE_MS = 120_000;
+
 export function applyLww(
   envelope: RecordEnvelope,
   existing: RecordRow | null,
   receivedAt: number,
 ): { row: RecordRow; status: StoreStatus } {
-  const modifiedOn = envelope.modifiedOn ?? receivedAt;
+  // A save stamped later than now comes from a computer whose clock runs ahead: kept at that stamp, it would beat
+  // every later save of the person's other computer until real time passed it. It counts as saved when it arrived.
+  const stamped = envelope.modifiedOn ?? receivedAt;
+  const modifiedOn = stamped > receivedAt + FUTURE_TOLERANCE_MS ? receivedAt : stamped;
 
   if (existing && modifiedOn < existing.modifiedOn) {
     return { row: existing, status: 'stale' };

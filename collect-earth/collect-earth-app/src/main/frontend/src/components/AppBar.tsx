@@ -143,7 +143,7 @@ export function AppBar({ info, texts, reload, onSettings, tips, onIntro }: Props
     dataFolder: quick("openDataFolder"), myDashboard: quick("openDashboard"),
     missingPlots: () => setDialog("missingPlots"), divideCsv: () => setDialog("divideCsv"), deletePlots: () => setDialog("deletePlots"),
     sendToCloud: () => setDialog("sendToCloud"),
-    importCep: () => { setDropped(null); setDialog("importCep"); }, projects: () => setDialog("projects"), joinCloud: () => setDialog("joinCloud"), cloudStatus: () => setDialog("cloudStatus"), language: () => setDialog("language"),
+    importCep: () => { setDropped(null); setDialog("importCep"); }, projects: () => setDialog("projects"), cloudSignIn: () => setDialog("cloudSignIn"), joinCloud: () => setDialog("joinCloud"), cloudStatus: () => setDialog("cloudStatus"), language: () => setDialog("language"),
     surveyGuide: quick("openSurveyGuide"), manual: quick("openManual"), support: quick("openSupport"), updates: quick("runUpdater"),
     log: () => setDialog("log"), disclaimer: () => setDialog("disclaimer"), about: () => setDialog("about"),
     showAround: () => onIntro("showAround"), whatChanged: () => onIntro("whatChanged"), tips: () => onIntro("tips"),
@@ -248,8 +248,9 @@ export function AppBar({ info, texts, reload, onSettings, tips, onIntro }: Props
       <DivideCsvDialog open={dialog === "divideCsv"} texts={texts} onClose={close} />
       <DeletePlotsDialog open={dialog === "deletePlots"} texts={texts} onClose={close} />
       <ImportCepDialog open={dialog === "importCep"} texts={texts} onClose={close} path={dropped?.kind === "cep" ? dropped.path : null} />
-      <ProjectsDialog open={dialog === "projects"} texts={texts} onClose={close} onRestarting={() => setRestarting(true)} />
-      <JoinCloudDialog open={dialog === "joinCloud"} texts={texts} onClose={close} />
+      <ProjectsDialog open={dialog === "projects" || dialog === "cloudSignIn"} signIn={dialog === "cloudSignIn"} defaultServer={cloudNow?.defaultServer}
+        texts={texts} onClose={close} onRestarting={() => setRestarting(true)} />
+      <JoinCloudDialog open={dialog === "joinCloud"} texts={texts} onClose={close} onSignIn={() => setDialog("cloudSignIn")} />
       <SendToCloudDialog open={dialog === "sendToCloud"} texts={texts} operator={operator} onClose={close} />
       <CloudStatusDialog open={dialog === "cloudStatus"} texts={texts} language={info.language} cloud={cloudNow}
         onClose={() => { close(); refreshCloud(); }} />

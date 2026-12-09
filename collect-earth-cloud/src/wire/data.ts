@@ -245,4 +245,9 @@ export interface MyRecordsAnswer {
   keys: string[];
   /** When each was last saved (ms), in the order of `keys` */
   modifiedOn: number[];
+  /** The keys of the plots the person deleted (on any of their computers), and when each was (ms): another computer of theirs takes them away too */
+  deleted: string[];
+  deletedOn: number[];
+  /** The server's clock (ms): Collect Earth warns when the computer's is off, as saves are ordered by their times */
+  now: number;
 }

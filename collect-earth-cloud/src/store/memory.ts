@@ -918,6 +918,13 @@ export class InMemoryStore implements Store {
       .sort((a, b) => (a.recordKey < b.recordKey ? -1 : a.recordKey > b.recordKey ? 1 : 0));
   }
 
+  async listOperatorDeletedKeys(projectId: string, operator: string): Promise<{ recordKey: string; deletedOn: number }[]> {
+    return (await this.listRecords(projectId, true))
+      .filter((r) => r.operator === operator && r.deleted)
+      .map((r) => ({ recordKey: r.recordKey, deletedOn: r.deletedOn ?? r.modifiedOn }))
+      .sort((a, b) => (a.recordKey < b.recordKey ? -1 : a.recordKey > b.recordKey ? 1 : 0));
+  }
+
   async listRecordsByKeys(projectId: string, recordKeys: readonly string[], operator?: string): Promise<RecordRow[]> {
     const entry = this.projects.get(projectId);
     if (!entry || recordKeys.length === 0) return [];

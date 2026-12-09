@@ -8,6 +8,7 @@ import DialogContentText from "@mui/material/DialogContentText";
 import DialogTitle from "@mui/material/DialogTitle";
 import Stack from "@mui/material/Stack";
 import TextField from "@mui/material/TextField";
+import Typography from "@mui/material/Typography";
 import { ApiError } from "../../apiClient";
 import { errorText } from "../../appBar";
 import { useT } from "../../i18n";
@@ -18,7 +19,11 @@ import { serverText, type Texts } from "../../serverTexts";
 import { RestartingOverlay } from "../settings/RestartingOverlay";
 import { CloudLoginDialog } from "./CloudLoginDialog";
 
-interface Props { open: boolean; texts: Texts | null; onClose: () => void }
+interface Props {
+  open: boolean; texts: Texts | null; onClose: () => void;
+  /** No link at hand, an account already: the sign-in with its user name and password, which lists its projects */
+  onSignIn?: () => void;
+}
 
 type Step = "link" | "confirm" | "login";
 
@@ -26,7 +31,7 @@ type Step = "link" | "confirm" | "login";
  * Join cloud project, in the steps of the Swing menu: the invitation link, what it is for (the project and the role,
  * from the server), the login or the registration, then the join and the restart.
  */
-export function JoinCloudDialog({ open, texts, onClose }: Props) {
+export function JoinCloudDialog({ open, texts, onClose, onSignIn }: Props) {
   const t = useT();
   const s = (key: string) => serverText(texts, key);
   const [url, setUrl] = useState("");
@@ -109,6 +114,12 @@ export function JoinCloudDialog({ open, texts, onClose }: Props) {
           {step === "link" && (
             <TextField autoFocus fullWidth size="small" label={s("ProjectPage.join.link")} helperText={s("CloudJoin.urlPrompt")} value={url}
               onChange={(e) => setUrl(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && looksLikeInvitation(url)) check(); }} />
+          )}
+          {step === "link" && onSignIn && (
+            <Stack direction="row" spacing={1} sx={{ alignItems: "center", flexWrap: "wrap", rowGap: 0.5 }}>
+              <Typography variant="body2" color="text.secondary">{s("CloudSignIn.noLink")}</Typography>
+              <Button size="small" onClick={onSignIn} data-testid="join-sign-in">{s("CloudSignIn.button")}</Button>
+            </Stack>
           )}
           {step === "confirm" && preview && (
             <DialogContentText sx={{ whiteSpace: "pre-line" }} data-testid="join-preview">

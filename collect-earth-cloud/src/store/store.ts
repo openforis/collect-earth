@@ -725,6 +725,11 @@ export interface Store {
    */
   listOperatorRecordKeys(projectId: string, operator: string): Promise<{ recordKey: string; modifiedOn: number }[]>;
   /**
+   * The keys of the records of one person that are deleted (their tombstones), with when each was: GET my-records
+   * gives them, so the person's other computer takes the plots away too.
+   */
+  listOperatorDeletedKeys(projectId: string, operator: string): Promise<{ recordKey: string; deletedOn: number }[]>;
+  /**
    * Every record (any operator) whose key is one of `recordKeys`, with its summary and without
    * XML, deleted ones too: one plot's records for the plot page (rounds.recordKeysOfUnit), in
    * one read of the primary key. With `operator`, only that person's (filtered in the query).

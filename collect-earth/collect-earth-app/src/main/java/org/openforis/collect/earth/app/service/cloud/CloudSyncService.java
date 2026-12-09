@@ -441,6 +441,11 @@ public class CloudSyncService implements ApplicationListener<ContextRefreshedEve
 			// The server kept a newer save (the person's other computer): this edit is not there, so it must not count as
 			// sent, which would let CloudOwnRecordsFetcher replace it with the server's copy
 			queueDao.markConflict(item, result.getReason() != null ? result.getReason() : "The server has a newer save of this record"); //$NON-NLS-1$
+			// That newer save is the person's own, of their other computer: it is brought here now (CloudOwnRecordsFetcher)
+			Runnable listener = conflictListener;
+			if (listener != null) {
+				listener.run();
+			}
 		} else if (STATUS_CONFLICT.equalsIgnoreCase(status)) {
 			queueDao.markConflict(item, result.getReason());
 		} else {
@@ -598,10 +603,27 @@ public class CloudSyncService implements ApplicationListener<ContextRefreshedEve
 		return "local";
 	}
 
+	/** Told when the server refused a save for a newer one it keeps (never blocks: it only schedules) */
+	private volatile Runnable conflictListener;
+
+	public void setConflictListener(Runnable conflictListener) {
+		this.conflictListener = conflictListener;
+	}
+
 	/** In conflict: the server keeps a newer save, and the record is not sent again unless saved again */
 	public boolean inConflict(String recordKey) {
 		return earthSurveyService.getCollectSurvey() != null
 				&& CloudSyncQueueDao.STATUS_CONFLICT.equals(queueDao.getRecordStatus(recordKey, surveyUri(), cloudProjectId()));
+	}
+
+	/**
+	 * The newer save the server kept is on this computer now (CloudOwnRecordsFetcher brought it): the conflict is over,
+	 * and the plot counts as sent.
+	 */
+	public void settleConflict(String recordKey) {
+		if (earthSurveyService.getCollectSurvey() != null) {
+			queueDao.settleConflict(recordKey, surveyUri(), cloudProjectId(), new Date());
+		}
 	}
 
 	/** Runs one final sync then stops the background thread. Safe to call even if sync never started. */

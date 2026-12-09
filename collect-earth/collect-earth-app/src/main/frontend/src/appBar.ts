@@ -5,7 +5,7 @@ import type { MenuItem } from "./menus";
 /** What an entry of the menus does. Each stage of the HTML UI adds its own here, as it builds them. */
 export type AppAction = "quit" | "settings" | "export" | "import"
   | "analyse" | "lulucf" | "loadKml" | "dataFolder" | "myDashboard" | "missingPlots" | "divideCsv" | "deletePlots" | "sendToCloud"
-  | "importCep" | "projects" | "joinCloud" | "cloudStatus" | "language"
+  | "importCep" | "projects" | "cloudSignIn" | "joinCloud" | "cloudStatus" | "language"
   | "surveyGuide" | "manual" | "support" | "log" | "showExceptions" | "updates" | "disclaimer" | "about"
   | "showAround" | "whatChanged" | "tips";
 
@@ -14,7 +14,7 @@ const ACTIONS = new Map<string, AppAction>([
   ["quit", "quit"], ["properties", "settings"], ["export", "export"], ["import", "import"],
   ["analyse", "analyse"], ["lulucf", "lulucf"], ["loadKml", "loadKml"], ["dataFolder", "dataFolder"], ["myDashboard", "myDashboard"],
   ["missingPlots", "missingPlots"], ["divideCsv", "divideCsv"], ["deletePlots", "deletePlots"], ["sendToCloud", "sendToCloud"],
-  ["importCep", "importCep"], ["projects", "projects"], ["joinCloud", "joinCloud"], ["cloudStatus", "cloudStatus"], ["language", "language"],
+  ["importCep", "importCep"], ["projects", "projects"], ["cloudSignIn", "cloudSignIn"], ["joinCloud", "joinCloud"], ["cloudStatus", "cloudStatus"], ["language", "language"],
   ["surveyGuide", "surveyGuide"], ["manual", "manual"], ["support", "support"], ["log", "log"], ["showExceptions", "showExceptions"],
   ["updates", "updates"], ["disclaimer", "disclaimer"], ["about", "about"],
   ["showAround", "showAround"], ["whatChanged", "whatChanged"], ["tips", "tips"],

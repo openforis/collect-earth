@@ -745,6 +745,16 @@ export class PostgresStore implements Store {
     });
   }
 
+  async listOperatorDeletedKeys(projectId: string, operator: string): Promise<{ recordKey: string; deletedOn: number }[]> {
+    return this.withProject(projectId, async (client) => {
+      const res = await client.query(
+        'SELECT record_key, COALESCE(deleted_on, modified_on) AS deleted_on FROM records WHERE project_id = $1 AND operator = $2 AND deleted ORDER BY record_key COLLATE "C"',
+        [projectId, operator],
+      );
+      return res.rows.map((row) => ({ recordKey: row.record_key as string, deletedOn: (row.deleted_on as Date).getTime() }));
+    });
+  }
+
   async listRecordsByKeys(projectId: string, recordKeys: readonly string[], operator?: string): Promise<RecordRow[]> {
     if (recordKeys.length === 0) {
       return [];

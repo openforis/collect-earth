@@ -27,6 +27,7 @@ import org.openforis.collect.earth.app.service.LocalPropertiesService;
 import org.openforis.collect.earth.app.service.LocalPropertiesService.EarthProperty;
 import org.openforis.collect.earth.app.service.cloud.CloudApiClient.Destination;
 import org.openforis.collect.earth.app.service.cloud.CloudApiClient.OwnRecords;
+import org.openforis.collect.earth.app.service.cloud.CloudApiClient.OwnRecordsOnServer;
 import org.openforis.collect.model.CollectRecordSummary;
 import org.openforis.collect.earth.app.service.notices.Notice;
 import org.openforis.collect.earth.app.service.notices.NoticeService;
@@ -87,6 +88,11 @@ public class CloudOwnRecordsFetcherTest {
 			map.put(key, 1000L);
 		}
 		return map;
+	}
+
+	/** What the server answers: those records, none deleted, no clock (an older server) */
+	private static OwnRecordsOnServer onServer(java.util.Map<String, Long> saved) {
+		return new OwnRecordsOnServer(saved, Collections.emptyMap(), null);
 	}
 
 	private List<Object> noticeKinds() {
@@ -160,13 +166,13 @@ public class CloudOwnRecordsFetcherTest {
 	@Test
 	public void atTheOtherStartsOnlyWhenTheServerHasRecordsOfTheirsThisComputerHasNot() throws Exception {
 		here("P1,1", "P2,1", "P3,1");
-		when(api.ownRecordKeys(cloud)).thenReturn(saved("P1,1", "P2,1"));
+		when(api.ownRecordsOnServer(cloud)).thenReturn(onServer(saved("P1,1", "P2,1")));
 		assertFalse(fetcher.serverHasMore());
 		// a colleague's copy of P3 here, theirs given now: as many as here, but P4 is new
-		when(api.ownRecordKeys(cloud)).thenReturn(saved("P1,1", "P2,1", "P4,1"));
+		when(api.ownRecordsOnServer(cloud)).thenReturn(onServer(saved("P1,1", "P2,1", "P4,1")));
 		assertTrue(fetcher.serverHasMore());
 		// offline: nothing asked, nothing said
-		when(api.ownRecordKeys(cloud)).thenThrow(new IOException("offline"));
+		when(api.ownRecordsOnServer(cloud)).thenThrow(new IOException("offline"));
 		assertFalse(fetcher.serverHasMore());
 	}
 
@@ -176,12 +182,12 @@ public class CloudOwnRecordsFetcherTest {
 		when(surveys.getCollectSurvey()).thenReturn(mock(org.openforis.collect.model.CollectSurvey.class));
 		here("P1,1", "P2,1");
 		// nothing new: nothing asked for
-		when(api.ownRecordKeys(cloud)).thenReturn(saved("P1,1", "P2,1"));
+		when(api.ownRecordsOnServer(cloud)).thenReturn(onServer(saved("P1,1", "P2,1")));
 		fetcher.check();
 		verify(api, never()).downloadOwnRecords(any());
 		verify(api, never()).downloadOwnRecords(any(), any());
 		// the coordinator gave them two plots meanwhile: only those two are downloaded
-		when(api.ownRecordKeys(cloud)).thenReturn(saved("P1,1", "P2,1", "P3,1", "P4,1"));
+		when(api.ownRecordsOnServer(cloud)).thenReturn(onServer(saved("P1,1", "P2,1", "P3,1", "P4,1")));
 		java.util.Set<String> two = new java.util.LinkedHashSet<>(Arrays.asList("P3,1", "P4,1"));
 		when(api.downloadOwnRecords(cloud, two)).thenReturn(new OwnRecords(zip, 2));
 		summary(2);
@@ -204,7 +210,7 @@ public class CloudOwnRecordsFetcherTest {
 		// the other computer saved P1 again a minute later
 		java.util.Map<String, Long> there = new java.util.LinkedHashMap<>();
 		there.put("P1,1", 61_000L);
-		when(api.ownRecordKeys(cloud)).thenReturn(there);
+		when(api.ownRecordsOnServer(cloud)).thenReturn(onServer(there));
 		when(sync.recordState("P1,1")).thenReturn("sent");
 		assertTrue(fetcher.serverHasMore());
 		// but not while this computer has a change of P1 not sent yet
@@ -237,7 +243,7 @@ public class CloudOwnRecordsFetcherTest {
 		when(surveys.getRecordSummariesSavedSince(any())).thenReturn(Arrays.asList(martas));
 		java.util.Map<String, Long> there = new java.util.LinkedHashMap<>();
 		there.put("P1,1", 61_000L);
-		when(api.ownRecordKeys(cloud)).thenReturn(there);
+		when(api.ownRecordsOnServer(cloud)).thenReturn(onServer(there));
 		fetcher.setMineHere(id -> id != 7);
 		// nothing to bring: the check every ten minutes does not download the person's records each time
 		assertFalse(fetcher.serverHasMore());
@@ -254,6 +260,83 @@ public class CloudOwnRecordsFetcherTest {
 		when(data.getImportSummary(eq(zip), anyBoolean())).thenReturn(process);
 		assertEquals(0, fetcher.fetch());
 		verify(data, never()).importRecordsFrom(any(), any(), any());
+	}
+
+	@Test
+	public void aSaveTheServerRefusedForANewerOneOfThePersonsIsReplacedByItAndIsNoLongerFailed() throws Exception {
+		// The office computer saved P1 and closed before sending; at home the person saved P1 again, later. The office
+		// computer then sent its older save, which the server refused (stale): a conflict, shown as failed
+		CloudSyncService sync = mock(CloudSyncService.class);
+		fetcher.setSync(sync);
+		here("P1,1");
+		java.util.Map<String, Long> there = new java.util.LinkedHashMap<>();
+		there.put("P1,1", 61_000L);
+		when(api.ownRecordsOnServer(cloud)).thenReturn(onServer(there));
+		when(sync.recordState("P1,1")).thenReturn("failed");
+		when(sync.inConflict("P1,1")).thenReturn(true);
+		// the newer save is wanted, though the plot counts as failed here
+		assertEquals(Collections.singleton("P1,1"), fetcher.keysToFetch());
+
+		when(api.downloadOwnRecords(cloud, Collections.singleton("P1,1"))).thenReturn(new OwnRecords(zip, 1));
+		XMLDataImportProcess process = mock(XMLDataImportProcess.class);
+		DataImportSummary summary = mock(DataImportSummary.class);
+		when(summary.getRecordsToImport()).thenReturn(Collections.emptyList());
+		DataImportSummaryItem newer = conflict("P1,1", 61_000, 1_000);
+		when(summary.getConflictingRecords()).thenReturn(Arrays.asList(newer));
+		when(process.getSummary()).thenReturn(summary);
+		when(data.getImportSummary(eq(zip), anyBoolean())).thenReturn(process);
+		assertEquals(1, fetcher.fetch(true, Collections.singleton("P1,1")));
+		verify(data).importRecordsFrom(zip, process, Arrays.asList(newer));
+		// the conflict is over, and the person is told which plot
+		verify(sync).settleConflict("P1,1");
+		assertTrue(String.valueOf(notices.pending().get(0).get("message")).contains("P1,1"));
+		assertFalse(fetcher.isFetching());
+	}
+
+	@Test
+	public void plotsDeletedOnTheOtherComputerAreTakenOffThisOneUnlessSavedHereSince() throws Exception {
+		CloudSyncService sync = mock(CloudSyncService.class);
+		fetcher.setSync(sync);
+		// P1 and P2 as the other computer had them; P3 saved here after it was deleted there; P4 a colleague's copy
+		CollectRecordSummary p1 = record("P1,1", 1_000);
+		CollectRecordSummary p2 = record("P2,1", 1_000);
+		CollectRecordSummary p3 = record("P3,1", 90_000);
+		CollectRecordSummary p4 = record("P4,1", 1_000);
+		when(p4.getId()).thenReturn(7);
+		fetcher.setMineHere(id -> id != 7);
+		when(surveys.getRecordSummariesSavedSince(any())).thenReturn(Arrays.asList(p1, p2, p3, p4));
+		when(sync.recordState("P1,1")).thenReturn("sent");
+		when(sync.recordState("P2,1")).thenReturn("pending"); // a change here still to send
+		when(sync.recordState("P3,1")).thenReturn("sent");
+		when(sync.recordState("P4,1")).thenReturn("local");
+		java.util.Map<String, Long> deleted = new java.util.LinkedHashMap<>();
+		for (String key : new String[] { "P1,1", "P2,1", "P3,1", "P4,1", "P9,1" }) {
+			deleted.put(key, 60_000L);
+		}
+		when(api.ownRecordsOnServer(cloud)).thenReturn(new OwnRecordsOnServer(Collections.emptyMap(), deleted, null));
+		when(surveys.deleteRecordsSavedBefore(any(), any())).thenReturn(1);
+
+		assertTrue(fetcher.keysToFetch().isEmpty());
+		@SuppressWarnings("unchecked")
+		org.mockito.ArgumentCaptor<List<String[]>> keys = org.mockito.ArgumentCaptor.forClass(List.class);
+		verify(surveys).deleteRecordsSavedBefore(keys.capture(), eq(new java.util.Date(60_001)));
+		// only the person's own copy, saved no later than the deletion, with nothing waiting to be sent
+		assertEquals(1, keys.getValue().size());
+		assertEquals(Arrays.asList("P1", "1"), Arrays.asList(keys.getValue().get(0)));
+		assertEquals(1, reloads.get());
+		assertTrue(String.valueOf(notices.pending().get(0).get("message")).contains("P1,1"));
+	}
+
+	@Test
+	public void aClockMinutesOffIsSaidOncePerStart() {
+		long now = 1_800_000_000_000L;
+		fetcher.checkClock(null, now); // an older server says no time
+		fetcher.checkClock(now - 30_000, now); // the clocks' small difference
+		assertTrue(notices.pending().isEmpty());
+		fetcher.checkClock(now - 5 * 60_000, now); // this computer is five minutes ahead
+		fetcher.checkClock(now + 3 * 3_600_000L, now);
+		assertEquals(Arrays.asList(CloudOwnRecordsFetcher.CLOCK_NOTICE), noticeKinds());
+		assertTrue(String.valueOf(notices.pending().get(0).get("message")).contains("5"));
 	}
 
 	private static DataImportSummaryItem conflict(String key, long thereAt, long hereAt) {

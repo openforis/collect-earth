@@ -283,6 +283,24 @@ public class CloudSyncQueueScopeTest {
 		assertEquals("CONFLICT", queue.getRecordStatus("1", "uri:kenya", "p-kenya"));
 	}
 
+	/**
+	 * The newer save the server kept was brought here (CloudOwnRecordsFetcher): the conflict is over and nothing counts
+	 * as failed; a version still waiting to go is left alone.
+	 */
+	@Test
+	public void aConflictIsSettledOnceTheNewerSaveIsHere() throws Exception {
+		queue.enqueue("1", "uri:kenya", "p-kenya", "ana", new Date(1_000_000L), false);
+		queue.markConflict(queue.takeDue(10, new Date(), "uri:kenya", "p-kenya").get(0), "newer there");
+		queue.enqueue("2", "uri:kenya", "p-kenya", "ana", new Date(1_000_000L), false);
+		assertEquals(1, queue.getStatus("uri:kenya", "p-kenya").getFailed());
+		queue.settleConflict("1", "uri:kenya", "p-kenya", new Date());
+		queue.settleConflict("2", "uri:kenya", "p-kenya", new Date());
+		assertEquals("SYNCED", queue.getRecordStatus("1", "uri:kenya", "p-kenya"));
+		assertEquals("PENDING", queue.getRecordStatus("2", "uri:kenya", "p-kenya"));
+		assertEquals(0, queue.getStatus("uri:kenya", "p-kenya").getFailed());
+		assertEquals(0, queue.countUnsent("p-kenya") - 1);
+	}
+
 	/** Saved again while being sent: the answer for the version sent leaves the newer one queued */
 	@Test
 	public void aSaveDuringTheUploadStaysQueued() throws Exception {

@@ -352,8 +352,16 @@ describe('a person joining gets their own earlier plots on their computer (GET m
     expect(res.headers['content-type']).toBe('application/zip');
     expect(res.headers['x-records']).toBe('2');
     // what Collect Earth asks at each start
-    expect((await ctx.app.inject({ method: 'GET', url: `/v1/projects/${projectId}/my-records`, headers: bearer(marta) })).json()).toMatchObject({ records: 2, keys: ['P1,1', 'P1,2'], modifiedOn: [expect.any(Number), expect.any(Number)] });
-    expect((await ctx.app.inject({ method: 'GET', url: `/v1/projects/${projectId}/my-records`, headers: bearer(rosa) })).json()).toEqual({ records: 0, keys: [], modifiedOn: [] });
+    // (with the plot she deleted, for her other computer to take it away too, and the server's clock for the computer to check its own)
+    const before = Date.now();
+    const hers = (await ctx.app.inject({ method: 'GET', url: `/v1/projects/${projectId}/my-records`, headers: bearer(marta) })).json();
+    expect(hers).toMatchObject({ records: 2, keys: ['P1,1', 'P1,2'], modifiedOn: [expect.any(Number), expect.any(Number)], deleted: ['P9,1'], deletedOn: [expect.any(Number)] });
+    expect(hers.now).toBeGreaterThanOrEqual(before);
+    expect((await ctx.app.inject({ method: 'GET', url: `/v1/projects/${projectId}/my-records`, headers: bearer(rosa) })).json()).toEqual({ records: 0, keys: [], modifiedOn: [], deleted: [], deletedOn: [], now: expect.any(Number) });
+    // A plot deleted and collected again is no longer among the deleted
+    await batchRequest(ctx.app, projectId, marta, [envelope({ recordKey: 'P9,1', operator: 'marta', modifiedOn: Date.now() })]);
+    expect((await ctx.app.inject({ method: 'GET', url: `/v1/projects/${projectId}/my-records`, headers: bearer(marta) })).json()).toMatchObject({ records: 3, deleted: [] });
+    await batchRequest(ctx.app, projectId, marta, [envelope({ recordKey: 'P9,1', operator: 'marta', xml: null, deleted: true, modifiedOn: Date.now() + 1 })]);
     const zip = unzipSync(new Uint8Array(res.rawPayload));
     const names = Object.keys(zip).sort();
     expect(names[names.length - 1]).toBe('idml.xml');

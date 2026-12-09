@@ -633,14 +633,52 @@ public class CloudApiClient {
 	 * saved (ms), asked at each start and every few minutes (CloudOwnRecordsFetcher).
 	 */
 	public Map<String, Long> ownRecordKeys(Destination destination) throws IOException {
+		return ownRecordsOnServer(destination).getSaved();
+	}
+
+	/**
+	 * What the server has of the signed-in account's own records (GET my-records): the keys of those saved with when each
+	 * was last saved, those the person deleted (on any of their computers) with when, and the server's clock when it
+	 * answered (null from an older server, which says neither).
+	 */
+	public static final class OwnRecordsOnServer {
+		private final Map<String, Long> saved;
+		private final Map<String, Long> deleted;
+		private final Long serverTime;
+
+		public OwnRecordsOnServer(Map<String, Long> saved, Map<String, Long> deleted, Long serverTime) {
+			this.saved = saved;
+			this.deleted = deleted;
+			this.serverTime = serverTime;
+		}
+
+		public Map<String, Long> getSaved() {
+			return saved;
+		}
+
+		public Map<String, Long> getDeleted() {
+			return deleted;
+		}
+
+		public Long getServerTime() {
+			return serverTime;
+		}
+	}
+
+	/** {@link OwnRecordsOnServer}, asked at each start and every few minutes (CloudOwnRecordsFetcher). */
+	public OwnRecordsOnServer ownRecordsOnServer(Destination destination) throws IOException {
 		HttpGet request = new HttpGet(destination.projectUrl("/my-records"));
 		prepareWith(request, destination.getToken());
 		JsonNode answer = executeForJson("ownRecordKeys", request);
-		JsonNode keys = answer.path("keys");
-		JsonNode modified = answer.path("modifiedOn");
+		JsonNode now = answer.path("now");
+		return new OwnRecordsOnServer(keysWithTimes(answer.path("keys"), answer.path("modifiedOn")),
+				keysWithTimes(answer.path("deleted"), answer.path("deletedOn")), now.isNumber() ? now.asLong() : null);
+	}
+
+	private static Map<String, Long> keysWithTimes(JsonNode keys, JsonNode times) {
 		Map<String, Long> records = new LinkedHashMap<>();
 		for (int i = 0; i < keys.size(); i++) {
-			records.put(keys.get(i).asText(), modified.has(i) ? modified.get(i).asLong() : 0L);
+			records.put(keys.get(i).asText(), times.has(i) ? times.get(i).asLong() : 0L);
 		}
 		return records;
 	}

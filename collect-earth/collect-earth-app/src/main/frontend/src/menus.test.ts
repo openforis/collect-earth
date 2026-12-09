@@ -12,7 +12,7 @@ describe("appMenus", () => {
   it("only enables what is built", () => {
     const enabled = appMenus({}).flatMap((m) => m.items).filter((i) => i.enabled).map((i) => i.id);
     // Cloud sync status is a cloud project's (see "cloud and local projects")
-    expect(enabled).toEqual(["importCep", "projects", "joinCloud", "language", "quit", "export", "import",
+    expect(enabled).toEqual(["importCep", "projects", "cloudSignIn", "joinCloud", "language", "quit", "export", "import",
       "analyse", "lulucf", "loadKml", "dataFolder", "myDashboard", "missingPlots", "divideCsv", "deletePlots", "properties",
       "showAround", "whatChanged", "manual", "support", "log", "showExceptions", "tips", "updates", "disclaimer", "about"]);
     // The survey guide only when the survey has one, as the Swing menu showed it

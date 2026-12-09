@@ -279,6 +279,39 @@ public class CloudServiceTest {
 		assertEquals("cloud.projects", assertThrows(InvalidCloudRequestException.class, service::myProjects).getCode());
 	}
 
+	/**
+	 * At home, on a computer that never joined: the account's user name and password, no invitation. The sign-in is kept
+	 * and their projects listed; nothing else changes until one is opened.
+	 */
+	@Test
+	public void signsInWithAUserNameAndPasswordAndListsTheProjects() throws Exception {
+		when(api.login("https://cloud.collectearth.org", "maria", "pw")).thenReturn("home-token");
+		when(properties.getCloudAccounts()).thenReturn(java.util.Collections.singletonMap("https://cloud.collectearth.org", "maria"));
+		when(properties.getCloudToken("https://cloud.collectearth.org")).thenReturn("home-token");
+		when(api.listProjects("https://cloud.collectearth.org", "home-token")).thenReturn(java.util.Arrays.asList(new JoinPreview("p1", "Mapathon 2027", "operator", true)));
+		// No server typed: Open Foris's own
+		java.util.List<Map<String, Object>> mine = service.signIn("  ", " maria ", "pw", null);
+		verify(properties).saveCloudToken("https://cloud.collectearth.org", "maria", "home-token");
+		assertEquals(1, mine.size());
+		assertEquals("Mapathon 2027", mine.get(0).get("projectName"));
+		// The operator and the project open stay as they are until a project is opened
+		verify(properties, never()).saveOperator(any());
+		verify(properties, never()).setCloudSyncEnabled(org.mockito.ArgumentMatchers.anyBoolean());
+
+		// A server of their own, typed without its https:// and with a slash; two-step sign-in's code passed on
+		when(api.login("https://ce.example.org", "maria", "pw", "123456")).thenReturn("own-token");
+		service.signIn("ce.example.org/", "maria", "pw", "123456");
+		verify(properties).saveCloudToken("https://ce.example.org", "maria", "own-token");
+		assertEquals("https://cloud.collectearth.org", CloudService.serverAddress(null));
+		assertEquals("http://localhost:8080", CloudService.serverAddress("http://localhost:8080/"));
+		assertEquals("cloud.urlInvalid", assertThrows(InvalidCloudRequestException.class, () -> CloudService.serverAddress("not a server")).getCode());
+		// A wrong password is said as the login says it, and nothing is kept
+		when(api.login("https://ce.example.org", "maria", "wrong")).thenThrow(new IOException("Invalid credentials"));
+		assertThrows(InvalidCloudRequestException.class, () -> service.signIn("ce.example.org", "maria", "wrong", null));
+		assertEquals("cloud.emptyFields", assertThrows(InvalidCloudRequestException.class, () -> service.signIn("", "maria", "", null)).getCode());
+		verify(properties, org.mockito.Mockito.times(2)).saveCloudToken(any(), any(), any());
+	}
+
 	@Test
 	public void nobodySignedInHasNoCloudProjects() throws Exception {
 		assertEquals(0, service.myProjects().size());
