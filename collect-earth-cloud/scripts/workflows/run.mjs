@@ -661,7 +661,8 @@ with zipfile.ZipFile(src) as a, zipfile.ZipFile(dst,'w',zipfile.ZIP_DEFLATED) as
     const link = await cloud('POST', `/v1/projects/${pid}/invites`, { role: 'operator', maxUses: 10, plots: { csvFileId: csv.json?.id ?? csv.json?.csvFile?.id, mode: 'share', count: 5 } }, token);
     const coverage = async (id) =>
       (await fetch(`http://localhost:8028/earth/placemark-info-expanded?id=${encodeURIComponent(id)}`).then((r) => r.json())).inputFieldInfoByParameterName?.['collect_entity_land_cover[trees].code_coverage']?.value;
-    const cloudCoverage = (plot) => sql('cloud', `select summary::text from records where project_id='${pid}' and record_key='${plot}' and operator='hana' and not deleted`).join(' ');
+    // The answer the cloud keeps for a plot of hers (the whole text of a summary holds other numbers: its years)
+    const cloudCoverage = (plot) => sql('cloud', `select summary->>'collect_entity_land_cover[trees].code_coverage' from records where project_id='${pid}' and record_key='${plot}' and operator='hana' and not deleted`).join(' ');
     const syncState = async () => (await desk('GET', '/api/cloud/state')).json;
 
     // The office: hana joins with the link, gets her 5 plots, does three
@@ -698,13 +699,13 @@ with zipfile.ZipFile(src) as a, zipfile.ZipFile(dst,'w',zipfile.ZIP_DEFLATED) as
     await savePlot(plots[3], '60');
     await savePlot(plots[0], '80');
     let sync = await syncNow();
-    check('home: what she does at home reaches the cloud', cloudRows(pid).includes(`${plots[3]}:hana`) && cloudCoverage(plots[0]).includes('80') && sync?.failed === 0, `${cloudRows(pid).join(' ')} ${JSON.stringify(sync)}`);
+    check('home: what she does at home reaches the cloud', cloudRows(pid).includes(`${plots[3]}:hana`) && cloudCoverage(plots[0]) === '80' && sync?.failed === 0, `${cloudRows(pid).join(' ')} ${JSON.stringify(sync)}`);
     // The connection drops (signed out stands in for it): she saves a plot that does not leave the computer
     await desk('POST', '/api/cloud/signOut', { server: st.project.server });
     await savePlot(plots[1], '20');
     await sleep(4000);
     st = await syncState();
-    check('home: a save made without the connection waits on the computer', st?.sync?.pending >= 1 && !cloudCoverage(plots[1]).includes('20'), JSON.stringify(st?.sync));
+    check('home: a save made without the connection waits on the computer', st?.sync?.pending >= 1 && cloudCoverage(plots[1]) === '40', JSON.stringify(st?.sync));
 
     // The office, next morning: the evening's work is there; she does the same plot again, later, and deletes one
     await startDesktop('h-office');
@@ -712,7 +713,7 @@ with zipfile.ZipFile(src) as a, zipfile.ZipFile(dst,'w',zipfile.ZIP_DEFLATED) as
     check('home: next morning the office computer has the evening’s work', sqliteRecords('h-office').includes(plots[3]) && (await coverage(plots[0])) === '80', `${sqliteRecords('h-office').join(' ')} | ${await coverage(plots[0])}`);
     await savePlot(plots[1], '90');
     sync = await syncNow();
-    check('home: the plot she saves again at the office is in the cloud', cloudCoverage(plots[1]).includes('90') && sync?.failed === 0, cloudCoverage(plots[1]).slice(0, 200));
+    check('home: the plot she saves again at the office is in the cloud', cloudCoverage(plots[1]) === '90' && sync?.failed === 0, cloudCoverage(plots[1]));
     const keys = (await desk('POST', '/api/tools/deletePlots/check', { path: '' })).json?.expected ?? [];
     const toDelete = `${E}/home-delete.csv`;
     writeFileSync(toDelete, `${keys.join(',')}\n${plots[2]}\n`);
@@ -727,10 +728,10 @@ with zipfile.ZipFile(src) as a, zipfile.ZipFile(dst,'w',zipfile.ZIP_DEFLATED) as
     for (let i = 0; i < 20 && (await coverage(plots[1])) !== '90'; i++) await sleep(1500);
     st = await syncState();
     check('home: the plot saved on both computers ends with the later save on both, and nothing stays failed',
-      again.status === 200 && (await coverage(plots[1])) === '90' && cloudCoverage(plots[1]).includes('90') && st?.sync?.failed === 0 && st?.sync?.pending === 0,
+      again.status === 200 && (await coverage(plots[1])) === '90' && cloudCoverage(plots[1]) === '90' && st?.sync?.failed === 0 && st?.sync?.pending === 0,
       `${await coverage(plots[1])} | ${JSON.stringify(st?.sync)}`);
     check('home: the plot deleted at the office is gone at home too', !sqliteRecords('h-home').includes(plots[2]), sqliteRecords('h-home').join(' '));
-    check('home: the cloud has her four plots once each', cloudRows(pid).length === 4, cloudRows(pid).join(' '));
+    check('home: the cloud has her three plots left, once each', cloudRows(pid).length === 3, cloudRows(pid).join(' '));
   },
 };
 
