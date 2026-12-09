@@ -5,6 +5,7 @@ import Button from "@mui/material/Button";
 import Dialog from "@mui/material/Dialog";
 import DialogActions from "@mui/material/DialogActions";
 import DialogContent from "@mui/material/DialogContent";
+import DialogTitle from "@mui/material/DialogTitle";
 import FormControl from "@mui/material/FormControl";
 import FormHelperText from "@mui/material/FormHelperText";
 import InputLabel from "@mui/material/InputLabel";
@@ -242,14 +243,14 @@ export function FileTab({ projectId }: { projectId: string }) {
     }
   };
 
-  const upload = async ([file]: File[]) => {
+  const upload = async ([file]: File[]): Promise<boolean> => {
     setError(null);
     setUploaded(false);
     setCleaned(null);
     setGrid(null);
     setPendingGrid(null);
     setWrongType(!file.name.toLowerCase().endsWith(".cep"));
-    if (!file.name.toLowerCase().endsWith(".cep")) return;
+    if (!file.name.toLowerCase().endsWith(".cep")) return false;
     setProgress(0);
     try {
       const answer = await uploadProjectFile(projectId, file, setProgress);
@@ -264,18 +265,31 @@ export function FileTab({ projectId }: { projectId: string }) {
       overview.reload();
       round.setData(info);
       await addGridFiles(file);
+      return true;
     } catch (err) {
       setError(err);
+      return false;
     } finally {
       setProgress(null);
     }
   };
 
-  // The project file chosen in New project › Import a survey: uploaded here, once, as when it is dropped
+  // The project file chosen in New project › Import a survey: uploaded here, once, as when it is dropped. With the AI
+  // switched on there ("?offerReview=1"), its review is offered once the survey is in (at once for one made from CEO's)
+  const [offerReview, setOfferReview] = useState(false);
+  const [designKey, setDesignKey] = useState(0);
   useEffect(() => {
+    const offer = new URLSearchParams(window.location.search).get("offerReview") === "1";
     const handed = takeProjectFile(projectId);
-    if (handed) void upload([handed]);
+    if (handed) void upload([handed]).then((ok) => setOfferReview(ok && offer));
+    else setOfferReview(offer);
   }, [projectId]);
+  const startReview = () => {
+    setOfferReview(false);
+    // The designer opens on its Review panel and starts one (SurveyDesignCards and the designer read the address)
+    window.history.replaceState(window.history.state, "", `${window.location.pathname}?survey=edit&review=start`);
+    setDesignKey((k) => k + 1);
+  };
 
   const cep = overview.data?.cep ?? null;
   const noSurvey = overview.data !== null && cep === null;
@@ -289,7 +303,18 @@ export function FileTab({ projectId }: { projectId: string }) {
         </Tabs>
       )}
       {/* What the survey asks, read from the project file; the file itself, and a new one, below */}
-      {(!noSurvey || start === "new") && <SurveyDesignCards projectId={projectId} />}
+      {(!noSurvey || start === "new") && <SurveyDesignCards key={designKey} projectId={projectId} />}
+      <Dialog open={offerReview && !pendingGrid && cep !== null} onClose={() => setOfferReview(false)} maxWidth="sm" fullWidth>
+        <DialogTitle>{t("survey.reviewOffer.title")}</DialogTitle>
+        <DialogContent>
+          <Typography>{t("survey.reviewOffer.text")}</Typography>
+          <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>{t("survey.review.privacy")}</Typography>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setOfferReview(false)}>{t("survey.reviewOffer.later")}</Button>
+          <Button variant="contained" onClick={startReview}>{t("survey.reviewOffer.start")}</Button>
+        </DialogActions>
+      </Dialog>
       {(!noSurvey || start === "import") && (
         <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 } }}>
           <Typography variant="h2" gutterBottom>

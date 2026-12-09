@@ -711,6 +711,8 @@ export interface SurveyReviewAnswer {
   revision: string;
   reviewedAt: number;
   surveyLanguage: string;
+  /** What the survey holds, in a few sentences in the dashboard's language; null when that call failed (absent: a review stored before it was asked) */
+  summary?: string | null;
   /** The most important first; at most MAX_FINDINGS */
   findings: ReviewFinding[];
   /** How many parts the survey was sent in, how many of them got no answer, and how many were too many to send */

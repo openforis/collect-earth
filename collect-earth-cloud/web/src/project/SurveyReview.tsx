@@ -51,9 +51,11 @@ export interface ReviewState {
 }
 
 /** The review's state for the designer: the last review read once the assistant is on, a new one on request */
-export function useSurveyReview(help: SurveyHelp | null, design: SurveyDesign, surveyLanguage: string): ReviewState {
+export function useSurveyReview(help: SurveyHelp | null, design: SurveyDesign, surveyLanguage: string, startAtOnce = false): ReviewState {
   const [last, setLast] = useState<SurveyLastReviewAnswer | null>(null);
   const [loading, setLoading] = useState(false);
+  /** The last review was asked for and came back (or failed): a review started at once waits for it, so it is not overwritten */
+  const [lastRead, setLastRead] = useState(false);
   const call = useCall<SurveyReviewAnswer>();
   const lastAsked = useRef(false);
   useEffect(() => {
@@ -64,7 +66,10 @@ export function useSurveyReview(help: SurveyHelp | null, design: SurveyDesign, s
       .lastReview()
       .then(setLast)
       .catch(() => setLast(null))
-      .finally(() => setLoading(false));
+      .finally(() => {
+        setLoading(false);
+        setLastRead(true);
+      });
   }, [help]);
   const review = last?.review ?? null;
   const key = review ? `${review.revision}.${review.reviewedAt}` : null;
@@ -93,6 +98,13 @@ export function useSurveyReview(help: SurveyHelp | null, design: SurveyDesign, s
       if (answer) setLast({ review: answer, current: true });
     });
   }, [help, call, surveyLanguage]);
+  // Opened to review at once (New project's import, "?review=start"): one review, once the last one is read
+  const startedAtOnce = useRef(false);
+  useEffect(() => {
+    if (!startAtOnce || !help || !lastRead || startedAtOnce.current) return;
+    startedAtOnce.current = true;
+    run();
+  }, [startAtOnce, help, lastRead, run]);
   // A change asked for in words: its proposals kept until the next request (dismissed ones in this page only)
   const askCall = useCall<SurveyAskAnswer>();
   const [asked, setAsked] = useState<SurveyAskAnswer | null>(null);
@@ -186,6 +198,11 @@ export function ReviewPanel({ w, state, ai, revision, title, Section, onSelect, 
           </Stack>
         )}
       </Section>
+      {review?.summary && (
+        <Section title={t("survey.review.summary")}>
+          <Typography variant="body2" sx={{ whiteSpace: "pre-line" }}>{review.summary}</Typography>
+        </Section>
+      )}
       {ai === "on" && (
         <Section title={t("survey.review.ask.title")}>
           <Typography variant="body2" sx={{ mb: 1.5 }}>{t("survey.review.ask.help")}</Typography>

@@ -7,7 +7,7 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { aiAvailable } from '../ai/available.js';
 import { AI_LANGUAGES, type AiLanguage } from '../ai/prompts.js';
-import type { AiRunService } from '../ai/service.js';
+import type { AiRunService, HelpCall } from '../ai/service.js';
 import { conditionOfModel, MAX_CODE_LENGTH, MAX_ITEM_DESCRIPTION, MAX_ITEM_LABEL, plain, ruleOfModel, translatedText } from '../ai/surveyHelp.js';
 import {
   askParts,
@@ -24,6 +24,11 @@ import {
   surveyAskSystem,
   surveyAskTurn,
   surveyReviewSystem,
+  surveySummarySystem,
+  surveySummaryTurn,
+  SURVEY_SUMMARY_SCHEMA,
+  SUMMARY_OUTPUT_TOKENS,
+  MAX_SUMMARY_CHARS,
   surveyReviewTurn,
 } from '../ai/surveyReview.js';
 import { readCep } from '../cep.js';
@@ -320,14 +325,19 @@ export async function registerSurveyReviewRoutes(app: FastifyInstance, store: St
     await runs.failStale(projectId);
     const outline = reviewOutline(design);
     const system = surveyReviewSystem(language, surveyLanguage);
-    const calls = parts.map((part) => ({ system, turn: surveyReviewTurn(outline, part), schema: SURVEY_REVIEW_SCHEMA, maxOutputTokens: PART_OUTPUT_TOKENS }));
+    const calls: HelpCall[] = parts.map((part) => ({ system, turn: surveyReviewTurn(outline, part), schema: SURVEY_REVIEW_SCHEMA, maxOutputTokens: PART_OUTPUT_TOKENS }));
+    // And the survey summed up, from its outline, in the same run (last): none when that call fails
+    calls.push({ system: surveySummarySystem(language), turn: surveySummaryTurn(outline), schema: SURVEY_SUMMARY_SCHEMA, maxOutputTokens: SUMMARY_OUTPUT_TOKENS });
     const records = (await store.listRecordSummaries(projectId)) as ImpactRecord[];
-    const out = await runs.surveyReview(projectId, userId, calls, settings, async (outputs) => {
+    const out = await runs.surveyReview(projectId, userId, calls, settings, async (all) => {
+      const outputs = all.slice(0, parts.length);
+      const summary = plain((all[parts.length] as { summary?: unknown } | null)?.summary, MAX_SUMMARY_CHARS) || null;
       const findings = await reviewFindings(outputs, reviewed(design, survey, records, surveyLanguage));
       return {
         revision: revisionOf(survey),
         reviewedAt: Date.now(),
         surveyLanguage,
+        summary,
         findings,
         parts: parts.length,
         failedParts: outputs.filter((o) => o === null).length,

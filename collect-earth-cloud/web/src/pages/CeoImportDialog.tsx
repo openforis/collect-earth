@@ -21,6 +21,7 @@ import Typography from "@mui/material/Typography";
 import { useState, type FormEvent } from "react";
 import { fetchCeoProject, importCeoProject, previewCeoImport, type CeoImportPreview, type CeoReportEntry } from "../api";
 import { useApp } from "../appContext";
+import { useAiOptIn } from "../components/AiOptIn";
 import { ErrorAlert } from "../components/ErrorAlert";
 import { FileDrop } from "../components/FileDrop";
 import { useT } from "../i18n";
@@ -116,6 +117,8 @@ export function CeoImportDialog({ onClose }: { onClose: () => void }) {
       await show({ ...files, project: fetched.project, plots: fetched.plots });
     });
 
+  const ai = useAiOptIn();
+
   const create = async (event: FormEvent) => {
     event.preventDefault();
     if (files.project === null) return;
@@ -129,7 +132,10 @@ export function CeoImportDialog({ onClose }: { onClose: () => void }) {
       const collectors = Object.fromEntries(Object.entries(accounts).map(([email, username]) => [email, username.trim()]).filter(([, username]) => username !== ""));
       const created = await importCeoProject({ project: files.project, plots: files.plots, answers: files.answers, perPoint }, name.trim(), collectors);
       await refreshMe();
-      navigate(pathFor({ name: "project", projectId: created.projectId, tab: "setup" }));
+      // With the AI switched on, Survey form offers its review of the survey made from CEO's
+      await ai.switchOn(created.projectId, (on) =>
+        navigate(on ? pathFor({ name: "project", projectId: created.projectId, tab: "setup", view: "survey" }) + "?offerReview=1" : pathFor({ name: "project", projectId: created.projectId, tab: "setup" })),
+      );
     } catch (err) {
       setError(err);
       setBusy(false);
@@ -302,6 +308,7 @@ export function CeoImportDialog({ onClose }: { onClose: () => void }) {
               <Typography variant="body2" color="text.secondary">
                 {t("ceoImport.english")}
               </Typography>
+              {ai.field}
               <Alert severity="info">{answers ? t("ceoImport.nextWithAnswers") : plotCount !== null ? t("ceoImport.nextWithPlots") : t("ceoImport.next")}</Alert>
               {busy && <LinearProgress aria-label={t("ceoImport.creating")} />}
             </Stack>
@@ -319,13 +326,14 @@ export function CeoImportDialog({ onClose }: { onClose: () => void }) {
               <Button onClick={startAgain} disabled={busy}>
                 {t("ceoImport.another")}
               </Button>
-              <Button type="submit" variant="contained" disabled={busy}>
+              <Button type="submit" variant="contained" disabled={busy || ai.blocking}>
                 {t("projects.create")}
               </Button>
             </>
           )}
         </DialogActions>
       </form>
+      {ai.dialog}
     </Dialog>
   );
 }

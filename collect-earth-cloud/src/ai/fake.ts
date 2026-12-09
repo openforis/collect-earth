@@ -12,7 +12,7 @@ import { ANSWER_CHECK_SYSTEM, TOPIC_CHECK_SYSTEM } from './prompts.js';
 import { CHECK_SCHEMA } from './check.js';
 import { ANSWER_SCHEMA, REPORT_SCHEMA } from './run.js';
 import { VIEWS_SCHEMA, type AnalysisStructure } from './analysisViews.js';
-import { SURVEY_ASK_SCHEMA, SURVEY_REVIEW_SCHEMA } from './surveyReview.js';
+import { SURVEY_ASK_SCHEMA, SURVEY_REVIEW_SCHEMA, SURVEY_SUMMARY_SCHEMA } from './surveyReview.js';
 import {
   DESCRIBE_SCHEMA,
   DESCRIPTION_SCHEMA,
@@ -98,6 +98,7 @@ function respond(req: AiRequest): { text: string | null; calls: AiCall[] } {
   if (req.responseSchema === DESCRIPTION_SCHEMA) return json(describeQuestion(req));
   if (req.responseSchema === ITEM_DESCRIPTIONS_SCHEMA) return json(describeItems(req));
   if (req.responseSchema === SURVEY_REVIEW_SCHEMA) return json(reviewSurvey(req));
+  if (req.responseSchema === SURVEY_SUMMARY_SCHEMA) return json({ summary: 'A survey of land use and its changes, plot by plot, read from the imagery. (The development stand-in for the AI assistant wrote this.)' });
   if (req.responseSchema === SURVEY_ASK_SCHEMA) return json(askSurvey(req));
   // The tool loop: call the tools once, then say it is done.
   if (req.turns.some((t) => t.role === 'tool')) return { text: 'I have read what I need.', calls: [] };

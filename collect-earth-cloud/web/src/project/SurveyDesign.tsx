@@ -1979,11 +1979,13 @@ function Designer({ w, revision, discards, openNode, onLanguage, addLanguage, on
   // The AI review: kept here, so that it stays while the coordinator looks at what a finding is about
   const help = useContext(HelpContext);
   const edit = useContext(EditContext);
-  const review = useSurveyReview(help, design, language);
-  const [selected, setSelected] = useState<Selected>({ kind: "survey" });
+  // "?review=start" (New project › Import a survey, From Collect Earth Online): the Review panel open, a review started
+  const [startReview] = useState(() => new URLSearchParams(window.location.search).get("review") === "start");
+  const review = useSurveyReview(help, design, language, startReview);
+  const [selected, setSelected] = useState<Selected>(startReview ? { kind: "review" } : { kind: "survey" });
   // On a narrow screen, one at a time: the outline, then the settings of what was chosen in it
   const narrow = useMediaQuery((theme: Theme) => theme.breakpoints.down("md"));
-  const [showPanel, setShowPanel] = useState(false);
+  const [showPanel, setShowPanel] = useState(startReview);
   const panelRef = useRef<HTMLDivElement>(null);
   const select = useCallback((to: Selected) => {
     setSelected(to);

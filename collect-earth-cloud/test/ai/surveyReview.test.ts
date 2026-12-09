@@ -8,7 +8,7 @@ import { unzipSync } from 'fflate';
 import { afterEach, describe, expect, it } from 'vitest';
 import { AiError, type AiClient, type AiRequest } from '../../src/ai/client.js';
 import { createFakeClient } from '../../src/ai/fake.js';
-import { askParts, PART_CHARS, reviewOutline, reviewParts, SURVEY_ASK_SCHEMA, SURVEY_REVIEW_SCHEMA } from '../../src/ai/surveyReview.js';
+import { askParts, PART_CHARS, reviewOutline, reviewParts, SURVEY_ASK_SCHEMA, SURVEY_REVIEW_SCHEMA, SURVEY_SUMMARY_SCHEMA } from '../../src/ai/surveyReview.js';
 import { zipCep } from '../../src/cep.js';
 import { LOCAL_OFF_ROUTES } from '../../src/local.js';
 import { surveyDesign } from '../../src/survey/design.js';
@@ -75,7 +75,7 @@ describe('the survey in parts', () => {
 
   it("keeps the answer's schema flat: Gemini refused the review's first one, rule and condition nested in it", () => {
     const depth = (v: unknown): number => (v && typeof v === 'object' ? 1 + Math.max(0, ...Object.values(v).map(depth)) : 0);
-    for (const schema of [SURVEY_REVIEW_SCHEMA, SURVEY_ASK_SCHEMA]) {
+    for (const schema of [SURVEY_REVIEW_SCHEMA, SURVEY_ASK_SCHEMA, SURVEY_SUMMARY_SCHEMA]) {
       expect(depth(schema)).toBeLessThanOrEqual(9);
       // No field named as a keyword of JSON Schema
       const names: string[] = [];
@@ -147,8 +147,11 @@ describe('POST /survey/review', () => {
     expect(res.statusCode, res.body).toBe(200);
     const answer = res.json() as SurveyReviewAnswer;
     expect(answer).toMatchObject({ revision: (await read()).revision, surveyLanguage: 'en', parts: reviewParts(design).parts.length, failedParts: 0, leftParts: 0 });
-    expect(sent.length).toBe(answer.parts);
-    for (const r of sent) expect(r.responseSchema).toEqual(SURVEY_REVIEW_SCHEMA);
+    // Each part, then the summary of the survey from its outline
+    expect(sent.length).toBe(answer.parts + 1);
+    for (const r of sent.slice(0, -1)) expect(r.responseSchema).toEqual(SURVEY_REVIEW_SCHEMA);
+    expect(sent.at(-1)!.responseSchema).toEqual(SURVEY_SUMMARY_SCHEMA);
+    expect(answer.summary).toMatch(/land use/);
     for (const r of sent) for (const secret of secrets) expect(JSON.stringify(r)).not.toContain(secret);
     const { findings } = answer;
     // The finding about a question the survey does not have is dropped
