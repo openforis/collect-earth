@@ -303,7 +303,7 @@ export function FileTab({ projectId }: { projectId: string }) {
         </Tabs>
       )}
       {/* What the survey asks, read from the project file; the file itself, and a new one, below */}
-      {(!noSurvey || start === "new") && <SurveyDesignCards key={designKey} projectId={projectId} />}
+      {(!noSurvey || start === "new") && <SurveyDesignCards key={`design-${designKey}`} projectId={projectId} />}
       <Dialog open={offerReview && !pendingGrid && cep !== null} onClose={() => setOfferReview(false)} maxWidth="sm" fullWidth>
         <DialogTitle>{t("survey.reviewOffer.title")}</DialogTitle>
         <DialogContent>
@@ -372,7 +372,7 @@ export function FileTab({ projectId }: { projectId: string }) {
       {round.error ? (
         <ErrorAlert error={round.error} onRetry={round.reload} />
       ) : round.data ? (
-        <RoundStatus key={uploads} projectId={projectId} projectName={overview.data?.name ?? ""} info={round.data} onChange={round.setData} />
+        <RoundStatus key={`round-${uploads}`} projectId={projectId} projectName={overview.data?.name ?? ""} info={round.data} onChange={round.setData} />
       ) : null}
 
       {/* The survey guide: kept apart from the project file, which carries its address (read again after an upload: a file with a guide inside moves it there) */}
