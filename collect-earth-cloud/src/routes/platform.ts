@@ -1,3 +1,5 @@
+import { idmlOfCep, MAX_LOSSES, surveyLosses, surveyUriOfIdml } from '../surveyReplace.js';
+import type { SurveyReplaceRefusal } from '../wire/projects.js';
 import { GUIDE_ENTRY, guideAddress, withoutBundledGuide } from '../surveyGuide.js';
 import { cepWithGuide } from './surveyGuide.js';
 import type { FastifyBaseLogger, FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
@@ -723,6 +725,40 @@ export async function acceptCep(
       return refuse(413, { error: 'too_large', reason: e.message });
     }
     throw e;
+  }
+  // Once records exist, the survey replaced is the same survey (its URI) and keeps every answer collected (its question,
+  // the kind of answer and the options used): src/surveyReplace.ts
+  if (await store.hasRecords(projectId)) {
+    const current = await store.getCep(projectId);
+    let idmls: [string, string] | null = null;
+    try {
+      if (current) idmls = [idmlOfCep(current), idmlOfCep(served)];
+    } catch (e) {
+      // A survey the server cannot read has no outline to compare: the checks above decided
+      if (!(e instanceof CepError)) throw e;
+    }
+    if (idmls) {
+      const [currentIdml, newIdml] = idmls;
+      const [currentUri, uploadedUri] = [surveyUriOfIdml(currentIdml), surveyUriOfIdml(newIdml)];
+      if (currentUri !== uploadedUri) {
+        return refuse(409, {
+          error: 'survey_other_uri',
+          reason: `This project file holds another survey (${uploadedUri ?? 'no URI'}, not ${currentUri ?? 'no URI'}), and the project already has data: it cannot replace its survey.`,
+          current: currentUri,
+          uploaded: uploadedUri,
+        } satisfies SurveyReplaceRefusal);
+      }
+      const losses = surveyLosses(currentIdml, newIdml, (await store.listRecordSummaries(projectId)).map((r) => r.summary));
+      if (losses.length > 0) {
+        log.info({ projectId, losses: losses.length }, 'cep: refused, the new survey would lose answers already collected');
+        return refuse(409, {
+          error: 'survey_data_loss',
+          reason: `This survey would lose answers already collected (${losses.length} questions or options): it cannot replace the project's survey.`,
+          losses: losses.slice(0, MAX_LOSSES),
+          count: losses.length,
+        } satisfies SurveyReplaceRefusal);
+      }
+    }
   }
   // A re-assessment code the coordinator chose stays while the new file still has it.
   const chosen = previous?.state === 'own' ? previous.reassessmentCode : null;

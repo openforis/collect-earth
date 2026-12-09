@@ -37,15 +37,36 @@ export function surveyNameOfIdml(xml: string, language: string): string | null {
   return last ? last : null;
 }
 
-/** The name of a project file's survey, or null when the file has no survey that says one (or is no zip). */
-export async function cepSurveyName(cep: Blob, language: string): Promise<string | null> {
+/** The URI of a Collect survey (idml): how Collect tells surveys apart, whatever their names. Null without one. */
+export function surveyUriOfIdml(xml: string): string | null {
+  const uri = /<uri\b[^>]*>([\s\S]*?)<\/uri>/.exec(xml);
+  const text = uri ? xmlText(uri[1]) : "";
+  return text === "" ? null : text;
+}
+
+/** A project file's survey: its name and its URI (each null when it says none); null when it has no survey or is no zip. */
+export async function cepSurvey(cep: Blob, language: string): Promise<{ name: string | null; uri: string | null } | null> {
   try {
     const entries = unzipSync(new Uint8Array(await cep.arrayBuffer()), { filter: (f) => /(^|\/)placemark\.idm\.xml$/i.test(f.name) });
-    const xml = Object.values(entries)[0];
-    return xml ? surveyNameOfIdml(new TextDecoder().decode(xml), language) : null;
+    const bytes = Object.values(entries)[0];
+    if (!bytes) return null;
+    const xml = new TextDecoder().decode(bytes);
+    return { name: surveyNameOfIdml(xml, language), uri: surveyUriOfIdml(xml) };
   } catch {
     return null;
   }
+}
+
+/** The name of a project file's survey, or null when the file has no survey that says one (or is no zip). */
+export async function cepSurveyName(cep: Blob, language: string): Promise<string | null> {
+  return (await cepSurvey(cep, language))?.name ?? null;
+}
+
+/** A name not among `taken` (compared without case): the name, else "name (2)", "name (3)"... */
+export function freeName(name: string, taken: readonly string[]): string {
+  const used = new Set(taken.map((n) => n.trim().toLowerCase()));
+  if (!used.has(name.trim().toLowerCase())) return name;
+  for (let i = 2; ; i++) if (!used.has(`${name} (${i})`.toLowerCase())) return `${name} (${i})`;
 }
 
 /** A file name without its folder and its extension: the project's name when its survey says none. */

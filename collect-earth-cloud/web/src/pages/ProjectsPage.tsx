@@ -1,4 +1,6 @@
 import Alert from "@mui/material/Alert";
+import AlertTitle from "@mui/material/AlertTitle";
+import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Card from "@mui/material/Card";
 import CardActionArea from "@mui/material/CardActionArea";
@@ -30,8 +32,8 @@ import FolderOpen from "@mui/icons-material/FolderOpen";
 import Public from "@mui/icons-material/Public";
 import Unarchive from "@mui/icons-material/Unarchive";
 import { useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { copyProject, createProject, listProjects, startSurvey, type Membership, type SurveyNewInput } from "../api";
-import { cepSurveyName, fileBaseName, handOverProjectFile } from "../newProjectView";
+import { copyProject, createProject, listProjects, startSurvey, surveyMatches, type Membership, type SurveyMatch, type SurveyNewInput } from "../api";
+import { cepSurvey, fileBaseName, freeName, handOverProjectFile } from "../newProjectView";
 import { NewSurvey } from "../project/SurveyNew";
 import { languageNames } from "../project/surveyDesignView";
 import { queryClient } from "../queryClient";
@@ -94,7 +96,9 @@ function NewSurveyDialog({ onClose }: { onClose: () => void }) {
 
 /**
  * New project › Import a survey: the project file (.cep) first; the project is named as its survey (which can be
- * changed), and the file is uploaded by Setup › Survey form, as when it is dropped there.
+ * changed), and the file is uploaded by Setup › Survey form, as when it is dropped there. When the person already has
+ * a project with the same survey (its URI, as Collect tells surveys apart), it is said first: open it, overwrite its
+ * survey (its coordinators only, after a warning), or make a separate project anyway.
  */
 function ImportSurveyDialog({ onClose }: { onClose: () => void }) {
   const t = useT();
@@ -103,19 +107,38 @@ function ImportSurveyDialog({ onClose }: { onClose: () => void }) {
   const [wrongType, setWrongType] = useState(false);
   const [name, setName] = useState("");
   const [fromSurvey, setFromSurvey] = useState(false);
+  const [uri, setUri] = useState<string | null>(null);
+  const [matches, setMatches] = useState<SurveyMatch[]>([]);
+  const [overwriting, setOverwriting] = useState<SurveyMatch | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
 
   const choose = async ([chosen]: File[]) => {
     setError(null);
+    setMatches([]);
+    setOverwriting(null);
     const isCep = chosen.name.toLowerCase().endsWith(".cep");
     setWrongType(!isCep);
     if (!isCep) return;
     setFile(chosen);
-    const surveyName = await cepSurveyName(chosen, language);
-    setFromSurvey(surveyName !== null);
-    setName(surveyName ?? fileBaseName(chosen.name));
+    const survey = await cepSurvey(chosen, language);
+    setFromSurvey(survey?.name != null);
+    setUri(survey?.uri ?? null);
+    const surveyName = survey?.name ?? fileBaseName(chosen.name);
+    let found: SurveyMatch[] = [];
+    if (survey?.uri) {
+      try {
+        found = (await surveyMatches(survey.uri)).matches;
+      } catch (err) {
+        // Not knowing is no reason to stop: the project is made as asked
+        setError(err);
+      }
+    }
+    setMatches(found);
+    setName(freeName(surveyName, found.map((m) => m.projectName)));
   };
+
+  const open = (projectId: string, query: string) => navigate(pathFor({ name: "project", projectId, tab: "setup", view: "survey" }) + query);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -126,12 +149,38 @@ function ImportSurveyDialog({ onClose }: { onClose: () => void }) {
       const created = await createProject(name.trim());
       handOverProjectFile(created.projectId, file);
       await refreshMe();
-      navigate(pathFor({ name: "project", projectId: created.projectId, tab: "setup", view: "survey" }) + "?survey=import");
+      open(created.projectId, "?survey=import");
     } catch (err) {
       setError(err);
       setBusy(false);
     }
   };
+
+  // The coordinator confirmed: the file goes to that project's Survey form, which uploads it (and says why when refused)
+  const overwrite = (match: SurveyMatch) => {
+    handOverProjectFile(match.projectId, file!);
+    open(match.projectId, "?survey=import");
+  };
+
+  if (overwriting && file) {
+    return (
+      <Dialog open onClose={() => setOverwriting(null)} fullWidth maxWidth="sm">
+        <DialogTitle>{t("import.overwrite.title", { project: overwriting.projectName })}</DialogTitle>
+        <DialogContent>
+          <Stack spacing={2}>
+            <Typography>{t("import.overwrite.text", { project: overwriting.projectName, file: file.name })}</Typography>
+            <Alert severity="warning">{t(overwriting.hasRecords ? "import.overwrite.data" : "import.overwrite.noData")}</Alert>
+          </Stack>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setOverwriting(null)}>{t("common.cancel")}</Button>
+          <Button variant="contained" color="warning" onClick={() => overwrite(overwriting)}>
+            {t("import.overwrite.confirm")}
+          </Button>
+        </DialogActions>
+      </Dialog>
+    );
+  }
 
   return (
     <Dialog open onClose={onClose} fullWidth maxWidth="sm">
@@ -142,6 +191,27 @@ function ImportSurveyDialog({ onClose }: { onClose: () => void }) {
             <Typography color="text.secondary">{t("projects.fromCep.dialog")}</Typography>
             <FileDrop label={t("file.drop")} buttonLabel={t("file.choose")} accept=".cep" disabled={busy} onFiles={(files) => void choose(files)} />
             {wrongType && <Alert severity="warning" role="alert">{t("file.wrongType")}</Alert>}
+            {file && matches.length > 0 && (
+              <Alert severity="info" role="status">
+                <AlertTitle>{t("import.matches.title")}</AlertTitle>
+                <Typography variant="body2" sx={{ mb: 1 }}>{t("import.matches.text", { uri: uri ?? "" })}</Typography>
+                <Stack spacing={1}>
+                  {matches.map((m) => (
+                    <Stack key={m.projectId} direction="row" spacing={1} useFlexGap sx={{ alignItems: "center", flexWrap: "wrap" }}>
+                      <Typography sx={{ fontWeight: 500, mr: 1 }}>{m.projectName}</Typography>
+                      <RoleChip role={m.role} />
+                      {m.hasRecords && <Chip size="small" label={t("import.matches.hasData")} />}
+                      <Box sx={{ flex: 1 }} />
+                      <Button size="small" onClick={() => open(m.projectId, "")}>{t("import.matches.open")}</Button>
+                      {m.role === "admin" && m.status !== "archived" && (
+                        <Button size="small" color="warning" onClick={() => setOverwriting(m)}>{t("import.matches.overwrite")}</Button>
+                      )}
+                    </Stack>
+                  ))}
+                </Stack>
+                <Typography variant="body2" sx={{ mt: 1 }}>{t("import.matches.separate")}</Typography>
+              </Alert>
+            )}
             {file && (
               <TextField
                 label={t("projects.nameLabel")}
@@ -159,7 +229,7 @@ function ImportSurveyDialog({ onClose }: { onClose: () => void }) {
         <DialogActions>
           <Button onClick={onClose}>{t("common.cancel")}</Button>
           <Button type="submit" variant="contained" disabled={busy || !file || !name.trim()}>
-            {t("projects.create")}
+            {t(matches.length > 0 ? "import.matches.create" : "projects.create")}
           </Button>
         </DialogActions>
       </form>

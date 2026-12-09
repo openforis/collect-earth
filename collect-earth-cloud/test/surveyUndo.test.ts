@@ -96,8 +96,14 @@ describe('GET /v1/projects/:pid/survey/undo', () => {
     const redone = await restore(redo.version!, redo.revision!);
     expect(redone.revision).toBe(added.revision);
     // Once someone else's change came after it, the last change is theirs, still undoable; an upload forgets them all
-    const up2 = await ctx.app.inject({ method: 'PUT', url: `/v1/projects/${p.projectId}/cep`, headers: { ...bearer(p.adminToken), 'content-type': 'application/zip' }, payload: demoCep() });
-    expect(up2.statusCode).toBeLessThan(300);
+    // (the demonstration file again would lose the answer to "notes": refused, src/surveyReplace.ts)
+    const put = (cep: Buffer) => ctx.app.inject({ method: 'PUT', url: `/v1/projects/${p.projectId}/cep`, headers: { ...bearer(p.adminToken), 'content-type': 'application/zip' }, payload: cep });
+    const lossy = await put(demoCep());
+    expect(lossy.statusCode).toBe(409);
+    expect(lossy.json()).toMatchObject({ error: 'survey_data_loss', losses: [{ question: 'collect_text_notes', reason: 'removed', plots: 1 }] });
+    const served = await ctx.app.inject({ method: 'GET', url: `/v1/projects/${p.projectId}/cep`, headers: bearer(p.adminToken) });
+    const up2 = await put(served.rawPayload);
+    expect(up2.statusCode, up2.body).toBeLessThan(300);
     expect((await undo()).version).toBeNull();
     // Collectors cannot ask
     expect((await ctx.app.inject({ method: 'GET', url: `/v1/projects/${p.projectId}/survey/undo`, headers: bearer(p.projectToken) })).statusCode).toBe(403);

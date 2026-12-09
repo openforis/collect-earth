@@ -1,4 +1,5 @@
 import Alert from "@mui/material/Alert";
+import AlertTitle from "@mui/material/AlertTitle";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Dialog from "@mui/material/Dialog";
@@ -17,16 +18,16 @@ import Tabs from "@mui/material/Tabs";
 import Typography from "@mui/material/Typography";
 import Download from "@mui/icons-material/Download";
 import InsertDriveFile from "@mui/icons-material/InsertDriveFile";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { takeProjectFile } from "../newProjectView";
-import { ApiError, cepGridFiles, downloadOriginalCep, getOverview, getRoundInfo, listCsvFiles, mergeGridFiles, setReassessmentCode, uploadCsvFile, uploadProjectFile, type RoundInfo } from "../api";
+import { ApiError, cepGridFiles, downloadOriginalCep, getOverview, getRoundInfo, listCsvFiles, mergeGridFiles, setReassessmentCode, uploadCsvFile, uploadProjectFile, type RoundInfo, type SurveyReplaceRefusal } from "../api";
 import { useApp } from "../appContext";
 import { ErrorAlert } from "../components/ErrorAlert";
 import { CardFrame } from "../components/FoldingCard";
 import { Explain, MoreInfo } from "../components/Explain";
 import { FileDrop } from "../components/FileDrop";
 import { Loading } from "../components/Loading";
-import { formatBytes, formatDate } from "../format";
+import { formatBytes, formatDate, formatNumber } from "../format";
 import { EN, useT, type MessageKey } from "../i18n";
 import { noteMessage, originalFileName, roundCodeLabel, roundMessage } from "../roundText";
 import { saveBlob } from "../saveBlob";
@@ -331,6 +332,8 @@ export function FileTab({ projectId }: { projectId: string }) {
             )}
             {cleaned?.keyInExtraMap && <Alert severity="warning" role="status">{t("file.keyInExtraMap")}</Alert>}
             {guideMoved !== null && <Alert severity="info" role="status">{t("guide.moved", { size: formatBytes(guideMoved, language) })}</Alert>}
+            {/* Refused for the survey's data: said here, by the file, and shown (the page is long) */}
+            {isReplaceRefusal(error) && <SurveyReplaceError key={String(error.details.count ?? error.details.uploaded)} error={error} />}
             {uploaded && (
               <Alert severity="success" role="status">
                 {t("file.uploaded.short")}
@@ -386,7 +389,56 @@ export function FileTab({ projectId }: { projectId: string }) {
           </ul>
         </Alert>
       )}
-      <ErrorAlert error={error} />
+      {!isReplaceRefusal(error) && <ErrorAlert error={error} />}
     </Stack>
+  );
+}
+
+/**
+ * Why a project file did not replace the survey of a project that has data (src/surveyReplace.ts): another survey, or
+ * answers collected it would lose, listed. Any other error as ErrorAlert says it.
+ */
+const isReplaceRefusal = (error: unknown): error is ApiError =>
+  error instanceof ApiError && (error.code === "survey_other_uri" || error.code === "survey_data_loss");
+
+function SurveyReplaceError({ error }: { error: ApiError }) {
+  const t = useT();
+  const { language } = useApp();
+  // Said in a dialog when it happens (the page is long, and the file may have come from New project), and kept in the card
+  const [open, setOpen] = useState(true);
+  const refusal = error.details as unknown as SurveyReplaceRefusal;
+  const shown = (alert: ReactNode) => (
+    <>
+      {alert}
+      <Dialog open={open} onClose={() => setOpen(false)} maxWidth="sm" fullWidth>
+        <DialogContent>{alert}</DialogContent>
+        <DialogActions>
+          <Button onClick={() => setOpen(false)}>{t("common.close")}</Button>
+        </DialogActions>
+      </Dialog>
+    </>
+  );
+  if (refusal.error === "survey_other_uri") {
+    return shown(
+      <Alert severity="error" role="alert">
+        <AlertTitle>{t("file.replaceRefused")}</AlertTitle>
+        {t("file.otherUri", { uploaded: refusal.uploaded ?? "—", current: refusal.current ?? "—" })}
+      </Alert>
+    );
+  }
+  const more = refusal.count - refusal.losses.length;
+  return shown(
+    <Alert severity="error" role="alert">
+      <AlertTitle>{t("file.replaceRefused")}</AlertTitle>
+      {t("file.dataLoss.text")}
+      <ul style={{ margin: "8px 0 0", paddingLeft: 20 }}>
+        {refusal.losses.map((l) => (
+          <li key={`${l.question}|${l.reason}|${l.option ?? ""}`}>
+            {t(`file.dataLoss.${l.reason}`, { question: l.label || l.question, option: l.option ?? "", plots: formatNumber(l.plots, language) })}
+          </li>
+        ))}
+      </ul>
+      {more > 0 && t("file.dataLoss.more", { count: formatNumber(more, language) })}
+    </Alert>
   );
 }

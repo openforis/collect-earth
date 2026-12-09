@@ -504,3 +504,37 @@ export interface BackupImportAnswer {
   /** what the preview showed, for the report */
   backup: BackupImportPreview;
 }
+
+/** Answers already collected that a new survey would lose (src/surveyReplace.ts): by question, and option. */
+export interface SurveyLoss {
+  /** The question's summary key */
+  question: string;
+  label: string;
+  /** removed: the question is gone; kind: it asks for another kind of answer; option: this option is gone */
+  reason: 'removed' | 'kind' | 'option';
+  option: string | null;
+  /** Plots with such an answer */
+  plots: number;
+}
+
+/**
+ * PUT /v1/projects/:pid/cep refused (409) once the project has records: `survey_other_uri`, a project file of another
+ * survey (another <uri>); `survey_data_loss`, one that would lose answers collected (the first 20, and how many).
+ */
+export type SurveyReplaceRefusal =
+  | { error: 'survey_other_uri'; reason: string; current: string | null; uploaded: string | null }
+  | { error: 'survey_data_loss'; reason: string; losses: SurveyLoss[]; count: number };
+
+/** One of the caller's projects whose survey has the URI asked (POST /v1/me/survey-matches). */
+export interface SurveyMatch {
+  projectId: string;
+  projectName: string;
+  role: Role;
+  status: ProjectStatus;
+  /** Records were collected (only said to the project's coordinators; false for others) */
+  hasRecords: boolean;
+}
+
+export interface SurveyMatchesAnswer {
+  matches: SurveyMatch[];
+}

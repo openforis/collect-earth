@@ -60,6 +60,11 @@ export async function listProjects(): Promise<Membership[]> {
   return (await request<ProjectListAnswer>("GET", "/v1/projects")).projects;
 }
 
+/** The caller's projects whose survey has this URI (New project › Import a survey: the same survey already there). */
+export function surveyMatches(uri: string): Promise<SurveyMatchesAnswer> {
+  return request("POST", "/v1/me/survey-matches", { json: { uri } });
+}
+
 export function createProject(name: string): Promise<NewProjectAnswer> {
   return request("POST", "/v1/projects", { json: { name } });
 }
@@ -106,7 +111,8 @@ export function importCeoProject(
 }
 
 export type { BackupImportAnswer, BackupImportPreview, PlotLayout } from "../../../src/wire/projects";
-import type { UploadStarted } from "../../../src/wire/projects";
+import type { SurveyLoss, SurveyMatch, SurveyMatchesAnswer, SurveyReplaceRefusal, UploadStarted } from "../../../src/wire/projects";
+export type { SurveyLoss, SurveyMatch, SurveyMatchesAnswer, SurveyReplaceRefusal };
 
 /** A backup and the project's original plot file, as sent: the upload that holds the zip (sendInParts), the plot file as text. */
 export interface BackupFiles {

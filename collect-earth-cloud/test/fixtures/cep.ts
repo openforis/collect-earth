@@ -135,3 +135,10 @@ export function cepWith(files: Record<string, string | Buffer> | Array<[string, 
     ]),
   );
 }
+
+/** The demo CEP with its survey (placemark.idm.xml) changed by `edit`. */
+export function demoCepWithSurvey(edit: (idml: string) => string): Buffer {
+  const files = demoFiles();
+  files['placemark.idm.xml'] = strToU8(edit(strFromU8(files['placemark.idm.xml'], true)), true);
+  return zip(files);
+}

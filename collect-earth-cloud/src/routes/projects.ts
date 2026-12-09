@@ -18,9 +18,10 @@ import { QUALIFIER_SEPARATOR, SUMMARY_VALUES_SEPARATOR } from '../surveyOutline.
 import { PROJECT_STATUSES, STATUS_MOVES, type AuditDetails, type EventCursor, type ProjectStatus, type RecordRow, type User } from '../types.js';
 import type { ExportChoices } from '../wire/data.js';
 import type { ProjectCopyAnswer, ProjectRenameAnswer, ProjectStatusAnswer } from '../wire/projectSettings.js';
-import type { NewProjectAnswer, OperatorProgress, Overview, ProjectInfo } from '../wire/projects.js';
+import type { NewProjectAnswer, OperatorProgress, Overview, ProjectInfo, SurveyMatch, SurveyMatchesAnswer } from '../wire/projects.js';
 import { copyProject } from '../projectCopy.js';
-import { requireProjectMembership } from '../plugins/projectAuth.js';
+import { requireProjectMembership, requireSession } from '../plugins/projectAuth.js';
+import { surveyUriOfCep } from '../surveyReplace.js';
 import { factorsByRecord, plotAnswers, projectFactors } from './analysis.js';
 import { surveyOf } from './areas.js';
 import { PlotPlaceReader } from './plotPlaces.js';
@@ -79,6 +80,31 @@ export async function registerProjectRoutes(
   //     caller is a platform admin; the caller becomes the project's admin.
   //  3. Neither: only on a throwaway dev/test server (no ADMIN_API_KEY AND the memory
   //     store). A real deployment never hands out projects anonymously.
+  // The caller's projects whose survey is the one of a project file about to be imported (its <uri>, as Collect tells
+  // surveys apart): New project › Import a survey offers to open one, overwrite its survey or make another project.
+  // Only projects the person is in; whether one has records is said to its coordinators only.
+  app.post('/v1/me/survey-matches', { preHandler: requireSession(store) }, async (request: FastifyRequest, reply: FastifyReply) => {
+    const uri = ((request.body ?? {}) as { uri?: unknown }).uri;
+    if (typeof uri !== 'string' || uri.trim() === '' || uri.length > 2000) {
+      return reply.code(400).send({ error: 'bad_request', reason: 'uri must be a survey URI' });
+    }
+    const wanted = uri.trim();
+    const matches: SurveyMatch[] = [];
+    for (const m of await store.listMemberships(request.userId!)) {
+      const cep = await store.getCep(m.projectId);
+      if (!cep || surveyUriOfCep(cep) !== wanted) continue;
+      const coordinator = m.role === 'admin';
+      matches.push({
+        projectId: m.projectId,
+        projectName: m.projectName,
+        role: m.role,
+        status: m.status,
+        hasRecords: coordinator ? await store.hasRecords(m.projectId) : false,
+      });
+    }
+    return reply.send({ matches } satisfies SurveyMatchesAnswer);
+  });
+
   app.post('/v1/projects', async (request: FastifyRequest, reply: FastifyReply) => {
     const body = (request.body ?? {}) as { name?: string };
     const name = typeof body.name === 'string' && body.name.trim().length > 0 ? body.name.trim() : 'Untitled project';

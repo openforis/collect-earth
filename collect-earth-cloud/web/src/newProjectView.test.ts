@@ -1,6 +1,6 @@
 import { zipSync, strToU8 } from "fflate";
 import { describe, expect, it } from "vitest";
-import { cepSurveyName, fileBaseName, handOverProjectFile, surveyNameOfIdml, takeProjectFile } from "./newProjectView";
+import { cepSurvey, cepSurveyName, fileBaseName, freeName, handOverProjectFile, surveyNameOfIdml, surveyUriOfIdml, takeProjectFile } from "./newProjectView";
 
 const idml = (inside: string) => `<?xml version="1.0" encoding="UTF-8"?><survey xmlns="http://www.openforis.org/idml/3.0">${inside}<schema/></survey>`;
 
@@ -32,5 +32,17 @@ describe("a new project is named as its survey", () => {
     expect(takeProjectFile("p2")).toBeNull();
     expect(takeProjectFile("p1")).toBe(file);
     expect(takeProjectFile("p1")).toBeNull();
+  });
+
+  it("reads the survey's URI, which tells surveys apart", async () => {
+    expect(surveyUriOfIdml(idml("<project>A</project><uri> http://www.openforis.org/idm/a&amp;b </uri>"))).toBe("http://www.openforis.org/idm/a&b");
+    expect(surveyUriOfIdml(idml("<project>A</project>"))).toBeNull();
+    const cep = zipSync({ "placemark.idm.xml": strToU8(idml("<project>Mapathon</project><uri>http://x/m</uri>")) });
+    expect(await cepSurvey(new Blob([cep]), "en")).toEqual({ name: "Mapathon", uri: "http://x/m" });
+  });
+
+  it("gives a name not taken yet", () => {
+    expect(freeName("Forest", ["Other"])).toBe("Forest");
+    expect(freeName("Forest", ["forest ", "Forest (2)"])).toBe("Forest (3)");
   });
 });
