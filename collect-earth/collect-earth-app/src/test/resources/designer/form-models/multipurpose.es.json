@@ -1003,7 +1003,7 @@
               "kind" : "field",
               "name" : "collect_entity_change[$index].boolean_temporarily_unstocked",
               "type" : "boolean",
-              "label" : "Temporalmente sin existencias"
+              "label" : "Temporalmente desarbolado"
             },
             {
               "kind" : "field",

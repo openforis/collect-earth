@@ -1103,10 +1103,10 @@ Il est beaucoup plus facile de faire une analyse en utilisant des relèvements p
         <description xml:lang="fr">Cet attribut vous permet d'écrire tout ce que vous voulez. Ne pas utiliser à moins que cela ne soit totalement nécessaire, il est généralement préférable d'utiliser les attributs Code pour standardiser les réponses plutôt que de laisser les utilisateurs écrire ce qu'ils veulent (rend l'analyse des données plus difficile)</description>
         <description xml:lang="pt">Este atributo permite que você escreva o que quiser. Não use, a menos que seja totalmente necessário, geralmente é melhor usar atributos de código para padronizar as respostas, em vez de fazer com que os usuários escrevam o que quiserem (dificulta a análise de dados)</description>
         <check flag="error" expr="string-length($this) &gt; 5">
-          <message xml:lang="en">You must fill at least 5 characters</message>
-          <message xml:lang="pt">Você deve preencher pelo menos 5 caracteres</message>
-          <message xml:lang="es">Debes llenar al menos 5 caracteres</message>
-          <message xml:lang="fr">Vous devez remplir au moins 5 caractères</message>
+          <message xml:lang="en">You must fill at least 6 characters</message>
+          <message xml:lang="pt">Voc&#234; deve preencher pelo menos 6 caracteres</message>
+          <message xml:lang="es">Debes llenar al menos 6 caracteres</message>
+          <message xml:lang="fr">Vous devez remplir au moins 6 caract&#232;res</message>
         </check>
       </text>
       <code id="1304" name="code_demo" required="true" ui:tab="plot_tab" list="demo_codelist">
@@ -1128,8 +1128,8 @@ Modifiez la liste de codes "demo_codelist" pour ajouter, supprimer des options.<
         <label type="instance" xml:lang="fr">Démo - Question Oui/Non (affiche les commentaires si OUI)</label>
         <label type="instance" xml:lang="pt">Demo - pergunta Sim/Não (mostra comentários se SIM)</label>
         <label type="instance" xml:lang="es">Demo - pregunta Sí/No (mostrar comentarios si la respuesta es SÍ)</label>
-        <description>Shows an Yes/No question.
-These types of questions are useful in order to present the user  other question based in the answers.</description>
+        <description>Shows a Yes/No question.
+These types of questions are useful in order to present the user other questions based on the answers.</description>
         <description xml:lang="es">Muestra una pregunta Sí/No.
 Este tipo de preguntas son útiles para presentar al usuario otras preguntas basadas en las respuestas.</description>
         <description xml:lang="pt">Mostra uma pergunta Sim/Não.
@@ -1176,7 +1176,7 @@ Il inclut une règle de validation qui n'approuve que les données entre 5 et 20
         <label type="instance" xml:lang="pt">Você também pode coletar datas e ter várias abas para que o questionário seja mais fácil de preencher ou dividido em tópicos!</label>
         <label type="instance" xml:lang="es">¡También puede recopilar fechas y tener múltiples pestañas para que el cuestionario sea más fácil de completar o dividir en temas!</label>
         <label type="instance" xml:lang="fr">Vous pouvez également collecter des dates et avoir plusieurs onglets pour que le questionnaire soit plus facile à remplir ou divisé en sujets!</label>
-        <description>You can collect dates an times (although this is usually not very useful). 
+        <description>You can collect dates and times (although this is usually not very useful).
 This field is required only if you have chosen Option B in the previous questionnaire (code attribute).</description>
         <description xml:lang="fr">Vous pouvez collecter des dates et des heures (bien que cela ne soit généralement pas très utile).
 Ce champ est obligatoire uniquement si vous avez choisi l'option B dans le questionnaire précédent (attribut code).</description>

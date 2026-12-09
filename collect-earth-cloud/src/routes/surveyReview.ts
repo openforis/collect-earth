@@ -294,7 +294,10 @@ export async function reviewFindings(outputs: ReadonlyArray<unknown | null>, r: 
       const category = (REVIEW_CATEGORIES as readonly string[]).includes(f.category as string) ? (f.category as ReviewCategory) : 'wording';
       const importance = (REVIEW_IMPORTANCE as readonly string[]).includes(f.importance as string) ? (f.importance as ReviewFinding['importance']) : 'medium';
       const proposed = f.change ? operationsOf(f.change, about, r) : null;
-      const key = JSON.stringify([about, proposed?.operations ?? text]);
+      // Said once: a text written again of the same thing in the same language (from a card's part and the checks'
+      // part) is the first one's
+      const op = proposed?.operations[0];
+      const key = op?.op === 'setText' ? JSON.stringify(['text', op.target, op.part, op.language]) : JSON.stringify([about, proposed?.operations ?? text]);
       if (seen.has(key)) continue;
       seen.add(key);
       let change: ReviewChange | null = null;

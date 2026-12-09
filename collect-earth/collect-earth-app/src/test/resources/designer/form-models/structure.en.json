@@ -49,7 +49,7 @@
           "name" : "collect_boolean_yes_no_demo",
           "type" : "boolean",
           "label" : "Demo Yes/No question (shows comments if YES)",
-          "description" : "Shows an Yes/No question.\nThese types of questions are useful in order to present the user  other question based in the answers."
+          "description" : "Shows a Yes/No question.\nThese types of questions are useful in order to present the user other questions based on the answers."
         },
         {
           "kind" : "field",
@@ -90,7 +90,7 @@
           "name" : "collect_date_demo_date",
           "type" : "date",
           "label" : "You can also collect dates and have multiple tabs so that the questionnaire is easier to fill or divided into topics!",
-          "description" : "You can collect dates an times (although this is usually not very useful). \nThis field is required only if you have chosen Option B in the previous questionnaire (code attribute)."
+          "description" : "You can collect dates and times (although this is usually not very useful).\nThis field is required only if you have chosen Option B in the previous questionnaire (code attribute)."
         },
         {
           "kind" : "field",

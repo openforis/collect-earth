@@ -106,6 +106,14 @@ describe('the survey in parts', () => {
     expect(lists.find((l) => l.name === 'plot_type')).not.toHaveProperty('piece');
   });
 
+  it('sends every check with its messages in every language in a part of its own', () => {
+    const parts = reviewParts(template('ipcc')).parts;
+    const checks = parts.flatMap((p) => (p.content.checksOfTheSurvey ?? []) as Array<{ ref?: string; name: string; checks: Array<{ check: number; checks: string; message?: Record<string, string> }> }>);
+    const coverage = checks.find((c) => c.ref === 'land_cover/coverage')!;
+    expect(coverage.checks[0]).toMatchObject({ check: 1, checks: expect.stringContaining('>=80'), message: { en: expect.any(String), es: expect.any(String), fr: expect.any(String), pt: expect.any(String) } });
+    expect(parts.at(-1)!.content).toHaveProperty('checksOfTheSurvey');
+  });
+
   it('keeps "<" and ">" in what a finding says', async () => {
     const survey = newSurvey({ template: 'multipurpose', title: 'T', language: 'en', projectId: 'abcdef12', years: { first: 2000, last: 2024 } }).survey;
     const design = surveyDesign(survey);

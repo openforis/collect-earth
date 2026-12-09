@@ -174,3 +174,22 @@ the first week of December put back through the designer. Gemini 3.8 Flash, the 
 
 Changed after it: a request may take 170 s; a list in pieces says so ("piece": "1 of 2") with all its first-level items;
 the prompt asks to read each language of a text on its own; a finding keeps "<" and ">" (a condition, a placeholder).
+
+### Fourth run, and the templates corrected (9 December 2026)
+
+After the third run's changes: multipurpose 73 s, IPCC 76 s, no failed part. **9 of the 12** found this time: the
+false findings on the land-use list are gone (its pieces say so), but both coverage messages were missed, though sent
+with all four languages side by side — the review varies from run to run. Every check with its messages now goes in a
+part of its own as well ("checksOfTheSurvey"), the mistakes found most often in messages. A request may now write at
+most 40 changes and writes a text the survey lacks in one language only ("write descriptions for the items" ran out of
+time again at 164 s, having to write 92 descriptions); "shorten the labels of the Change card" gave 28 consistent
+changes in the four languages in 55 s.
+
+The templates' own mistakes the reviews found (five runs, 94 proposals: placeholders left for each country and advice
+of opinion set aside, each kept one checked in the file) were corrected with the designer's editor: 10 in the
+multipurpose template (lists labelled with their names, "fire", the English label "LU" of the land-use table, the
+Spanish and Portuguese "temporarily unstocked"), 47 in the IPCC template (Other land → Wetland "O > P" in Portuguese
+and Spanish, three Portuguese labels in Spanish, a check with no message, a wetland description copied from Other
+land, "Palm Oil", typos, accents and agreements in four languages) and 6 in the demonstration template (a check of more
+than 5 characters said "at least 5"). Not changed: the multipurpose `base_year`, fixed at 2025 whatever the project's
+years (a project whose years go past 2025 refuses its later years of change): to look at apart.

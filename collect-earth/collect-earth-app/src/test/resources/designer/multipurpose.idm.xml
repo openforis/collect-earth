@@ -2286,7 +2286,7 @@
 			</items>
 		</list>
 		<list id="2035278" name="cyclical_system">
-			<label type="item">cyclical_system</label>
+			<label type="item">Cyclical system</label>
 			<label type="item" xml:lang="fr">Système cyclique</label>
 			<label type="item" xml:lang="es">Sistema cíclico</label>
 			<label type="item" xml:lang="pt">Sistema cíclico</label>
@@ -2578,7 +2578,7 @@
 				</item>
 				<item id="2089111">
 					<code>fire</code>
-					<label>fire</label>
+					<label>Fire</label>
 					<label xml:lang="fr">Feu</label>
 					<label xml:lang="es">Fuego</label>
 					<label xml:lang="pt">Fogo</label>
@@ -2622,7 +2622,7 @@
 				</item>
 				<item id="2089192">
 					<code>fire</code>
-					<label>fire</label>
+					<label>Fire</label>
 					<label xml:lang="fr">Feu</label>
 					<label xml:lang="es">Fuego</label>
 					<label xml:lang="pt">Fogo</label>
@@ -2637,7 +2637,7 @@
 			</items>
 		</list>
 		<list id="2094909" name="lu_change_type">
-			<label type="item">lu_change_type</label>
+			<label type="item">Land use change type</label>
 			<label type="item" xml:lang="fr">Type de changement d'utilisation des terres</label>
 			<label type="item" xml:lang="es">Tipo de cambio de uso del suelo</label>
 			<label type="item" xml:lang="pt">Tipo de mudança de uso da terra</label>
@@ -2667,7 +2667,7 @@
 			</items>
 		</list>
 		<list id="2101531" name="difficulty_interpretation">
-			<label type="item">difficulty_interpretation</label>
+			<label type="item">Difficulty of interpretation</label>
 			<label type="item" xml:lang="fr">Difficulté d'interprétation</label>
 			<label type="item" xml:lang="es">Dificultad de interpretación</label>
 			<label type="item" xml:lang="pt">Dificuldade de interpretação</label>
@@ -2697,7 +2697,7 @@
 			</items>
 		</list>
 		<list id="2102144" name="reason_difficulty">
-			<label type="item">reason_difficulty</label>
+			<label type="item">Reason for difficulty</label>
 			<label type="item" xml:lang="fr">Raison de la difficulté</label>
 			<label type="item" xml:lang="es">Razón de la dificultad</label>
 			<label type="item" xml:lang="pt">Razão da dificuldade</label>
@@ -3336,7 +3336,7 @@
 			</text>
 			<entity id="63366" name="land_use" multiple="true"
 				ui:layout="table" collect:enumerate="true" ui:tab="tab_63365">
-				<label type="instance">LU </label>
+				<label type="instance">Land use in the plot 2023</label>
 				<label type="instance" xml:lang="fr">Utilisation des terres dans la
 					placette 2023
 				</label>
@@ -3806,8 +3806,8 @@
 					required="true">
 					<label type="instance">Temporarily Unstocked</label>
 					<label type="instance" xml:lang="fr">Temporairement non garni</label>
-					<label type="instance" xml:lang="es">Temporalmente sin existencias</label>
-					<label type="instance" xml:lang="pt">Temporariamente sem estoque</label>
+					<label type="instance" xml:lang="es">Temporalmente desarbolado</label>
+					<label type="instance" xml:lang="pt">Temporariamente desprovido de &#225;rvores</label>
 				</boolean>
 				<boolean id="2070916" name="grassland_management"
 					relevant="from_lu_actual = 'G'" required="true">

@@ -23,7 +23,7 @@
       "items" : [
         {
           "kind" : "table",
-          "label" : "LU",
+          "label" : "Land use in the plot 2024",
           "description" : "Interpretation with context: The interpreter examines\nthe landscape surrounding the sample and mentally delineates a\nhomogeneous area that intersects the sample. They then apply the\noperational definition at this level to classify the outlined area.\nNext, the labeling protocol is used to assign a label to the sample\nand report this information here (e.g., for a point sample, the\nland-use class intersecting the sample).",
           "columns" : [ ],
           "rows" : [
@@ -902,7 +902,7 @@
                   {
                     "id" : 2047372,
                     "code" : "more",
-                    "label" : "=> 5 years"
+                    "label" : "≥ 5 years"
                   },
                   {
                     "id" : 2047373,
@@ -988,7 +988,7 @@
                   {
                     "id" : 2089111,
                     "code" : "fire",
-                    "label" : "fire"
+                    "label" : "Fire"
                   },
                   {
                     "id" : 2089346,
@@ -1024,7 +1024,7 @@
                   {
                     "id" : 2089192,
                     "code" : "fire",
-                    "label" : "fire"
+                    "label" : "Fire"
                   },
                   {
                     "id" : 2089345,

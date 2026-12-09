@@ -53,7 +53,7 @@
                       {
                         "id" : 2012324,
                         "code" : "2",
-                        "label" : "1 Points"
+                        "label" : "1 Point"
                       },
                       {
                         "id" : 2012325,
@@ -141,7 +141,7 @@
                       {
                         "id" : 2012324,
                         "code" : "2",
-                        "label" : "1 Points"
+                        "label" : "1 Point"
                       },
                       {
                         "id" : 2012325,
@@ -230,7 +230,7 @@
                       {
                         "id" : 2012324,
                         "code" : "2",
-                        "label" : "1 Points"
+                        "label" : "1 Point"
                       },
                       {
                         "id" : 2012325,
@@ -319,7 +319,7 @@
                       {
                         "id" : 2012324,
                         "code" : "2",
-                        "label" : "1 Points"
+                        "label" : "1 Point"
                       },
                       {
                         "id" : 2012325,
@@ -408,7 +408,7 @@
                       {
                         "id" : 2012324,
                         "code" : "2",
-                        "label" : "1 Points"
+                        "label" : "1 Point"
                       },
                       {
                         "id" : 2012325,
@@ -497,7 +497,7 @@
                       {
                         "id" : 2012324,
                         "code" : "2",
-                        "label" : "1 Points"
+                        "label" : "1 Point"
                       },
                       {
                         "id" : 2012325,
@@ -586,7 +586,7 @@
                       {
                         "id" : 2012324,
                         "code" : "2",
-                        "label" : "1 Points"
+                        "label" : "1 Point"
                       },
                       {
                         "id" : 2012325,
@@ -675,7 +675,7 @@
                       {
                         "id" : 2012324,
                         "code" : "2",
-                        "label" : "1 Points"
+                        "label" : "1 Point"
                       },
                       {
                         "id" : 2012325,
@@ -764,7 +764,7 @@
                       {
                         "id" : 2012324,
                         "code" : "2",
-                        "label" : "1 Points"
+                        "label" : "1 Point"
                       },
                       {
                         "id" : 2012325,
@@ -885,7 +885,7 @@
                 "id" : 2012486,
                 "code" : "single",
                 "label" : "Single Land Use",
-                "description" : "The plot is fully covered with a single Land Uses, i.e. the whole plot falls within a city or a forest"
+                "description" : "The plot is fully covered with a single Land Use, i.e. the whole plot falls within a city or a forest"
               },
               {
                 "id" : 2012487,
@@ -931,7 +931,7 @@
                       {
                         "id" : 2012324,
                         "code" : "2",
-                        "label" : "1 Points"
+                        "label" : "1 Point"
                       },
                       {
                         "id" : 2012325,
@@ -1028,7 +1028,7 @@
                       {
                         "id" : 2012324,
                         "code" : "2",
-                        "label" : "1 Points"
+                        "label" : "1 Point"
                       },
                       {
                         "id" : 2012325,
@@ -1125,7 +1125,7 @@
                       {
                         "id" : 2012324,
                         "code" : "2",
-                        "label" : "1 Points"
+                        "label" : "1 Point"
                       },
                       {
                         "id" : 2012325,
@@ -1222,7 +1222,7 @@
                       {
                         "id" : 2012324,
                         "code" : "2",
-                        "label" : "1 Points"
+                        "label" : "1 Point"
                       },
                       {
                         "id" : 2012325,
@@ -1319,7 +1319,7 @@
                       {
                         "id" : 2012324,
                         "code" : "2",
-                        "label" : "1 Points"
+                        "label" : "1 Point"
                       },
                       {
                         "id" : 2012325,
@@ -1416,7 +1416,7 @@
                       {
                         "id" : 2012324,
                         "code" : "2",
-                        "label" : "1 Points"
+                        "label" : "1 Point"
                       },
                       {
                         "id" : 2012325,
@@ -2049,7 +2049,7 @@
               {
                 "id" : 2012987,
                 "code" : "mixed_forest",
-                "label" : "Mixed forest (brod-con)",
+                "label" : "Mixed forest (broad-con)",
                 "description" : "Forest land comprised of both broadleaf and coniferous species, canopy cover >10%.",
                 "parentId" : 2012980
               },
@@ -2133,7 +2133,7 @@
               {
                 "id" : 2013000,
                 "code" : "palm",
-                "label" : "Palm Oil",
+                "label" : "Oil palm",
                 "description" : "Plantations of oil palm (Elaeis guineensis) for edible oil.",
                 "parentId" : 2012994
               },
@@ -2295,13 +2295,13 @@
                 "id" : 2013026,
                 "code" : "other_wetlands",
                 "label" : "Other",
-                "description" : "Lands not classified in other categories.",
+                "description" : "Wetlands and inland or coastal water bodies not classified in other wetland subdivisions.",
                 "parentId" : 2013017
               },
               {
                 "id" : 2013027,
                 "code" : "art_water_body",
-                "label" : "Artificial Water Bodies",
+                "label" : "Artificial water body",
                 "parentId" : 2013017
               },
               {
@@ -2347,14 +2347,14 @@
           "name" : "collect_boolean_land_use_subdivision_change",
           "type" : "boolean",
           "label" : "Land use subdivision changed 2000/2026",
-          "description" : "The plot has changed at subdivision level but not its use category, for example, a forest plothas changed from Native Forest to Forest Plantation (no change in Land Use but change on sudivision, indicator of degradation)"
+          "description" : "The plot has changed at subdivision level but not its use category, for example, a forest plot has changed from Native Forest to Forest Plantation (no change in Land Use but change in subdivision, indicator of degradation)"
         },
         {
           "kind" : "field",
           "name" : "collect_boolean_land_use_assessment_confidence",
           "type" : "boolean",
           "label" : "Land Use / Land Use Change - Confidence",
-          "description" : "Is the interpreter confident that the assessed Land Use category and subdivision of the plot?"
+          "description" : "Is the interpreter confident about the assessed Land Use category and subdivision of the plot?"
         },
         {
           "kind" : "field",
@@ -2556,7 +2556,7 @@
               {
                 "id" : 2012987,
                 "code" : "mixed_forest",
-                "label" : "Mixed forest (brod-con)",
+                "label" : "Mixed forest (broad-con)",
                 "description" : "Forest land comprised of both broadleaf and coniferous species, canopy cover >10%.",
                 "parentId" : 2012980
               },
@@ -2640,7 +2640,7 @@
               {
                 "id" : 2013000,
                 "code" : "palm",
-                "label" : "Palm Oil",
+                "label" : "Oil palm",
                 "description" : "Plantations of oil palm (Elaeis guineensis) for edible oil.",
                 "parentId" : 2012994
               },
@@ -2802,13 +2802,13 @@
                 "id" : 2013026,
                 "code" : "other_wetlands",
                 "label" : "Other",
-                "description" : "Lands not classified in other categories.",
+                "description" : "Wetlands and inland or coastal water bodies not classified in other wetland subdivisions.",
                 "parentId" : 2013017
               },
               {
                 "id" : 2013027,
                 "code" : "art_water_body",
-                "label" : "Artificial Water Bodies",
+                "label" : "Artificial water body",
                 "parentId" : 2013017
               },
               {
@@ -3106,7 +3106,7 @@
               {
                 "id" : 2012987,
                 "code" : "mixed_forest",
-                "label" : "Mixed forest (brod-con)",
+                "label" : "Mixed forest (broad-con)",
                 "description" : "Forest land comprised of both broadleaf and coniferous species, canopy cover >10%.",
                 "parentId" : 2012980
               },
@@ -3190,7 +3190,7 @@
               {
                 "id" : 2013000,
                 "code" : "palm",
-                "label" : "Palm Oil",
+                "label" : "Oil palm",
                 "description" : "Plantations of oil palm (Elaeis guineensis) for edible oil.",
                 "parentId" : 2012994
               },
@@ -3352,13 +3352,13 @@
                 "id" : 2013026,
                 "code" : "other_wetlands",
                 "label" : "Other",
-                "description" : "Lands not classified in other categories.",
+                "description" : "Wetlands and inland or coastal water bodies not classified in other wetland subdivisions.",
                 "parentId" : 2013017
               },
               {
                 "id" : 2013027,
                 "code" : "art_water_body",
-                "label" : "Artificial Water Bodies",
+                "label" : "Artificial water body",
                 "parentId" : 2013017
               },
               {
@@ -3552,7 +3552,7 @@
               {
                 "id" : 2012324,
                 "code" : "2",
-                "label" : "1 Points"
+                "label" : "1 Point"
               },
               {
                 "id" : 2012325,

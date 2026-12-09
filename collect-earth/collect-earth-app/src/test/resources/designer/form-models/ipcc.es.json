@@ -53,7 +53,7 @@
                       {
                         "id" : 2012324,
                         "code" : "2",
-                        "label" : "1 puntos"
+                        "label" : "1 punto"
                       },
                       {
                         "id" : 2012325,
@@ -141,7 +141,7 @@
                       {
                         "id" : 2012324,
                         "code" : "2",
-                        "label" : "1 puntos"
+                        "label" : "1 punto"
                       },
                       {
                         "id" : 2012325,
@@ -230,7 +230,7 @@
                       {
                         "id" : 2012324,
                         "code" : "2",
-                        "label" : "1 puntos"
+                        "label" : "1 punto"
                       },
                       {
                         "id" : 2012325,
@@ -319,7 +319,7 @@
                       {
                         "id" : 2012324,
                         "code" : "2",
-                        "label" : "1 puntos"
+                        "label" : "1 punto"
                       },
                       {
                         "id" : 2012325,
@@ -408,7 +408,7 @@
                       {
                         "id" : 2012324,
                         "code" : "2",
-                        "label" : "1 puntos"
+                        "label" : "1 punto"
                       },
                       {
                         "id" : 2012325,
@@ -497,7 +497,7 @@
                       {
                         "id" : 2012324,
                         "code" : "2",
-                        "label" : "1 puntos"
+                        "label" : "1 punto"
                       },
                       {
                         "id" : 2012325,
@@ -586,7 +586,7 @@
                       {
                         "id" : 2012324,
                         "code" : "2",
-                        "label" : "1 puntos"
+                        "label" : "1 punto"
                       },
                       {
                         "id" : 2012325,
@@ -675,7 +675,7 @@
                       {
                         "id" : 2012324,
                         "code" : "2",
-                        "label" : "1 puntos"
+                        "label" : "1 punto"
                       },
                       {
                         "id" : 2012325,
@@ -764,7 +764,7 @@
                       {
                         "id" : 2012324,
                         "code" : "2",
-                        "label" : "1 puntos"
+                        "label" : "1 punto"
                       },
                       {
                         "id" : 2012325,
@@ -931,7 +931,7 @@
                       {
                         "id" : 2012324,
                         "code" : "2",
-                        "label" : "1 puntos"
+                        "label" : "1 punto"
                       },
                       {
                         "id" : 2012325,
@@ -1028,7 +1028,7 @@
                       {
                         "id" : 2012324,
                         "code" : "2",
-                        "label" : "1 puntos"
+                        "label" : "1 punto"
                       },
                       {
                         "id" : 2012325,
@@ -1125,7 +1125,7 @@
                       {
                         "id" : 2012324,
                         "code" : "2",
-                        "label" : "1 puntos"
+                        "label" : "1 punto"
                       },
                       {
                         "id" : 2012325,
@@ -1222,7 +1222,7 @@
                       {
                         "id" : 2012324,
                         "code" : "2",
-                        "label" : "1 puntos"
+                        "label" : "1 punto"
                       },
                       {
                         "id" : 2012325,
@@ -1319,7 +1319,7 @@
                       {
                         "id" : 2012324,
                         "code" : "2",
-                        "label" : "1 puntos"
+                        "label" : "1 punto"
                       },
                       {
                         "id" : 2012325,
@@ -1416,7 +1416,7 @@
                       {
                         "id" : 2012324,
                         "code" : "2",
-                        "label" : "1 puntos"
+                        "label" : "1 punto"
                       },
                       {
                         "id" : 2012325,
@@ -1695,7 +1695,7 @@
                 "id" : 2012709,
                 "code" : "GF",
                 "label" : "P > F",
-                "description" : "Pastizal convertida a Tierra Forestal",
+                "description" : "Pastizal convertido a Tierra Forestal",
                 "parentId" : 2012705
               },
               {
@@ -1709,7 +1709,7 @@
                 "id" : 2012711,
                 "code" : "OF",
                 "label" : "O > F",
-                "description" : "Otras tierras convertida a Tierra Forestal",
+                "description" : "Otras tierras convertidas a Tierra Forestal",
                 "parentId" : 2012705
               },
               {
@@ -1792,7 +1792,7 @@
               {
                 "id" : 2012725,
                 "code" : "OW",
-                "label" : "O > P",
+                "label" : "O > H",
                 "description" : "Otra tierra convertida a Humedal",
                 "parentId" : 2012719
               },
@@ -2050,7 +2050,7 @@
                 "id" : 2012987,
                 "code" : "mixed_forest",
                 "label" : "Bosque mixto (hoja ancha-conífera)",
-                "description" : "Tierras forestales conmezcla de hoja ancha y coníferas, cobertura >10 %.",
+                "description" : "Tierras forestales con mezcla de hoja ancha y coníferas, cobertura >10 %.",
                 "parentId" : 2012980
               },
               {
@@ -2133,7 +2133,7 @@
               {
                 "id" : 2013000,
                 "code" : "palm",
-                "label" : "Cultivo de aceite de palma",
+                "label" : "Palma aceitera",
                 "description" : "Plantaciones de palma aceitera (Elaeis guineensis) para aceite comestible.",
                 "parentId" : 2012994
               },
@@ -2210,7 +2210,7 @@
               {
                 "id" : 2013013,
                 "code" : "mining",
-                "label" : "Miniería",
+                "label" : "Minería",
                 "description" : "Áreas de extracción de minerales, suelo removido o alterado.",
                 "parentId" : 2013010
               },
@@ -2354,7 +2354,7 @@
           "name" : "collect_boolean_land_use_assessment_confidence",
           "type" : "boolean",
           "label" : "Confianza - Uso de la tierra/Cambio de uso de la tierra",
-          "description" : "¿Está el intérprete seguro de que la categoría de uso de la tierra evaluada y la subdivisión de la parcela?"
+          "description" : "¿Está seguro el intérprete de la categoría de uso de la tierra y la subdivisión evaluadas para la parcela?"
         },
         {
           "kind" : "field",
@@ -2557,7 +2557,7 @@
                 "id" : 2012987,
                 "code" : "mixed_forest",
                 "label" : "Bosque mixto (hoja ancha-conífera)",
-                "description" : "Tierras forestales conmezcla de hoja ancha y coníferas, cobertura >10 %.",
+                "description" : "Tierras forestales con mezcla de hoja ancha y coníferas, cobertura >10 %.",
                 "parentId" : 2012980
               },
               {
@@ -2640,7 +2640,7 @@
               {
                 "id" : 2013000,
                 "code" : "palm",
-                "label" : "Cultivo de aceite de palma",
+                "label" : "Palma aceitera",
                 "description" : "Plantaciones de palma aceitera (Elaeis guineensis) para aceite comestible.",
                 "parentId" : 2012994
               },
@@ -2717,7 +2717,7 @@
               {
                 "id" : 2013013,
                 "code" : "mining",
-                "label" : "Miniería",
+                "label" : "Minería",
                 "description" : "Áreas de extracción de minerales, suelo removido o alterado.",
                 "parentId" : 2013010
               },
@@ -2860,7 +2860,7 @@
           "kind" : "field",
           "name" : "collect_code_second_lu_conversion",
           "type" : "code",
-          "label" : "Conversión UT anterior al último cambio",
+          "label" : "Uso de la tierra más antiguo",
           "description" : "¿Cuál era el uso de la tierra anterior? Si la parcela pasó de bosque a tierras de cultivo y luego a asentamiento, el uso de la tierra más antiguo es el bosque.",
           "code" : {
             "layout" : "buttons",
@@ -3107,7 +3107,7 @@
                 "id" : 2012987,
                 "code" : "mixed_forest",
                 "label" : "Bosque mixto (hoja ancha-conífera)",
-                "description" : "Tierras forestales conmezcla de hoja ancha y coníferas, cobertura >10 %.",
+                "description" : "Tierras forestales con mezcla de hoja ancha y coníferas, cobertura >10 %.",
                 "parentId" : 2012980
               },
               {
@@ -3190,7 +3190,7 @@
               {
                 "id" : 2013000,
                 "code" : "palm",
-                "label" : "Cultivo de aceite de palma",
+                "label" : "Palma aceitera",
                 "description" : "Plantaciones de palma aceitera (Elaeis guineensis) para aceite comestible.",
                 "parentId" : 2012994
               },
@@ -3267,7 +3267,7 @@
               {
                 "id" : 2013013,
                 "code" : "mining",
-                "label" : "Miniería",
+                "label" : "Minería",
                 "description" : "Áreas de extracción de minerales, suelo removido o alterado.",
                 "parentId" : 2013010
               },
@@ -3539,7 +3539,7 @@
           "kind" : "field",
           "name" : "collect_code_previous_tree_cover",
           "type" : "code",
-          "label" : "Cobertura de arboles anterior a la dinamica",
+          "label" : "Cobertura de árboles anterior a la dinámica",
           "description" : "Tenga cuidado de no considerar la estacionalidad de la vegetación (una imagen de temporada de lluvias puede aparecer como un aumento en la cobertura del dosel). Queremos tener en cuenta aquí solo el impacto de la degradación forestal en la cubierta arbórea.",
           "code" : {
             "layout" : "dropdown",
@@ -3552,7 +3552,7 @@
               {
                 "id" : 2012324,
                 "code" : "2",
-                "label" : "1 puntos"
+                "label" : "1 punto"
               },
               {
                 "id" : 2012325,

@@ -179,14 +179,14 @@ You can modify the labels if they do not fit your language. DO NOT MODIFY THE CA
           </item>
           <item id="2012987">
             <code xml:lang="en">mixed_forest</code>
-            <label xml:lang="en">Mixed forest (brod-con)</label>
+            <label xml:lang="en">Mixed forest (broad-con)</label>
             <label xml:lang="fr">Forêt mixte (feuillus-conifères)</label>
             <label xml:lang="pt">Floresta mista (folhosa-conífera)</label>
             <label xml:lang="es">Bosque mixto (hoja ancha-conífera)</label>
             <description xml:lang="en">Forest land comprised of both broadleaf and coniferous species, canopy cover &gt;10%.</description>
             <description xml:lang="fr">Terres forestières mêlant feuillus et conifères, couverture &gt;10 %.</description>
             <description xml:lang="pt">Terras florestais com espécies de folhas largas e coníferas, cobertura &gt;10%.</description>
-            <description xml:lang="es">Tierras forestales conmezcla de hoja ancha y coníferas, cobertura &gt;10 %.</description>
+            <description xml:lang="es">Tierras forestales con mezcla de hoja ancha y con&#237;feras, cobertura &gt;10 %.</description>
           </item>
           <item id="2012988">
             <code xml:lang="en">riparian</code>
@@ -322,10 +322,10 @@ You can modify the labels if they do not fit your language. DO NOT MODIFY THE CA
           </item>
           <item id="2013000">
             <code xml:lang="en">palm</code>
-            <label xml:lang="en">Palm Oil</label>
+            <label xml:lang="en">Oil palm</label>
             <label xml:lang="fr">Cultures de palmiers à huile</label>
             <label xml:lang="pt">Cultura de óleo de palma</label>
-            <label xml:lang="es">Cultivo de aceite de palma</label>
+            <label xml:lang="es">Palma aceitera</label>
             <description xml:lang="en">Plantations of oil palm (Elaeis guineensis) for edible oil.</description>
             <description xml:lang="fr">Plantations de palmier à huile (Elaeis guineensis) pour huile alimentaire.</description>
             <description xml:lang="pt">Plantação de dendezeiro (Elaeis guineensis) para óleo comestível.</description>
@@ -468,7 +468,7 @@ You can modify the labels if they do not fit your language. DO NOT MODIFY THE CA
             <label xml:lang="en">Mining</label>
             <label xml:lang="fr">Exploitation minière</label>
             <label xml:lang="pt">Mineração</label>
-            <label xml:lang="es">Miniería</label>
+            <label xml:lang="es">Miner&#237;a</label>
             <description xml:lang="en">Areas of mineral extraction, removed or altered soil.</description>
             <description xml:lang="fr">Zones d’extraction minière avec sol retiré ou altéré.</description>
             <description xml:lang="pt">Áreas de extração mineral, solo removido ou alterado.</description>
@@ -612,14 +612,14 @@ You can modify the labels if they do not fit your language. DO NOT MODIFY THE CA
             <label xml:lang="fr">Autre</label>
             <label xml:lang="pt">Outro</label>
             <label xml:lang="es">Otro</label>
-            <description xml:lang="en">Lands not classified in other categories.</description>
+            <description xml:lang="en">Wetlands and inland or coastal water bodies not classified in other wetland subdivisions.</description>
             <description xml:lang="fr">Terres non classées ailleurs.</description>
             <description xml:lang="es">Tierras no clasificadas en otras categorías.</description>
             <description xml:lang="pt">Terras não classificadas em outras categorias.</description>
           </item>
           <item id="2013027">
             <code xml:lang="en">art_water_body</code>
-            <label xml:lang="en">Artificial Water Bodies</label>
+            <label xml:lang="en">Artificial water body</label>
             <label xml:lang="fr">Plans d'eau artificiels</label>
             <label xml:lang="pt">Corpos d'água artificiais</label>
             <label xml:lang="es">Cuerpos de agua artificiales</label>
@@ -994,7 +994,7 @@ DO NOT MODIFY THE CATEGORY/CONVERSION structure as this is key for the rest of t
             <label xml:lang="pt">TA &gt; A</label>
             <label xml:lang="es">C &gt; A</label>
             <description xml:lang="en">Cropland becoming Settlement</description>
-            <description xml:lang="fr">Terres cultivees devenues Établissements</description>
+            <description xml:lang="fr">Terres cultiv&#233;es devenues &#201;tablissements</description>
             <description xml:lang="pt">Terras agrícolas convertidas em Assentamento</description>
             <description xml:lang="es">Tierra de cultivo convertida a Asentamiento</description>
           </item>
@@ -1046,7 +1046,7 @@ DO NOT MODIFY THE CATEGORY/CONVERSION structure as this is key for the rest of t
         <item id="2012698">
           <code xml:lang="en">C</code>
           <label xml:lang="en">Cropland</label>
-          <label xml:lang="fr">Terre cultivéee</label>
+          <label xml:lang="fr">Terre cultiv&#233;e</label>
           <label xml:lang="pt">Terras de Cultivo</label>
           <label xml:lang="es">Tierras de cultivo</label>
           <item id="2012699">
@@ -1056,7 +1056,7 @@ DO NOT MODIFY THE CATEGORY/CONVERSION structure as this is key for the rest of t
             <label xml:lang="pt">TA &gt; TA</label>
             <label xml:lang="es">C &gt; C</label>
             <description xml:lang="en">Cropland remaining Cropland</description>
-            <description xml:lang="fr">Terres cultivées terres restantes terres cultivées</description>
+            <description xml:lang="fr">Terres cultiv&#233;es restant terres cultiv&#233;es</description>
             <description xml:lang="pt">Terras agrícolas mantidas como terras agrícolas</description>
             <description xml:lang="es">Tierra de cultivo que se mantiene como Tierra de cultivo</description>
           </item>
@@ -1164,7 +1164,7 @@ DO NOT MODIFY THE CATEGORY/CONVERSION structure as this is key for the rest of t
             <description xml:lang="en">Grassland becoming Forest</description>
             <description xml:lang="fr">Prairies devenues des terres forestières</description>
             <description xml:lang="pt">Pastagens convertidas em Áreas Florestais</description>
-            <description xml:lang="es">Pastizal convertida a Tierra Forestal</description>
+            <description xml:lang="es">Pastizal convertido a Tierra Forestal</description>
           </item>
           <item id="2012710">
             <code xml:lang="en">WF</code>
@@ -1186,7 +1186,7 @@ DO NOT MODIFY THE CATEGORY/CONVERSION structure as this is key for the rest of t
             <description xml:lang="en">Otherland becoming Forest</description>
             <description xml:lang="fr">Autres terres devenues terres forestières</description>
             <description xml:lang="pt">Outras terras convertidas em Áreas Florestais</description>
-            <description xml:lang="es">Otras tierras convertida a Tierra Forestal</description>
+            <description xml:lang="es">Otras tierras convertidas a Tierra Forestal</description>
           </item>
         </item>
         <item id="2012712">
@@ -1327,8 +1327,8 @@ DO NOT MODIFY THE CATEGORY/CONVERSION structure as this is key for the rest of t
             <code xml:lang="en">OW</code>
             <label xml:lang="en">O &gt; W</label>
             <label xml:lang="fr">AT &gt; TH</label>
-            <label xml:lang="pt">O &gt; P</label>
-            <label xml:lang="es">O &gt; P</label>
+            <label xml:lang="pt">O &gt; U</label>
+            <label xml:lang="es">O &gt; H</label>
             <description xml:lang="en">Otherland becoming Wetland</description>
             <description xml:lang="fr">Autres terres devenues terres humides</description>
             <description xml:lang="pt">Outras terras convertidas em área úmida</description>
@@ -1381,7 +1381,7 @@ DO NOT MODIFY THE CATEGORY/CONVERSION structure as this is key for the rest of t
             <label xml:lang="pt">F &gt; O</label>
             <label xml:lang="es">F &gt; O</label>
             <description xml:lang="en">Forest becoming Otherland</description>
-            <description xml:lang="fr">Forest devenues d'autres terres</description>
+            <description xml:lang="fr">Terres foresti&#232;res devenues d'autres terres</description>
             <description xml:lang="pt">Terras florestais convertidas em Outras terras</description>
             <description xml:lang="es">Tierra forestal convertida a Otra tierra</description>
           </item>
@@ -1420,14 +1420,14 @@ DO NOT MODIFY THE CATEGORY/CONVERSION structure as this is key for the rest of t
         <item id="2012733">
           <code xml:lang="en">trees</code>
           <label xml:lang="en">Trees (in forest/grassland)</label>
-          <label xml:lang="fr">Arbres en foret / prairie</label>
+          <label xml:lang="fr">Arbres en for&#234;t / prairie</label>
           <label xml:lang="pt">Árvores (na floresta/prados)</label>
           <label xml:lang="es">Árboles (en bosques/pastizales)</label>
         </item>
         <item id="2012734">
           <code xml:lang="en">tof</code>
           <label xml:lang="en">Trees (in agriculture/settlement)</label>
-          <label xml:lang="fr">Arbres hors foret (dans terre cultivée ou établissements)</label>
+          <label xml:lang="fr">Arbres hors for&#234;t (dans terre cultiv&#233;e ou &#233;tablissements)</label>
           <label xml:lang="pt">Árvores (na agricultura/assentamento)</label>
           <label xml:lang="es">Árboles (en agricultura/asentamiento)</label>
         </item>
@@ -1467,7 +1467,7 @@ DO NOT MODIFY THE CATEGORY/CONVERSION structure as this is key for the rest of t
         <item id="2012738">
           <code xml:lang="en">housing</code>
           <label xml:lang="en">Built up</label>
-          <label xml:lang="fr">Logement</label>
+          <label xml:lang="fr">B&#226;ti</label>
           <label xml:lang="pt">Construído</label>
           <label xml:lang="es">Construido</label>
           <description xml:lang="en">Urban areas, villages, hamlets, farms, single-family homes</description>
@@ -1530,10 +1530,10 @@ DO NOT MODIFY THE CATEGORY/CONVERSION structure as this is key for the rest of t
         </item>
         <item id="2012324">
           <code xml:lang="en">2</code>
-          <label xml:lang="en">1 Points</label>
-          <label xml:lang="fr">1 Points</label>
-          <label xml:lang="pt">1 Pontos</label>
-          <label xml:lang="es">1 puntos</label>
+          <label xml:lang="en">1 Point</label>
+          <label xml:lang="fr">1 Point</label>
+          <label xml:lang="pt">1 Ponto</label>
+          <label xml:lang="es">1 punto</label>
         </item>
         <item id="2012325">
           <code xml:lang="en">4</code>
@@ -2918,7 +2918,7 @@ Código script GEE:
           <label xml:lang="fr">Unique Utilisation des terres</label>
           <label xml:lang="pt">Uso Único do Solo</label>
           <label xml:lang="es">Uso único de la tierra</label>
-          <description xml:lang="en">The plot is fully covered with a single Land Uses, i.e. the whole plot falls within a city or a forest</description>
+          <description xml:lang="en">The plot is fully covered with a single Land Use, i.e. the whole plot falls within a city or a forest</description>
           <description xml:lang="fr">La parcelle est entièrement recouverte d'une seule utilisation du sol, par exemple la totalité de la parcelle se situe dans une ville ou une forêt</description>
           <description xml:lang="pt">O terreno está totalmente coberto com um único Uso do Solo, por exemplo, todo o terreno está dentro de uma cidade ou floresta</description>
           <description xml:lang="es">La parcela está completamente cubierta con un solo uso de la tierra, por ejemplo, toda la parcela se encuentra dentro de una ciudad o un bosque.</description>
@@ -2947,7 +2947,7 @@ Código script GEE:
           <code xml:lang="en">logging</code>
           <label xml:lang="en">Logging</label>
           <label xml:lang="fr">Abattage</label>
-          <label xml:lang="pt">Desmatamento</label>
+          <label xml:lang="pt">Explora&#231;&#227;o madeireira</label>
           <label xml:lang="es">Tala</label>
         </item>
         <item id="2012535">
@@ -3004,22 +3004,22 @@ Código script GEE:
           <item id="2012540">
             <code xml:lang="en">logging</code>
             <label xml:lang="en">Logging</label>
-            <label xml:lang="fr">Abbattage</label>
-            <label xml:lang="pt">Desmatamento</label>
+            <label xml:lang="fr">Abattage</label>
+            <label xml:lang="pt">Explora&#231;&#227;o madeireira</label>
             <label xml:lang="es">Tala</label>
           </item>
           <item id="2012541">
             <code xml:lang="en">pests</code>
             <label xml:lang="en">Pests</label>
             <label xml:lang="fr">Peste</label>
-            <label xml:lang="pt">Plaga</label>
+            <label xml:lang="pt">Pragas</label>
             <label xml:lang="es">Plaga</label>
           </item>
           <item id="2012542">
             <code xml:lang="en">cattle</code>
             <label xml:lang="en">Cattle raising</label>
             <label xml:lang="fr">Élevage de bétail</label>
-            <label xml:lang="pt">Ganadería</label>
+            <label xml:lang="pt">Pecu&#225;ria</label>
             <label xml:lang="es">Ganadería</label>
           </item>
           <item id="2012543">
@@ -3040,7 +3040,7 @@ Código script GEE:
             <code xml:lang="en">settlements</code>
             <label xml:lang="en">Settlements</label>
             <label xml:lang="fr">Expansion urbaine</label>
-            <label xml:lang="pt">Asentamientos</label>
+            <label xml:lang="pt">Assentamentos</label>
             <label xml:lang="es">Asentamientos</label>
           </item>
           <item id="2012546">
@@ -3308,8 +3308,8 @@ NÃO REMOVA!</description>
         <label type="reporting" xml:lang="pt">UT - Subdivisão do uso da terra mudou entre 2000 e o presente</label>
         <label type="instance" xml:lang="es">Cambio subdivisión del uso de la tierra  2000/2026</label>
         <label type="instance" xml:lang="pt">A subdivisão do uso da terra mudou entre 2000 e o presente</label>
-        <description xml:lang="en">The plot has changed at subdivision level but not its use category, for example, a forest plothas changed from Native Forest to Forest Plantation (no change in Land Use but change on sudivision, indicator of degradation)</description>
-        <description xml:lang="fr">La parcelle a changé au niveau du lotissement mais pas sa catégorie d'utilisation, par exemple, une parcelle forestière est passée de Forêt indigène à Plantation forestière (pas de changement d'utilisation des terres mais changement de lotissement, indicateur de dégradation)</description>
+        <description xml:lang="en">The plot has changed at subdivision level but not its use category, for example, a forest plot has changed from Native Forest to Forest Plantation (no change in Land Use but change in subdivision, indicator of degradation)</description>
+        <description xml:lang="fr">La parcelle a chang&#233; au niveau de la subdivision mais pas sa cat&#233;gorie d'utilisation, par exemple, une parcelle foresti&#232;re est pass&#233;e de For&#234;t indig&#232;ne &#224; Plantation foresti&#232;re (pas de changement d'utilisation des terres mais changement de subdivision, indicateur de d&#233;gradation)</description>
         <description xml:lang="es">La parcela ha cambiado de subdivisión pero no de uso, por ejemplo, una parcela de bosque ha pasado de Bosque Nativo a Plantación Forestal</description>
         <description xml:lang="pt">A parcela mudou no nível de subdivisão, mas não em sua categoria de uso, por exemplo, um lote de floresta mudou de Floresta Nativa para Plantação Florestal (sem mudança no Uso da Terra, mas mudança na subdivisão, indicador de degradação)</description>
       </boolean>
@@ -3319,13 +3319,13 @@ NÃO REMOVA!</description>
         <label type="reporting" xml:lang="fr">UT - Confiance - Utilisation des terres/ Changement d'Affection des terres</label>
         <label type="reporting" xml:lang="es">UT - Confianza - Uso de la tierra/Cambio de uso de la tierra</label>
         <label type="reporting" xml:lang="pt">UT - Confiança - Uso do Solo / Mudança no Uso do Solo</label>
-        <label type="instance" xml:lang="fr">Confiance - Utilisation des terres/ Changement d'Affection des terres</label>
+        <label type="instance" xml:lang="fr">Confiance - Utilisation des terres / Changement d'affectation des terres</label>
         <label type="instance" xml:lang="pt">Confiança - Uso do Solo / Mudança no Uso do Solo</label>
         <label type="instance" xml:lang="es">Confianza - Uso de la tierra/Cambio de uso de la tierra</label>
-        <description xml:lang="en">Is the interpreter confident that the assessed Land Use category and subdivision of the plot?</description>
+        <description xml:lang="en">Is the interpreter confident about the assessed Land Use category and subdivision of the plot?</description>
         <description xml:lang="fr">L'utilisateur est-il convaincu de la catégorie et de la subdivision d'utilisation du sol de la placette ?</description>
         <description xml:lang="pt">O intérprete está confiante na categoria de Uso do Solo avaliada e na subdivisão do lote?</description>
-        <description xml:lang="es">¿Está el intérprete seguro de que la categoría de uso de la tierra evaluada y la subdivisión de la parcela?</description>
+        <description xml:lang="es">&#191;Est&#225; seguro el int&#233;rprete de la categor&#237;a de uso de la tierra y la subdivisi&#243;n evaluadas para la parcela?</description>
       </boolean>
       <code id="1068" name="calculated_initial_land_use" ui:hide="true" collect:includeInDataExport="false" ui:tab="plot_tab" calculated="true" list="land_uses">
         <label type="instance" xml:lang="en">Land Use 2000 (calculated from interpreter data)</label>
@@ -3406,7 +3406,7 @@ NÃO REMOVA!</description>
         <label type="reporting" xml:lang="es">UT - Año del cambio de Subdivisión</label>
         <label type="reporting" xml:lang="pt">UT - Ano da mudança de Loteamento</label>
         <label type="instance" xml:lang="es">Año del cambio de Subdivisión</label>
-        <label type="instance" xml:lang="pt">Ano da mudança de loteamento</label>
+        <label type="instance" xml:lang="pt">Ano da mudan&#231;a de subdivis&#227;o</label>
       </code>
       <code id="1065" name="land_use_initial_subdivision" relevant="land_use_subdivision_change=true() or  land_use_category_has_changed" required="true" ui:tab="plot_tab" ui:layoutType="dropdown" list="land_uses" parent="calculated_initial_land_use">
         <label type="instance" xml:lang="en">Previous Land Use Subdivision</label>
@@ -3434,7 +3434,7 @@ NÃO REMOVA!</description>
       <boolean id="20116" name="second_lu_change" relevant="land_use_change_once" required="true" ui:tab="plot_tab">
         <label type="instance" xml:lang="es">Ha habido otro cambio anteriormente?</label>
         <label type="instance" xml:lang="en">Has there been a previous land use?</label>
-        <label type="instance" xml:lang="fr">Y a-t-il eu une utilisation antérieure des terres</label>
+        <label type="instance" xml:lang="fr">Y a-t-il eu une utilisation ant&#233;rieure des terres ?</label>
         <label type="reporting">LU Change - More than one LU change?</label>
         <label type="reporting" xml:lang="es">UT Cambio de Uso - Más de un cambio?</label>
         <label type="reporting" xml:lang="pt">UT Mudança de Uso - Mais de uma mudança</label>
@@ -3446,7 +3446,7 @@ NÃO REMOVA!</description>
         <description xml:lang="pt">O uso da terra mudou mais de uma vez desde 2000? Por exemplo, isso pode acontecer se houver uma transição de floresta em 2000 para pastagem em 2005 que se torna assentamento em 2010.</description>
       </boolean>
       <code id="20117" name="second_lu_conversion" relevant="second_lu_change" required="true" ui:hideWhenNotRelevant="true" ui:tab="plot_tab" list="land_uses">
-        <label type="instance" xml:lang="es">Conversión UT anterior al último cambio</label>
+        <label type="instance" xml:lang="es">Uso de la tierra m&#225;s antiguo</label>
         <label type="instance" xml:lang="en">Oldest Land Use</label>
         <label type="instance" xml:lang="fr">Utilisation des terres la plus ancienne</label>
         <label type="reporting">LU Change - Oldest LU</label>
@@ -3470,7 +3470,7 @@ NÃO REMOVA!</description>
         <label type="instance" xml:lang="pt">Ano da conversão do uso da terra mais antigo</label>
         <description xml:lang="en">If the dynamic is Forest -&gt; 2005 Grassland -&gt;2010 Settlement, then here you would set 2005.</description>
         <description xml:lang="fr">Si la dynamique est Foret en 2005, Prairie en 2010 et ensuite Etablissements, il faudra saisir 2005</description>
-        <description xml:lang="pt">Se a dinâmica for: Foresta -&gt; 2005, Pastagem -&gt;2010 Asentamento, então aqui você definiria 2005.</description>
+        <description xml:lang="pt">Se a din&#226;mica for: Floresta -&gt; 2005, Pastagem -&gt; 2010 Assentamento, ent&#227;o aqui voc&#234; definiria 2005.</description>
         <description xml:lang="es">Si la dinámica es: Bosque -&gt; 2005, Pastizales -&gt; Asentamiento 2010, aquí debería poner 2005.</description>
         <compare flag="error" if="land_use_category_has_changed" lt="land_use_subcategory_year_of_change" gt="1980">
           <message xml:lang="es">El año de este cambio debe ser anterior al año del primer cambio registrado</message>
@@ -3478,7 +3478,12 @@ NÃO REMOVA!</description>
           <message xml:lang="fr">L'année de ce changement doit être antérieure à l'année du premier changement enregistré</message>
           <message xml:lang="pt">O ano desta mudança deve ser anterior ao ano da primeira mudança registrada</message>
         </compare>
-        <compare flag="error" if="land_use_subdivision_change" lt="land_use_subdivision_year_of_change" gt="1980" />
+        <compare flag="error" if="land_use_subdivision_change" lt="land_use_subdivision_year_of_change" gt="1980">
+          <message xml:lang="en">The year of this change must be before the year of the subdivision change</message>
+          <message xml:lang="fr">L'ann&#233;e de ce changement doit &#234;tre ant&#233;rieure &#224; l'ann&#233;e du changement de subdivision</message>
+          <message xml:lang="es">El a&#241;o de este cambio debe ser anterior al a&#241;o del cambio de subdivisi&#243;n</message>
+          <message xml:lang="pt">O ano desta mudan&#231;a deve ser anterior ao ano da mudan&#231;a de subdivis&#227;o</message>
+        </compare>
       </code>
       <text id="22627" name="land_use_oldest_subdivision_combination" ui:hide="true" collect:includeInDataExport="false" ui:tab="plot_tab" calculated="true" type="short">
         <label type="instance" xml:lang="en">Land Use Oldest Subdivision Combination</label>
@@ -3791,12 +3796,12 @@ The GAUL data might be inadequate if the Administrative Units of the country hav
             <message xml:lang="fr">Si la parcelle est homogène, la couverture doit être &gt; 90 %</message>
             <message>If the plot is homogeneous, the coverage should be 45-49 in only one LU</message>
             <message xml:lang="es">Si la parcela es homogénea, la cobertura debe ser &gt; 90%</message>
-            <message xml:lang="pt">Se a parcela for homogêneo, a cobertura deve ser &gt; 90%</message>
+            <message xml:lang="pt">Se a parcela for homog&#234;nea, a cobertura deve ser &gt; 90%</message>
           </check>
           <check flag="error" if="parent()/plot_distribution= 'multiple'" expr="coverage!='90'">
-            <message xml:lang="fr">Si la parcelle est distinct, la couverture doit être &lt; 90 %</message>
+            <message xml:lang="fr">Si la parcelle est distincte, la couverture doit &#234;tre &lt; 90 %</message>
             <message xml:lang="pt">Se a parcela for de uso múltiplo, a cobertura deve ser &lt; 90%</message>
-            <message xml:lang="es">Si la parcela es de uso multiple, la cobertura debe ser &lt; 90%</message>
+            <message xml:lang="es">Si la parcela es de uso m&#250;ltiple, la cobertura debe ser &lt; 90%</message>
             <message>If the plot is for multiple use, the coverage must be different than 45-49 points</message>
           </check>
         </code>
@@ -3896,9 +3901,9 @@ The GAUL data might be inadequate if the Administrative Units of the country hav
       <code id="2012518" name="previous_tree_cover" relevant='forest_dynamics != "none"' required="true" ui:tab="tab_2012497" ui:layoutType="dropdown" list="plot_coverage">
         <label type="instance" xml:lang="fr">Couverture des arbres avant la perturbation</label>
         <label type="instance" xml:lang="en">Tree cover before disturbance</label>
-        <label type="instance" xml:lang="es">Cobertura de arboles anterior a la dinamica</label>
+        <label type="instance" xml:lang="es">Cobertura de &#225;rboles anterior a la din&#225;mica</label>
         <label type="instance" xml:lang="pt">Cobertura de árvores antes da perturbação</label>
-        <description xml:lang="fr">Faire attention a ne pas considéré la saisonnalité de la végétation (une image en saison pluvieuse peut apparaitre comme une augmentation de la couverture des canopées). On veut tenir compte ici uniquement de l'impact de la dégradation des forets sur le couvert arboré</description>
+        <description xml:lang="fr">Faire attention &#224; ne pas consid&#233;rer la saisonnalit&#233; de la v&#233;g&#233;tation (une image en saison pluvieuse peut appara&#238;tre comme une augmentation de la couverture de la canop&#233;e). On veut tenir compte ici uniquement de l'impact de la d&#233;gradation des for&#234;ts sur le couvert arbor&#233;.</description>
         <description xml:lang="en">Be careful not to consider the seasonality of the vegetation (a rainy season image may appear as an increase in canopy cover). We want to take into account here only the impact of forest degradation on the tree cover</description>
         <description xml:lang="pt">Tenha cuidado para não considerar a sazonalidade da vegetação (uma imagem da estação chuvosa pode aparecer como um aumento na cobertura do dossel). Queremos levar em consideração aqui apenas o impacto da degradação florestal na cobertura arbórea</description>
         <description xml:lang="es">Tenga cuidado de no considerar la estacionalidad de la vegetación (una imagen de temporada de lluvias puede aparecer como un aumento en la cobertura del dosel). Queremos tener en cuenta aquí solo el impacto de la degradación forestal en la cubierta arbórea.</description>
