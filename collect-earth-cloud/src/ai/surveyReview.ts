@@ -280,6 +280,48 @@ export const SURVEY_REVIEW_SCHEMA = {
   required: ['findings'],
 };
 
+/**
+ * A part's answer cut off for want of output tokens: the findings written whole before the cut, at most
+ * MAX_PART_FINDINGS (a model that kept writing repeats them; the same finding twice is kept once later). Null when
+ * none is whole, or the text is not the answer's JSON.
+ */
+export function salvageFindings(text: string): { findings: unknown[] } | null {
+  const start = /"findings"\s*:\s*\[/.exec(text);
+  if (!start) return null;
+  const findings: unknown[] = [];
+  let depth = 0;
+  let inString = false;
+  let escaped = false;
+  let from = -1;
+  for (let i = start.index + start[0].length; i < text.length && findings.length < MAX_PART_FINDINGS; i++) {
+    const c = text[i];
+    if (inString) {
+      if (escaped) escaped = false;
+      else if (c === '\\') escaped = true;
+      else if (c === '"') inString = false;
+      continue;
+    }
+    if (c === '"') inString = true;
+    else if (c === '{' || c === '[') {
+      if (depth === 0) from = i;
+      depth++;
+    } else if (c === '}' || c === ']') {
+      if (depth === 0) break; // the array's own end: the answer was whole after all
+      depth--;
+      if (depth === 0 && from >= 0) {
+        try {
+          const finding: unknown = JSON.parse(text.slice(from, i + 1));
+          if (finding && typeof finding === 'object' && !Array.isArray(finding)) findings.push(finding);
+        } catch {
+          // not JSON: left out
+        }
+        from = -1;
+      }
+    }
+  }
+  return findings.length > 0 ? { findings } : null;
+}
+
 export function surveyReviewSystem(lang: AiLanguage, surveyLanguage: string): string {
   return [
     'You review the survey of one Collect Earth project for its coordinator, and propose improvements they can apply in the survey designer: its cards (pages of the form), questions (attributes), tables (entities), code lists and their items, checks (rules an answer must pass, with a message) and conditions (when a question is shown, or required).',

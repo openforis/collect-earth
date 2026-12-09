@@ -106,6 +106,12 @@ export interface HelpCall {
   withoutSchemaIfRefused?: boolean;
   /** How long the call may take, when longer than the help's (PROPOSALS_TIMEOUT_MS) */
   timeoutMs?: number;
+  /**
+   * An answer cut off for want of output tokens: the JSON to keep from what was written (null: nothing whole), instead
+   * of asking again with more tokens. A model that keeps writing (the same findings again and again) runs out of tokens,
+   * and asked again it runs out of time: two of Demo 2's three review parts ended so, at the deadline.
+   */
+  salvage?: (text: string) => unknown;
 }
 
 /** What one call answered: its JSON, or why not; the tokens it used, and why the model stopped (for the log) */
@@ -388,6 +394,9 @@ export class AiRunService {
    */
   private async askJson(client: AiClient, call: HelpCall, deadline: number, at: { projectId: string; runId: string; what: string }): Promise<JsonOutcome> {
     let used = { inputTokens: 0, outputTokens: 0 };
+    /** It ran out of output tokens once: said with a failure after (the call asked again, which ran out of time) */
+    let cutOff = false;
+    const kept = (r: AiResponse): unknown => (call.salvage && r.blocked && r.blockReason === 'MAX_TOKENS' && r.partialText ? call.salvage(r.partialText) : null);
     try {
       const timed = withDeadline(client, deadline);
       let schema: object | undefined = call.schema;
@@ -411,9 +420,17 @@ export class AiRunService {
       }
       used = { inputTokens: res.inputTokens, outputTokens: res.outputTokens };
       if (res.blocked && res.blockReason === 'MAX_TOKENS') {
+        cutOff = true;
+        const json = kept(res);
+        if (json !== null && json !== undefined) {
+          this.log.info({ projectId: at.projectId, runId: at.runId, maxOutputTokens: call.maxOutputTokens }, `ai: ${at.what} ran out of output tokens, kept what was whole`);
+          return { json, failed: null, ...used, stopped: null };
+        }
         this.log.info({ projectId: at.projectId, runId: at.runId, maxOutputTokens: call.maxOutputTokens }, `ai: ${at.what} ran out of output tokens, asked again with more`);
         res = await ask(Math.min(call.maxOutputTokens * HELP_RETRY_TOKENS_FACTOR, HELP_MAX_OUTPUT_TOKENS));
         used = { inputTokens: used.inputTokens + res.inputTokens, outputTokens: used.outputTokens + res.outputTokens };
+        const again = kept(res);
+        if (again !== null && again !== undefined) return { json: again, failed: null, ...used, stopped: null };
       }
       if (res.blocked || res.text === null) {
         const stopped = res.blockReason ?? 'no text';
@@ -436,7 +453,7 @@ export class AiRunService {
     } catch (err) {
       this.log.warn({ err, projectId: at.projectId, runId: at.runId }, `ai: ${at.what} failed`);
       // The model's own HTTP status, said in the refusal: what failed, without Google's words (they can quote the request)
-      return { json: null, failed: callFailureCode(err), ...used, stopped: null, ...(err instanceof AiError && err.status !== undefined ? { status: err.status } : {}) };
+      return { json: null, failed: callFailureCode(err), ...used, stopped: cutOff ? 'MAX_TOKENS' : null, ...(err instanceof AiError && err.status !== undefined ? { status: err.status } : {}) };
     }
   }
 

@@ -19,6 +19,7 @@ import {
   REVIEW_IMPORTANCE,
   reviewOutline,
   reviewParts,
+  salvageFindings,
   SURVEY_ASK_SCHEMA,
   SURVEY_REVIEW_SCHEMA,
   surveyAskSystem,
@@ -360,7 +361,7 @@ export async function registerSurveyReviewRoutes(app: FastifyInstance, store: St
     await runs.failStale(projectId);
     const outline = reviewOutline(design);
     const system = surveyReviewSystem(language, surveyLanguage);
-    const calls: HelpCall[] = parts.map((part) => ({ system, turn: surveyReviewTurn(outline, part), schema: SURVEY_REVIEW_SCHEMA, maxOutputTokens: PART_OUTPUT_TOKENS, withoutSchemaIfRefused: true }));
+    const calls: HelpCall[] = parts.map((part) => ({ system, turn: surveyReviewTurn(outline, part), schema: SURVEY_REVIEW_SCHEMA, maxOutputTokens: PART_OUTPUT_TOKENS, withoutSchemaIfRefused: true, salvage: salvageFindings }));
     // And the survey summed up, from its outline, in the same run (last): none when that call fails
     calls.push({ system: surveySummarySystem(language), turn: surveySummaryTurn(outline), schema: SURVEY_SUMMARY_SCHEMA, maxOutputTokens: SUMMARY_OUTPUT_TOKENS });
     const records = (await store.listRecordSummaries(projectId)) as ImpactRecord[];

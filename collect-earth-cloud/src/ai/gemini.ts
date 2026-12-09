@@ -180,6 +180,11 @@ export function fromGeminiResponse(res: GeminiResponseShape): AiResponse {
   if (res.promptFeedback?.blockReason) return blocked(`prompt:${res.promptFeedback.blockReason}`);
   const candidate = res.candidates?.[0];
   if (!candidate) return blocked('no_candidate');
+  if (candidate.finishReason === FinishReason.MAX_TOKENS) {
+    // What it wrote until then (not its thoughts): a caller can keep the part of a JSON answer that is whole
+    const written = (candidate.content?.parts ?? []).map((p) => (typeof p.text === 'string' && p.thought !== true ? p.text : '')).join('');
+    return { ...blocked('MAX_TOKENS'), ...(written ? { partialText: written } : {}) };
+  }
   if (candidate.finishReason !== FinishReason.STOP) return blocked(candidate.finishReason ?? 'unfinished');
   const unsafe = candidate.safetyRatings?.find((r) => r.blocked === true);
   if (unsafe) return blocked(`safety:${unsafe.category ?? 'unknown'}`);

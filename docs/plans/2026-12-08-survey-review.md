@@ -223,3 +223,11 @@ hold only what is asked, and the outline did not name them). The outline now nam
 
 The Survey form page showed the survey's cards twice on Demo 2 (and on every project whose assessment round section
 appears after the cards), the first copy's buttons dead: the cards and that section had the same key ("0") in one list.
+
+Third run, with the outline naming the hidden fields: no finding about a field "missing" any more; the year 2023,
+the placeholders (each driver now), the lists' labels and "fire" again. Parts 1 (the cards) and 3 (the checks, 6k
+characters) failed with the model's 504 at 165 s; the checks part failed in all three runs. A part so small running out
+of time is a model that keeps writing until its 8,192 tokens are spent, then, asked again with four times as many,
+until the deadline. An answer cut off for want of tokens now keeps its text (`partialText`), and a review part keeps
+the findings written whole before the cut (`salvageFindings`, at most 25, duplicates merged as before) instead of
+being asked again; a part that still fails after a cut says so (`stopped: "MAX_TOKENS"` in `partFailures`).

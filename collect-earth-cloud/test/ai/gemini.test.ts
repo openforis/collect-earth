@@ -265,6 +265,16 @@ describe('fromGeminiResponse', () => {
     }));
     expect(r).toMatchObject({ text: null, calls: [], blocked: true, blockReason: reason, inputTokens: 1200, outputTokens: 340 });
     expect(r.raw).toBeUndefined();
+    // Out of tokens: what it wrote until then, for a caller to keep the part that is whole
+    expect(r.partialText).toBe(reason === FinishReason.MAX_TOKENS ? '{"summ' : undefined);
+  });
+
+  it('keeps of an answer cut off its text only, not its thoughts', () => {
+    const r = fromGeminiResponse(response({
+      candidates: [{ finishReason: FinishReason.MAX_TOKENS, content: { role: 'model', parts: [{ text: 'thinking…', thought: true }, { text: '{"findings":[' }, { text: '{"a":1}' }] } }],
+    }));
+    expect(r).toMatchObject({ blocked: true, blockReason: 'MAX_TOKENS', partialText: '{"findings":[{"a":1}' });
+    expect(fromGeminiResponse(response({ candidates: [{ finishReason: FinishReason.MAX_TOKENS, content: { role: 'model', parts: [{ text: 'x', thought: true }] } }] })).partialText).toBeUndefined();
   });
 
   it('is blocked when a safety rating says so, or there is no candidate or no finish reason', () => {

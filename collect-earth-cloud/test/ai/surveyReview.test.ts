@@ -8,7 +8,7 @@ import { unzipSync } from 'fflate';
 import { afterEach, describe, expect, it } from 'vitest';
 import { AiError, type AiClient, type AiRequest } from '../../src/ai/client.js';
 import { createFakeClient } from '../../src/ai/fake.js';
-import { askParts, PART_CHARS, reviewOutline, reviewParts, surveyAskSystem, surveyReviewSystem, SURVEY_ASK_SCHEMA, SURVEY_REVIEW_SCHEMA, SURVEY_SUMMARY_SCHEMA } from '../../src/ai/surveyReview.js';
+import { askParts, PART_CHARS, reviewOutline, reviewParts, salvageFindings, surveyAskSystem, surveyReviewSystem, SURVEY_ASK_SCHEMA, SURVEY_REVIEW_SCHEMA, SURVEY_SUMMARY_SCHEMA } from '../../src/ai/surveyReview.js';
 import { zipCep } from '../../src/cep.js';
 import { LOCAL_OFF_ROUTES } from '../../src/local.js';
 import { surveyDesign } from '../../src/survey/design.js';
@@ -258,6 +258,69 @@ describe('POST /survey/review', () => {
     expect((await ctx.store.listAiRuns(pid, 1))[0]).toMatchObject({ kind: 'survey_review', status: 'failed', errorCode: 'blocked' });
     // A failed review is not the last one
     expect((await last()).review?.failedParts).toBe(1);
+  });
+
+  it('keeps the findings written whole of a part cut off for want of tokens, without asking it again', async () => {
+    await setUp();
+    const parts = reviewParts(design).parts.length;
+    const fake = createFakeClient();
+    const whole = (await review()).json() as SurveyReviewAnswer;
+    // The first part's answer cut in its last finding (a model that keeps writing runs out of tokens)
+    const asked: string[] = [];
+    const counts = { written: 0, kept: 0 };
+    let cutDone = false;
+    client = {
+      generate: async (req) => {
+        asked.push(req.turns[0]!.text!);
+        const res = await fake.generate(req);
+        const written = req.responseSchema === SURVEY_REVIEW_SCHEMA ? (JSON.parse(res.text!) as { findings: unknown[] }).findings.length : 0;
+        if (cutDone || written < 2) return res;
+        cutDone = true;
+        const text = res.text!;
+        const partialText = text.slice(0, text.lastIndexOf('{"about"') + 20);
+        Object.assign(counts, { written, kept: salvageFindings(partialText)?.findings.length ?? 0 });
+        return aiResponse({ text: null, blocked: true, blockReason: 'MAX_TOKENS', partialText });
+      },
+    };
+    const cut = await review();
+    expect(cut.statusCode, cut.body).toBe(200);
+    const answer = cut.json() as SurveyReviewAnswer;
+    expect(answer).toMatchObject({ parts, failedParts: 0, partFailures: [] });
+    // Asked once each (the parts and the summary): the part cut off was not asked again
+    expect(asked).toHaveLength(parts + 1);
+    // Its findings but the one cut kept
+    expect(cutDone).toBe(true);
+    expect(counts.kept).toBe(counts.written - 1);
+    expect(answer.findings.length).toBeGreaterThan(0);
+    expect(answer.findings.length).toBeLessThanOrEqual(whole.findings.length);
+
+    // Nothing whole before the cut, and asked again it ran out of time: said with the failure
+    let first: string | null = null;
+    client = {
+      generate: async (req) => {
+        const turn = req.turns[0]!.text!;
+        if (first === null) {
+          first = turn;
+          return aiResponse({ text: null, blocked: true, blockReason: 'MAX_TOKENS', partialText: '{"findings":[{"about":"it' });
+        }
+        if (turn === first) throw new AiError('Deadline exceeded', { status: 504 });
+        return fake.generate(req);
+      },
+    };
+    const late = (await review()).json() as SurveyReviewAnswer;
+    expect(late.partFailures).toEqual([{ part: 1, failed: 'ai_unavailable', status: 504, stopped: 'MAX_TOKENS' }]);
+  });
+
+  it('reads the findings written whole from an answer cut off', () => {
+    const one = { about: 'item', name: 'a', text: 'Says "{x}" and \\ a back slash' };
+    const two = { about: 'list', name: 'b', text: 'Has ] and } in it' };
+    const head = `{"findings": [${JSON.stringify(one)}, ${JSON.stringify(two)}`;
+    expect(salvageFindings(`${head}, {"about":"car`)).toEqual({ findings: [one, two] });
+    expect(salvageFindings(`${head}]}`)).toEqual({ findings: [one, two] });
+    expect(salvageFindings('{"findings":[{"about":"car')).toBeNull();
+    expect(salvageFindings('{"summary":"x"')).toBeNull();
+    // A model repeating itself: at most so many kept
+    expect(salvageFindings(`{"findings":[${Array.from({ length: 60 }, () => JSON.stringify(one)).join(',')}`)?.findings).toHaveLength(25);
   });
 
   it('follows the switches and the limits, counts a review once, and refuses a person collecting', async () => {

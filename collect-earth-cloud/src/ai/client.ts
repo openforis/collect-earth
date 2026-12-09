@@ -82,6 +82,8 @@ export interface AiResponse {
   blocked: boolean;
   /** Why it was blocked, as the model's service says it, e.g. `MAX_TOKENS` or `prompt:SAFETY`. */
   blockReason?: string;
+  /** Out of output tokens (`MAX_TOKENS`): the text written until then, a JSON answer cut off; absent when none */
+  partialText?: string;
   /** The model's answer as it came, to send back in the next model turn. Opaque. */
   raw?: unknown;
 }
