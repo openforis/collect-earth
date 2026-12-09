@@ -327,11 +327,11 @@ async function runRequest(store: Store, projectId: string, body: unknown): Promi
  */
 export function sendOneCallRefusal(
   reply: FastifyReply,
-  out: { failed: keyof typeof FAILURE_MESSAGES } | { limit: 'busy' } | { limit: 'daily' | 'monthly'; resetsAt: number },
+  out: { failed: keyof typeof FAILURE_MESSAGES; status?: number } | { limit: 'busy' } | { limit: 'daily' | 'monthly'; resetsAt: number },
   settings: { aiFollowUpsPerDay: number; aiMonthlyTokens: number },
 ): FastifyReply {
   if ('failed' in out) {
-    return reply.code(502).send({ error: 'ai_failed', code: out.failed, reason: FAILURE_MESSAGES[out.failed] });
+    return reply.code(502).send({ error: 'ai_failed', code: out.failed, reason: FAILURE_MESSAGES[out.failed], ...(out.status !== undefined ? { modelStatus: out.status } : {}) });
   }
   if (out.limit === 'busy') {
     return reply.code(409).send({ error: 'busy', reason: 'The assistant is already working for this project. Wait until it has finished.' });

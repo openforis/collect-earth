@@ -121,3 +121,14 @@ On the owner's server with Gemini: the multipurpose template as it was before th
 placeholder labels, its mismatched French labels, its wrong check messages) as a test of what the review finds, then
 Demo 2 and new projects from the three templates. What it finds is compared with what was found by hand; the prompt
 is tuned on what it misses or invents.
+
+### First run on the owner's server (9 December 2026)
+
+The review and the requests failed at once (502, "the AI model could not be reached") while the designer's other help
+answered: Gemini refused the request itself. The likeliest causes, both removed: the answer's schema, with a rule and
+a condition (each with their own nested objects) nested under each finding, past the complexity Gemini accepts for a
+schema; and a field named `required`, a keyword of JSON Schema. The rule and the condition now come as JSON text in a
+string field, parsed and checked by the server as before; required is `answer`; an item's fields sit beside them. A
+test keeps the schema shallow and free of keyword names. A refusal of the model now says its HTTP status
+(`modelStatus`), never its words, which can quote the request.
+

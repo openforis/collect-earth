@@ -80,7 +80,7 @@ export type HelpCallResult =
   | { ok: true; json: unknown }
   | { ok: false; limit: 'busy' }
   | { ok: false; limit: 'daily' | 'monthly'; resetsAt: number }
-  | { ok: false; failed: 'blocked' | 'invalid_answer' | CallFailure };
+  | { ok: false; failed: 'blocked' | 'invalid_answer' | CallFailure; status?: number };
 
 /** A whole survey reviewed (src/ai/surveyReview.ts): its parts a few at a time, all within this long */
 export const REVIEW_TIMEOUT_MS = 170_000;
@@ -91,7 +91,7 @@ export type ReviewCallsResult<T> =
   | { ok: true; answer: T; runId: string }
   | { ok: false; limit: 'busy' }
   | { ok: false; limit: 'daily' | 'monthly'; resetsAt: number }
-  | { ok: false; failed: 'blocked' | 'invalid_answer' | CallFailure };
+  | { ok: false; failed: 'blocked' | 'invalid_answer' | CallFailure; status?: number };
 
 /** One call of the designer's help or review: its system prompt, its one turn, the answer's schema */
 export interface HelpCall {
@@ -102,7 +102,7 @@ export interface HelpCall {
 }
 
 /** What one call answered: its JSON, or why not; the tokens it used, and why the model stopped (for the log) */
-type JsonOutcome = { json: unknown; failed: null; inputTokens: number; outputTokens: number; stopped: null } | { json: null; failed: 'blocked' | 'invalid_answer' | CallFailure; inputTokens: number; outputTokens: number; stopped: string | null };
+type JsonOutcome = { json: unknown; failed: null; inputTokens: number; outputTokens: number; stopped: null } | { json: null; failed: 'blocked' | 'invalid_answer' | CallFailure; inputTokens: number; outputTokens: number; stopped: string | null; status?: number };
 
 export type StartResult =
   | { ok: true; runId: string }
@@ -358,7 +358,7 @@ export class AiRunService {
     const asked = await this.askJson(client, call, Date.now() + PROPOSALS_TIMEOUT_MS, { projectId, runId, what: "the survey designer's help" });
     const used = { inputTokens: asked.inputTokens, outputTokens: asked.outputTokens };
     const stopped = asked.stopped;
-    const outcome: HelpCallResult = asked.failed === null ? { ok: true, json: asked.json } : { ok: false, failed: asked.failed };
+    const outcome: HelpCallResult = asked.failed === null ? { ok: true, json: asked.json } : { ok: false, failed: asked.failed, ...(asked.status !== undefined ? { status: asked.status } : {}) };
     const end = { ...used, toolCalls: [], finishedAt: this.now() };
     // The answer is about the survey's structure: it names no one and no plot
     await (outcome.ok
@@ -417,7 +417,8 @@ export class AiRunService {
       return { json, failed: null, ...used, stopped: null };
     } catch (err) {
       this.log.warn({ err, projectId: at.projectId, runId: at.runId }, `ai: ${at.what} failed`);
-      return { json: null, failed: callFailureCode(err), ...used, stopped: null };
+      // The model's own HTTP status, said in the refusal: what failed, without Google's words (they can quote the request)
+      return { json: null, failed: callFailureCode(err), ...used, stopped: null, ...(err instanceof AiError && err.status !== undefined ? { status: err.status } : {}) };
     }
   }
 
@@ -466,7 +467,7 @@ export class AiRunService {
       const failed = firstFailure && firstFailure.failed !== null ? firstFailure.failed : 'invalid_answer';
       const stopped = firstFailure?.stopped ?? null;
       await this.store.finishAiRun(projectId, runId, { ...end, status: 'failed', result: null, error: stopped ? `${FAILURE_MESSAGES[failed]} (${stopped})` : FAILURE_MESSAGES[failed], errorCode: failed });
-      return { ok: false, failed };
+      return { ok: false, failed, ...(firstFailure?.status !== undefined ? { status: firstFailure.status } : {}) };
     }
     let answer: T;
     try {

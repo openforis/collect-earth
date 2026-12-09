@@ -5,7 +5,7 @@
 // copy of the survey before the coordinator sees it (src/routes/surveyReview.ts). As the designer's other help, the
 // model is sent the survey only: never a plot, an answer or a person.
 import type { DesignItem, DesignList, DesignListItem, DesignQuestion, DesignRule, DesignTable, Localized, SurveyDesign } from '../wire/survey.js';
-import { conditionText, CONDITION, CONDITION_WORDS, DATA_NOTE, DOMAIN, RULE, RULE_WORDS, STRING } from './surveyHelp.js';
+import { conditionText, CONDITION_WORDS, DATA_NOTE, DOMAIN, RULE_WORDS, STRING } from './surveyHelp.js';
 import { languageName, type AiLanguage } from './prompts.js';
 
 /** The most characters of one part's JSON, the most parts of a survey (more are left out and said so) */
@@ -239,10 +239,14 @@ export const SURVEY_REVIEW_SCHEMA = {
               part: { type: 'string', enum: ['label', 'description', 'message'] },
               language: STRING,
               text: STRING,
-              rule: RULE,
-              when: CONDITION,
-              required: { type: 'string', enum: ['always', 'never', 'when'] },
-              item: { type: 'object', properties: { code: STRING, label: STRING, description: STRING, under: STRING }, required: ['code', 'label'] },
+              // A rule and a condition as JSON text: their schemas nested here made Gemini refuse the whole schema
+              rule: STRING,
+              when: STRING,
+              answer: { type: 'string', enum: ['always', 'never', 'when'] },
+              code: STRING,
+              label: STRING,
+              description: STRING,
+              under: STRING,
             },
             required: ['kind'],
           },
@@ -269,10 +273,10 @@ export function surveyReviewSystem(lang: AiLanguage, surveyLanguage: string): st
     `Write "text" in ${languageName(lang)}: what is wrong and why, in one or two plain sentences (under 300 characters), naming things by their labels.`,
     'Give a "change" when one fixes the finding, one of:',
     '- {"kind":"text","part":"label"|"description"|"message","language":<a language of the survey>,"text":<the whole new text>}: a new text for what the finding is about, in that language (a label of the survey, a card, a question, a table, a list or an item; a description of a question, a table or an item; the message of a check). The text keeps the style of the survey\'s other texts in that language.',
-    `- {"kind":"rule","rule":<a rule>} for a question: a check it lacks. ${RULE_WORDS.join(' ')} Write its "message" in the survey language "${surveyLanguage}".`,
-    `- {"kind":"shownWhen","when":<a condition>} for a question or a table: when it is shown. ${CONDITION_WORDS}`,
-    '- {"kind":"required","required":"always"|"never"|"when","when":<a condition, for "when">} for a question.',
-    `- {"kind":"item","item":{"code","label","description","under"}} for a list: an item it lacks (a code new in the list, in the style of its codes; "under": the code of the item it goes under, for a list of two levels), its label and description in the survey language "${surveyLanguage}".`,
+    `- {"kind":"rule","rule":<a rule, as JSON text>} for a question: a check it lacks. ${RULE_WORDS.join(' ')} The JSON: {"kind":"range"|"length"|"total","flag":"error"|"warning","message":<text>,"min":{"number":<n>} or {"question":<name>} with "inclusive":true|false,"max":<the same>,"minChars":<n>,"maxChars":<n>,"totalTest":"atLeast"|"atMost"|"exactly","total":<n>,"when":<a condition>}, with only the fields its kind needs. Write its "message" in the survey language "${surveyLanguage}".`,
+    `- {"kind":"shownWhen","when":<a condition, as JSON text>} for a question or a table: when it is shown. ${CONDITION_WORDS} The JSON: {"kind":"all"|"any","parts":[{"question":<name>,"test":<test>,"value":<value>}]}.`,
+    '- {"kind":"required","answer":"always"|"never"|"when","when":<a condition as JSON text, for "when">} for a question: whether an answer is required.',
+    `- {"kind":"item","code","label","description","under"} for a list: an item it lacks (a code new in the list, in the style of its codes; "under": the code of the item it goes under, for a list of two levels), its label and description in the survey language "${surveyLanguage}".`,
     'Never propose deleting, renaming or changing the kind of a question, a table, a list or an item as a change: answers already collected depend on them. Say it in the text of a finding without a change when it is needed.',
   ].join('\n');
 }

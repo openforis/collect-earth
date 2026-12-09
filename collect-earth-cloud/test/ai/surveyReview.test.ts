@@ -73,6 +73,23 @@ describe('the survey in parts', () => {
     ]);
   });
 
+  it("keeps the answer's schema flat: Gemini refused the review's first one, rule and condition nested in it", () => {
+    const depth = (v: unknown): number => (v && typeof v === 'object' ? 1 + Math.max(0, ...Object.values(v).map(depth)) : 0);
+    for (const schema of [SURVEY_REVIEW_SCHEMA, SURVEY_ASK_SCHEMA]) {
+      expect(depth(schema)).toBeLessThanOrEqual(9);
+      // No field named as a keyword of JSON Schema
+      const names: string[] = [];
+      const walk = (v: unknown) => {
+        if (!v || typeof v !== 'object') return;
+        const o = v as Record<string, unknown>;
+        if (o.properties && typeof o.properties === 'object') names.push(...Object.keys(o.properties));
+        Object.values(o).forEach(walk);
+      };
+      walk(schema);
+      expect(names.filter((n) => ['required', 'type', 'properties', 'items', 'enum'].includes(n))).toEqual([]);
+    }
+  });
+
   it('cuts a card too long for one part, never a table', () => {
     const design = template('ipcc');
     const { parts } = reviewParts(design, 4000);
@@ -286,5 +303,34 @@ describe('POST /survey/review', () => {
     expect(LOCAL_OFF_ROUTES).toContain('POST /v1/projects/:pid/survey/ask');
     // The templates' surveys are sent whole
     expect(askParts(template('ipcc')).partial).toBe(false);
+  });
+
+  it('reads a rule and a condition written as JSON text, an item beside them, and says the model\'s HTTP status when it refuses', async () => {
+    await setUp();
+    const parts = reviewParts(design).parts.length;
+    const part = (findings: unknown[]) => aiResponse({ text: JSON.stringify({ findings }) });
+    client = scripted([
+      part([
+        { about: { kind: 'question', name: 'integer_demo' }, category: 'check', importance: 'high', text: 'Rule.', change: { kind: 'rule', rule: JSON.stringify({ kind: 'range', flag: 'warning', message: 'At most 50', max: { number: 50, inclusive: true } }) } },
+        { about: { kind: 'question', name: 'integer_demo' }, category: 'relevance', importance: 'high', text: 'Shown.', change: { kind: 'shownWhen', when: JSON.stringify({ kind: 'all', parts: [{ question: 'yes_no_demo', test: 'is', value: true }] }) } },
+        { about: { kind: 'question', name: 'integer_demo' }, category: 'check', importance: 'medium', text: 'Required.', change: { kind: 'required', answer: 'never' } },
+        { about: { kind: 'list', name: 'demo_codelist' }, category: 'structure', importance: 'medium', text: 'Item.', change: { kind: 'item', code: 'Z', label: 'Zed', description: 'The last one.' } },
+        { about: { kind: 'question', name: 'integer_demo' }, category: 'check', importance: 'low', text: 'Broken JSON.', change: { kind: 'rule', rule: '{"kind":"range",' } },
+      ]),
+      ...Array.from({ length: parts - 1 }, () => part([])),
+    ]);
+    const answer = (await review()).json() as SurveyReviewAnswer;
+    const by = (text: string) => answer.findings.find((f) => f.text === text)!;
+    expect(by('Rule.').change!.operations[0]).toMatchObject({ op: 'addRule', rule: { kind: 'range', max: { bound: { number: 50 } } } });
+    expect(by('Shown.').change!.operations[0]).toMatchObject({ op: 'setShownWhen', when: { kind: 'all' } });
+    expect(by('Required.').change!.operations[0]).toMatchObject({ op: 'setRequired', required: false });
+    expect(by('Item.').change!.operations.map((o) => o.op)).toEqual(['addItem', 'setText']);
+    expect(by('Broken JSON.').change).toBeNull();
+    // Gemini refusing the request: its HTTP status said, never its words
+    client = { generate: async () => { throw new AiError('Request contains an invalid argument: secret words', { status: 400 }); } };
+    const refused = await review();
+    expect(refused.statusCode).toBe(502);
+    expect(refused.json()).toEqual({ error: 'ai_failed', code: 'ai_unavailable', reason: expect.any(String), modelStatus: 400 });
+    expect(refused.body).not.toContain('secret words');
   });
 });

@@ -172,6 +172,17 @@ function textOf(about: ReviewAbout, part: 'label' | 'help' | 'message', language
  */
 function operationsOf(raw: unknown, about: ReviewAbout, r: Reviewed): Omit<ReviewChange, 'effects'> | null {
   const c = (raw ?? {}) as Record<string, unknown>;
+  // A rule and a condition come as JSON text (an object is taken too); an item's fields beside them (or in "item")
+  const json = (v: unknown): unknown => {
+    if (typeof v !== 'string') return v;
+    try {
+      return JSON.parse(v);
+    } catch {
+      return null;
+    }
+  };
+  const itemOf = (c.item ?? c) as Record<string, unknown>;
+  const answer = c.answer ?? c.required;
   const question = about.kind === 'node' ? [...r.nodes.values()].find((n) => n.id === about.id) : undefined;
   const askedQuestion = question?.kind === 'question' && r.shown.has(question.id) ? question : undefined;
   switch (c.kind) {
@@ -186,25 +197,25 @@ function operationsOf(raw: unknown, about: ReviewAbout, r: Reviewed): Omit<Revie
       return { kind: 'text', operations: [{ op: 'setText', target: at.target, part, language, text }], language, before: at.current, after: text };
     }
     case 'rule': {
-      const rule = askedQuestion ? ruleOfModel(c.rule, r.surveyLanguage) : null;
+      const rule = askedQuestion ? ruleOfModel(json(c.rule), r.surveyLanguage) : null;
       return askedQuestion && rule ? { kind: 'rule', operations: [{ op: 'addRule', id: askedQuestion.id, rule }] } : null;
     }
     case 'shownWhen': {
-      const when = conditionOfModel(c.when);
+      const when = conditionOfModel(json(c.when));
       return question && r.shown.has(question.id) && when ? { kind: 'shownWhen', operations: [{ op: 'setShownWhen', id: question.id, when }] } : null;
     }
     case 'required': {
       if (!askedQuestion) return null;
       const now = askedQuestion.required;
-      if (c.required === 'always') return now === 'always' ? null : { kind: 'required', operations: [{ op: 'setRequired', id: askedQuestion.id, required: true }] };
-      if (c.required === 'never') return now === 'never' ? null : { kind: 'required', operations: [{ op: 'setRequired', id: askedQuestion.id, required: false }] };
-      const when = c.required === 'when' ? conditionOfModel(c.when) : null;
+      if (answer === 'always') return now === 'always' ? null : { kind: 'required', operations: [{ op: 'setRequired', id: askedQuestion.id, required: true }] };
+      if (answer === 'never') return now === 'never' ? null : { kind: 'required', operations: [{ op: 'setRequired', id: askedQuestion.id, required: false }] };
+      const when = answer === 'when' ? conditionOfModel(json(c.when)) : null;
       return when ? { kind: 'required', operations: [{ op: 'setRequired', id: askedQuestion.id, required: when }] } : null;
     }
     case 'item': {
       const listName = about.kind === 'list' ? about.name : about.kind === 'item' ? about.list : null;
       const list: DesignList | undefined = listName ? r.design.lists.find((l) => l.name === listName && !l.external) : undefined;
-      const i = (c.item ?? {}) as Record<string, unknown>;
+      const i = itemOf;
       const code = typeof i.code === 'string' ? i.code.trim() : '';
       const label = translatedText(i.label, MAX_ITEM_LABEL).replace(/\s+/g, ' ');
       if (!list || !code || code.length > MAX_CODE_LENGTH || !label) return null;

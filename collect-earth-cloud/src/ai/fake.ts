@@ -476,7 +476,7 @@ function reviewSurvey(req: AiRequest): { findings: unknown[] } {
       category: 'check',
       importance: 'medium',
       text: `${PREFIX}a number with no range: 0 to 100 is likely.`,
-      change: { kind: 'rule', rule: { kind: 'range', flag: 'warning', message: 'Between 0 and 100 (test)', min: { number: 0, inclusive: true }, max: { number: 100, inclusive: true } } },
+      change: { kind: 'rule', rule: JSON.stringify({ kind: 'range', flag: 'warning', message: 'Between 0 and 100 (test)', min: { number: 0, inclusive: true }, max: { number: 100, inclusive: true } }) },
     });
   }
   const first = questions[0];
@@ -487,7 +487,7 @@ function reviewSurvey(req: AiRequest): { findings: unknown[] } {
       category: 'relevance',
       importance: 'low',
       text: `${PREFIX}shown only when it is answered (a condition the survey check refuses).`,
-      change: { kind: 'shownWhen', when: { kind: 'all', parts: [{ question: first.name, test: 'answered' }] } },
+      change: { kind: 'shownWhen', when: JSON.stringify({ kind: 'all', parts: [{ question: first.name, test: 'answered' }] }) },
     });
   }
   const list = (part.lists ?? [])[0];
@@ -497,7 +497,7 @@ function reviewSurvey(req: AiRequest): { findings: unknown[] } {
       category: 'structure',
       importance: 'medium',
       text: `${PREFIX}no catch-all item for an answer the list does not have.`,
-      change: { kind: 'item', item: { code: 'fake_other', label: 'Other (test)', description: 'Anything the other items do not cover (test).' } },
+      change: { kind: 'item', code: 'fake_other', label: 'Other (test)', description: 'Anything the other items do not cover (test).' },
     });
   }
   findings.push({ about: { kind: 'question', name: 'no_such_question' }, category: 'mistake', importance: 'high', text: `${PREFIX}about a question the survey does not have.` });
@@ -535,7 +535,7 @@ function askSurvey(req: AiRequest): { reply: string; findings: unknown[] } {
   if (/check|range/i.test(request) && number) {
     return {
       reply: `${PREFIX}a range of 0 to 100.`,
-      findings: [{ about: { kind: 'question', name: number.ref ?? number.name }, category: 'check', importance: 'medium', text: `${PREFIX}between 0 and 100.`, change: { kind: 'rule', rule: { kind: 'range', flag: 'warning', message: 'Between 0 and 100 (test)', min: { number: 0, inclusive: true }, max: { number: 100, inclusive: true } } } }],
+      findings: [{ about: { kind: 'question', name: number.ref ?? number.name }, category: 'check', importance: 'medium', text: `${PREFIX}between 0 and 100.`, change: { kind: 'rule', rule: JSON.stringify({ kind: 'range', flag: 'warning', message: 'Between 0 and 100 (test)', min: { number: 0, inclusive: true }, max: { number: 100, inclusive: true } }) } }],
     };
   }
   return { reply: `${PREFIX}nothing can be proposed for this request.`, findings: [] };
