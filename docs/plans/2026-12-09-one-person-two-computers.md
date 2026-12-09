@@ -49,6 +49,28 @@ left. This is a review of that way of working, what it found, and what was chang
    once per start, with what to do (set the date and time to automatic).
 6. **"Synchronize now" only sent.** It also asks for the person's newer saves now.
 
+## The first start: who is working (added the same day)
+
+A new installation asked for "Your name" before anything else, with no word of the cloud; the cloud came later, through
+a menu, and replaced that name with the account's. Someone who only ever works in a cloud project typed a name they
+never used, and someone arriving at home with an account did not see where to sign in.
+
+The first start now asks how the person works (`WhoDialog`, in place of the name's dialog), with two ways side by side:
+
+- **With a team, on Collect Earth Cloud**: "Sign in with your account" (the sign-in above, then their projects), or "I
+  have an invitation link" (Join cloud project, which also creates the account). No name is typed: the name is the
+  account's. Once signed in to a server, it says so and offers "Your cloud projects".
+- **On this computer only**: the name, as before (6 to 49 characters), and "Start". A cloud project can be joined
+  later, and the plots done before sent to it.
+
+The same dialog opens from the name in the top bar of a project of this computer, so the cloud is one click from where
+the person sees who they are. A cloud server that does not answer is said in plain words ("Collect Earth could not
+reach ...", with the technical reason after it). After a sign-in the account's cloud projects are listed first, the
+projects of this computer after them.
+
+Creating an account stays with the invitation link: an account in no project has nothing to collect, and the link
+makes the account and puts the person in the project at once.
+
 ## What stays as it is
 
 - The two computers within the same ten minutes on the same plot: the one that did not save keeps showing the form as
@@ -63,6 +85,8 @@ left. This is a review of that way of working, what it found, and what was chang
   `my-records`).
 - Desktop: `CloudOwnRecordsFetcherTest` (the conflict replaced and settled, plots deleted elsewhere, the clock),
   `CloudServiceTest` (the sign-in), `CloudSyncQueueScopeTest` (a conflict settled); the pages' `cloud.test.ts`.
+- The first start, by hand in a browser on a new installation: the choice, a server that does not answer, a wrong
+  password, the sign-in, the projects listed, the project opened and Collect Earth restarted in it under the account.
 - With real desktops: the `home` scenario of `collect-earth-cloud/scripts/workflows` (office by day, home in the
   evening: the sign-in with no link, the plots and answers found, the evening's work at the office the next morning, a
   plot saved on both, a plot deleted), run nightly with the others.

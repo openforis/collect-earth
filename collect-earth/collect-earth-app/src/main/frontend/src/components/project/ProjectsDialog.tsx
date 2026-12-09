@@ -58,14 +58,16 @@ export function ProjectsDialog({ open, texts, onClose, onRestarting, signIn = fa
       <DialogContent>
         {message && <Alert severity="info" sx={{ mb: 1.5 }}>{message}</Alert>}
         {/* Mounted only while open, so the lists are fresh each time */}
-        {open && <ProjectsCard texts={texts} onRestarting={onRestarting} onMessage={setMessage} />}
-        {open && <CloudProjects key={listed} texts={texts} onRestarting={onRestarting} />}
+        {/* Opened to sign in: the account's cloud projects first, the projects of this computer after them */}
+        {open && !signIn && <ProjectsCard texts={texts} onRestarting={onRestarting} onMessage={setMessage} />}
+        {open && <CloudProjects key={listed} texts={texts} onRestarting={onRestarting} first={signIn} />}
         {signedIn?.projects === 0 && <Alert severity="info" sx={{ mt: 2 }} data-testid="cloud-sign-in-none">{s("CloudSignIn.none")}</Alert>}
-        <Stack sx={{ mt: 2, alignItems: "flex-start" }}>
+        <Stack sx={{ mt: 2, mb: signIn ? 2 : 0, alignItems: "flex-start" }}>
           <Button variant="outlined" size="small" startIcon={<CloudOutlinedIcon />} onClick={() => setSigningIn(true)} data-testid="cloud-sign-in">
             {s("CloudSignIn.button")}
           </Button>
         </Stack>
+        {open && signIn && <ProjectsCard texts={texts} onRestarting={onRestarting} onMessage={setMessage} />}
         <CloudLoginDialog open={open && signingIn} texts={texts} title={s("CloudSignIn.title")} intro={s("CloudSignIn.intro")} onCancel={() => setSigningIn(false)}
           before={<TextField label={s("CloudSignIn.server")} helperText={s("CloudSignIn.serverHelp")} value={server} onChange={(e) => setServer(e.target.value)}
             size="small" slotProps={{ htmlInput: { spellCheck: false, "data-testid": "cloud-sign-in-server" } }} />}
@@ -83,7 +85,7 @@ export function ProjectsDialog({ open, texts, onClose, onRestarting, signIn = fa
 }
 
 /** The cloud projects of the user signed in here; nothing at all when nobody is, or they have none. */
-function CloudProjects({ texts, onRestarting }: { texts: Texts | null; onRestarting: () => void }) {
+function CloudProjects({ texts, onRestarting, first = false }: { texts: Texts | null; onRestarting: () => void; /** Nothing is above it: no line over it */ first?: boolean }) {
   const t = useT();
   const s = (key: string) => serverText(texts, key);
   const [projects, setProjects] = useState<CloudProject[]>([]);
@@ -117,8 +119,8 @@ function CloudProjects({ texts, onRestarting }: { texts: Texts | null; onRestart
     <Chip size="small" variant="outlined" icon={<CloudOutlinedIcon />} label={t("cloud.cloud", { server })} data-testid="cloud-project-server" />
   );
   return (
-    <Stack spacing={1.5} sx={{ mt: 2 }} data-testid="cloud-projects">
-      <Divider />
+    <Stack spacing={1.5} sx={{ mt: first ? 0 : 2 }} data-testid="cloud-projects">
+      {!first && <Divider />}
       <Stack direction="row" spacing={1} sx={{ alignItems: "center", flexWrap: "wrap", rowGap: 0.5 }}>
         <Typography variant="subtitle2">{s("CloudProjects.title")}</Typography>
         {servers.list && serverMark(servers.list)}

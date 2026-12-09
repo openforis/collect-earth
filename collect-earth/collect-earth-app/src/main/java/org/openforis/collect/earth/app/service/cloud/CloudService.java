@@ -622,7 +622,17 @@ public class CloudService {
 		credentials.username = username;
 		credentials.password = password;
 		String name = StringUtils.trimToEmpty(username);
-		String token = authenticate(() -> login(url, name, password, code, null), credentials);
+		String token = authenticate(() -> {
+			try {
+				return login(url, name, password, code, null);
+			} catch (CloudApiException | CloudApiClient.SecondStepException e) {
+				throw e; // the server answered: its refusal is said as a login's
+			} catch (IOException e) {
+				// No answer from there (a wrong address, no connection, http for https): said in plain words, with the
+				// technical reason after it
+				throw new IOException(java.text.MessageFormat.format(Messages.getString("CloudSignIn.unreachable"), hostOf(url), String.valueOf(e.getMessage())), e); //$NON-NLS-1$
+			}
+		}, credentials);
 		properties.saveCloudToken(url, name, token);
 		return myProjects();
 	}

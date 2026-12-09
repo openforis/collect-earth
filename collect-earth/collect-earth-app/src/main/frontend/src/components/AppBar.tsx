@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactElement } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactElement } from "react";
 import MuiAppBar from "@mui/material/AppBar";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
@@ -10,7 +10,6 @@ import DialogContentText from "@mui/material/DialogContentText";
 import DialogTitle from "@mui/material/DialogTitle";
 import IconButton from "@mui/material/IconButton";
 import Snackbar from "@mui/material/Snackbar";
-import TextField from "@mui/material/TextField";
 import Toolbar from "@mui/material/Toolbar";
 import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
@@ -27,7 +26,6 @@ import PowerSettingsNewIcon from "@mui/icons-material/PowerSettingsNew";
 import SettingsOutlinedIcon from "@mui/icons-material/SettingsOutlined";
 import SyncProblemOutlinedIcon from "@mui/icons-material/SyncProblemOutlined";
 import { Logo } from "@shared/Logo";
-import { apiPut } from "../apiClient";
 import type { AppInfo } from "../appInfo";
 import { actionOf, errorText, operatorRequired, quitServer, type AppAction } from "../appBar";
 import { droppedKind, droppedRefusal } from "../project";
@@ -53,6 +51,7 @@ import { CloudStatusDialog } from "./project/CloudStatusDialog";
 import { ImportCepDialog } from "./project/ImportCepDialog";
 import { ProjectsDialog } from "./project/ProjectsDialog";
 import { JoinCloudDialog } from "./project/JoinCloudDialog";
+import { WhoDialog } from "./project/WhoDialog";
 import { LanguageDialog } from "./project/LanguageDialog";
 import { SendToCloudDialog } from "./project/SendToCloudDialog";
 import { SEND_TO_CLOUD } from "../notices";
@@ -235,10 +234,15 @@ export function AppBar({ info, texts, reload, onSettings, tips, onIntro }: Props
       <AppDrawer open={open} onClose={() => setOpen(false)} menus={menus} project={info.project}
         texts={barTexts} toggles={toggles} onRun={run} />
 
-      <OperatorDialog open={forced || operatorOpen} forced={forced} operator={operator} texts={texts}
+      {/* Who is working: asked at the first start, and from the name in the bar. Hidden while one of its ways (the
+          sign-in, the join) is open; it comes back if that is cancelled with nobody named yet */}
+      <WhoDialog open={(forced || operatorOpen) && dialog === null && !quitOpen} forced={forced} operator={operator} texts={texts} accounts={cloud.accounts}
         onCancel={() => setOperatorOpen(false)}
         onSaved={(name) => { setSavedOperator(name); setOperatorOpen(false); reload(); }}
-        onQuit={() => setQuitOpen(true)} />
+        onQuit={() => setQuitOpen(true)}
+        onSignIn={() => { setOperatorOpen(false); setDialog("cloudSignIn"); }}
+        onJoin={() => { setOperatorOpen(false); setDialog("joinCloud"); }}
+        onProjects={() => { setOperatorOpen(false); setDialog("projects"); }} />
       <QuitDialog open={quitOpen} texts={texts} onKeepOpen={() => setQuitOpen(false)} onClosed={() => setClosed(true)} />
       <ExportDialog open={dialog === "export"} texts={texts} language={info.language} onClose={close} />
       <ImportDialog open={dialog === "import"} texts={texts} language={info.language} onClose={close} />
@@ -249,7 +253,7 @@ export function AppBar({ info, texts, reload, onSettings, tips, onIntro }: Props
       <DeletePlotsDialog open={dialog === "deletePlots"} texts={texts} onClose={close} />
       <ImportCepDialog open={dialog === "importCep"} texts={texts} onClose={close} path={dropped?.kind === "cep" ? dropped.path : null} />
       <ProjectsDialog open={dialog === "projects" || dialog === "cloudSignIn"} signIn={dialog === "cloudSignIn"} defaultServer={cloudNow?.defaultServer}
-        texts={texts} onClose={close} onRestarting={() => setRestarting(true)} />
+        texts={texts} onClose={() => { close(); refreshCloud(); }} onRestarting={() => setRestarting(true)} />
       <JoinCloudDialog open={dialog === "joinCloud"} texts={texts} onClose={close} onSignIn={() => setDialog("cloudSignIn")} />
       <SendToCloudDialog open={dialog === "sendToCloud"} texts={texts} operator={operator} onClose={close} />
       <CloudStatusDialog open={dialog === "cloudStatus"} texts={texts} language={info.language} cloud={cloudNow}
@@ -282,59 +286,6 @@ export function AppBar({ info, texts, reload, onSettings, tips, onIntro }: Props
       <NoticeDialog />
       <Snackbar open={actionError !== null} autoHideDuration={6000} onClose={() => setActionError(null)} message={actionError} />
     </MuiAppBar>
-  );
-}
-
-/**
- * Your name, written in each record you save (its operator). Without one (forced) the dialog cannot be closed: it takes a
- * valid name, or Quit, as the Swing window could not be used before. A cloud project uses the account instead.
- */
-function OperatorDialog({ open, forced, operator, texts, onCancel, onSaved, onQuit }: {
-  open: boolean; forced: boolean; operator: string | null; texts: Texts | null;
-  onCancel: () => void; onSaved: (operator: string) => void; onQuit: () => void;
-}) {
-  const t = useT();
-  const s = (key: string) => serverText(texts, key);
-  const [value, setValue] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
-  // Each opening starts from the operator there is
-  useEffect(() => {
-    if (open) { setValue(operator ?? ""); setError(null); }
-  }, [open, operator]);
-
-  const save = (e: FormEvent) => {
-    e.preventDefault();
-    setSaving(true);
-    setError(null);
-    const name = value.trim();
-    apiPut("app/operator", { operator: name })
-      .then(() => onSaved(name))
-      // The API's refusals (operator.length, operator.cloud) come with their message in the UI language
-      .catch((err) => setError(errorText(err, t("appBar.unreachable"))))
-      .finally(() => setSaving(false));
-  };
-
-  return (
-    // Neither Escape nor a click outside closes it while forced
-    <Dialog open={open} fullWidth maxWidth="xs" onClose={forced ? undefined : onCancel}>
-      {/* A form, so Enter in the field saves */}
-      <Box component="form" onSubmit={save}>
-      <DialogTitle>{s("User.name")}</DialogTitle>
-      <DialogContent>
-        <DialogContentText sx={{ mb: 2 }}>{s(forced ? "User.nameAsk" : "User.nameTip")}</DialogContentText>
-        <TextField autoFocus fullWidth margin="dense" label={s("User.name")} value={value}
-          onChange={(e) => setValue(e.target.value)} error={error !== null} helperText={error ?? " "}
-          slotProps={{ htmlInput: { maxLength: 100 } }} />
-      </DialogContent>
-      <DialogActions>
-        {forced
-          ? <Button color="error" onClick={onQuit} sx={{ mr: "auto" }}>{s("CollectEarthWindow.42")}</Button>
-          : <Button onClick={onCancel}>{t("appBar.cancel")}</Button>}
-        <Button type="submit" variant="contained" disabled={saving || !value.trim()}>{s("User.save")}</Button>
-      </DialogActions>
-      </Box>
-    </Dialog>
   );
 }
 
