@@ -108,6 +108,9 @@ export interface Membership {
   projectName: string;
   role: Role;
   status: ProjectStatus;
+  /** When the project was created, and when the person joined it (ms): the projects page sorts by them */
+  createdAt: number;
+  joinedAt: number;
 }
 
 /**

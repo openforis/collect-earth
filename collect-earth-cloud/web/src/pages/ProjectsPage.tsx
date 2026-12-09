@@ -13,6 +13,7 @@ import DialogActions from "@mui/material/DialogActions";
 import DialogContent from "@mui/material/DialogContent";
 import DialogTitle from "@mui/material/DialogTitle";
 import Grid from "@mui/material/Grid";
+import Link from "@mui/material/Link";
 import List from "@mui/material/List";
 import ListItemButton from "@mui/material/ListItemButton";
 import ListItemIcon from "@mui/material/ListItemIcon";
@@ -22,6 +23,14 @@ import FormControlLabel from "@mui/material/FormControlLabel";
 import Paper from "@mui/material/Paper";
 import Stack from "@mui/material/Stack";
 import Switch from "@mui/material/Switch";
+import Table from "@mui/material/Table";
+import TableBody from "@mui/material/TableBody";
+import TableCell from "@mui/material/TableCell";
+import TableContainer from "@mui/material/TableContainer";
+import TableHead from "@mui/material/TableHead";
+import TableRow from "@mui/material/TableRow";
+import ToggleButton from "@mui/material/ToggleButton";
+import ToggleButtonGroup from "@mui/material/ToggleButtonGroup";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import Add from "@mui/icons-material/Add";
@@ -31,6 +40,8 @@ import Description from "@mui/icons-material/Description";
 import FolderOpen from "@mui/icons-material/FolderOpen";
 import Public from "@mui/icons-material/Public";
 import Unarchive from "@mui/icons-material/Unarchive";
+import ViewList from "@mui/icons-material/ViewList";
+import ViewModule from "@mui/icons-material/ViewModule";
 import { useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { copyProject, createProject, listProjects, startSurvey, surveyMatches, type Membership, type SurveyMatch, type SurveyNewInput } from "../api";
 import { cepSurvey, fileBaseName, freeName, handOverProjectFile } from "../newProjectView";
@@ -48,7 +59,9 @@ import { CeoImportDialog } from "./CeoImportDialog";
 import { ErrorAlert } from "../components/ErrorAlert";
 import { Loading } from "../components/Loading";
 import { RoleChip } from "../components/Roles";
+import { formatDay } from "../format";
 import { useT } from "../i18n";
+import { keepProjectsView, projectDate, projectDateKind, PROJECTS_SORTS, readProjectsView, sortProjects, type ProjectsLayout, type ProjectsSort } from "../projectsView";
 import { linkProps, navigate, pathFor } from "../router";
 import { useLoad } from "../useLoad";
 
@@ -347,15 +360,46 @@ function CopyDialog({ projects, onClose }: { projects: Membership[]; onClose: ()
   );
 }
 
+/** The browser's storage, or none where it is refused (a private window) */
+function browserStorage(): Storage | null {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+}
+
 export function ProjectsPage() {
   const t = useT();
-  const { me, info } = useApp();
+  const { me, info, language } = useApp();
   const projects = useLoad(["app", "listProjects"], listProjects);
   const [choosing, setChoosing] = useState(false);
   const [start, setStart] = useState<Start | null>(null);
   const [showArchived, setShowArchived] = useState(false);
+  // As cards or as a list, by date or by name: the choice of last time in this browser
+  const [view, setView] = useState(() => readProjectsView(browserStorage()));
+  const choose = (change: Partial<typeof view>) => {
+    const next = { ...view, ...change };
+    setView(next);
+    keepProjectsView(browserStorage(), next);
+  };
   const archived = projects.data?.filter((p) => p.status === "archived").length ?? 0;
-  const shown = projects.data?.filter((p) => showArchived || p.status !== "archived");
+  const shown = projects.data ? sortProjects(projects.data.filter((p) => showArchived || p.status !== "archived"), view.sort, language) : undefined;
+  /** "Created 3 Dec 2026" for a project they coordinate, "Joined ..." for the others */
+  const dated = (p: Membership) => t(projectDateKind(p) === "created" ? "projects.created" : "projects.joined", { date: formatDay(projectDate(p), language) });
+  /** A collector's or reviewer's own pages of a project */
+  const ownLinks = (p: Membership) =>
+    p.role !== "admin" && (
+      <>
+        <Button size="small" {...linkProps(pathFor({ name: "myWork", projectId: p.projectId }))}>
+          {t("myWork.link")}
+        </Button>
+        <Button size="small" {...linkProps(pathFor({ name: "myQuality", projectId: p.projectId }))}>
+          {t("myQuality.link")}
+        </Button>
+      </>
+    );
+  const statusChip = (p: Membership) => <Chip size="small" variant="outlined" color={p.status === "active" ? "success" : "default"} label={t(`project.status.${p.status}`)} />;
   const canCreate = me?.isPlatformAdmin === true || info.projectCreation === "anyone";
   const coordinated = projects.data?.filter((p) => p.role === "admin") ?? [];
 
@@ -391,42 +435,87 @@ export function ProjectsPage() {
       ) : shown && shown.length === 0 ? (
         <Typography color="text.secondary">{t("projects.onlyArchived")}</Typography>
       ) : (
-        <Grid container spacing={2}>
-          {shown?.map((p) => (
-            <Grid key={p.projectId} size={{ xs: 12, sm: 6 }}>
-              <Card variant="outlined" sx={{ height: "100%", display: "flex", flexDirection: "column" }}>
-                <CardActionArea {...linkProps(pathFor({ name: "project", projectId: p.projectId, tab: "progress" }))} sx={{ flex: 1 }}>
-                  <CardContent>
-                    <Typography variant="h3" component="h2" gutterBottom sx={{ wordBreak: "break-word" }}>
-                      {p.projectName}
-                    </Typography>
-                    <Chip
-                      size="small"
-                      variant="outlined"
-                      color={p.status === "active" ? "success" : "default"}
-                      label={t(`project.status.${p.status}`)}
-                    />
-                  </CardContent>
-                </CardActionArea>
-                {/* The role chip opens what the role means (and the table of every role's rights), so it sits out of the
-                    card's link. Collectors and reviewers also get their work and how their own plots fared in the checks. */}
-                <CardActions disableSpacing sx={{ pt: 0, px: 2, pb: 2, flexWrap: "wrap", gap: 1 }}>
-                  <RoleChip role={p.role} />
-                  {p.role !== "admin" && (
-                    <>
-                      <Button size="small" {...linkProps(pathFor({ name: "myWork", projectId: p.projectId }))}>
-                        {t("myWork.link")}
-                      </Button>
-                      <Button size="small" {...linkProps(pathFor({ name: "myQuality", projectId: p.projectId }))}>
-                        {t("myQuality.link")}
-                      </Button>
-                    </>
-                  )}
-                </CardActions>
-              </Card>
+        <>
+          <Stack direction="row" spacing={2} useFlexGap sx={{ alignItems: "center", justifyContent: "flex-end", flexWrap: "wrap", mb: 2 }}>
+            <TextField select size="small" fullWidth={false} label={t("projects.sort")} value={view.sort} onChange={(e) => choose({ sort: e.target.value as ProjectsSort })} sx={{ width: 240 }}>
+              {PROJECTS_SORTS.map((sort) => (
+                <MenuItem key={sort} value={sort}>
+                  {t(`projects.sort.${sort}`)}
+                </MenuItem>
+              ))}
+            </TextField>
+            <ToggleButtonGroup size="small" exclusive value={view.layout} onChange={(_, layout: ProjectsLayout | null) => layout && choose({ layout })} aria-label={t("projects.layout")}>
+              <ToggleButton value="cards" aria-label={t("projects.layout.cards")} title={t("projects.layout.cards")}>
+                <ViewModule fontSize="small" />
+              </ToggleButton>
+              <ToggleButton value="list" aria-label={t("projects.layout.list")} title={t("projects.layout.list")}>
+                <ViewList fontSize="small" />
+              </ToggleButton>
+            </ToggleButtonGroup>
+          </Stack>
+          {view.layout === "list" ? (
+            <TableContainer component={Paper} variant="outlined">
+              <Table size="small" aria-label={t("projects.title")}>
+                <TableHead>
+                  <TableRow>
+                    <TableCell>{t("projects.column.name")}</TableCell>
+                    <TableCell>{t("projects.column.status")}</TableCell>
+                    <TableCell>{t("projects.column.role")}</TableCell>
+                    <TableCell>{t("projects.column.date")}</TableCell>
+                    <TableCell />
+                  </TableRow>
+                </TableHead>
+                <TableBody>
+                  {shown?.map((p) => (
+                    <TableRow key={p.projectId} hover>
+                      <TableCell sx={{ wordBreak: "break-word", minWidth: 180 }}>
+                        <Link {...linkProps(pathFor({ name: "project", projectId: p.projectId, tab: "progress" }))} underline="hover" sx={{ fontWeight: 600 }}>
+                          {p.projectName}
+                        </Link>
+                      </TableCell>
+                      <TableCell>{statusChip(p)}</TableCell>
+                      <TableCell>
+                        <RoleChip role={p.role} />
+                      </TableCell>
+                      <TableCell sx={{ whiteSpace: "nowrap" }}>{dated(p)}</TableCell>
+                      <TableCell align="right" sx={{ whiteSpace: "nowrap" }}>
+                        {ownLinks(p)}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </TableContainer>
+          ) : (
+            <Grid container spacing={2}>
+              {shown?.map((p) => (
+                <Grid key={p.projectId} size={{ xs: 12, sm: 6 }}>
+                  <Card variant="outlined" sx={{ height: "100%", display: "flex", flexDirection: "column" }}>
+                    <CardActionArea {...linkProps(pathFor({ name: "project", projectId: p.projectId, tab: "progress" }))} sx={{ flex: 1 }}>
+                      <CardContent>
+                        <Typography variant="h3" component="h2" gutterBottom sx={{ wordBreak: "break-word" }}>
+                          {p.projectName}
+                        </Typography>
+                        <Stack direction="row" spacing={1} useFlexGap sx={{ alignItems: "center", flexWrap: "wrap" }}>
+                          {statusChip(p)}
+                          <Typography variant="body2" color="text.secondary">
+                            {dated(p)}
+                          </Typography>
+                        </Stack>
+                      </CardContent>
+                    </CardActionArea>
+                    {/* The role chip opens what the role means (and the table of every role's rights), so it sits out of the
+                        card's link. Collectors and reviewers also get their work and how their own plots fared in the checks. */}
+                    <CardActions disableSpacing sx={{ pt: 0, px: 2, pb: 2, flexWrap: "wrap", gap: 1 }}>
+                      <RoleChip role={p.role} />
+                      {ownLinks(p)}
+                    </CardActions>
+                  </Card>
+                </Grid>
+              ))}
             </Grid>
-          ))}
-        </Grid>
+          )}
+        </>
       )}
       {choosing && (
         <StartDialog

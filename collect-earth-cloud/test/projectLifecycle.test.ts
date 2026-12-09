@@ -80,6 +80,6 @@ describe('project lifecycle: draft, active, closed, archived', () => {
     const pid = mine.json().projectId;
     await ctx.app.inject({ method: 'PUT', url: `/v1/projects/${pid}/status`, headers: bearer(owner.token), payload: { status: 'closed' } });
     const list = await ctx.app.inject({ method: 'GET', url: '/v1/projects', headers: bearer(owner.token) });
-    expect(list.json().projects).toEqual([{ projectId: pid, projectName: 'Mine', role: 'admin', status: 'closed' }]);
+    expect(list.json().projects).toEqual([{ projectId: pid, projectName: 'Mine', role: 'admin', status: 'closed', createdAt: expect.any(Number), joinedAt: expect.any(Number) }]);
   });
 });

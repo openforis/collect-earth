@@ -2072,13 +2072,20 @@ export class PostgresStore implements Store {
     const client = await this.connect();
     try {
       await client.query('BEGIN READ ONLY');
-      const members = await client.query('SELECT project_id, role FROM project_members WHERE user_id = $1', [userId]);
+      const members = await client.query('SELECT project_id, role, joined_at FROM project_members WHERE user_id = $1', [userId]);
       const out: Membership[] = [];
       for (const m of members.rows) {
         await client.query('SELECT set_config($1, $2, true)', ['app.current_project', m.project_id]);
-        const p = await client.query('SELECT name, status FROM projects WHERE id = $1', [m.project_id]);
+        const p = await client.query('SELECT name, status, created_at FROM projects WHERE id = $1', [m.project_id]);
         if (p.rowCount !== 0) {
-          out.push({ projectId: m.project_id, projectName: p.rows[0].name, role: m.role, status: p.rows[0].status });
+          out.push({
+            projectId: m.project_id,
+            projectName: p.rows[0].name,
+            role: m.role,
+            status: p.rows[0].status,
+            createdAt: (p.rows[0].created_at as Date).getTime(),
+            joinedAt: (m.joined_at as Date).getTime(),
+          });
         }
       }
       await client.query('COMMIT');

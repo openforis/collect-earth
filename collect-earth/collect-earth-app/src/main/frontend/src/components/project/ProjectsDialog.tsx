@@ -6,6 +6,11 @@ import Dialog from "@mui/material/Dialog";
 import DialogActions from "@mui/material/DialogActions";
 import DialogContent from "@mui/material/DialogContent";
 import Divider from "@mui/material/Divider";
+import FormControl from "@mui/material/FormControl";
+import FormControlLabel from "@mui/material/FormControlLabel";
+import FormLabel from "@mui/material/FormLabel";
+import Radio from "@mui/material/Radio";
+import RadioGroup from "@mui/material/RadioGroup";
 import Paper from "@mui/material/Paper";
 import Stack from "@mui/material/Stack";
 import TextField from "@mui/material/TextField";
@@ -20,8 +25,18 @@ import { cloudProjectServers, roleOf } from "../../cloud";
 import { useT } from "../../i18n";
 import { cloudProjects, cloudSignIn, openCloudProject, type CloudProject } from "../../projectApi";
 import { serverText, type Texts } from "../../serverTexts";
+import { formatText } from "../../settings";
 import { ProjectsCard } from "../settings/ProjectsCard";
 import { CloudLoginDialog } from "./CloudLoginDialog";
+
+/** A server's host name ("cloud.collectearth.org" of its address); null when it is no address */
+function hostOf(server: string | null | undefined): string | null {
+  try {
+    return server ? new URL(server).host : null;
+  } catch {
+    return null;
+  }
+}
 
 interface Props {
   open: boolean;
@@ -46,11 +61,13 @@ export function ProjectsDialog({ open, texts, onClose, onRestarting, signIn = fa
   // The sign-in with the account's user name and password (no invitation): someone who collects in the office signs in
   // on their own computer and opens their project from the list, with their plots as they left them
   const [signingIn, setSigningIn] = useState(false);
+  // The cloud server: Open Foris's free one, or another, whose address is typed
+  const [other, setOther] = useState(false);
   const [server, setServer] = useState("");
   const [signedIn, setSignedIn] = useState<{ projects: number } | null>(null);
   const [listed, setListed] = useState(0);
   useEffect(() => {
-    if (open) { setMessage(null); setSignedIn(null); setServer(defaultServer ?? ""); setSigningIn(signIn); }
+    if (open) { setMessage(null); setSignedIn(null); setOther(false); setServer(""); setSigningIn(signIn); }
   }, [open, signIn, defaultServer]);
 
   return (
@@ -69,9 +86,25 @@ export function ProjectsDialog({ open, texts, onClose, onRestarting, signIn = fa
         </Stack>
         {open && signIn && <ProjectsCard texts={texts} onRestarting={onRestarting} onMessage={setMessage} />}
         <CloudLoginDialog open={open && signingIn} texts={texts} title={s("CloudSignIn.title")} intro={s("CloudSignIn.intro")} onCancel={() => setSigningIn(false)}
-          before={<TextField label={s("CloudSignIn.server")} helperText={s("CloudSignIn.serverHelp")} value={server} onChange={(e) => setServer(e.target.value)}
-            size="small" slotProps={{ htmlInput: { spellCheck: false, "data-testid": "cloud-sign-in-server" } }} />}
-          onSubmit={(c) => cloudSignIn(server.trim(), c.username, c.password, c.code).then((projects) => {
+          before={
+            // The server: Open Foris's free one unless another is chosen, whose address is then typed
+            <FormControl>
+              <FormLabel id="cloud-sign-in-server-label">{s("CloudSignIn.server")}</FormLabel>
+              <RadioGroup aria-labelledby="cloud-sign-in-server-label" value={other ? "other" : "default"} onChange={(e) => setOther(e.target.value === "other")}>
+                <FormControlLabel value="default" control={<Radio size="small" />} data-testid="cloud-sign-in-default"
+                  label={formatText(s("CloudSignIn.serverDefault"), hostOf(defaultServer) ?? "cloud.collectearth.org")} />
+                <FormControlLabel value="other" control={<Radio size="small" />} label={s("CloudSignIn.serverOther")} data-testid="cloud-sign-in-other" />
+              </RadioGroup>
+              {other && (
+                <TextField autoFocus label={s("CloudSignIn.serverAddress")} helperText={s("CloudSignIn.serverHelp")} value={server} onChange={(e) => setServer(e.target.value)}
+                  size="small" sx={{ mt: 1 }} slotProps={{ htmlInput: { spellCheck: false, "data-testid": "cloud-sign-in-server" } }} />
+              )}
+            </FormControl>
+          }
+          onSubmit={(c) => (other && !server.trim()
+            // Another server, and none typed: said before anything is sent (an empty address would mean the free one)
+            ? Promise.reject(new Error(s("CloudSignIn.serverInvalid")))
+            : cloudSignIn(other ? server.trim() : "", c.username, c.password, c.code)).then((projects) => {
             setSigningIn(false);
             setSignedIn({ projects: projects.length });
             setListed((n) => n + 1);

@@ -23,8 +23,8 @@ left. This is a review of that way of working, what it found, and what was chang
 1. **No sign-in without an invitation link.** A new installation could only get into a cloud project with an
    invitation link, or through the Settings page's cloud server and its "Log in" button, then Project > Switch project.
    Now: **Project > Sign in to Collect Earth Cloud...** (also "Sign in with your account" in Switch project, and under
-   the link of Join cloud project): the cloud server (Open Foris's by default, `CloudService.DEFAULT_SERVER`; an
-   address may be typed without `https://`), the user name and the password (and two-step sign-in's code when the
+   the link of Join cloud project): the cloud server (Collect Earth Cloud, cloud.collectearth.org, free for everyone, chosen by default,
+   `CloudService.DEFAULT_SERVER`; or "Another server", whose address is then typed, with or without `https://`), the user name and the password (and two-step sign-in's code when the
    account has it). The sign-in is kept and the account's projects are listed, each opened with a click, as a join
    does: the project file, the person's plots, a restart, and their records brought.
    `POST /api/cloud/signIn {server, username, password, code}` answers `{projects}`; nothing else changes until a
