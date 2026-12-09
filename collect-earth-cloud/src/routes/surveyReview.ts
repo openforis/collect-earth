@@ -379,6 +379,9 @@ export async function registerSurveyReviewRoutes(app: FastifyInstance, store: St
         findings,
         parts: parts.length,
         failedParts: outputs.filter((o) => o === null).length,
+        partFailures: failures.slice(0, parts.length).flatMap((f, i) =>
+          f ? [{ part: i + 1, failed: f.failed, ...(f.status !== undefined ? { status: f.status } : {}), ...(f.stopped ? { stopped: f.stopped } : {}) }] : [],
+        ),
         leftParts: left,
       } satisfies SurveyReviewAnswer;
     });

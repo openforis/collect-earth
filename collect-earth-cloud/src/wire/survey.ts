@@ -719,6 +719,12 @@ export interface SurveyReviewAnswer {
   parts: number;
   failedParts: number;
   leftParts: number;
+  /**
+   * Why each part that got no answer failed, by its number (from 1): the server's code ("ai_timeout", "blocked",
+   * "invalid_answer"…), the model's HTTP status, or why it stopped ("MAX_TOKENS"); never the model's words. Absent: a
+   * review stored before it was kept.
+   */
+  partFailures?: Array<{ part: number; failed: string; status?: number; stopped?: string }>;
 }
 
 /** GET /v1/projects/:pid/survey/review: the project's last review, and whether the survey is still the one reviewed */

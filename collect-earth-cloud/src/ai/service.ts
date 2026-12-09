@@ -451,7 +451,7 @@ export class AiRunService {
     userId: string,
     calls: readonly HelpCall[],
     settings: ServerSettings,
-    build: (outputs: Array<unknown | null>, failures: Array<{ failed: string; status?: number } | null>) => Promise<T>,
+    build: (outputs: Array<unknown | null>, failures: Array<{ failed: string; status?: number; stopped?: string } | null>) => Promise<T>,
   ): Promise<ReviewCallsResult<T>> {
     const client = this.options.client;
     if (!client) {
@@ -491,7 +491,7 @@ export class AiRunService {
     try {
       answer = await build(
         outcomes.map((o) => o.json),
-        outcomes.map((o) => (o.failed === null ? null : { failed: o.failed, ...(o.status !== undefined ? { status: o.status } : {}) })),
+        outcomes.map((o) => (o.failed === null ? null : { failed: o.failed, ...(o.status !== undefined ? { status: o.status } : {}), ...(o.stopped ? { stopped: o.stopped } : {}) })),
       );
     } catch (err) {
       this.log.error({ err, projectId, runId }, 'ai: the survey review could not be put together');

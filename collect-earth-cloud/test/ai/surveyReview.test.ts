@@ -8,7 +8,7 @@ import { unzipSync } from 'fflate';
 import { afterEach, describe, expect, it } from 'vitest';
 import { AiError, type AiClient, type AiRequest } from '../../src/ai/client.js';
 import { createFakeClient } from '../../src/ai/fake.js';
-import { askParts, PART_CHARS, reviewOutline, reviewParts, SURVEY_ASK_SCHEMA, SURVEY_REVIEW_SCHEMA, SURVEY_SUMMARY_SCHEMA } from '../../src/ai/surveyReview.js';
+import { askParts, PART_CHARS, reviewOutline, reviewParts, surveyAskSystem, surveyReviewSystem, SURVEY_ASK_SCHEMA, SURVEY_REVIEW_SCHEMA, SURVEY_SUMMARY_SCHEMA } from '../../src/ai/surveyReview.js';
 import { zipCep } from '../../src/cep.js';
 import { LOCAL_OFF_ROUTES } from '../../src/local.js';
 import { surveyDesign } from '../../src/survey/design.js';
@@ -55,6 +55,16 @@ describe('the survey in parts', () => {
     expect(all).not.toContain('"fr":"Utilisation des terres 2024"');
     expect(all).toMatch(/"check":1,"flag":"error"/);
     expect(JSON.stringify(reviewOutline(ipcc))).toContain('"languages":["en","fr","pt","es"]');
+  });
+
+  it('names in the outline the fields nobody answers, which checks and conditions use: none is called missing', () => {
+    const outline = reviewOutline(template('multipurpose'));
+    const change = (outline.cards as Array<{ items: Array<{ name: string; notAsked?: string[] }> }>).flatMap((c) => c.items).find((i) => i.name === 'change');
+    // Its key and its calculated, hidden columns (the table's checks and conditions name to_lu and change_num)
+    expect(change?.notAsked).toEqual(expect.arrayContaining(['change_num', 'to_lu', 'from_lu_actual']));
+    expect(outline.hidden).toEqual(expect.arrayContaining(['operator', 'actively_saved']));
+    expect(surveyReviewSystem('en', 'en')).toContain('A name found there exists');
+    expect(surveyAskSystem('en', 'en')).toContain('A name found there exists');
   });
 
   it("names a table's column by its table: two tables can each have a column of the same name", async () => {
@@ -239,6 +249,8 @@ describe('POST /survey/review', () => {
     let res = await review();
     expect(res.statusCode, res.body).toBe(200);
     expect(res.json()).toMatchObject({ parts, failedParts: 1 });
+    // Why it failed, by the part's number: the server's code and the model's status, never its words
+    expect((res.json() as SurveyReviewAnswer).partFailures).toEqual([{ part: 1, failed: 'ai_unavailable', status: 500 }]);
     client = scripted(Array.from({ length: parts * 2 }, () => aiResponse({ text: null, blocked: true, blockReason: 'SAFETY' })));
     res = await review();
     expect(res.statusCode).toBe(502);

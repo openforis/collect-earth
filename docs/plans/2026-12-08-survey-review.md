@@ -204,3 +204,20 @@ With every check also in a part of its own: **11 of the 12** found, both coverag
 template's own (French accents of five conversions, "la première onglet", "Peste" for pests, the Spanish
 "Recuperación de la Degradación" for recovery and reforestation, "occupation des sols" in a list's name), corrected in
 the template.
+
+### Demo 2 (9 December 2026)
+
+Demo 2's survey (a multipurpose survey of an earlier template, four languages) reviewed twice, once from the Review
+panel and once by the API: 165 s both times, with 2 and then 1 of its 3 parts failed at the deadline. The parts are
+small (21k, 19k and 6k characters a call), so size is not why; the server's log says why, and the answer now does too
+(`partFailures`: each failed part's code, status and why the model stopped). The findings: the item 2023 of the years
+labelled "2024" in every language, the placeholders left ("< < XX ha>", "<Grassland Type II>", "<driver I>",
+"< period I>"), lists labelled with their names, "fire" in lower case, "=> 5 years", and the French "parcelle
+forestière" for a forest patch: right, and all already corrected in today's templates. Wrong: three "high" findings
+said the change table's checks and conditions name fields that do not exist (`to_lu`, `change_num`,
+`from_lu_actual`). They exist: a key and calculated columns left off the form, which the review sent nowhere (parts
+hold only what is asked, and the outline did not name them). The outline now names them (`hidden`, and a table's
+`notAsked` columns), with a line saying a name found there exists. The multipurpose template has the same table.
+
+The Survey form page showed the survey's cards twice on Demo 2 (and on every project whose assessment round section
+appears after the cards), the first copy's buttons dead: the cards and that section had the same key ("0") in one list.
