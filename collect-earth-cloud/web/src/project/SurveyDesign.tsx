@@ -166,7 +166,7 @@ import { decodeTexts, importTexts, missingTexts, textsCsv, translationBatches, t
 import { csvBlob } from "../csv";
 import { ExplainButton, HelpContext, ListHelp, SuggestRulesDialog, TranslateDialog, WriteDescription, type SurveyHelp } from "./SurveyHelp";
 import { ReviewPanel, useSurveyReview } from "./SurveyReview";
-import { OPEN_REVIEW_EVENT } from "./surveyReviewWatch";
+import { OPEN_REVIEW_EVENT, useSurveyReviewWatch } from "./surveyReviewWatch";
 import { closeUnlessDraft, DraftContext, useDraft, useSubmit, type AddResult } from "./surveyDialogs";
 import { NewSurvey } from "./SurveyNew";
 import { SurveyPreview } from "./SurveyPreview";
@@ -419,6 +419,8 @@ export function SurveyDesignCards({ projectId }: { projectId: string }) {
   const [undoGone, setUndoGone] = useState(false);
   /** An attribute or entity to show in the designer, chosen in the preview */
   const [openNode, setOpenNode] = useState<{ id: number; at: number } | null>(null);
+  /** The designer opened by "Review the survey" for a project never reviewed: a review started at once */
+  const [reviewAtOnce, setReviewAtOnce] = useState(false);
   /** The Review panel asked for (a notice's "Open the review"; "?review=open"): counted, each time chosen */
   const [openReview, setOpenReview] = useState(() => (new URLSearchParams(window.location.search).get("review") === "open" ? 1 : 0));
   const [leaving, setLeaving] = useState<string | null>(null);
@@ -452,6 +454,8 @@ export function SurveyDesignCards({ projectId }: { projectId: string }) {
         : null,
     [ai.data, projectId, uiLanguage],
   );
+  // The project's review (none, on its way, or the last one): what the survey card's review button says
+  const reviewWatch = useSurveyReviewWatch(help ? projectId : null);
   // The languages added and not saved yet are shown as the survey's, for their texts to be written
   const design = useMemo<SurveyDesign | null>(() => {
     const d = answer?.design ?? null;
@@ -914,11 +918,28 @@ export function SurveyDesignCards({ projectId }: { projectId: string }) {
                 startIcon={<EditOutlined />}
                 onClick={() => {
                   setReplaced(false);
+                  setReviewAtOnce(false);
                   focusFirst.current = true;
                   setEditing(true);
                 }}
               >
                 {t("survey.edit.start")}
+              </Button>
+            )}
+            {/* The AI review from here too: the designer opened on its Review panel (which says how to switch the
+                assistant on for the project when it is off), a first review started at once */}
+            {answer?.editable && design && !editing && ai.data?.available && (
+              <Button
+                variant="outlined"
+                startIcon={<AutoAwesome />}
+                onClick={() => {
+                  setReplaced(false);
+                  setReviewAtOnce(help !== null && reviewWatch.data !== null && !reviewWatch.data.review && !reviewWatch.data.running);
+                  setEditing(true);
+                  setOpenReview((n) => n + 1);
+                }}
+              >
+                {reviewWatch.data?.review || reviewWatch.data?.running ? t("survey.review.open") : t("survey.review.run")}
               </Button>
             )}
           </Stack>
@@ -974,6 +995,7 @@ export function SurveyDesignCards({ projectId }: { projectId: string }) {
           discards={discards}
           openNode={openNode}
           openReview={openReview}
+          startReview={reviewAtOnce}
           onLanguage={setChosen}
           addLanguage={addLanguage}
           // The form as it reads with the texts typed and not saved yet
@@ -1983,7 +2005,7 @@ function TranslationsPanel({ w, rows, ai, onLanguage, addLanguage, spreadsheet }
  * The designer, on a page of its own over the dashboard (which is put out of reach meanwhile): the outline on the
  * left, the settings of what is chosen on the right, the languages and the preview above, what is saved below.
  */
-function Designer({ w, revision, discards, openNode, openReview, onLanguage, addLanguage, onPreview, intro, bar, ai, spreadsheet }: {
+function Designer({ w, revision, discards, openNode, openReview, startReview: startReviewAsked = false, onLanguage, addLanguage, onPreview, intro, bar, ai, spreadsheet }: {
   w: Words;
   /** The survey's revision: the AI review says when it reviewed another */
   revision: string | null;
@@ -1993,6 +2015,8 @@ function Designer({ w, revision, discards, openNode, openReview, onLanguage, add
   openNode: { id: number; at: number } | null;
   /** The Review panel asked for: chosen whenever this counts up (from 0: never) */
   openReview: number;
+  /** Opened to review at once (the survey card's "Review the survey", a project never reviewed) */
+  startReview?: boolean;
   onLanguage: (language: string) => void;
   addLanguage: () => void;
   onPreview: () => void;
@@ -2014,7 +2038,7 @@ function Designer({ w, revision, discards, openNode, openReview, onLanguage, add
   const help = useContext(HelpContext);
   const edit = useContext(EditContext);
   // "?review=start" (New project › Import a survey, From Collect Earth Online): the Review panel open, a review started
-  const [startReview] = useState(() => new URLSearchParams(window.location.search).get("review") === "start");
+  const [startReview] = useState(() => startReviewAsked || new URLSearchParams(window.location.search).get("review") === "start");
   const review = useSurveyReview(help, design, language, startReview);
   const [selected, setSelected] = useState<Selected>(startReview ? { kind: "review" } : { kind: "survey" });
   // On a narrow screen, one at a time: the outline, then the settings of what was chosen in it

@@ -329,3 +329,8 @@ Three reviews at once with 4 minutes (the seeded projects and Demo 2): every par
 (placeholders in four languages), written by one or two parts. Code lists now go in parts of at most 6,000 characters
 (`LIST_PART_CHARS`): Demo 2 in 6 parts (3 of lists, 2 before), multipurpose 6, IPCC 16 with its summary in one round
 (18 calls at a time).
+
+The review from outside the designer: the Survey form page's card has "Review the survey" beside "Edit the survey"
+(wherever the server has the AI assistant). It opens the designer on its Review panel and, for a project never
+reviewed, starts a review; once there is one (or one is on its way) it says "Open the review" and opens it. With the
+assistant off for the project, the panel says how to switch it on.
