@@ -32,6 +32,7 @@ export function PlotLayoutCard({ projectId }: { projectId: string }) {
   return (
     <CardFrame
       title={t("file.layout.title")}
+      anchor="setup-layout"
       fold={`${t(`file.layout.shape.${shown.sample_shape}` as MessageKey)} · ${t("fold.points", { count: shown.number_of_sampling_points_in_plot })}`}
     >
       <Explain sx={{ mb: 2 }} text={t("file.layout.explain")} />

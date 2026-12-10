@@ -110,7 +110,7 @@ export function StrataAreas({ projectId, version, defaultOpen = false }: { proje
   const canSave = d.canEdit && !busy && !state.loading && !state.error && (shownMode === "total" ? totalArea !== null && totalArea > 0 : columns.length > 0 && !wrong && strataSetting.strata.some((s) => s.area > 0));
 
   return (
-    <FoldingCard title={t("areas.title")} summary={d.source ? t(SOURCE_KEYS[d.source]) : t("areas.source.none")} defaultOpen={defaultOpen}>
+    <FoldingCard title={t("areas.title")} anchor="setup-areas" summary={d.source ? t(SOURCE_KEYS[d.source]) : t("areas.source.none")} defaultOpen={defaultOpen}>
       <Explain sx={{ mb: 2 }} text={t("areas.explain.short")} more={t("areas.explain")} />
       <Typography sx={{ mb: 2 }}>{d.source ? t(SOURCE_KEYS[d.source]) : t("areas.source.none")}</Typography>
       {d.canEdit && (

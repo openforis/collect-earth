@@ -146,7 +146,7 @@ function RoundStatus({ projectId, projectName, info, onChange }: { projectId: st
 
   return (
     // Folded while nothing is asked of the coordinator; open when there is something to read or choose
-    <CardFrame title={t("file.round.title")} keepFolded fold={message.severity === "success" && (!note || note.severity === "success") && !message.choose ? t("fold.roundOk") : undefined}>
+    <CardFrame title={t("file.round.title")} anchor="project-round" keepFolded fold={message.severity === "success" && (!note || note.severity === "success") && !message.choose ? t("fold.roundOk") : undefined}>
       <Stack spacing={2}>
         <Alert severity={message.severity}>
           {message.keys.map((key, i) => (
@@ -316,7 +316,7 @@ export function FileTab({ projectId }: { projectId: string }) {
         </DialogActions>
       </Dialog>
       {(!noSurvey || start === "import") && (
-        <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 } }}>
+        <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 } }} data-setting="project-file">
           <Typography variant="h2" gutterBottom>
             {t("file.title")}
           </Typography>

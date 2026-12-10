@@ -990,17 +990,17 @@ export function PeopleTab({ projectId, view = "members" }: { projectId: string; 
         ))}
       {view === "members" && (
         <>
-          <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 } }}>
+          <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 } }} data-setting="people-list">
             <Stack direction="row" spacing={2} useFlexGap sx={{ alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", mb: 1 }}>
               <Typography variant="h2">{t("people.list")}</Typography>
               <Stack direction="row" spacing={2} useFlexGap sx={{ alignItems: "center", flexWrap: "wrap" }}>
                 <Typography variant="body2">
                   <RolesLink role="admin" />
                 </Typography>
-                <Button variant="contained" startIcon={<PersonAdd />} onClick={() => setInviting(true)}>
+                <Button variant="contained" startIcon={<PersonAdd />} onClick={() => setInviting(true)} data-setting="people-invite">
                   {t("people.inviteTitle")}
                 </Button>
-                <Button variant="outlined" startIcon={<PersonSearch />} onClick={() => setAdding(true)}>
+                <Button variant="outlined" startIcon={<PersonSearch />} onClick={() => setAdding(true)} data-setting="people-offers">
                   {t("offers.title")}
                 </Button>
               </Stack>

@@ -40,7 +40,7 @@ function FastSecondsCard({ projectId }: { projectId: string }) {
   const t = useT();
   const settings = useLoad(["project", projectId, "getQualitySettings"], () => getQualitySettings(projectId));
   return (
-    <CardFrame title={t("setup.fastTitle")}>
+    <CardFrame title={t("setup.fastTitle")} anchor="setup-fast">
       {settings.loading && !settings.data ? (
         <Loading />
       ) : settings.error || !settings.data ? (
@@ -61,7 +61,7 @@ function AccuracyTargetCard({ projectId }: { projectId: string }) {
   const t = useT();
   const settings = useLoad(["project", projectId, "getQualitySettings"], () => getQualitySettings(projectId));
   return (
-    <CardFrame title={t("setup.accuracyTitle")}>
+    <CardFrame title={t("setup.accuracyTitle")} anchor="setup-accuracy">
       {settings.loading && !settings.data ? (
         <Loading />
       ) : settings.error || !settings.data ? (

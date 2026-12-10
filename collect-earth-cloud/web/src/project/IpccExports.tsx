@@ -57,7 +57,7 @@ export function IpccExports({ projectId }: { projectId: string }) {
   };
 
   return (
-    <CardFrame title={t("ipcc.title")} fold={t("ipcc.explain.short")}>
+    <CardFrame title={t("ipcc.title")} fold={t("ipcc.explain.short")} anchor="data-ipcc">
       <Stack spacing={2}>
         <Explain text={t("ipcc.explain.short")} more={t("ipcc.explain")} />
         {status.loading && !s ? (

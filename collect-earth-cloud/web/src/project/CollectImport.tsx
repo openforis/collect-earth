@@ -71,7 +71,7 @@ export function CollectImport({ projectId }: { projectId: string }) {
   };
 
   return (
-    <CardFrame title={t("import.title")} fold={t("import.explain.short")}>
+    <CardFrame title={t("import.title")} fold={t("import.explain.short")} anchor="data-import">
       <Stack spacing={2}>
         <Explain text={t("import.explain.short")} more={t("import.explain")} />
         <Typography variant="body2" color="text.secondary">

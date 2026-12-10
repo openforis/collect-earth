@@ -2539,7 +2539,7 @@ const DesignCards = memo(function DesignCards({ w }: { w: Words }) {
         <Explain variant="body2" sx={{ mb: 2 }} text={t("survey.hidden.explain")} />
         <QuestionList w={w} questions={design.hidden} />
       </FoldingCard>
-      <FoldingCard keepFolded lazy title={t("survey.lists.title")} summary={t("survey.lists.summary", { count: design.lists.length })}>
+      <FoldingCard keepFolded lazy anchor="survey-lists" title={t("survey.lists.title")} summary={t("survey.lists.summary", { count: design.lists.length })}>
         <Explain variant="body2" sx={{ mb: 2 }} text={t("survey.lists.explain")} />
         {edit && (
           <Box sx={{ mb: 2 }}>
@@ -3179,7 +3179,7 @@ function VersionsCard({ projectId, revision, disabled, onRestored, onStale }: {
   };
 
   return (
-    <FoldingCard keepFolded lazy title={t("survey.versions.title")} summary={t("survey.versions.summary", { count: list.length })}>
+    <FoldingCard keepFolded lazy anchor="survey-versions" title={t("survey.versions.title")} summary={t("survey.versions.summary", { count: list.length })}>
       <Explain variant="body2" sx={{ mb: 2 }} text={t("survey.versions.explain")} />
       {versions.error ? (
         <ErrorAlert error={versions.error} onRetry={versions.reload} />

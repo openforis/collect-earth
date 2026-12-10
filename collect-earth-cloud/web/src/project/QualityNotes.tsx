@@ -224,7 +224,7 @@ export function QualityNotes({
   // Notes are on questions the checks compared: with none yet, there is nothing to write one on.
   const noQuestions = data.questions.length === 0 && data.notes.length === 0;
   return (
-    <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 } }} component="section">
+    <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 } }} component="section" data-setting="quality-notes">
       <Stack spacing={2}>
         <Typography variant="h2">{t("quality.notesTitle")}</Typography>
         <Explain text={t("quality.notesExplain.short")} more={t("quality.notesExplain")} />

@@ -25,6 +25,7 @@ import ToggleButtonGroup from "@mui/material/ToggleButtonGroup";
 import Typography from "@mui/material/Typography";
 import ExpandMore from "@mui/icons-material/ExpandMore";
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
+import { useRevealPrefix } from "../reveal";
 import { ApiError, getQuality, saveQualityMargins, type AnswerOptions, type GuidanceNote, type QualityAnswer, type QualityDecision, type Rate } from "../api";
 import { useApp, useLocalMode } from "../appContext";
 import { ErrorAlert } from "../components/ErrorAlert";
@@ -731,6 +732,8 @@ function TeamQualityTab({ projectId, view }: { projectId: string; view: ProjectV
   const { data, error, loading, reload, setData } = quality;
   const [note, setNote] = useState<NoteDraft | null>(null);
   const [figures, setFigures] = useState<FiguresSection>("overview");
+  // the settings search goes to one of the figures' sections: its tab is chosen
+  useRevealPrefix("quality-figures-", (section) => setFigures(section as FiguresSection));
   const { language } = useApp();
   /** Bumped after decisions, so the plots to correct are read again */
   const [correctionsRefresh, setCorrectionsRefresh] = useState(0);
@@ -877,7 +880,7 @@ function TeamQualityTab({ projectId, view }: { projectId: string; view: ProjectV
             sx={{ borderBottom: 1, borderColor: "divider", minHeight: 40, "& .MuiTab-root": { minHeight: 40, textTransform: "none" } }}
           >
             {figuresSections.map((id) => (
-              <Tab key={id} value={id} label={id === "problems" ? t("quality.problemsTitle", { count: formatNumber(data.problemsTotal, language) }) : t(FIGURES_LABELS[id])} />
+              <Tab key={id} value={id} data-setting={`quality-figures-${id}`} label={id === "problems" ? t("quality.problemsTitle", { count: formatNumber(data.problemsTotal, language) }) : t(FIGURES_LABELS[id])} />
             ))}
           </Tabs>
           {figuresShown === "overview" && (

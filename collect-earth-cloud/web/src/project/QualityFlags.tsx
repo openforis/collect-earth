@@ -435,10 +435,10 @@ export function QualityFlags({ projectId, canEdit, folded = false, onDecision }:
       </Stack>
   );
   if (folded) {
-    return <FoldingCard title={data && !filtered ? t("flags.titleCount", { n: formatNumber(data.total, language) }) : t("flags.title")}>{body}</FoldingCard>;
+    return <FoldingCard title={data && !filtered ? t("flags.titleCount", { n: formatNumber(data.total, language) }) : t("flags.title")} anchor="quality-flags">{body}</FoldingCard>;
   }
   return (
-    <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 } }} component="section" aria-labelledby="flags-title">
+    <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 } }} component="section" aria-labelledby="flags-title" data-setting="quality-flags">
       <Typography variant="h2" id="flags-title" sx={{ mb: 2 }}>
         {t("flags.title")}
       </Typography>

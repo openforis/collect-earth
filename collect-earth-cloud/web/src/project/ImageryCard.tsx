@@ -26,7 +26,7 @@ export function ImageryCard({ projectId }: { projectId: string }) {
   const shown = shownImagery(loaded.data.imagery);
   const on = (["open_gee_app", "open_earth_map", "open_esri_wayback"] as const).filter((k) => shown[k] === "true").map((k) => t(`file.imagery.${k}` as MessageKey));
   return (
-    <CardFrame title={t("file.imagery.title")} fold={on.length > 0 ? on.join(" · ") : t("fold.noImagery")}>
+    <CardFrame title={t("file.imagery.title")} anchor="setup-imagery" fold={on.length > 0 ? on.join(" · ") : t("fold.noImagery")}>
       <Explain sx={{ mb: 2 }} text={t("file.imagery.explain")} />
       <ImageryForm projectId={projectId} stored={loaded.data.imagery} onSaved={loaded.reload} />
     </CardFrame>

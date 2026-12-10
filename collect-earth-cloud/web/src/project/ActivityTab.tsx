@@ -293,7 +293,7 @@ function Actions({ projectId }: { projectId: string }) {
   return (
     <Stack spacing={1.5}>
       <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: "wrap", alignItems: "center" }}>
-        <Button variant="outlined" startIcon={<Download />} endIcon={<ExpandMore />} disabled={busy !== null} aria-haspopup="menu" onClick={(e) => setMenu(e.currentTarget)}>
+        <Button variant="outlined" startIcon={<Download />} endIcon={<ExpandMore />} disabled={busy !== null} aria-haspopup="menu" onClick={(e) => setMenu(e.currentTarget)} data-setting="activity-downloads">
           {t("activity.downloadsTitle")}
         </Button>
         <Button variant="outlined" startIcon={<EventNote />} {...linkProps(pathFor({ name: "weekly", projectId, week: null }))}>

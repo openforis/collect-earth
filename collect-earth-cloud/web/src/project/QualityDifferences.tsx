@@ -337,7 +337,7 @@ export function QualityDifferences({
   }, [projectId, missingKey]);
 
   return (
-    <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 }, scrollMarginTop: 72 }} component="section" ref={top}>
+    <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 }, scrollMarginTop: 72 }} component="section" ref={top} data-setting="quality-differences">
       <Stack spacing={2}>
         <Typography variant="h2">{t("quality.differencesTitle")}</Typography>
         <Explain text={t("quality.differencesExplain.short")} more={t("quality.differencesExplain")} />

@@ -99,7 +99,7 @@ export function TrainingTab({ projectId, setId }: { projectId: string; setId?: s
     return <SetPage projectId={projectId} setId={setId} members={state.data?.members ?? []} onBack={() => navigate(pathFor({ name: "project", projectId, tab: "training" }))} />;
   }
   return (
-    <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 } }} component="section">
+    <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 } }} component="section" data-setting="training-sets">
       <Stack direction="row" spacing={2} useFlexGap sx={{ alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", mb: 1 }}>
         <Typography variant="h2">{t("training.title")}</Typography>
         <Button variant="contained" startIcon={<Add />} onClick={() => setAdding(true)}>

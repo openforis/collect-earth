@@ -46,7 +46,7 @@ export function ExplorerSection({ projectId, stored, value, disabled, onChange }
   const catalogue = useLoad(["explorer", "catalogue"], getCatalogue);
   const summary = summaryText(t, summarise(value, catalogue.data));
   return (
-    <Stack component="section" aria-labelledby={id} spacing={1} sx={disabled ? { color: "text.disabled" } : undefined}>
+    <Stack component="section" aria-labelledby={id} data-setting="setup-explorer" spacing={1} sx={disabled ? { color: "text.disabled" } : undefined}>
       <Box>
         <Typography variant="subtitle1" component="h3" id={id} sx={{ fontWeight: 600 }}>{t("file.explorer.title")}</Typography>
         <Explain variant="body2" text={t(disabled ? "file.explorer.off" : "file.explorer.explain")} />

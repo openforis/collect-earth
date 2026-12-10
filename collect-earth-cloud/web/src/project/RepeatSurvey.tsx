@@ -375,7 +375,7 @@ export function RepeatCard({ projectId, name }: { projectId: string; name: strin
   const periods = useLoad(["project", projectId, "getPeriods"], () => getPeriods(projectId));
   const [open, setOpen] = useState(false);
   return (
-    <CardFrame title={t("repeat.cardTitle")} fold={t("repeat.intro.short")}>
+    <CardFrame title={t("repeat.cardTitle")} anchor="setup-repeat" fold={t("repeat.intro.short")}>
       <Stack spacing={2}>
         <Explain color="text.primary" text={t("repeat.intro.short")} more={t("repeat.intro")} />
         {periods.data?.settings && <PeriodsOfThisProject projectId={projectId} periods={periods.data} onSaved={periods.reload} />}

@@ -75,7 +75,7 @@ export function RenameCard({ projectId, name }: { projectId: string; name: strin
   };
 
   return (
-    <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 } }}>
+    <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 } }} data-setting="setup-name">
       <Stack component="form" spacing={2} onSubmit={submit} noValidate>
         <Typography variant="h2">{t("settings.title")}</Typography>
         <TextField
@@ -271,6 +271,7 @@ export function AiCard({ projectId }: { projectId: string }) {
   return (
     <CardFrame
       title={t("settings.aiTitle")}
+      anchor="setup-ai"
       fold={!ai.data ? "" : ai.data.enabled ? t("fold.aiOn") : t("fold.aiOff")}
     >
       <Stack spacing={2}>
@@ -447,7 +448,7 @@ export function CopyCard({ projectId, name }: { projectId: string; name: string 
   };
 
   return (
-    <CardFrame title={t("copy.title")} fold={t("copy.intro.short")}>
+    <CardFrame title={t("copy.title")} anchor="setup-copy" fold={t("copy.intro.short")}>
       <Stack component="form" spacing={2} onSubmit={submit} noValidate>
         <Explain color="text.primary" text={t("copy.intro.short")} more={t("copy.intro")} />
         <TextField
@@ -497,7 +498,7 @@ export function DeleteCard({ projectId, name }: { projectId: string; name: strin
   };
 
   return (
-    <CardFrame title={t("settings.deleteTitle")} fold={t("fold.delete")} danger keepFolded>
+    <CardFrame title={t("settings.deleteTitle")} fold={t("fold.delete")} danger keepFolded anchor="setup-delete">
       <Stack component="form" spacing={2} onSubmit={submit} noValidate>
         <Typography>{t("settings.deleteText")}</Typography>
         <Alert severity="warning">

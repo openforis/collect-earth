@@ -11,7 +11,7 @@ import Tabs from "@mui/material/Tabs";
 import Typography from "@mui/material/Typography";
 import ChevronLeft from "@mui/icons-material/ChevronLeft";
 import Forest from "@mui/icons-material/Forest";
-import { lazy, Suspense, useEffect, useRef } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef } from "react";
 import { SurveyReviewNotice } from "../project/SurveyReviewNotice";
 import { ApiError, getProject, type ProjectStatus, type Role } from "../api";
 import { useLocalMode } from "../appContext";
@@ -21,6 +21,8 @@ import { ErrorAlert } from "../components/ErrorAlert";
 import { Explain, MoreInfo } from "../components/Explain";
 import { Loading } from "../components/Loading";
 import { PlotSearchBox } from "../components/PlotSearchBox";
+import { SettingsSearchBox } from "../components/SettingsSearchBox";
+import type { SearchContext } from "../settingsSearch";
 import { ProjectNav } from "../components/ProjectNav";
 import { RoleChip } from "../components/Roles";
 import { useT } from "../i18n";
@@ -69,6 +71,7 @@ const REVIEWER_TABS = ["progress", "map", "quality", "training"] as const satisf
 function Header({ projectId, name, role, bell = false }: { projectId: string; name: string; role: Role; bell?: boolean }) {
   const t = useT();
   const local = useLocalMode();
+  const searchContext = useMemo<SearchContext>(() => ({ role: role === "reviewer" ? "reviewer" : "admin", local }), [role, local]);
   return (
     <Box sx={{ mb: 2, display: "flex", gap: 2, flexWrap: "wrap", alignItems: "flex-end", justifyContent: "space-between" }}>
       <Box sx={{ minWidth: 0 }}>
@@ -98,10 +101,17 @@ function Header({ projectId, name, role, bell = false }: { projectId: string; na
           {name}
         </Typography>
       </Box>
-      {/* On a phone the bell and the search field take a row of their own, the field all its width. */}
-      <Box sx={{ display: "flex", gap: 1, alignItems: "center", minWidth: 0, flex: { xs: "1 1 100%", sm: "0 1 auto" }, "& > :last-child": { flex: { xs: 1, sm: "0 1 auto" }, minWidth: 0 } }}>
+      {/* On a phone the bell and the settings search share a row, and the plot search takes one of its own, all its width. */}
+      <Box sx={{ display: "flex", gap: 1, alignItems: "center", flexWrap: { xs: "wrap", md: "nowrap" }, minWidth: 0, flex: { xs: "1 1 100%", sm: "0 1 auto" }, "& > .search": { flex: { xs: "1 1 0", sm: "0 1 auto" }, minWidth: 0 }, "& > .search:last-child": { flex: { xs: "1 1 100%", sm: "0 1 auto" } } }}>
         {bell && <AttentionBell projectId={projectId} />}
-        <PlotSearchBox projectId={projectId} />
+        {(role === "admin" || role === "reviewer") && (
+          <Box className="search">
+            <SettingsSearchBox projectId={projectId} context={searchContext} />
+          </Box>
+        )}
+        <Box className="search">
+          <PlotSearchBox projectId={projectId} />
+        </Box>
       </Box>
     </Box>
   );

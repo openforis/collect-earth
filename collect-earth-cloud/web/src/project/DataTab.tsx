@@ -37,7 +37,7 @@ type RecordsChoice = keyof typeof RECORDS_LABELS;
 function Analysis({ projectId }: { projectId: string }) {
   const t = useT();
   return (
-    <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 } }}>
+    <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 } }} data-setting="data-analysis">
       <Stack spacing={2}>
         <Typography variant="h2">{t("analysis.title")}</Typography>
         <Explain text={t("analysis.cardText.short")} more={t("analysis.cardText")} />
@@ -107,7 +107,7 @@ export function DataTab({ projectId }: { projectId: string }) {
       <Analysis projectId={projectId} />
       {/* A repeat survey: how the land changed since the earlier period (docs/plans/2026-11-11-repeat-survey.md) */}
       {!local && <ChangeCard projectId={projectId} />}
-      <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 } }}>
+      <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 } }} data-setting="data-export">
         <Stack spacing={2}>
           <Typography variant="h2">{t("data.title")}</Typography>
           <Typography color="text.secondary">

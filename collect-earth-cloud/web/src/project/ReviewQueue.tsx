@@ -133,7 +133,7 @@ function Bulk({ projectId, done, onDone }: { projectId: string; done: string | n
   const count = dry?.result.count ?? 0;
   const more = dry ? count - dry.result.plots.length : 0;
   return (
-    <FoldingCard title={t("queue.bulkTitle")}>
+    <FoldingCard title={t("queue.bulkTitle")} anchor="queue-bulk">
       <Explain variant="body2" sx={{ mb: 1 }} text={t("queue.bulkExplain.short")} more={t("queue.bulkExplain")} />
       <Stack direction={{ xs: "column", sm: "row" }} spacing={1}>
         {BULK_RULES.map((rule) => (

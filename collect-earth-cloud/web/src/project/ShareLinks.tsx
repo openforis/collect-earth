@@ -136,6 +136,7 @@ export function ShareLinksCard({ projectId }: { projectId: string }) {
   return (
     <CardFrame
       title={t("shareLinks.title")}
+      anchor="setup-share-links"
       fold={!links.data ? "" : links.data.length === 0 ? t("shareLinks.none") : links.data.length === 1 ? t("fold.linksOne") : t("fold.links", { count: links.data.length })}
     >
       <Stack spacing={2} ref={heading} tabIndex={-1} sx={{ outline: "none" }}>

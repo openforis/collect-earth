@@ -36,7 +36,7 @@ export function CollectBackup({ projectId }: { projectId: string }) {
   const [open, setOpen] = useState(false);
   const [started, setStarted] = useState(false);
   return (
-    <CardFrame title={t("backup.title")} fold={t("backup.explain.short")}>
+    <CardFrame title={t("backup.title")} fold={t("backup.explain.short")} anchor="data-backup">
       <Stack spacing={2}>
         <Explain text={t("backup.explain.short")} more={t("backup.explain")} />
         <Box>

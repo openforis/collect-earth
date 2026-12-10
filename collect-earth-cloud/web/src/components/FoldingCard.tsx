@@ -5,6 +5,7 @@ import Paper from "@mui/material/Paper";
 import Typography from "@mui/material/Typography";
 import ExpandMore from "@mui/icons-material/ExpandMore";
 import { createContext, useContext, useId, useState, type ReactNode } from "react";
+import { useRevealRequest } from "../reveal";
 
 /** Set by `OpenCards`: the cards inside show open, without the fold control. */
 const Unfolded = createContext(false);
@@ -21,8 +22,10 @@ export function OpenCards({ children }: { children: ReactNode }) {
  * A card whose content folds away under its title: for what is needed now and then (designing plots, the strata's
  * areas), so the page shows first what is used every day. Folded, its title says where things stand (`summary`).
  */
-export function FoldingCard({ title, summary, defaultOpen = false, danger = false, keepFolded = false, lazy = false, children }: {
+export function FoldingCard({ title, summary, defaultOpen = false, danger = false, keepFolded = false, lazy = false, anchor, children }: {
   title: string;
+  /** Where the settings search takes people (data-setting): asked for, the card opens */
+  anchor?: string;
   summary?: ReactNode;
   defaultOpen?: boolean;
   /** Deleting and the like: the border and title in the error colour */
@@ -37,9 +40,13 @@ export function FoldingCard({ title, summary, defaultOpen = false, danger = fals
   const [open, setOpen] = useState(defaultOpen);
   const [opened, setOpened] = useState(defaultOpen);
   const id = useId();
-  if (unfolded) return <OpenFrame title={title} danger={danger}>{children}</OpenFrame>;
+  useRevealRequest(anchor, () => {
+    setOpen(true);
+    setOpened(true);
+  });
+  if (unfolded) return <OpenFrame title={title} danger={danger} anchor={anchor}>{children}</OpenFrame>;
   return (
-    <Paper variant="outlined" component="section" aria-labelledby={`${id}-title`} sx={danger ? { borderColor: "error.main" } : undefined}>
+    <Paper variant="outlined" component="section" aria-labelledby={`${id}-title`} data-setting={anchor} sx={danger ? { borderColor: "error.main" } : undefined}>
       <ButtonBase
         onClick={() => {
           setOpen(!open);
@@ -65,10 +72,10 @@ export function FoldingCard({ title, summary, defaultOpen = false, danger = fals
 }
 
 /** A card with its title, open. */
-function OpenFrame({ title, danger, children }: { title: string; danger: boolean; children: ReactNode }) {
+function OpenFrame({ title, danger, anchor, children }: { title: string; danger: boolean; anchor?: string; children: ReactNode }) {
   const id = useId();
   return (
-    <Paper variant="outlined" component="section" aria-labelledby={id} sx={{ p: { xs: 2, sm: 3 }, ...(danger ? { borderColor: "error.main" } : {}) }}>
+    <Paper variant="outlined" component="section" aria-labelledby={id} data-setting={anchor} sx={{ p: { xs: 2, sm: 3 }, ...(danger ? { borderColor: "error.main" } : {}) }}>
       <Typography variant="h2" id={id} color={danger ? "error" : undefined} sx={{ mb: 2 }}>
         {title}
       </Typography>
@@ -81,8 +88,10 @@ function OpenFrame({ title, danger, children }: { title: string; danger: boolean
  * A card with its title: folded under it when `fold` is given (what the folded card says of where things stand),
  * else open as the page's other cards. Inside `OpenCards`, open whatever `fold` says unless `keepFolded`.
  */
-export function CardFrame({ title, fold, danger = false, keepFolded = false, children }: {
+export function CardFrame({ title, fold, danger = false, keepFolded = false, anchor, children }: {
   title: string;
+  /** Where the settings search takes people (data-setting) */
+  anchor?: string;
   fold?: ReactNode;
   danger?: boolean;
   keepFolded?: boolean;
@@ -90,10 +99,10 @@ export function CardFrame({ title, fold, danger = false, keepFolded = false, chi
 }) {
   if (fold !== undefined) {
     return (
-      <FoldingCard title={title} summary={fold} danger={danger} keepFolded={keepFolded}>
+      <FoldingCard title={title} summary={fold} danger={danger} keepFolded={keepFolded} anchor={anchor}>
         {children}
       </FoldingCard>
     );
   }
-  return <OpenFrame title={title} danger={danger}>{children}</OpenFrame>;
+  return <OpenFrame title={title} danger={danger} anchor={anchor}>{children}</OpenFrame>;
 }

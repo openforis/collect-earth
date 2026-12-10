@@ -106,6 +106,11 @@ npm run smoke:pg:sampling -- 55481
   tests (vitest `setupFiles`, and `CATALOGUES` for checks across languages) and the stand-alone analysis page. Wording is deliberately plain for non-technical users
   ("people", not "members"; "plot files", not "CSV assignments"; "project file", not "CEP"; Setup › Plots calls
   the project's plots as a whole "the sampling design").
+- **Find a setting** (the project header, `components/SettingsSearchBox.tsx`): the project's sections and cards are
+  listed in `web/src/settingsIndex.ts`, each named by the text keys its page already shows (so it is found in every
+  language) and marked on its page by `data-setting="<id>"`, an `id`, or `anchor` on `FoldingCard`/`CardFrame` (which
+  then opens when asked); `reveal.ts` goes there. A new card or setting of the project's pages gets a line in the index
+  and its anchor: `settingsSearch.test.ts` fails for an index entry with no anchor.
 - **The designer's form preview** (`web/src/project/previewFormServer.ts`) answers Collect Earth's own form in the
   browser. Its record settles as Collect settles one (`previewRecord.ts`: relevance, calculated values, defaults,
   sub-list answers, on the plot and on the rows a person adds), with Collect's expressions evaluated by

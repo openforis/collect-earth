@@ -22,6 +22,19 @@ export const theme = createTheme({
   },
   components: {
     ...collectEarthComponents,
+    MuiCssBaseline: {
+      styleOverrides: (theme) => ({
+        // A place the settings search went to (reveal.ts): under the sticky app bar, outlined for a moment
+        "[data-setting], [data-revealed]": { scrollMarginTop: 88 },
+        "[data-reveal-focus]:focus": { outline: "none" },
+        "[data-revealed]": {
+          outline: `3px solid ${theme.palette.primary.main}`,
+          outlineOffset: 4,
+          borderRadius: 8,
+          transition: "outline-color 600ms ease-out",
+        },
+      }),
+    },
     MuiButton: {
       defaultProps: { disableElevation: true },
       styleOverrides: {

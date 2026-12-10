@@ -147,14 +147,14 @@ export function PlotDesign({ projectId, busy, onFile, defaultOpen = true }: { pr
   );
   if (source === "sigrid") {
     return (
-      <FoldingCard title={t("design.title")} summary={t("design.summary")} defaultOpen>
+      <FoldingCard title={t("design.title")} summary={t("design.summary")} defaultOpen anchor="plots-design">
         {sourceChoice}
         <SigridDesign projectId={projectId} busy={busy} onFile={onFile} />
       </FoldingCard>
     );
   }
   return (
-    <FoldingCard title={t("design.title")} summary={t(defaultOpen ? "design.explain.short" : "design.summary")} defaultOpen={defaultOpen}>
+    <FoldingCard title={t("design.title")} summary={t(defaultOpen ? "design.explain.short" : "design.summary")} defaultOpen={defaultOpen} anchor="plots-design">
       {sourceChoice}
       <Explain sx={{ mb: 2 }} text={t("design.explain.short")} more={t("design.explain")} />
       <Stack spacing={2}>

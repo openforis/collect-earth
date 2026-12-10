@@ -74,7 +74,7 @@ export function SurveyGuideCard({ projectId }: { projectId: string }) {
   const guide = data?.guide ?? null;
 
   return (
-    <CardFrame title={t("guide.title")}>
+    <CardFrame title={t("guide.title")} anchor="survey-guide">
       <Stack spacing={2}>
         <Explain text={t("guide.explain.short")} more={t("guide.explain")} />
         {loading && !data && <Loading />}

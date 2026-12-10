@@ -288,7 +288,7 @@ export function OverviewTab({ projectId, status, onGo }: { projectId: string; st
   }
   return (
     <Stack spacing={3}>
-      <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 } }}>
+      <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 } }} data-setting="setup-start">
         <Typography variant="h2" gutterBottom>
           {t("overview.checklistTitle")}
         </Typography>

@@ -387,7 +387,7 @@ export function QualityChecks({ projectId }: { projectId: string }) {
   const t = useT();
   const { data, error, loading, reload, setData } = useLoad(["project", projectId, "getSampling"], () => getSampling(projectId));
   return (
-    <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 } }} component="section">
+    <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 } }} component="section" data-setting="setup-checks">
       <Stack spacing={2}>
         <Typography variant="h2">{t("checks.title")}</Typography>
         <Explain text={t("checks.explain.short")} more={t("checks.explain")} />

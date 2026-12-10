@@ -640,7 +640,7 @@ export function MapTab({ projectId, coordinator }: { projectId: string; coordina
 
   return (
     <Stack spacing={2}>
-      <Paper variant="outlined" component="section" aria-labelledby={headingId} sx={{ p: { xs: 2, sm: 3 } }}>
+      <Paper variant="outlined" component="section" aria-labelledby={headingId} data-setting="map-heading" sx={{ p: { xs: 2, sm: 3 } }}>
         <Typography variant="h2" id={headingId} gutterBottom>
           {t("map.heading")}
         </Typography>
@@ -702,7 +702,7 @@ export function MapTab({ projectId, coordinator }: { projectId: string; coordina
             </Button>
             {canSelect && (
               <>
-                <Button variant={selecting ? "contained" : "outlined"} startIcon={<HighlightAlt />} aria-pressed={selecting} onClick={() => setSelecting(!selecting)}>
+                <Button variant={selecting ? "contained" : "outlined"} startIcon={<HighlightAlt />} aria-pressed={selecting} onClick={() => setSelecting(!selecting)} data-setting="map-select">
                   {t(selecting ? "map.heading.selectStop" : "map.heading.select")}
                 </Button>
                 {selecting && (
@@ -834,7 +834,7 @@ export function MapTab({ projectId, coordinator }: { projectId: string; coordina
         />
       )}
       {data && !paint && (
-        <Paper variant="outlined" component="section" aria-labelledby={tableId} sx={{ p: { xs: 2, sm: 3 } }}>
+        <Paper variant="outlined" component="section" aria-labelledby={tableId} data-setting="map-legend" sx={{ p: { xs: 2, sm: 3 } }}>
           <Typography variant="h2" id={tableId} gutterBottom>
             {t("map.legend")}
           </Typography>

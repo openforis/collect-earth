@@ -111,7 +111,7 @@ export function CorrectionsPanel({ projectId, refresh }: { projectId: string; re
   const title = data ? t("corrections.titleCount", { n: n(lines.length) }) : t("corrections.title");
 
   return (
-    <FoldingCard title={title}>
+    <FoldingCard title={title} anchor="quality-corrections">
       <Stack spacing={2}>
         <Explain text={t("corrections.explain.short")} more={t("corrections.explain")} />
         {!data && !error && <Loading />}
