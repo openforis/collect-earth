@@ -37,8 +37,11 @@ export interface SurveyHelp {
   ask: (input: SurveyHelpInput) => Promise<SurveyHelpAnswer>;
   /** The project (its review is watched from the project page too) */
   projectId: string;
-  /** The AI review of the whole survey started, its new messages and items written in `surveyLanguage` */
-  review: (surveyLanguage: string) => Promise<SurveyLastReviewAnswer>;
+  /**
+   * The AI review of the whole survey started, its new messages and items written in `surveyLanguage`: the parts
+   * unchanged since the last review keep its answers, unless `fresh`
+   */
+  review: (surveyLanguage: string, fresh?: boolean) => Promise<SurveyLastReviewAnswer>;
   /** The project's last review */
   lastReview: () => Promise<SurveyLastReviewAnswer>;
   /** A change asked for in the coordinator's words, its new texts written in `surveyLanguage` where it writes one */

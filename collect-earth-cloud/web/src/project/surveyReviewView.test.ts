@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { surveyDesign } from "../../../src/survey/design";
 import type { DesignQuestion, ReviewFinding, SurveyDesign } from "../api";
-import { aboutOf, findingState, openCounts, operationsOf, readDismissed, writeDismissed } from "./surveyReviewView";
+import { aboutOf, dismissedIds, findingIdentity, findingState, MAX_DISMISSED, openCounts, operationsOf, readDismissed, writeDismissed } from "./surveyReviewView";
 
 const basic = surveyDesign(readFileSync(new URL("../../../templates/collect_earth.idm.xml", import.meta.url)));
 const questions = basic.pages.flatMap((p) => p.items).filter((i): i is DesignQuestion => i.kind === "question");
@@ -82,5 +82,18 @@ describe("the findings together", () => {
   it("keep what was dismissed in the browser, and work where it cannot be kept", () => {
     expect(readDismissed("r.1")).toEqual(new Set());
     expect(() => writeDismissed("r.1", new Set(["f1"]))).not.toThrow();
+  });
+
+  it("keep a finding dismissed by what it says: in the review after, numbered again, it stays dismissed", () => {
+    const one = finding({ id: "f1", text: "A placeholder is left." });
+    const two = finding({ id: "f2", text: "Another thing." });
+    const dismissed = new Set([findingIdentity(one)]);
+    expect(dismissedIds([one, two], dismissed)).toEqual(new Set(["f1"]));
+    // The next review: the same finding numbered f3, another one first
+    expect(dismissedIds([{ ...two, id: "f1" }, { ...one, id: "f3" }], dismissed)).toEqual(new Set(["f3"]));
+    // Said otherwise, or about something else: another finding
+    expect(dismissedIds([{ ...one, text: "A placeholder is still left." }], dismissed)).toEqual(new Set());
+    expect(dismissedIds([{ ...one, about: { kind: "survey" } }], dismissed)).toEqual(new Set());
+    expect(MAX_DISMISSED).toBeGreaterThan(100);
   });
 });

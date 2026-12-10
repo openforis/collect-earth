@@ -144,8 +144,24 @@ export function aboutOf(design: SurveyDesign, about: ReviewAbout, language: stri
 }
 
 /**
- * The findings dismissed in this browser, by review (`key`: the survey's revision reviewed and the review's time): kept
- * across visits, never sent anywhere
+ * What a finding says, the same in every review that finds it: a part not asked again keeps its findings, numbered
+ * again among the others'. Dismissed ones are kept by it.
+ */
+export function findingIdentity(f: Pick<ReviewFinding, "about" | "text">): string {
+  return JSON.stringify([f.about, f.text]);
+}
+
+/** The ids of the findings dismissed (by what they say) */
+export function dismissedIds(findings: readonly ReviewFinding[], dismissed: ReadonlySet<string>): Set<string> {
+  return new Set(findings.filter((f) => dismissed.has(findingIdentity(f))).map((f) => f.id));
+}
+
+/** The most kept: the latest dismissed */
+export const MAX_DISMISSED = 500;
+
+/**
+ * The findings dismissed in this browser, by project (`key`), as what they say (findingIdentity): kept across visits
+ * and reviews, never sent anywhere
  */
 const dismissedKey = (key: string) => `ce.surveyReview.dismissed.${key}`;
 
@@ -161,7 +177,7 @@ export function readDismissed(key: string): Set<string> {
 
 export function writeDismissed(key: string, ids: ReadonlySet<string>): void {
   try {
-    window.localStorage.setItem(dismissedKey(key), JSON.stringify([...ids]));
+    window.localStorage.setItem(dismissedKey(key), JSON.stringify([...ids].slice(-MAX_DISMISSED)));
   } catch {
     // Storage blocked or full: the dismissed ones are forgotten when the page is left
   }

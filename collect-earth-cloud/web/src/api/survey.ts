@@ -103,9 +103,10 @@ export function getSurveyHelp(projectId: string, input: SurveyHelpInput): Promis
 /**
  * The AI review of the whole survey started (docs/plans/2026-12-08-survey-review.md): it goes on in the background
  * (a minute or two on a large survey), its findings stored as each part ends; the answer is the review as
- * getSurveyReview gives it, running. Nothing of the survey is changed.
+ * getSurveyReview gives it, running. Nothing of the survey is changed. The parts asked as the last review asked them
+ * keep its answers (after a change, only the parts it changed are asked); `fresh`: every part asked.
  */
-export function reviewSurvey(projectId: string, input: { language: string; surveyLanguage: string }): Promise<SurveyLastReviewAnswer> {
+export function reviewSurvey(projectId: string, input: { language: string; surveyLanguage: string; fresh?: boolean }): Promise<SurveyLastReviewAnswer> {
   return request("POST", `${p(projectId)}/survey/review`, { json: input });
 }
 

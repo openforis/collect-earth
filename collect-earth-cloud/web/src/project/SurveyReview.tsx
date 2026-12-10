@@ -26,7 +26,7 @@ import { flagsWords, HelpError, hidesWords, useCall, type SurveyHelp } from "./S
 import type { AddResult } from "./surveyDialogs";
 import { conditionWords, languageNames, ruleWords, type Words } from "./surveyDesignView";
 import { surveyTexts } from "./surveyEditView";
-import { aboutOf, CATEGORIES, findingState, openCounts, operationsOf, readDismissed, writeDismissed, type FindingState } from "./surveyReviewView";
+import { aboutOf, CATEGORIES, dismissedIds, findingIdentity, findingState, openCounts, operationsOf, readDismissed, writeDismissed, type FindingState } from "./surveyReviewView";
 import { reviewFailure } from "./surveyReviewNoticeView";
 import { useReviewPanelShown, useSurveyReviewWatch } from "./surveyReviewWatch";
 
@@ -43,7 +43,8 @@ export interface ReviewState {
   projectId: string | null;
   /** Why the review could not be started, or why the newest one failed with nothing reviewed */
   error: unknown;
-  run: () => void;
+  /** `fresh`: every part asked again, also those unchanged since the last review */
+  run: (fresh?: boolean) => void;
   states: ReadonlyMap<string, FindingState>;
   dismissed: ReadonlySet<string>;
   setDismissed: (id: string, dismissed: boolean) => void;
@@ -70,19 +71,25 @@ export function useSurveyReview(help: SurveyHelp | null, design: SurveyDesign, s
   const running = last?.running ?? null;
   const call = useCall<SurveyLastReviewAnswer>();
   const review = last?.review ?? null;
-  const key = review ? `${review.revision}.${review.reviewedAt}` : null;
-  const [dismissed, setDismissedSet] = useState<ReadonlySet<string>>(new Set());
-  useEffect(() => setDismissedSet(key ? readDismissed(key) : new Set()), [key]);
+  // Dismissed by what they say, for the project: one dismissed stays so in the reviews after (a part not asked again
+  // keeps its findings, renumbered)
+  const storeKey = help ? `project.${help.projectId}` : null;
+  const [dismissedSaid, setDismissedSaid] = useState<ReadonlySet<string>>(new Set());
+  useEffect(() => setDismissedSaid(storeKey ? readDismissed(storeKey) : new Set()), [storeKey]);
+  const dismissed = useMemo(() => dismissedIds(review?.findings ?? [], dismissedSaid), [review, dismissedSaid]);
   const setDismissed = useCallback(
-    (id: string, yes: boolean) =>
-      setDismissedSet((before) => {
+    (id: string, yes: boolean) => {
+      const f = review?.findings.find((x) => x.id === id);
+      if (!f) return;
+      setDismissedSaid((before) => {
         const next = new Set(before);
-        if (yes) next.add(id);
-        else next.delete(id);
-        if (key) writeDismissed(key, next);
+        if (yes) next.add(findingIdentity(f));
+        else next.delete(findingIdentity(f));
+        if (storeKey) writeDismissed(storeKey, next);
         return next;
-      }),
-    [key],
+      });
+    },
+    [review, storeKey],
   );
   const states = useMemo(() => {
     const texts = surveyTexts(design);
@@ -91,9 +98,9 @@ export function useSurveyReview(help: SurveyHelp | null, design: SurveyDesign, s
   const counts = useMemo(() => (review ? openCounts(review.findings, states, dismissed) : null), [review, states, dismissed]);
   const open = counts ? Object.values(counts).reduce((a, b) => a + b, 0) : 0;
   const { setData } = watch;
-  const run = useCallback(() => {
+  const run = useCallback((fresh = false) => {
     if (!help) return;
-    void call.run(() => help.review(surveyLanguage)).then((answer) => {
+    void call.run(() => help.review(surveyLanguage, fresh)).then((answer) => {
       // Running: the page asks again every 2 s from now on
       if (answer) setData(answer);
     });
@@ -183,6 +190,8 @@ export function ReviewPanel({ w, state, ai, revision, title, Section, onSelect, 
   const busy = state.starting || running !== null || state.asking;
   // A review ending while this panel is shown needs no notice elsewhere
   useReviewPanelShown(state.projectId);
+  // The survey changed since the last review: reviewing it again asks only the parts the changes touched
+  const changed = review !== null && running === null && revision !== null && review.revision !== revision;
 
   return (
     <Stack spacing={2}>
@@ -195,9 +204,22 @@ export function ReviewPanel({ w, state, ai, revision, title, Section, onSelect, 
         ) : (
           <Stack spacing={1}>
             <Box>
-              <Button variant={review && !running ? "outlined" : "contained"} startIcon={state.starting || running ? <CircularProgress size={16} /> : <AutoAwesome />} disabled={busy} onClick={state.run}>
-                {review && !running ? t("survey.review.again") : t("survey.review.run")}
-              </Button>
+              <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: "wrap", alignItems: "center" }}>
+                <Button
+                  variant={review && !running && !changed ? "outlined" : "contained"}
+                  startIcon={state.starting || running ? <CircularProgress size={16} /> : <AutoAwesome />}
+                  disabled={busy}
+                  onClick={() => state.run()}
+                >
+                  {!review || running ? t("survey.review.run") : changed ? t("survey.review.changes") : t("survey.review.again")}
+                </Button>
+                {changed && (
+                  <Button disabled={busy} onClick={() => state.run(true)}>
+                    {t("survey.review.whole")}
+                  </Button>
+                )}
+              </Stack>
+              {changed && <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>{t("survey.review.changesHelp")}</Typography>}
             </Box>
             {running && (
               <Box role="status">
@@ -263,6 +285,7 @@ export function ReviewPanel({ w, state, ai, revision, title, Section, onSelect, 
               {review.pendingParts ? t("survey.review.soFar", { count: review.findings.length }) : t("survey.review.reviewed", { date: formatDate(review.reviewedAt, uiLanguage), count: review.findings.length })}
             </Typography>
             {revision !== null && review.revision !== revision && <Alert severity="info">{t("survey.review.changedSince")}</Alert>}
+            {review.reusedParts ? <Typography variant="body2" color="text.secondary">{t("survey.review.reused", { count: review.reusedParts, parts: review.parts })}</Typography> : null}
             {review.failedParts > 0 && <Alert severity="warning">{t("survey.review.partial", { failed: review.failedParts, parts: review.parts })}</Alert>}
             {review.leftParts > 0 && <Alert severity="warning">{t("survey.review.left", { count: review.leftParts })}</Alert>}
             {review.findings.length === 0 && <Typography>{t("survey.review.none")}</Typography>}

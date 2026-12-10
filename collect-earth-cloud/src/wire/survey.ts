@@ -740,6 +740,11 @@ export interface SurveyReviewAnswer {
   /** A review on its way: the parts not reviewed yet (absent: none) */
   pendingParts?: number;
   /**
+   * The parts not asked again: unchanged since the review before (or answered by the review it finished), their
+   * findings that review's, checked again on the survey as it is. Absent: none.
+   */
+  reusedParts?: number;
+  /**
    * Why each part that got no answer failed, by its number (from 1): the server's code ("ai_timeout", "blocked",
    * "invalid_answer", "interrupted" for a review stopped before it…), the model's HTTP status, or why it stopped
    * ("MAX_TOKENS"); never the model's words. Absent: a review stored before it was kept.

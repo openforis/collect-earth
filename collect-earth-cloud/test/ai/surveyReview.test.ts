@@ -13,7 +13,7 @@ import { zipCep } from '../../src/cep.js';
 import { LOCAL_OFF_ROUTES } from '../../src/local.js';
 import { surveyDesign } from '../../src/survey/design.js';
 import { newSurvey } from '../../src/survey/templates.js';
-import { reviewed, reviewFindings } from '../../src/routes/surveyReview.js';
+import { reviewed, reviewFindings, reviewHashes } from '../../src/routes/surveyReview.js';
 import type { SurveyAskAnswer, SurveyDesign, SurveyDesignAnswer, SurveyLastReviewAnswer, SurveyReviewAnswer } from '../../src/wire/survey.js';
 import { FIXTURE_DATE, realDemoCep } from '../fixtures/cep.js';
 import { batchRequest, bearer, createProject, envelope, makeContext, setupPlatformAdmin, type TestContext } from '../helpers.js';
@@ -395,6 +395,71 @@ describe('POST /survey/review', () => {
     await ctx.store.updateAiRun(pid, recent.run.id, { inputTokens: 5, outputTokens: 5, toolCalls: [], result: stored(1) });
     expect(await last()).toMatchObject({ running: { parts: 2, done: 1 }, review: { pendingParts: 1 } });
     expect(await ctx.store.getAiRun(pid, recent.run.id)).toMatchObject({ status: 'running' });
+  });
+
+  it("asks again only what a part is asked with that changed: its content, the survey's structure, the instructions", () => {
+    const d = template('multipurpose');
+    const hashes = (x: SurveyDesign, language: 'en' | 'fr' = 'en', surveyLanguage = 'en') => reviewHashes(x, reviewParts(x).parts, language, surveyLanguage);
+    const before = hashes(d);
+    expect(new Set(before.parts).size).toBe(before.parts.length);
+    // A label of one question: its part only, and the summary (the outline has the labels)
+    const relabelled = structuredClone(d);
+    const question = relabelled.pages[0]!.items.find((i) => i.kind === 'question')!;
+    question.label = { ...question.label, en: 'Another label' };
+    const after = hashes(relabelled);
+    const changed = after.parts.filter((h, i) => h !== before.parts[i]).length;
+    expect(changed).toBe(1);
+    expect(after.outline).not.toBe(before.outline);
+    // A name: every part (checks and conditions name them)
+    const renamed = structuredClone(d);
+    renamed.pages[0]!.items.find((i) => i.kind === 'question')!.name = 'another_name';
+    expect(hashes(renamed).parts.filter((h, i) => h === before.parts[i])).toEqual([]);
+    // Other languages of the explanations or of the new texts: every part
+    expect(hashes(d, 'fr').parts.filter((h, i) => h === before.parts[i])).toEqual([]);
+    expect(hashes(d, 'en', 'es').parts.filter((h, i) => h === before.parts[i])).toEqual([]);
+    expect(hashes(d)).toEqual(before);
+  });
+
+  it('after a change of the survey, asks only the parts it changed; asked fresh, every part', async () => {
+    await setUp();
+    const parts = reviewParts(design).parts.length;
+    const asked: AiRequest[] = [];
+    const fake = createFakeClient();
+    client = { generate: (req) => (asked.push(req), fake.generate(req)) };
+    const first = (await review()).json() as SurveyReviewAnswer;
+    expect(asked).toHaveLength(parts + 1);
+    expect(first.reusedParts).toBeUndefined();
+    // One label changed in the designer
+    const now = await read();
+    const question = now.design!.pages.flatMap((p) => p.items).find((i) => i.kind === 'question')!;
+    const saved = await ctx.app.inject({
+      method: 'POST',
+      url: `/v1/projects/${pid}/survey/design`,
+      headers: bearer(owner.token),
+      payload: { revision: now.revision, operations: [{ op: 'setText', target: { kind: 'node', id: question.id }, part: 'label', language: 'en', text: 'A label changed' }] },
+    });
+    expect(saved.statusCode, saved.body).toBe(200);
+    const changedParts = reviewHashes((await read()).design!, reviewParts((await read()).design!).parts, 'en', 'en').parts.filter((h, i) => h !== reviewHashes(design, reviewParts(design).parts, 'en', 'en').parts[i]).length;
+    // Its card's part (and the checks' part, which names a check's question by its label, when it has checks)
+    expect(changedParts).toBeGreaterThan(0);
+    expect(changedParts).toBeLessThan(parts);
+    asked.length = 0;
+    const second = (await review()).json() as SurveyReviewAnswer;
+    // That part and the summary (its outline has the labels); the others' findings kept, checked on the survey now
+    expect(asked).toHaveLength(changedParts + 1);
+    expect(second).toMatchObject({ parts, failedParts: 0, reusedParts: parts - changedParts, revision: (await read()).revision });
+    expect(second.findings.length).toBeGreaterThan(0);
+    // The same survey reviewed whole: asked again, afresh
+    asked.length = 0;
+    expect((await review()).json()).toMatchObject({ parts, failedParts: 0 });
+    expect(asked).toHaveLength(parts + 1);
+    // And asked fresh after a change: every part
+    const again = await read();
+    await ctx.app.inject({ method: 'POST', url: `/v1/projects/${pid}/survey/design`, headers: bearer(owner.token), payload: { revision: again.revision, operations: [{ op: 'setText', target: { kind: 'node', id: question.id }, part: 'label', language: 'en', text: 'Changed again' }] } });
+    asked.length = 0;
+    const fresh = (await review(owner.token, { language: 'en', fresh: true })).json() as SurveyReviewAnswer;
+    expect(asked).toHaveLength(parts + 1);
+    expect(fresh.reusedParts).toBeUndefined();
   });
 
   it('keeps the findings written whole of a part cut off for want of tokens, without asking it again', async () => {

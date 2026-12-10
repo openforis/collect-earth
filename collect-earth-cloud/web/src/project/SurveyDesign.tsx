@@ -444,7 +444,7 @@ export function SurveyDesignCards({ projectId }: { projectId: string }) {
         ? {
             projectId,
             ask: (input) => getSurveyHelp(projectId, input),
-            review: (surveyLanguage) => reviewSurvey(projectId, { language: uiLanguage, surveyLanguage }),
+            review: (surveyLanguage, fresh) => reviewSurvey(projectId, { language: uiLanguage, surveyLanguage, ...(fresh ? { fresh: true } : {}) }),
             lastReview: () => getSurveyReview(projectId),
             askChange: (text, surveyLanguage) => askSurveyChange(projectId, { text, language: uiLanguage, surveyLanguage }),
             language: uiLanguage,

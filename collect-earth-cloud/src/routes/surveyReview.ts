@@ -349,16 +349,46 @@ interface StoredReview {
     revision: string;
     language: string;
     surveyLanguage: string;
-    /** Each part by the hash of what it sends, and the model's answer to it (null: none) */
+    /** Each part by the hash of what it is asked with (reviewHashes), and the model's answer to it (null: none) */
     parts: Array<{ hash: string; output: unknown | null }>;
     summary: string | null;
+    /** The hash of what the summary is asked with: kept when the same (absent: a review stored before it was) */
+    outline?: string;
   };
 }
 
 /** A review left running past its deadline (and a margin) by a server that stopped: ended as interrupted */
 const REVIEW_STALE_MS = REVIEW_TIMEOUT_MS + 60_000;
 
-const partHash = (part: ReviewPart) => createHash('sha256').update(JSON.stringify(part.content)).digest('hex').slice(0, 24);
+const hashOf = (...texts: string[]) => {
+  const h = createHash('sha256');
+  for (const t of texts) h.update(t).update('\u0000');
+  return h.digest('hex').slice(0, 24);
+};
+
+/** The outline without its labels: the survey's names, kinds, lists and fields not asked, which checks and conditions use */
+function structureOf(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(structureOf);
+  if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).filter(([k]) => k !== 'label').map(([k, v]) => [k, structureOf(v)]));
+  return value;
+}
+
+/**
+ * What a review's calls are asked with, as hashes: an answer is kept for a part asked with the same (docs/plans/
+ * 2026-12-08-survey-review.md, "Only what changed"). A part's is its instructions (they name the languages), the
+ * survey's structure (its outline without labels: a name, a kind or a list changed, every part is asked again, since
+ * checks and conditions name them) and its own content; a label changed elsewhere keeps it. The summary's is its
+ * instructions and the whole outline.
+ */
+export function reviewHashes(design: SurveyDesign, parts: readonly ReviewPart[], language: AiLanguage, surveyLanguage: string): { parts: string[]; outline: string } {
+  const outline = reviewOutline(design);
+  const system = surveyReviewSystem(language, surveyLanguage);
+  const structure = JSON.stringify(structureOf(outline));
+  return {
+    parts: parts.map((part) => hashOf(system, structure, JSON.stringify(part.content))),
+    outline: hashOf(surveySummarySystem(language), JSON.stringify(outline)),
+  };
+}
 
 /** A review that stopped before every part was reviewed: those parts said failed, with why it stopped */
 function stopped(answer: SurveyReviewAnswer, reuse: StoredReview['reuse'] | null, code: string): SurveyReviewAnswer {
@@ -460,15 +490,19 @@ export async function registerSurveyReviewRoutes(app: FastifyInstance, store: St
     const { parts, left } = reviewParts(design);
     if (parts.length === 0) return reply.code(409).send({ error: 'nothing_to_review', reason: 'The survey asks nothing yet: add a question first.' });
     await runs.failStale(projectId);
-    // The last review stopped before it reviewed every part (interrupted, or parts that failed): when it was of this
-    // survey, in these languages, the parts it answered are kept and only the others asked
+    // The parts asked as the last review asked them keep its answers, and only the others are asked: after a review
+    // that stopped before the end (interrupted, or parts that failed), and after a change of the survey. A review of the
+    // survey as the last one reviewed it whole, or one asked `fresh`, asks every part.
     const before = await lastReview(projectId);
     if (before.running) return sendOneCallRefusal(reply, { limit: 'busy' }, settings);
     const revision = revisionOf(survey);
-    const reuse = await reusable(projectId, revision, language, surveyLanguage);
-    const hashes = parts.map(partHash);
+    const reuse = body.fresh === true ? null : await reusable(projectId, revision, language, surveyLanguage);
+    const hashed = reviewHashes(design, parts, language, surveyLanguage);
+    const hashes = hashed.parts;
     const kept = hashes.map((hash) => reuse?.parts.find((p) => p.hash === hash && p.output !== null)?.output ?? null);
-    const keptSummary = reuse?.summary ?? null;
+    const reusedParts = kept.filter((k) => k !== null).length;
+    // Its outline the same (not a label changed): the summary too
+    const keptSummary = reuse && reuse.outline === hashed.outline ? reuse.summary : null;
     const outline = reviewOutline(design);
     const system = surveyReviewSystem(language, surveyLanguage);
     const calls: Array<HelpCall | null> = parts.map((part, i) =>
@@ -497,10 +531,11 @@ export async function registerSurveyReviewRoutes(app: FastifyInstance, store: St
           partFailures: failures.flatMap((f, i) => (f ? [{ part: i + 1, ...f }] : [])),
           leftParts: left,
           ...(pending > 0 ? { pendingParts: pending } : {}),
+          ...(reusedParts > 0 ? { reusedParts } : {}),
         },
         pseudonyms: {},
         plots: {},
-        reuse: { revision, language, surveyLanguage, parts: hashes.map((hash, i) => ({ hash, output: outputs[i] ?? null })), summary },
+        reuse: { revision, language, surveyLanguage, parts: hashes.map((hash, i) => ({ hash, output: outputs[i] ?? null })), summary, outline: hashed.outline },
       };
     };
     const out = await runs.startSurveyReview(projectId, userId, settings, {
@@ -518,14 +553,17 @@ export async function registerSurveyReviewRoutes(app: FastifyInstance, store: St
     return reply.code(202).header('cache-control', 'no-store').send(await lastReview(projectId));
   });
 
-  /** What a new review of this survey, in these languages, takes from the last one: when it stopped before the end */
+  /**
+   * What a new review, in these languages, takes from the last one (its parts' answers by hash): the last one stopped
+   * before the end, or the survey changed since. Of the survey as it reviewed it whole: nothing (reviewed afresh).
+   */
   async function reusable(projectId: string, revision: string, language: string, surveyLanguage: string): Promise<StoredReview['reuse'] | null> {
     const last = (await store.listAiRuns(projectId, RUNS_LOOKED_AT)).find((x) => x.kind === 'survey_review');
     if (!last || last.status === 'running') return null;
     const reuse = ((await store.getAiRun(projectId, last.id))?.result as Partial<StoredReview> | null)?.reuse;
-    if (!reuse || reuse.revision !== revision || reuse.language !== language || reuse.surveyLanguage !== surveyLanguage) return null;
-    // A review that answered every part is done: asked again, the survey is reviewed afresh
-    return reuse.parts.some((p) => p.output === null) && reuse.parts.some((p) => p.output !== null) ? reuse : null;
+    if (!reuse || reuse.language !== language || reuse.surveyLanguage !== surveyLanguage || !reuse.parts.some((p) => p.output !== null)) return null;
+    const whole = reuse.parts.every((p) => p.output !== null);
+    return reuse.revision === revision && whole ? null : reuse;
   }
 
   app.post('/v1/projects/:pid/survey/ask', admin, async (request: FastifyRequest, reply: FastifyReply) => {

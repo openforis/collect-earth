@@ -266,3 +266,23 @@ server works between requests only while a page asks; see DEPLOY.md, "Cloud Run 
 Checked on screen with a local server whose AI stand-in answers each call after 8 s: progress, findings so far, the
 coordinator going to the Progress tab and the notice there after 17 s (9 requests, none once it ended), the card and
 the bell's "Open the review", and the notice over the designer open on another panel (none while the panel shows it).
+
+## Only what changed (10 December 2026)
+
+A part's answer is kept for the next review when the part is asked with the same (`reviewHashes`): the review's
+instructions (which name the languages, so a deploy that changes them asks everything again), the survey's structure
+(its outline without labels: names, kinds, lists, the fields not asked, which checks and conditions name) and the
+part's own content. A label changed elsewhere keeps it; a name, a question added or removed, or a list given to
+another question asks every part. The summary is kept when the whole outline is the same.
+
+- After a change of the survey, the panel offers "Review the changes" (only the parts the change touched; the checks'
+  part too when the change is a checked question's label) and "Review the whole survey again" (`fresh: true`). A
+  review of the survey as the last one reviewed it whole is afresh, as before.
+- The parts kept come with the review as `reusedParts`; their findings are the earlier review's model answers, checked
+  again on the survey as it is (a finding about what was deleted is dropped, one already applied shows applied).
+- A dismissed finding is kept by what it says (about, text) for the project in the browser, not by its number: it stays
+  dismissed in the reviews after, where a kept part's findings come back numbered again.
+
+Checked on screen: a review of the demonstration survey (6 parts), one suggestion dismissed, the label of a question
+of the last card changed; "Review the changes" started at "5 of 6 parts reviewed", asked one part, said "Parts not
+changed since the review before, which kept its suggestions: 5 of 6", and the suggestion dismissed stayed dismissed.
