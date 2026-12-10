@@ -298,3 +298,24 @@ sent, in their part's "cards" or "lists" (they could be 12 characters over befor
 How much the model thinks over a part is still medium. A review can ask `thinking: "low"` (with `fresh: true`, since a
 part's answers are kept only for a review asked the same) to compare the two on the seeded project with its 12 known
 mistakes, for time and for what each finds, before the default changes.
+
+### Measured on the server (10 December 2026)
+
+The seeded projects (12 known mistakes) reviewed fresh at each thinking level, twice, in the background as the page
+does it:
+
+| | multipurpose (5 parts) | IPCC (10 parts) | known mistakes found | IPCC findings |
+|---|---|---|---|---|
+| medium, run 1 | 55 s | 57 s | 11 of 12 | 64 |
+| low, run 1 | 26 s | 23 s | 10 of 12 | 46 |
+| medium, run 2 | 62 s | 167 s (part 6: 504 at the deadline) | 11 of 12 | 67 |
+| low, run 2 | 40 s | 124 s | 10 of 12 | 50 |
+
+Run 2 went with a review of Demo 2 at the same time (three reviews, some 20 calls at once): everything slower, and one
+IPCC part reached the deadline. Low thinking is about twice as fast but missed "Dinamica" (I4) both times and found
+fewer of the real mistakes medium finds (Portuguese labels in Spanish, accents and agreements in French messages):
+the default stays medium. IPCC alone went from 153 s to 57 s with smaller parts all at once.
+
+Demo 2, from the Review panel on the deployed server: its 5 parts all reviewed (before, one or two ran to the deadline
+in every run), 40 suggestions in 114 s, none about a field "missing"; the progress shown ("1 of 5 parts reviewed,
+suggestions so far: 3" at 26 s), the notice on the Progress tab, and the Survey form page's cards once.
