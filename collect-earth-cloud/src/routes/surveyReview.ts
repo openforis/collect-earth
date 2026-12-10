@@ -65,8 +65,13 @@ import { questionsOf, tried } from './surveyHelp.js';
 const bad = (reason: string) => ({ error: 'bad_request', reason });
 /** The longest text of a finding kept */
 const MAX_FINDING_TEXT = 400;
-/** The output tokens one part's call starts with (more once when the model's thinking used them all) */
-const PART_OUTPUT_TOKENS = 8192;
+/**
+ * The output tokens of one part's call, its thinking included: 25 findings are some 3,000 to 4,000, and the model's
+ * (medium) thinking on a part in four languages can be as many again, which 8,192 did not always leave room for. At
+ * Flash's speed 16,384 are written within the deadline; a model that keeps writing is cut there, and the findings
+ * written whole are kept (salvageFindings) rather than asked again.
+ */
+export const PART_OUTPUT_TOKENS = 16_384;
 /** The runs looked through for the last review */
 const RUNS_LOOKED_AT = 50;
 /** The output tokens of a request's call (more once when the model's thinking used them all) */

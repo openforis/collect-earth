@@ -426,11 +426,15 @@ export class AiRunService {
           this.log.info({ projectId: at.projectId, runId: at.runId, maxOutputTokens: call.maxOutputTokens }, `ai: ${at.what} ran out of output tokens, kept what was whole`);
           return { json, failed: null, ...used, stopped: null };
         }
-        this.log.info({ projectId: at.projectId, runId: at.runId, maxOutputTokens: call.maxOutputTokens }, `ai: ${at.what} ran out of output tokens, asked again with more`);
-        res = await ask(Math.min(call.maxOutputTokens * HELP_RETRY_TOKENS_FACTOR, HELP_MAX_OUTPUT_TOKENS));
-        used = { inputTokens: used.inputTokens + res.inputTokens, outputTokens: used.outputTokens + res.outputTokens };
-        const again = kept(res);
-        if (again !== null && again !== undefined) return { json: again, failed: null, ...used, stopped: null };
+        // Asked again only with more (a call that started with the most would run out the same way, later)
+        const more = Math.min(call.maxOutputTokens * HELP_RETRY_TOKENS_FACTOR, HELP_MAX_OUTPUT_TOKENS);
+        if (more > call.maxOutputTokens) {
+          this.log.info({ projectId: at.projectId, runId: at.runId, maxOutputTokens: call.maxOutputTokens }, `ai: ${at.what} ran out of output tokens, asked again with more`);
+          res = await ask(more);
+          used = { inputTokens: used.inputTokens + res.inputTokens, outputTokens: used.outputTokens + res.outputTokens };
+          const again = kept(res);
+          if (again !== null && again !== undefined) return { json: again, failed: null, ...used, stopped: null };
+        }
       }
       if (res.blocked || res.text === null) {
         const stopped = res.blockReason ?? 'no text';

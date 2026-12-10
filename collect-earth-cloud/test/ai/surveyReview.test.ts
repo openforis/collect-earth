@@ -294,21 +294,25 @@ describe('POST /survey/review', () => {
     expect(answer.findings.length).toBeGreaterThan(0);
     expect(answer.findings.length).toBeLessThanOrEqual(whole.findings.length);
 
-    // Nothing whole before the cut, and asked again it ran out of time: said with the failure
+    // Nothing whole before the cut: not asked again (it starts with the most tokens a call has), said with the failure
     let first: string | null = null;
+    const sent: Array<{ turn: string; tokens: number }> = [];
     client = {
       generate: async (req) => {
         const turn = req.turns[0]!.text!;
+        sent.push({ turn, tokens: req.maxOutputTokens });
         if (first === null) {
           first = turn;
           return aiResponse({ text: null, blocked: true, blockReason: 'MAX_TOKENS', partialText: '{"findings":[{"about":"it' });
         }
-        if (turn === first) throw new AiError('Deadline exceeded', { status: 504 });
         return fake.generate(req);
       },
     };
     const late = (await review()).json() as SurveyReviewAnswer;
-    expect(late.partFailures).toEqual([{ part: 1, failed: 'ai_unavailable', status: 504, stopped: 'MAX_TOKENS' }]);
+    expect(late.partFailures).toEqual([{ part: 1, failed: 'blocked', stopped: 'MAX_TOKENS' }]);
+    expect(sent.filter((c) => c.turn === first)).toHaveLength(1);
+    // Every part with room for its findings and the model's thinking
+    expect(sent.slice(0, parts).map((c) => c.tokens)).toEqual(Array(parts).fill(16_384));
   });
 
   it('reads the findings written whole from an answer cut off', () => {

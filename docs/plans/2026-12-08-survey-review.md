@@ -227,7 +227,12 @@ appears after the cards), the first copy's buttons dead: the cards and that sect
 Third run, with the outline naming the hidden fields: no finding about a field "missing" any more; the year 2023,
 the placeholders (each driver now), the lists' labels and "fire" again. Parts 1 (the cards) and 3 (the checks, 6k
 characters) failed with the model's 504 at 165 s; the checks part failed in all three runs. A part so small running out
-of time is a model that keeps writing until its 8,192 tokens are spent, then, asked again with four times as many,
-until the deadline. An answer cut off for want of tokens now keeps its text (`partialText`), and a review part keeps
+of time is a model that keeps writing until its 8,192 tokens are spent, then, asked again with twice as many (the
+most a call has, 16,384), until the deadline. An answer cut off for want of tokens now keeps its text (`partialText`), and a review part keeps
 the findings written whole before the cut (`salvageFindings`, at most 25, duplicates merged as before) instead of
 being asked again; a part that still fails after a cut says so (`stopped: "MAX_TOKENS"` in `partFailures`).
+
+A part now starts with 16,384 output tokens, not 8,192: they count the model's thinking too, and 25 findings are some
+3,000 to 4,000 tokens before it, so an answer that was right could be cut. More would not be written before the
+deadline (Flash writes 16,384 in one to two minutes), and a part that still runs out keeps what is whole and is not
+asked again (a call is asked again only with more tokens than it had).
