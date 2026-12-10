@@ -10,22 +10,27 @@
 	major Means the user will be notified automatically.
 	minor (or nothing) means that the user can update COllect Earth but he will not be notified when Collect Earth starts that there is a new version
 	-->
-    <!-- Always major: this manifest is published only by the release that moves the installations to the next Java
-         (autoupdate.previous-manifest.upload), which every one of them has to take. -->
+    <!-- Always major: this manifest is published only by a release that moves the installations to the next Java
+         (autoupdate.previous-manifest.upload), which every one of them has to take.
+         From 2.0.3 it sends the version 1 installations to the full installers of Collect Earth 2, not to its
+         updaters: the installer sets up Java 21, the launcher and everything else as a new installation does. The
+         Mac one is the zipped .app (collect-earth-installer-<version>-osx.zip), which the autoupdater unpacks and
+         runs, as it does an updater. The same file is published as collectEarthUpdate.xml, which the installations
+         from before 1.20 (Java 8) still check. -->
     <version>PROJECT_VERSION major</version>
     <platformFileList>
         <platformFile>
-            <filename>collect-earth-installer-PROJECT_VERSION-windows-updater.exe</filename>
+            <filename>collect-earth-installer-PROJECT_VERSION-windows.exe</filename>
             <platform>windows</platform>
         </platformFile>
         <!-- There is no 32-bit linux updater and there never has been: the build produces linux-x64 only, so the
              entry that used to be here sent every 32-bit client to a file that did not exist. -->
         <platformFile>
-            <filename>collect-earth-installer-PROJECT_VERSION-linux-x64-updater.run</filename>
+            <filename>collect-earth-installer-PROJECT_VERSION-linux-x64.run</filename>
             <platform>linux-x64</platform>
         </platformFile>
         <platformFile>
-            <filename>collect-earth-installer-PROJECT_VERSION-osx-updater.zip</filename>
+            <filename>collect-earth-installer-PROJECT_VERSION-osx.zip</filename>
             <platform>osx</platform>
         </platformFile>
     </platformFileList>

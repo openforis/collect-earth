@@ -179,12 +179,12 @@ exit and starts without it. The updaters do not create the launcher again (`java
 gets the flags from an installer only.
 
 Each bundled Java has an update manifest of its own (`collectEarthUpdateJRE11.xml`, `collectEarthUpdateJRE21.xml`),
-and one release moves the installations from one to the next - 1.20.0 from Java 8 to 11. From 11 to 21
-none does yet: **2.0.0 is not offered to the 1.x installations** (only who downloads its installer gets it, so
-`autoupdate.previous-manifest.upload` is `false` and the Java 11 manifest stays at 1.23.19). If a later 2.x is, its build
-sets it to `true`; until then keep `java.xml` in `CollectEarthUpdater.xml` and record no baseline. That
-release is published to both manifests (`autoupdate.previous-manifest.upload`), and its updater carries the JRE
-(`CollectEarthUpdater.xml` includes `java.xml`) and everything else, as no baseline is recorded yet.
+and one release moves the installations from one to the next - 1.20.0 from Java 8 to 11. From 11 to 21 it is
+**2.0.3**: its build publishes the Java 11 manifest too (`autoupdate.previous-manifest.upload` `true`), and that
+manifest sends the 1.x installations to the **full installers** of 2.0.3, not to its updaters (the Mac one as a
+zipped `.app`, `collect-earth-installer-<version>-osx.zip`, which the autoupdater unpacks and runs). The same file
+goes up as `collectEarthUpdate.xml` for the installations from before 1.20 (Java 8). The 2.x installations keep
+getting the updaters, through `collectEarthUpdateJRE21.xml`.
 
 The other updaters carry only the libraries and resources that differ from the baseline
 (`collect-earth-installer/src/main/updater-baseline.txt`, applied by `utils/updater_payload.py`): the files of that
