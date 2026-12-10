@@ -1,6 +1,6 @@
 // The survey designer (docs/plans/2026-11-18-survey-designer.md): the project's survey as the designer shows it.
 
-import type { ExpressionCheckAnswer, ExpressionCheckInput, SurveyChangeInput, SurveyDesignAnswer, SurveyHelpAnswer, SurveyHelpInput, SurveyImpactAnswer, SurveyNewInput, SurveyOlderAnswer, SurveyAskAnswer, SurveyLastReviewAnswer, SurveyOperation, SurveyReviewAnswer, SurveyUndoAnswer, SurveyVersionsAnswer } from "../../../src/wire/survey";
+import type { ExpressionCheckAnswer, ExpressionCheckInput, SurveyChangeInput, SurveyDesignAnswer, SurveyHelpAnswer, SurveyHelpInput, SurveyImpactAnswer, SurveyNewInput, SurveyOlderAnswer, SurveyAskAnswer, SurveyLastReviewAnswer, SurveyOperation, SurveyUndoAnswer, SurveyVersionsAnswer } from "../../../src/wire/survey";
 import { p, request } from "./transport";
 
 export type {
@@ -53,6 +53,7 @@ export type {
   ReviewFinding,
   SurveyReviewAnswer,
   SurveyLastReviewAnswer,
+  SurveyReviewRunning,
   SurveyAskAnswer,
 } from "../../../src/wire/survey";
 
@@ -100,10 +101,11 @@ export function getSurveyHelp(projectId: string, input: SurveyHelpInput): Promis
 }
 
 /**
- * The AI review of the whole survey (docs/plans/2026-12-08-survey-review.md): findings, some with a change checked on
- * the survey reviewed; one request to the assistant, which takes a minute or two on a large survey. Nothing is saved.
+ * The AI review of the whole survey started (docs/plans/2026-12-08-survey-review.md): it goes on in the background
+ * (a minute or two on a large survey), its findings stored as each part ends; the answer is the review as
+ * getSurveyReview gives it, running. Nothing of the survey is changed.
  */
-export function reviewSurvey(projectId: string, input: { language: string; surveyLanguage: string }): Promise<SurveyReviewAnswer> {
+export function reviewSurvey(projectId: string, input: { language: string; surveyLanguage: string }): Promise<SurveyLastReviewAnswer> {
   return request("POST", `${p(projectId)}/survey/review`, { json: input });
 }
 
@@ -112,7 +114,7 @@ export function askSurveyChange(projectId: string, input: { text: string; langua
   return request("POST", `${p(projectId)}/survey/ask`, { json: input });
 }
 
-/** The project's last review, and whether the survey is still the one reviewed */
+/** The project's review on its way, else its last one, and whether the survey is still the one reviewed */
 export function getSurveyReview(projectId: string): Promise<SurveyLastReviewAnswer> {
   return request("GET", `${p(projectId)}/survey/review`);
 }

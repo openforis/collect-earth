@@ -5,8 +5,8 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { unzipSync } from 'fflate';
-import { afterEach, describe, expect, it } from 'vitest';
-import { AiError, type AiClient, type AiRequest } from '../../src/ai/client.js';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { AiError, type AiClient, type AiRequest, type AiResponse } from '../../src/ai/client.js';
 import { createFakeClient } from '../../src/ai/fake.js';
 import { askParts, PART_CHARS, reviewOutline, reviewParts, salvageFindings, surveyAskSystem, surveyReviewSystem, SURVEY_ASK_SCHEMA, SURVEY_REVIEW_SCHEMA, SURVEY_SUMMARY_SCHEMA } from '../../src/ai/surveyReview.js';
 import { zipCep } from '../../src/cep.js';
@@ -147,8 +147,23 @@ describe('POST /survey/review', () => {
   let owner: { token: string; userId: string };
   let pid: string;
   let design: SurveyDesign;
-  const review = (token = owner.token, payload: object = { language: 'en' }) => ctx.app.inject({ method: 'POST', url: `/v1/projects/${pid}/survey/review`, headers: bearer(token), payload });
+  const start = (token = owner.token, payload: object = { language: 'en' }) => ctx.app.inject({ method: 'POST', url: `/v1/projects/${pid}/survey/review`, headers: bearer(token), payload });
   const last = async () => (await ctx.app.inject({ method: 'GET', url: `/v1/projects/${pid}/survey/review`, headers: bearer(owner.token) })).json() as SurveyLastReviewAnswer;
+  /**
+   * A review started (202), then waited for to its end in the background, and read as the page reads it: the review
+   * (as 200), or the model's failure (as the 502 it was before the review went to the background); a refusal as it came
+   */
+  const review = async (token = owner.token, payload: object = { language: 'en' }) => {
+    const res = await start(token, payload);
+    if (res.statusCode !== 202) return { statusCode: res.statusCode, body: res.body, json: () => res.json() };
+    await ctx.app.aiRuns.idle();
+    const got = await last();
+    const body = got.failed
+      ? { error: 'ai_failed', code: got.failed.code, reason: got.failed.reason, ...(got.failed.modelStatus !== undefined ? { modelStatus: got.failed.modelStatus } : {}) }
+      : got.review;
+    const text = JSON.stringify(body);
+    return { statusCode: got.failed ? 502 : 200, body: text, json: () => JSON.parse(text) };
+  };
   const read = async () => (await ctx.app.inject({ method: 'GET', url: `/v1/projects/${pid}/survey/design`, headers: bearer(owner.token) })).json() as SurveyDesignAnswer;
   const secrets = ['SECRET ANSWER', 'zorbagrill', 'Secret Forest Project', '987654'];
 
@@ -227,16 +242,16 @@ describe('POST /survey/review', () => {
 
   it('gives the last review, and says when the survey changed since; its changes save as the designer saves them', async () => {
     await setUp();
-    expect(await last()).toEqual({ review: null, current: false });
+    expect(await last()).toEqual({ review: null, current: false, running: null, failed: null });
     const answer = (await review()).json() as SurveyReviewAnswer;
-    expect(await last()).toEqual({ review: answer, current: true });
+    expect(await last()).toEqual({ review: answer, current: true, running: null, failed: null });
     // Every change applies together, as the designer would save them
     const operations = answer.findings.flatMap((f) => f.change?.operations ?? []);
     expect(operations.length).toBeGreaterThan(2);
     const saved = await ctx.app.inject({ method: 'POST', url: `/v1/projects/${pid}/survey/design`, headers: bearer(owner.token), payload: { revision: answer.revision, operations } });
     expect(saved.statusCode, saved.body).toBe(200);
     expect((await read()).design!.lists.find((l) => l.name === 'demo_codelist')!.items.some((i) => i.code === 'fake_other')).toBe(true);
-    expect(await last()).toEqual({ review: answer, current: false });
+    expect(await last()).toEqual({ review: answer, current: false, running: null, failed: null });
   });
 
   it('answers with the parts that answered, and fails only when none did', async () => {
@@ -251,13 +266,135 @@ describe('POST /survey/review', () => {
     expect(res.json()).toMatchObject({ parts, failedParts: 1 });
     // Why it failed, by the part's number: the server's code and the model's status, never its words
     expect((res.json() as SurveyReviewAnswer).partFailures).toEqual([{ part: 1, failed: 'ai_unavailable', status: 500 }]);
-    client = scripted(Array.from({ length: parts * 2 }, () => aiResponse({ text: null, blocked: true, blockReason: 'SAFETY' })));
+    const firstFindings = (res.json() as SurveyReviewAnswer).findings.length;
+    // Reviewed again: only the part that failed is asked (the others' answers and the summary are kept)
+    const again: AiRequest[] = [];
+    client = { generate: (req) => (again.push(req), fake.generate(req)) };
+    res = await review();
+    expect(res.json()).toMatchObject({ parts, failedParts: 0, partFailures: [] });
+    expect(again).toHaveLength(1);
+    expect(again[0]!.responseSchema).toEqual(SURVEY_REVIEW_SCHEMA);
+    expect((res.json() as SurveyReviewAnswer).findings.length).toBeGreaterThanOrEqual(firstFindings);
+    // Every part answered: reviewed again, the survey is reviewed afresh; every part failing is the model's failure
+    client = scripted(Array.from({ length: parts * 2 + 2 }, () => aiResponse({ text: null, blocked: true, blockReason: 'SAFETY' })));
     res = await review();
     expect(res.statusCode).toBe(502);
     expect(res.json()).toMatchObject({ error: 'ai_failed', code: 'blocked' });
     expect((await ctx.store.listAiRuns(pid, 1))[0]).toMatchObject({ kind: 'survey_review', status: 'failed', errorCode: 'blocked' });
-    // A failed review is not the last one
-    expect((await last()).review?.failedParts).toBe(1);
+    // A failed review is not the last one: the one before it is shown, with the failure
+    const now = await last();
+    expect(now.review?.failedParts).toBe(0);
+    expect(now.failed).toMatchObject({ code: 'blocked', reason: expect.any(String) });
+  });
+
+  /** A client whose answers wait until let go (the first asked first): a review seen while it goes on */
+  function held() {
+    const fake = createFakeClient();
+    const waiting: Array<() => void> = [];
+    const asked: AiRequest[] = [];
+    const heldClient: AiClient = { generate: (req) => (asked.push(req), new Promise<AiResponse>((resolve) => waiting.push(() => resolve(fake.generate(req))))) };
+    return {
+      client: heldClient,
+      asked,
+      /** The next answer let go, once its call was made */
+      next: async () => {
+        await vi.waitFor(() => expect(waiting.length).toBeGreaterThan(0));
+        waiting.shift()!();
+      },
+      /** Every answer let go until the review has ended */
+      all: async () => {
+        const pump = setInterval(() => waiting.splice(0).forEach((go) => go()), 5);
+        await ctx.app.aiRuns.idle();
+        clearInterval(pump);
+      },
+    };
+  }
+
+  it('answers at once and goes on in the background: its findings shown as each part ends, one review at a time', async () => {
+    await setUp();
+    const parts = reviewParts(design).parts.length;
+    expect(parts).toBeGreaterThan(1);
+    const h = held();
+    client = h.client;
+    const res = await start();
+    expect(res.statusCode, res.body).toBe(202);
+    const started = res.json() as SurveyLastReviewAnswer;
+    expect(started).toMatchObject({ current: true, failed: null, running: { parts, done: 0, startedBy: expect.any(String), startedAt: expect.any(Number) } });
+    expect(started.review).toMatchObject({ parts, pendingParts: parts, failedParts: 0, findings: [] });
+    // One at a time: another review waits for this one
+    expect((await start()).statusCode).toBe(409);
+    await h.next();
+    await vi.waitFor(async () => expect((await last()).running?.done).toBe(1));
+    expect((await last()).review?.pendingParts).toBe(parts - 1);
+    await h.all();
+    const end = await last();
+    expect(end).toMatchObject({ running: null, failed: null, current: true });
+    expect(end.review).toMatchObject({ parts, failedParts: 0, reviewedAt: started.review!.reviewedAt });
+    expect(end.review!.pendingParts).toBeUndefined();
+    expect(end.review!.findings.length).toBeGreaterThan(0);
+    // The bell and the Progress tab say it ended, with its suggestions; each review a card of its own
+    const attention = async () =>
+      (await ctx.app.inject({ method: 'GET', url: `/v1/projects/${pid}/attention`, headers: bearer(owner.token) })).json() as { items: Array<{ key: string; item: { kind: string } }> };
+    const card = (await attention()).items.find((i) => i.item.kind === 'surveyReviewed');
+    expect(card?.item).toEqual({ kind: 'surveyReviewed', count: end.review!.findings.length, reviewedAt: end.review!.reviewedAt, failedParts: 0 });
+    // A review with nothing to suggest has no card
+    client = scripted([...Array.from({ length: parts }, () => aiResponse({ text: JSON.stringify({ findings: [] }) })), aiResponse({ text: JSON.stringify({ summary: 'A survey.' }) })]);
+    await review();
+    expect((await attention()).items.some((i) => i.item.kind === 'surveyReviewed')).toBe(false);
+  });
+
+  it('keeps what a review interrupted had reviewed, and reviewing again asks only the rest', async () => {
+    await setUp();
+    const parts = reviewParts(design).parts.length;
+    const h = held();
+    client = h.client;
+    expect((await start()).statusCode).toBe(202);
+    await h.next();
+    await vi.waitFor(async () => expect((await last()).running?.done).toBe(1));
+    // The server stops: the review is ended as interrupted, with what it had
+    await ctx.app.aiRuns.close();
+    const stoppedAt = await last();
+    expect(stoppedAt).toMatchObject({ running: null, failed: null });
+    expect(stoppedAt.review).toMatchObject({ parts, failedParts: parts - 1 });
+    expect(stoppedAt.review!.pendingParts).toBeUndefined();
+    expect(stoppedAt.review!.partFailures).toEqual(Array.from({ length: parts - 1 }, (_, i) => ({ part: i + 2, failed: 'interrupted' })));
+    // Its calls coming back after change nothing
+    await h.all();
+    expect((await last()).review).toEqual(stoppedAt.review);
+    // Reviewed again: the parts not reviewed, and the summary that had not come
+    const asked: AiRequest[] = [];
+    const fake = createFakeClient();
+    client = { generate: (req) => (asked.push(req), fake.generate(req)) };
+    const again = (await review()).json() as SurveyReviewAnswer;
+    expect(again).toMatchObject({ parts, failedParts: 0, partFailures: [] });
+    expect(asked).toHaveLength(parts - 1 + 1);
+    expect(asked.at(-1)!.responseSchema).toEqual(SURVEY_SUMMARY_SCHEMA);
+    expect(again.summary).toMatch(/land use/);
+  });
+
+  it('shows a review another server runs, and ends it as interrupted once past its deadline', async () => {
+    await setUp();
+    const { revision } = await read();
+    const stored = (pending: number) => ({
+      result: { revision, reviewedAt: 1, surveyLanguage: 'en', summary: null, findings: [], parts: 2, failedParts: 0, partFailures: [], leftParts: 0, pendingParts: pending },
+      pseudonyms: {},
+      plots: {},
+      reuse: { revision, language: 'en', surveyLanguage: 'en', parts: [{ hash: 'a', output: { findings: [] } }, { hash: 'b', output: null }], summary: null },
+    });
+    const window = (now: number) => ({ now, staleBefore: 0, dayStart: 0, monthStart: 0, reportsPerDay: 99, followUpsPerDay: 99, monthlyTokens: 1e9 });
+    // Started 10 minutes ago elsewhere, one part of two reviewed: past its deadline, it is ended here
+    const old = await ctx.store.startAiRun(pid, { kind: 'survey_review', startedBy: owner.userId, model: 'm' }, window(Date.now() - 10 * 60_000));
+    if (!old.ok) throw new Error('not started');
+    await ctx.store.updateAiRun(pid, old.run.id, { inputTokens: 5, outputTokens: 5, toolCalls: [], result: stored(1) });
+    const ended = await last();
+    expect(ended).toMatchObject({ running: null, failed: null, review: { failedParts: 1, partFailures: [{ part: 2, failed: 'interrupted' }] } });
+    expect(await ctx.store.getAiRun(pid, old.run.id)).toMatchObject({ status: 'failed', errorCode: 'interrupted' });
+    // Started a minute ago elsewhere: shown as going on
+    const recent = await ctx.store.startAiRun(pid, { kind: 'survey_review', startedBy: owner.userId, model: 'm' }, window(Date.now() - 60_000));
+    if (!recent.ok) throw new Error('not started');
+    await ctx.store.updateAiRun(pid, recent.run.id, { inputTokens: 5, outputTokens: 5, toolCalls: [], result: stored(1) });
+    expect(await last()).toMatchObject({ running: { parts: 2, done: 1 }, review: { pendingParts: 1 } });
+    expect(await ctx.store.getAiRun(pid, recent.run.id)).toMatchObject({ status: 'running' });
   });
 
   it('keeps the findings written whole of a part cut off for want of tokens, without asking it again', async () => {

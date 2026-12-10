@@ -15,6 +15,7 @@ import { useT } from "../i18n";
 import { attentionAction, attentionText } from "../progressView";
 import { navigate, pathFor } from "../router";
 import { onceVisibleAfter } from "../visibility";
+import { openSurveyReview } from "../project/surveyReviewWatch";
 import { ErrorAlert } from "./ErrorAlert";
 import { MoreInfo } from "./Explain";
 
@@ -46,7 +47,9 @@ function BellRow({ projectId, entry, onRead, onClose }: { projectId: string; ent
           variant="outlined"
           onClick={() => {
             onClose();
-            navigate(pathFor({ name: "project", projectId, tab: action.tab }));
+            // A survey review ended: the designer opened on its Review panel
+            if (entry.item.kind === "surveyReviewed") openSurveyReview(projectId);
+            else navigate(pathFor({ name: "project", projectId, tab: action.tab }));
           }}
         >
           {action.label}

@@ -12,6 +12,7 @@ import Typography from "@mui/material/Typography";
 import ChevronLeft from "@mui/icons-material/ChevronLeft";
 import Forest from "@mui/icons-material/Forest";
 import { lazy, Suspense, useEffect, useRef } from "react";
+import { SurveyReviewNotice } from "../project/SurveyReviewNotice";
 import { ApiError, getProject, type ProjectStatus, type Role } from "../api";
 import { useLocalMode } from "../appContext";
 import { AppShell } from "../components/AppShell";
@@ -306,6 +307,8 @@ export function ProjectPage({
           <Header projectId={projectId} name={info.name} role={info.role} bell={!local} />
           <StatusNote status={info.status} />
           {!local && <CeoShapes projectId={projectId} />}
+          {/* A survey review going on in the background: kept on its way from every page, and said when it ends */}
+          {!local && <SurveyReviewNotice projectId={projectId} />}
           <Tabs
             ref={tabsRef}
             value={tab}

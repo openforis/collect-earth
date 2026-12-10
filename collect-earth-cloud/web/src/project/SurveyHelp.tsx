@@ -21,7 +21,7 @@ import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import AutoAwesome from "@mui/icons-material/AutoAwesomeOutlined";
 import { createContext, useContext, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
-import type { ConditionRows, DesignList, DesignListItem, DesignRule, NewRule, SuggestedRelevance, SuggestedRule, SurveyHelpAnswer, SurveyHelpInput, SurveyAskAnswer, SurveyLastReviewAnswer, SurveyOperation, SurveyReviewAnswer } from "../api";
+import type { ConditionRows, DesignList, DesignListItem, DesignRule, NewRule, SuggestedRelevance, SuggestedRule, SurveyHelpAnswer, SurveyHelpInput, SurveyAskAnswer, SurveyLastReviewAnswer, SurveyOperation } from "../api";
 import { ErrorAlert } from "../components/ErrorAlert";
 import { useApp } from "../appContext";
 import { startErrorText } from "../aiView";
@@ -35,8 +35,10 @@ import { listOptions } from "./surveyLogicView";
 /** The assistant's help, when it is switched on for the project; null otherwise */
 export interface SurveyHelp {
   ask: (input: SurveyHelpInput) => Promise<SurveyHelpAnswer>;
-  /** The AI review of the whole survey, its new messages and items written in `surveyLanguage` */
-  review: (surveyLanguage: string) => Promise<SurveyReviewAnswer>;
+  /** The project (its review is watched from the project page too) */
+  projectId: string;
+  /** The AI review of the whole survey started, its new messages and items written in `surveyLanguage` */
+  review: (surveyLanguage: string) => Promise<SurveyLastReviewAnswer>;
   /** The project's last review */
   lastReview: () => Promise<SurveyLastReviewAnswer>;
   /** A change asked for in the coordinator's words, its new texts written in `surveyLanguage` where it writes one */

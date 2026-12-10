@@ -11,13 +11,14 @@ import Button from "@mui/material/Button";
 import Checkbox from "@mui/material/Checkbox";
 import Chip from "@mui/material/Chip";
 import CircularProgress from "@mui/material/CircularProgress";
+import LinearProgress from "@mui/material/LinearProgress";
 import Stack from "@mui/material/Stack";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import AutoAwesome from "@mui/icons-material/AutoAwesome";
 import CheckCircleOutline from "@mui/icons-material/CheckCircleOutlined";
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from "react";
-import type { ConditionRows, DesignRule, ReviewCategory, ReviewFinding, SurveyDesign, SurveyAskAnswer, SurveyLastReviewAnswer, SurveyOperation, SurveyReviewAnswer } from "../api";
+import type { ConditionRows, DesignRule, ReviewCategory, ReviewFinding, SurveyDesign, SurveyAskAnswer, SurveyLastReviewAnswer, SurveyOperation, SurveyReviewAnswer, SurveyReviewRunning } from "../api";
 import { useApp } from "../appContext";
 import { formatDate } from "../format";
 import type { MessageKey } from "../i18n";
@@ -26,13 +27,21 @@ import type { AddResult } from "./surveyDialogs";
 import { conditionWords, languageNames, ruleWords, type Words } from "./surveyDesignView";
 import { surveyTexts } from "./surveyEditView";
 import { aboutOf, CATEGORIES, findingState, openCounts, operationsOf, readDismissed, writeDismissed, type FindingState } from "./surveyReviewView";
+import { reviewFailure } from "./surveyReviewNoticeView";
+import { useReviewPanelShown, useSurveyReviewWatch } from "./surveyReviewWatch";
 
-/** The review as the designer keeps it: the last one, its findings' states in the survey as it is now, what was dismissed */
+/** The review as the designer keeps it: the one on its way or the last one, its findings' states in the survey as it is now, what was dismissed */
 export interface ReviewState {
   review: SurveyReviewAnswer | null;
   /** The last review was asked for and has not come yet */
   loading: boolean;
-  running: boolean;
+  /** A review is on its way (started here, by someone else, or before the page was opened): how far it is */
+  running: SurveyReviewRunning | null;
+  /** Being started (the request on its way) */
+  starting: boolean;
+  /** The project (null: the assistant is not on) */
+  projectId: string | null;
+  /** Why the review could not be started, or why the newest one failed with nothing reviewed */
   error: unknown;
   run: () => void;
   states: ReadonlyMap<string, FindingState>;
@@ -50,27 +59,16 @@ export interface ReviewState {
   setAskDismissed: (id: string, dismissed: boolean) => void;
 }
 
-/** The review's state for the designer: the last review read once the assistant is on, a new one on request */
+/**
+ * The review's state for the designer: the project's review as the page knows it (the project page watches it too,
+ * asking again every 2 s while one runs), a new one started on request; it goes on in the background.
+ */
 export function useSurveyReview(help: SurveyHelp | null, design: SurveyDesign, surveyLanguage: string, startAtOnce = false): ReviewState {
-  const [last, setLast] = useState<SurveyLastReviewAnswer | null>(null);
-  const [loading, setLoading] = useState(false);
-  /** The last review was asked for and came back (or failed): a review started at once waits for it, so it is not overwritten */
-  const [lastRead, setLastRead] = useState(false);
-  const call = useCall<SurveyReviewAnswer>();
-  const lastAsked = useRef(false);
-  useEffect(() => {
-    if (!help || lastAsked.current) return;
-    lastAsked.current = true;
-    setLoading(true);
-    help
-      .lastReview()
-      .then(setLast)
-      .catch(() => setLast(null))
-      .finally(() => {
-        setLoading(false);
-        setLastRead(true);
-      });
-  }, [help]);
+  const watch = useSurveyReviewWatch(help?.projectId ?? null);
+  const last = watch.data;
+  const loading = help !== null && last === null && watch.loading;
+  const running = last?.running ?? null;
+  const call = useCall<SurveyLastReviewAnswer>();
   const review = last?.review ?? null;
   const key = review ? `${review.revision}.${review.reviewedAt}` : null;
   const [dismissed, setDismissedSet] = useState<ReadonlySet<string>>(new Set());
@@ -92,19 +90,22 @@ export function useSurveyReview(help: SurveyHelp | null, design: SurveyDesign, s
   }, [design, review]);
   const counts = useMemo(() => (review ? openCounts(review.findings, states, dismissed) : null), [review, states, dismissed]);
   const open = counts ? Object.values(counts).reduce((a, b) => a + b, 0) : 0;
+  const { setData } = watch;
   const run = useCallback(() => {
     if (!help) return;
     void call.run(() => help.review(surveyLanguage)).then((answer) => {
-      if (answer) setLast({ review: answer, current: true });
+      // Running: the page asks again every 2 s from now on
+      if (answer) setData(answer);
     });
-  }, [help, call, surveyLanguage]);
-  // Opened to review at once (New project's import, "?review=start"): one review, once the last one is read
+  }, [help, call, surveyLanguage, setData]);
+  // Opened to review at once (New project's import, "?review=start"): one review, once the last one is read and
+  // unless one is on its way already
   const startedAtOnce = useRef(false);
   useEffect(() => {
-    if (!startAtOnce || !help || !lastRead || startedAtOnce.current) return;
+    if (!startAtOnce || !help || last === null || startedAtOnce.current) return;
     startedAtOnce.current = true;
-    run();
-  }, [startAtOnce, help, lastRead, run]);
+    if (!last.running) run();
+  }, [startAtOnce, help, last, run]);
   // A change asked for in words: its proposals kept until the next request (dismissed ones in this page only)
   const askCall = useCall<SurveyAskAnswer>();
   const [asked, setAsked] = useState<SurveyAskAnswer | null>(null);
@@ -128,8 +129,10 @@ export function useSurveyReview(help: SurveyHelp | null, design: SurveyDesign, s
   return {
     review,
     loading,
-    running: call.busy,
-    error: call.error,
+    running,
+    starting: call.busy,
+    projectId: help?.projectId ?? null,
+    error: call.error ?? (running ? null : reviewFailure(last?.failed ?? null)),
     run,
     states,
     dismissed,
@@ -174,9 +177,12 @@ export function ReviewPanel({ w, state, ai, revision, title, Section, onSelect, 
 }) {
   const { t } = w;
   const { language: uiLanguage } = useApp();
-  const { review } = state;
+  const { review, running } = state;
   const [request, setRequest] = useState("");
-  const busy = state.running || state.asking;
+  // One run at a time in a project: no request in words while a review is on its way
+  const busy = state.starting || running !== null || state.asking;
+  // A review ending while this panel is shown needs no notice elsewhere
+  useReviewPanelShown(state.projectId);
 
   return (
     <Stack spacing={2}>
@@ -189,12 +195,21 @@ export function ReviewPanel({ w, state, ai, revision, title, Section, onSelect, 
         ) : (
           <Stack spacing={1}>
             <Box>
-              <Button variant={review ? "outlined" : "contained"} startIcon={state.running ? <CircularProgress size={16} /> : <AutoAwesome />} disabled={busy} onClick={state.run}>
-                {review ? t("survey.review.again") : t("survey.review.run")}
+              <Button variant={review && !running ? "outlined" : "contained"} startIcon={state.starting || running ? <CircularProgress size={16} /> : <AutoAwesome />} disabled={busy} onClick={state.run}>
+                {review && !running ? t("survey.review.again") : t("survey.review.run")}
               </Button>
             </Box>
-            {state.running && <Typography variant="body2" role="status">{t("survey.review.running")}</Typography>}
-            {state.error !== null && !state.running && <HelpError error={state.error} />}
+            {running && (
+              <Box role="status">
+                <Typography variant="body2">{t("survey.review.running", { done: running.done, parts: running.parts })}</Typography>
+                <LinearProgress variant="determinate" value={running.parts > 0 ? (100 * running.done) / running.parts : 0} sx={{ my: 1 }} aria-hidden />
+                <Typography variant="body2" color="text.secondary">
+                  {running.startedBy ? t("survey.review.startedBy", { time: formatDate(running.startedAt, uiLanguage), name: running.startedBy }) : t("survey.review.started", { time: formatDate(running.startedAt, uiLanguage) })}{" "}
+                  {t("survey.review.background")}
+                </Typography>
+              </Box>
+            )}
+            {state.error !== null && !running && <HelpError error={state.error} />}
           </Stack>
         )}
       </Section>
@@ -245,7 +260,7 @@ export function ReviewPanel({ w, state, ai, revision, title, Section, onSelect, 
         <Section title={t("survey.review.findings")}>
           <Stack spacing={1.5}>
             <Typography variant="body2" color="text.secondary" role="status">
-              {t("survey.review.reviewed", { date: formatDate(review.reviewedAt, uiLanguage), count: review.findings.length })}
+              {review.pendingParts ? t("survey.review.soFar", { count: review.findings.length }) : t("survey.review.reviewed", { date: formatDate(review.reviewedAt, uiLanguage), count: review.findings.length })}
             </Typography>
             {revision !== null && review.revision !== revision && <Alert severity="info">{t("survey.review.changedSince")}</Alert>}
             {review.failedParts > 0 && <Alert severity="warning">{t("survey.review.partial", { failed: review.failedParts, parts: review.parts })}</Alert>}

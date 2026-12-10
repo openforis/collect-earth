@@ -49,6 +49,7 @@ import {
 import type { ProjectTab } from "../router";
 import { useLoad } from "../useLoad";
 import { onceVisibleAfter } from "../visibility";
+import { openSurveyReview } from "./surveyReviewWatch";
 
 /** The width of an element, kept up to date (the chart is drawn at its real size, so its text stays readable on a phone). */
 function useWidth<T extends HTMLElement>(): [RefObject<T | null>, number] {
@@ -362,7 +363,7 @@ export function ForecastSection({ data, publicView, local, onSchedule }: {
   );
 }
 
-function AttentionCard({ item, onGo }: { item: AttentionItem; onGo: (tab: ProjectTab, view?: string) => void }) {
+function AttentionCard({ projectId, item, onGo }: { projectId: string; item: AttentionItem; onGo: (tab: ProjectTab, view?: string) => void }) {
   const t = useT();
   const { language } = useApp();
   const { title, text, more: fullText } = attentionText(t, item, language);
@@ -408,7 +409,8 @@ function AttentionCard({ item, onGo }: { item: AttentionItem; onGo: (tab: Projec
         )}
       </Box>
       <Box sx={{ flexShrink: 0 }}>
-        <Button size="small" variant="outlined" endIcon={<ArrowForward />} onClick={() => onGo(action.tab, action.view)}>
+        {/* A survey review ended: the designer opened on its Review panel, not only the page it is on */}
+        <Button size="small" variant="outlined" endIcon={<ArrowForward />} onClick={() => (item.kind === "surveyReviewed" ? openSurveyReview(projectId) : onGo(action.tab, action.view))}>
           {action.label}
         </Button>
       </Box>
@@ -416,7 +418,7 @@ function AttentionCard({ item, onGo }: { item: AttentionItem; onGo: (tab: Projec
   );
 }
 
-function Attention({ items, onGo }: { items: AttentionItem[]; onGo: (tab: ProjectTab, view?: string) => void }) {
+function Attention({ projectId, items, onGo }: { projectId: string; items: AttentionItem[]; onGo: (tab: ProjectTab, view?: string) => void }) {
   const t = useT();
   return (
     <Section title={t("progress.attentionTitle")} id="progress-attention">
@@ -428,7 +430,7 @@ function Attention({ items, onGo }: { items: AttentionItem[]; onGo: (tab: Projec
       ) : (
         <Stack divider={<Divider flexItem />} sx={{ mt: -1, mb: -2 }}>
           {items.map((item) => (
-            <AttentionCard key={item.kind} item={item} onGo={onGo} />
+            <AttentionCard key={item.kind} projectId={projectId} item={item} onGo={onGo} />
           ))}
         </Stack>
       )}
@@ -482,7 +484,7 @@ export function ProgressTab({ projectId, onGo }: { projectId: string; onGo: (tab
         <Totals data={data} local={local} />
       )}
       {/* Without plots the project is not set up: "Nothing needs your attention now" would not be true */}
-      {attention !== null && (data.totals.plots > 0 || attention.length > 0) && <Attention items={attention} onGo={onGo} />}
+      {attention !== null && (data.totals.plots > 0 || attention.length > 0) && <Attention projectId={projectId} items={attention} onGo={onGo} />}
       {/* A coordinator (who gets the cards) or the one person of the local mode sets the deadline and target */}
       <ForecastSection data={data} local={local} onSchedule={local || attention !== null ? () => onGo("setup", "schedule") : undefined} />
       <OverTime data={data} />

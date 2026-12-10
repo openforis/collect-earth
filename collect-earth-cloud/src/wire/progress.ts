@@ -79,6 +79,8 @@ export type AttentionItem =
   | { kind: 'oldProjectFile'; count: number; people: AttentionPerson[] }
   | { kind: 'oldCollectEarth'; count: number; unknownVersion: number; people: AttentionPerson[] }
   | { kind: 'trainingFinished'; count: number; people: AttentionPerson[] }
+  /** The survey's AI review ended in the last days (docs/plans/2026-12-08-survey-review.md): its suggestions, its parts not reviewed */
+  | { kind: 'surveyReviewed'; count: number; reviewedAt: number; failedParts: number }
   /** People whose accuracy on the reference plots is under the project's target (percent), margin of error included (src/accuracy.ts). */
   | { kind: 'belowAccuracy'; count: number; target: number; people: AttentionPerson[] }
   /** Reference answers that most collectors contradict with one same answer: the reference may be wrong (src/reference.ts). */

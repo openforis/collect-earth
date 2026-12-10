@@ -3812,9 +3812,10 @@ export class PostgresStore implements Store {
     }
     await this.withProject(projectId, async (client) => {
       await client.query(
-        `UPDATE ai_runs SET input_tokens = $3, output_tokens = $4, tool_calls = $5
+        `UPDATE ai_runs SET input_tokens = $3, output_tokens = $4, tool_calls = $5,
+                result = CASE WHEN $6::boolean THEN $7::jsonb ELSE result END
           WHERE project_id = $1 AND id = $2 AND status = 'running'`,
-        [projectId, runId, progress.inputTokens, progress.outputTokens, JSON.stringify(progress.toolCalls)],
+        [projectId, runId, progress.inputTokens, progress.outputTokens, JSON.stringify(progress.toolCalls), 'result' in progress, progress.result === undefined || progress.result === null ? null : JSON.stringify(progress.result)],
       );
     });
   }

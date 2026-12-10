@@ -7,7 +7,7 @@ import { loadPlotContext, WorkerBusyError, WorkerRestartedError, type Log, type 
 import { recordsOfPlot } from '../quality.js';
 import { surveyHealth } from '../surveyHealth.js';
 import type { Store } from '../store/store.js';
-import { AI_INTERRUPTED, type AiRunWindow, type RecordRow, type ServerSettings } from '../types.js';
+import { AI_INTERRUPTED, type AiRunWindow, type AiToolCall, type RecordRow, type ServerSettings } from '../types.js';
 import { checkModel, type CheckResult } from './check.js';
 import { AiError, type AiClient, type AiResponse } from './client.js';
 import { validateProposals, viewsSystem, viewsTurn, VIEWS_SCHEMA, type AnalysisStructure, type ProposedView } from './analysisViews.js';
@@ -87,11 +87,20 @@ export const REVIEW_TIMEOUT_MS = 170_000;
 export const REVIEW_CONCURRENCY = 3;
 
 /** A review's answer, built from the parts' JSON (null for a part that failed); or why there is none */
-export type ReviewCallsResult<T> =
-  | { ok: true; answer: T; runId: string }
-  | { ok: false; limit: 'busy' }
-  | { ok: false; limit: 'daily' | 'monthly'; resetsAt: number }
-  | { ok: false; failed: 'blocked' | 'invalid_answer' | CallFailure; status?: number };
+/** Why one call of a survey review got no answer: the server's code, the model's status, why it stopped */
+export interface ReviewCallFailure {
+  failed: 'blocked' | 'invalid_answer' | CallFailure | 'interrupted';
+  status?: number;
+  stopped?: string;
+}
+
+/** One call of a survey review, ended: its JSON (null: none), or why not, and the tokens it used */
+export interface ReviewCallOutcome {
+  json: unknown | null;
+  failure: ReviewCallFailure | null;
+  inputTokens: number;
+  outputTokens: number;
+}
 
 /** One call of the designer's help or review: its system prompt, its one turn, the answer's schema */
 export interface HelpCall {
@@ -462,18 +471,23 @@ export class AiRunService {
   }
 
   /**
-   * A whole survey reviewed in the designer (src/ai/surveyReview.ts): one call per part, REVIEW_CONCURRENCY at a time,
-   * all in one run of the kind `survey_review`, which counts once against the day's follow-ups and questions (and its
-   * tokens against the month's). `build` makes the answer from each part's JSON (null for a part that failed); it is
-   * stored as the run's result. The run fails only when every part did.
+   * A whole survey reviewed in the designer (src/ai/surveyReview.ts), in the background: the run is stored and this
+   * returns; its calls then go REVIEW_CONCURRENCY at a time, all in one run of the kind `survey_review`, which counts
+   * once against the day's follow-ups and questions (and its tokens against the month's). A null call is one not
+   * asked (a part answered by an earlier review, kept). `update` makes the run's result from the calls ended so far:
+   * stored at once, and again after each call, so the page shows the findings as they come and a review interrupted
+   * keeps them. `end` makes the last result, and says why the run failed when it did (every part failed).
    */
-  async surveyReview<T>(
+  async startSurveyReview(
     projectId: string,
     userId: string,
-    calls: readonly HelpCall[],
     settings: ServerSettings,
-    build: (outputs: Array<unknown | null>, failures: Array<{ failed: string; status?: number; stopped?: string } | null>) => Promise<T>,
-  ): Promise<ReviewCallsResult<T>> {
+    job: {
+      calls: ReadonlyArray<HelpCall | null>;
+      update: (ended: ReadonlyArray<ReviewCallOutcome | null>) => Promise<unknown>;
+      end: (ended: ReadonlyArray<ReviewCallOutcome | null>) => Promise<{ result: unknown; failed: ReviewCallFailure | null }>;
+    },
+  ): Promise<StartResult> {
     const client = this.options.client;
     if (!client) {
       throw new Error('the AI assistant is not set up');
@@ -485,44 +499,99 @@ export class AiRunService {
       return { ok: false, limit: started.limit, resetsAt: started.limit === 'daily' ? w.nextDay : w.nextMonth };
     }
     const runId = started.run.id;
+    const ended: Array<ReviewCallOutcome | null> = job.calls.map(() => null);
+    const tokens = () => {
+      const used = { inputTokens: 0, outputTokens: 0 };
+      for (const o of ended) {
+        used.inputTokens += o?.inputTokens ?? 0;
+        used.outputTokens += o?.outputTokens ?? 0;
+      }
+      return used;
+    };
+    // The result stored one at a time, in order: each from every call ended until then
+    let saving: Promise<void> = Promise.resolve();
+    const save = () => {
+      saving = saving.then(async () => {
+        try {
+          const result = await job.update(ended);
+          const progress = { ...tokens(), toolCalls: [], result };
+          this.reviewProgress.set(runId, progress);
+          await this.store.updateAiRun(projectId, runId, progress);
+        } catch (err) {
+          this.log.warn({ err, projectId, runId }, 'ai: could not store the progress of the survey review');
+        }
+      });
+      return saving;
+    };
+    await save();
+    const done = new Promise<void>((resolve) => {
+      setImmediate(() => {
+        this.runSurveyReview(projectId, runId, client, job, ended, save, tokens)
+          .catch((err: unknown) => this.log.error({ err, projectId, runId }, 'ai: the survey review could not be ended'))
+          .finally(() => {
+            this.inFlight.delete(runId);
+            this.reviewProgress.delete(runId);
+            resolve();
+          });
+      });
+    });
+    this.inFlight.set(runId, { projectId, done });
+    return { ok: true, runId };
+  }
+
+  private async runSurveyReview(
+    projectId: string,
+    runId: string,
+    client: AiClient,
+    job: Parameters<AiRunService['startSurveyReview']>[3],
+    ended: Array<ReviewCallOutcome | null>,
+    save: () => Promise<void>,
+    tokens: () => { inputTokens: number; outputTokens: number },
+  ): Promise<void> {
     const deadline = Date.now() + REVIEW_TIMEOUT_MS;
-    const outcomes: JsonOutcome[] = new Array(calls.length);
+    const asked = job.calls.flatMap((call, i) => (call ? [{ call, i }] : []));
+    const total = asked.length;
     let next = 0;
     const worker = async () => {
-      while (next < calls.length) {
-        const i = next++;
-        outcomes[i] = await this.askJson(client, calls[i]!, deadline, { projectId, runId, what: `the survey review (part ${i + 1} of ${calls.length})` });
+      while (next < asked.length) {
+        const { call, i } = asked[next++]!;
+        const o = await this.askJson(client, call, deadline, { projectId, runId, what: `the survey review (call ${i + 1} of ${job.calls.length})` });
+        ended[i] = {
+          json: o.json,
+          failure: o.failed === null ? null : { failed: o.failed, ...(o.status !== undefined ? { status: o.status } : {}), ...(o.stopped ? { stopped: o.stopped } : {}) },
+          inputTokens: o.inputTokens,
+          outputTokens: o.outputTokens,
+        };
+        await save();
       }
     };
-    await Promise.all(Array.from({ length: Math.min(REVIEW_CONCURRENCY, calls.length) }, worker));
-    const used = { inputTokens: 0, outputTokens: 0 };
-    for (const o of outcomes) {
-      used.inputTokens += o.inputTokens;
-      used.outputTokens += o.outputTokens;
-    }
-    const end = { ...used, toolCalls: [], finishedAt: this.now() };
-    const firstFailure = outcomes.find((o) => o.failed !== null);
-    if (calls.length === 0 || outcomes.every((o) => o.failed !== null)) {
-      const failed = firstFailure && firstFailure.failed !== null ? firstFailure.failed : 'invalid_answer';
-      const stopped = firstFailure?.stopped ?? null;
-      await this.store.finishAiRun(projectId, runId, { ...end, status: 'failed', result: null, error: stopped ? `${FAILURE_MESSAGES[failed]} (${stopped})` : FAILURE_MESSAGES[failed], errorCode: failed });
-      return { ok: false, failed, ...(firstFailure?.status !== undefined ? { status: firstFailure.status } : {}) };
-    }
-    let answer: T;
+    await Promise.all(Array.from({ length: Math.min(REVIEW_CONCURRENCY, total) }, worker));
+    await save();
+    const end = { ...tokens(), toolCalls: [], finishedAt: this.now() };
+    let last: { result: unknown; failed: ReviewCallFailure | null };
     try {
-      answer = await build(
-        outcomes.map((o) => o.json),
-        outcomes.map((o) => (o.failed === null ? null : { failed: o.failed, ...(o.status !== undefined ? { status: o.status } : {}), ...(o.stopped ? { stopped: o.stopped } : {}) })),
-      );
+      last = await job.end(ended);
     } catch (err) {
       this.log.error({ err, projectId, runId }, 'ai: the survey review could not be put together');
-      await this.store.finishAiRun(projectId, runId, { ...end, status: 'failed', result: null, error: FAILURE_MESSAGES.server_error, errorCode: 'server_error' });
-      throw err;
+      await this.store.finishAiRun(projectId, runId, { ...end, status: 'failed', result: this.reviewProgress.get(runId)?.result ?? null, error: FAILURE_MESSAGES.server_error, errorCode: 'server_error' });
+      return;
     }
-    // The answer is about the survey: it names no one and no plot
-    await this.store.finishAiRun(projectId, runId, { ...end, status: 'done', result: { result: answer, pseudonyms: {}, plots: {} }, error: null, errorCode: null });
-    return { ok: true, answer, runId };
+    if (last.failed) {
+      const { failed, stopped } = last.failed;
+      const code = failed as keyof typeof FAILURE_MESSAGES;
+      await this.store.finishAiRun(projectId, runId, { ...end, status: 'failed', result: last.result, error: stopped ? `${FAILURE_MESSAGES[code]} (${stopped})` : FAILURE_MESSAGES[code], errorCode: failed });
+      return;
+    }
+    await this.store.finishAiRun(projectId, runId, { ...end, status: 'done', result: last.result, error: null, errorCode: null });
   }
+
+  /** Whether this process runs that run now (a review shown as running elsewhere may have been left by a stopped server) */
+  isRunningHere(runId: string): boolean {
+    return this.inFlight.has(runId);
+  }
+
+  /** The survey reviews' last stored progress: kept when the server stops before they end */
+  private readonly reviewProgress = new Map<string, { inputTokens: number; outputTokens: number; toolCalls: AiToolCall[]; result: unknown }>();
 
   /** Fails the project's runs left running too long (on every start, list and read). */
   failStale(projectId: string): Promise<number> {
@@ -552,7 +621,7 @@ export class AiRunService {
             error: AI_INTERRUPTED.message,
             result: null,
             finishedAt: now,
-            ...this.lastProgress(runId),
+            ...(this.reviewProgress.get(runId) ?? this.lastProgress(runId)),
           })
           .catch((err: unknown) => this.log.error({ err, runId }, 'ai: could not mark the run interrupted')),
       ),

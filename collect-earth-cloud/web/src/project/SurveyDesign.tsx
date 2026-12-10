@@ -166,6 +166,7 @@ import { decodeTexts, importTexts, missingTexts, textsCsv, translationBatches, t
 import { csvBlob } from "../csv";
 import { ExplainButton, HelpContext, ListHelp, SuggestRulesDialog, TranslateDialog, WriteDescription, type SurveyHelp } from "./SurveyHelp";
 import { ReviewPanel, useSurveyReview } from "./SurveyReview";
+import { OPEN_REVIEW_EVENT } from "./surveyReviewWatch";
 import { closeUnlessDraft, DraftContext, useDraft, useSubmit, type AddResult } from "./surveyDialogs";
 import { NewSurvey } from "./SurveyNew";
 import { SurveyPreview } from "./SurveyPreview";
@@ -418,6 +419,8 @@ export function SurveyDesignCards({ projectId }: { projectId: string }) {
   const [undoGone, setUndoGone] = useState(false);
   /** An attribute or entity to show in the designer, chosen in the preview */
   const [openNode, setOpenNode] = useState<{ id: number; at: number } | null>(null);
+  /** The Review panel asked for (a notice's "Open the review"; "?review=open"): counted, each time chosen */
+  const [openReview, setOpenReview] = useState(() => (new URLSearchParams(window.location.search).get("review") === "open" ? 1 : 0));
   const [leaving, setLeaving] = useState<string | null>(null);
   /** Discarded so many times: the panel shown starts again, without what was typed in its add forms */
   const [discards, setDiscards] = useState(0);
@@ -439,6 +442,7 @@ export function SurveyDesignCards({ projectId }: { projectId: string }) {
     () =>
       ai.data?.enabled && ai.data.available
         ? {
+            projectId,
             ask: (input) => getSurveyHelp(projectId, input),
             review: (surveyLanguage) => reviewSurvey(projectId, { language: uiLanguage, surveyLanguage }),
             lastReview: () => getSurveyReview(projectId),
@@ -474,6 +478,18 @@ export function SurveyDesignCards({ projectId }: { projectId: string }) {
   const sectionRef = useRef<HTMLElement>(null);
   /** "Edit the survey" pressed: the keyboard goes to the first field once it shows */
   const focusFirst = useRef(false);
+
+  // "Open the review" of a notice, while this page is the one shown: the designer opened on its Review panel
+  useEffect(() => {
+    const open = (event: Event) => {
+      if ((event as CustomEvent<string>).detail !== projectId || !answerRef.current?.editable) return;
+      setReplaced(false);
+      setEditing(true);
+      setOpenReview((n) => n + 1);
+    };
+    window.addEventListener(OPEN_REVIEW_EVENT, open);
+    return () => window.removeEventListener(OPEN_REVIEW_EVENT, open);
+  }, [projectId]);
 
   // The survey the changes are made on: a revision this page did not save itself is someone else's save, or a new file
   const knownRevision = useRef<string | null | undefined>(undefined);
@@ -957,6 +973,7 @@ export function SurveyDesignCards({ projectId }: { projectId: string }) {
           revision={answer?.revision ?? null}
           discards={discards}
           openNode={openNode}
+          openReview={openReview}
           onLanguage={setChosen}
           addLanguage={addLanguage}
           // The form as it reads with the texts typed and not saved yet
@@ -1966,7 +1983,7 @@ function TranslationsPanel({ w, rows, ai, onLanguage, addLanguage, spreadsheet }
  * The designer, on a page of its own over the dashboard (which is put out of reach meanwhile): the outline on the
  * left, the settings of what is chosen on the right, the languages and the preview above, what is saved below.
  */
-function Designer({ w, revision, discards, openNode, onLanguage, addLanguage, onPreview, intro, bar, ai, spreadsheet }: {
+function Designer({ w, revision, discards, openNode, openReview, onLanguage, addLanguage, onPreview, intro, bar, ai, spreadsheet }: {
   w: Words;
   /** The survey's revision: the AI review says when it reviewed another */
   revision: string | null;
@@ -1974,6 +1991,8 @@ function Designer({ w, revision, discards, openNode, onLanguage, addLanguage, on
   discards: number;
   /** An attribute or entity to choose, from the preview (a new one each time it is asked) */
   openNode: { id: number; at: number } | null;
+  /** The Review panel asked for: chosen whenever this counts up (from 0: never) */
+  openReview: number;
   onLanguage: (language: string) => void;
   addLanguage: () => void;
   onPreview: () => void;
@@ -2007,6 +2026,11 @@ function Designer({ w, revision, discards, openNode, onLanguage, addLanguage, on
     setShowPanel(true);
     panelRef.current?.scrollTo({ top: 0 });
   }, []);
+
+  // Asked from a notice that a review ended ("Open the review"): the Review panel chosen
+  useEffect(() => {
+    if (openReview > 0) select({ kind: "review" });
+  }, [openReview, select]);
 
   // Asked from the preview: that attribute or entity chosen, its panel shown (and the keyboard on its label)
   useEffect(() => {

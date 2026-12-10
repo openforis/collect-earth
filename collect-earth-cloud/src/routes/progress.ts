@@ -14,6 +14,7 @@ import { remember, type QualityService } from '../qualityService.js';
 import type { Store } from '../store/store.js';
 import { totalStorageBytes, type ProgressSettings } from '../types.js';
 import type { ProgressAnswer } from '../wire/progress.js';
+import type { SurveyReviewAnswer } from '../wire/survey.js';
 
 const DAY_MS = 86_400_000;
 export const DEFAULT_DAYS = 90;
@@ -141,7 +142,7 @@ export function attentionReader(store: Store, quality: QualityService) {
   };
   return async (projectId: string, served: ServedState, request: { log: FastifyBaseLogger }, at: number): Promise<AttentionInput> => {
     const { context } = served.state;
-    const [activity, unsentDelays, cep, storage, waiting, trainingFinished] = await Promise.all([
+    const [activity, unsentDelays, cep, storage, waiting, trainingFinished, surveyReviewed] = await Promise.all([
       store.listMemberActivity(projectId),
       store.unsentDelays(projectId, at - UNSENT_WINDOW_DAYS * DAY_MS),
       store.getCepInfo(projectId),
@@ -151,9 +152,25 @@ export function attentionReader(store: Store, quality: QualityService) {
         request.log.warn({ err, projectId }, 'progress: the training sets could not be read for the attention cards');
         return [];
       }),
+      lastSurveyReview(store, projectId, at).catch((err: unknown) => {
+        request.log.warn({ err, projectId }, 'progress: the survey review could not be read for the attention cards');
+        return null;
+      }),
     ]);
-    return { members: served.members, activity, unsentDelays, cep, storage, differencesWaiting: waiting.differences, worthALookWaiting: waiting.worthALook, accuracy: waiting.accuracy, trainingFinished };
+    return { members: served.members, activity, unsentDelays, cep, storage, differencesWaiting: waiting.differences, worthALookWaiting: waiting.worthALook, accuracy: waiting.accuracy, trainingFinished, surveyReviewed };
   };
+}
+
+/** How long the card of a survey review that ended stays (unless each coordinator marks it read) */
+export const SURVEY_REVIEW_CARD_DAYS = 3;
+
+/** The survey's AI review that ended in the last SURVEY_REVIEW_CARD_DAYS (an interrupted one too): its suggestions */
+async function lastSurveyReview(store: Store, projectId: string, at: number): Promise<AttentionInput['surveyReviewed']> {
+  const run = (await store.listAiRuns(projectId, 20)).find((r) => r.kind === 'survey_review');
+  if (!run || run.status === 'running' || run.finishedAt === null || run.finishedAt < at - SURVEY_REVIEW_CARD_DAYS * DAY_MS) return null;
+  const answer = ((await store.getAiRun(projectId, run.id))?.result as { result?: SurveyReviewAnswer } | null)?.result;
+  if (!answer || !Array.isArray(answer.findings)) return null;
+  return { reviewedAt: answer.reviewedAt, suggestions: answer.findings.length, failedParts: answer.failedParts + (answer.pendingParts ?? 0) };
 }
 
 /**

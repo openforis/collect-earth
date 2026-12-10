@@ -4,10 +4,11 @@
 // (a text, a rule, a show-when, required, an item added), checked as a coordinator's on the survey reviewed and tried
 // on the plots collected (tried, as the designer's other help). Nothing is saved to the survey here: the coordinator
 // applies a change in the designer, which saves it as any change. GET gives the project's last review.
+import { createHash } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { aiAvailable } from '../ai/available.js';
 import { AI_LANGUAGES, type AiLanguage } from '../ai/prompts.js';
-import type { AiRunService, HelpCall } from '../ai/service.js';
+import { REVIEW_TIMEOUT_MS, type AiRunService, type HelpCall, type ReviewCallOutcome } from '../ai/service.js';
 import { conditionOfModel, MAX_CODE_LENGTH, MAX_ITEM_DESCRIPTION, MAX_ITEM_LABEL, plain, ruleOfModel, translatedText } from '../ai/surveyHelp.js';
 import {
   askParts,
@@ -19,6 +20,7 @@ import {
   REVIEW_IMPORTANCE,
   reviewOutline,
   reviewParts,
+  type ReviewPart,
   salvageFindings,
   SURVEY_ASK_SCHEMA,
   SURVEY_REVIEW_SCHEMA,
@@ -36,6 +38,7 @@ import { readCep } from '../cep.js';
 import type { Config } from '../config.js';
 import { requireProjectMembership } from '../plugins/projectAuth.js';
 import type { Store } from '../store/store.js';
+import { AI_INTERRUPTED } from '../types.js';
 import { checkSurvey } from '../survey/check.js';
 import { surveyDesign } from '../survey/design.js';
 import { MAX_TEXT } from '../survey/edit.js';
@@ -55,6 +58,7 @@ import type {
   SurveyOperation,
   SurveyProblem,
   SurveyReviewAnswer,
+  SurveyReviewRunning,
   WordTarget,
 } from '../wire/survey.js';
 import { NOT_ENABLED, SESSION_REQUIRED, sendOneCallRefusal, UNAVAILABLE } from './ai.js';
@@ -284,7 +288,11 @@ const CATEGORY_ORDER: Record<ReviewCategory, number> = { mistake: 0, translation
  * expression. A try takes some tens of milliseconds on a large survey: the server's other requests go between them.
  * The most important first, numbered.
  */
-export async function reviewFindings(outputs: ReadonlyArray<unknown | null>, r: Reviewed, options: { perOutput?: number; prefix?: string } = {}): Promise<ReviewFinding[]> {
+export async function reviewFindings(
+  outputs: ReadonlyArray<unknown | null>,
+  r: Reviewed,
+  options: { perOutput?: number; prefix?: string; tried?: Map<string, ReturnType<typeof tried>> } = {},
+): Promise<ReviewFinding[]> {
   const perOutput = options.perOutput ?? MAX_PART_FINDINGS;
   const prefix = options.prefix ?? 'f';
   const kept: Array<Omit<ReviewFinding, 'id'>> = [];
@@ -310,8 +318,14 @@ export async function reviewFindings(outputs: ReadonlyArray<unknown | null>, r: 
       let refused: string | undefined;
       if (proposed?.kind === 'text') change = { ...proposed, effects: [] };
       else if (proposed) {
-        await new Promise((resolve) => setImmediate(resolve));
-        const effects = tried(r.survey, proposed.operations, r.records, r.problems);
+        // Tried once in a review: its findings are put together again after each part (options.tried)
+        const triedKey = JSON.stringify(proposed.operations);
+        let effects = options.tried?.get(triedKey);
+        if (effects === undefined) {
+          await new Promise((resolve) => setImmediate(resolve));
+          effects = tried(r.survey, proposed.operations, r.records, r.problems);
+          options.tried?.set(triedKey, effects);
+        }
         if (typeof effects === 'string') refused = effects;
         else change = { ...proposed, effects };
       }
@@ -324,6 +338,38 @@ export async function reviewFindings(outputs: ReadonlyArray<unknown | null>, r: 
     .sort((a, b) => IMPORTANCE_ORDER[a.f.importance] - IMPORTANCE_ORDER[b.f.importance] || CATEGORY_ORDER[a.f.category] - CATEGORY_ORDER[b.f.category] || a.i - b.i)
     .slice(0, MAX_FINDINGS)
     .map(({ f }, i) => ({ id: `${prefix}${i + 1}`, ...f }));
+}
+
+/** A review run's result as stored: the answer so far, and what a later review of the same survey can take from it */
+interface StoredReview {
+  result: SurveyReviewAnswer;
+  pseudonyms: Record<string, never>;
+  plots: Record<string, never>;
+  reuse: {
+    revision: string;
+    language: string;
+    surveyLanguage: string;
+    /** Each part by the hash of what it sends, and the model's answer to it (null: none) */
+    parts: Array<{ hash: string; output: unknown | null }>;
+    summary: string | null;
+  };
+}
+
+/** A review left running past its deadline (and a margin) by a server that stopped: ended as interrupted */
+const REVIEW_STALE_MS = REVIEW_TIMEOUT_MS + 60_000;
+
+const partHash = (part: ReviewPart) => createHash('sha256').update(JSON.stringify(part.content)).digest('hex').slice(0, 24);
+
+/** A review that stopped before every part was reviewed: those parts said failed, with why it stopped */
+function stopped(answer: SurveyReviewAnswer, reuse: StoredReview['reuse'] | null, code: string): SurveyReviewAnswer {
+  const failedAlready = new Set((answer.partFailures ?? []).map((f) => f.part));
+  const notReviewed = (reuse?.parts ?? []).flatMap((p, i) => (p.output === null && !failedAlready.has(i + 1) ? [{ part: i + 1, failed: code }] : []));
+  const { pendingParts: _pending, ...rest } = answer;
+  return {
+    ...rest,
+    failedParts: answer.failedParts + (answer.pendingParts ?? 0),
+    partFailures: [...(answer.partFailures ?? []), ...notReviewed].sort((a, b) => a.part - b.part),
+  };
 }
 
 export async function registerSurveyReviewRoutes(app: FastifyInstance, store: Store, config: Config, options: { runs: AiRunService }): Promise<void> {
@@ -348,6 +394,56 @@ export async function registerSurveyReviewRoutes(app: FastifyInstance, store: St
     }
   }
 
+  /**
+   * The project's review on its way, else its last one with something reviewed (one interrupted is kept, its parts not
+   * reviewed said failed); and the newest one's failure when it reviewed nothing. A review left running past its
+   * deadline by a server that stopped is ended here as interrupted (one run at a time in a project: it is the one).
+   */
+  async function lastReview(projectId: string): Promise<SurveyLastReviewAnswer> {
+    const now = Date.now();
+    const runsSeen = (await store.listAiRuns(projectId, RUNS_LOOKED_AT)).filter((x) => x.kind === 'survey_review');
+    const newest = runsSeen[0];
+    if (newest?.status === 'running' && newest.startedAt < now - REVIEW_STALE_MS && !runs.isRunningHere(newest.id)) {
+      await store.failStaleAiRuns(projectId, now - REVIEW_STALE_MS, AI_INTERRUPTED.code, AI_INTERRUPTED.message, now);
+      return lastReview(projectId);
+    }
+    let review: SurveyReviewAnswer | null = null;
+    let running: SurveyReviewRunning | null = null;
+    let failed: SurveyLastReviewAnswer['failed'] = null;
+    for (const [n, run] of runsSeen.entries()) {
+      const row = await store.getAiRun(projectId, run.id);
+      const stored = (row?.result ?? null) as Partial<StoredReview> | null;
+      const answer = stored?.result ?? null;
+      if (run.status === 'running') {
+        review = answer;
+        running = { startedAt: run.startedAt, startedBy: run.startedBy, parts: answer?.parts ?? 0, done: answer ? answer.parts - (answer.pendingParts ?? 0) : 0 };
+        break;
+      }
+      const reviewedParts = answer ? answer.parts - answer.failedParts - (answer.pendingParts ?? 0) : 0;
+      if (answer && reviewedParts > 0) {
+        review = answer.pendingParts ? stopped(answer, stored?.reuse ?? null, run.errorCode ?? AI_INTERRUPTED.code) : answer;
+        break;
+      }
+      if (n === 0 && run.status === 'failed') {
+        const status = answer?.partFailures?.find((f) => f.status !== undefined)?.status;
+        failed = { code: run.errorCode ?? 'server_error', reason: row?.error ?? FAILURE_MESSAGES.server_error, ...(status !== undefined ? { modelStatus: status } : {}), at: run.finishedAt ?? run.startedAt };
+      }
+    }
+    let current = false;
+    if (review) {
+      const cep = await store.getCep(projectId);
+      if (cep) {
+        try {
+          const files = readCep(cep);
+          current = revisionOf(files.entries.get(files.surveyPath)!) === review.revision;
+        } catch {
+          current = false;
+        }
+      }
+    }
+    return { review, current, running, failed };
+  }
+
   app.post('/v1/projects/:pid/survey/review', admin, async (request: FastifyRequest, reply: FastifyReply) => {
     const { projectId, userId } = request.membership!;
     if (!userId) return reply.code(403).send(SESSION_REQUIRED);
@@ -364,38 +460,73 @@ export async function registerSurveyReviewRoutes(app: FastifyInstance, store: St
     const { parts, left } = reviewParts(design);
     if (parts.length === 0) return reply.code(409).send({ error: 'nothing_to_review', reason: 'The survey asks nothing yet: add a question first.' });
     await runs.failStale(projectId);
+    // The last review stopped before it reviewed every part (interrupted, or parts that failed): when it was of this
+    // survey, in these languages, the parts it answered are kept and only the others asked
+    const before = await lastReview(projectId);
+    if (before.running) return sendOneCallRefusal(reply, { limit: 'busy' }, settings);
+    const revision = revisionOf(survey);
+    const reuse = await reusable(projectId, revision, language, surveyLanguage);
+    const hashes = parts.map(partHash);
+    const kept = hashes.map((hash) => reuse?.parts.find((p) => p.hash === hash && p.output !== null)?.output ?? null);
+    const keptSummary = reuse?.summary ?? null;
     const outline = reviewOutline(design);
     const system = surveyReviewSystem(language, surveyLanguage);
-    const calls: HelpCall[] = parts.map((part) => ({ system, turn: surveyReviewTurn(outline, part), schema: SURVEY_REVIEW_SCHEMA, maxOutputTokens: PART_OUTPUT_TOKENS, withoutSchemaIfRefused: true, salvage: salvageFindings }));
+    const calls: Array<HelpCall | null> = parts.map((part, i) =>
+      kept[i] !== null ? null : { system, turn: surveyReviewTurn(outline, part), schema: SURVEY_REVIEW_SCHEMA, maxOutputTokens: PART_OUTPUT_TOKENS, withoutSchemaIfRefused: true, salvage: salvageFindings },
+    );
     // And the survey summed up, from its outline, in the same run (last): none when that call fails
-    calls.push({ system: surveySummarySystem(language), turn: surveySummaryTurn(outline), schema: SURVEY_SUMMARY_SCHEMA, maxOutputTokens: SUMMARY_OUTPUT_TOKENS });
+    calls.push(keptSummary !== null ? null : { system: surveySummarySystem(language), turn: surveySummaryTurn(outline), schema: SURVEY_SUMMARY_SCHEMA, maxOutputTokens: SUMMARY_OUTPUT_TOKENS });
     const records = (await store.listRecordSummaries(projectId)) as ImpactRecord[];
-    let partsFailed: { failed: string; status?: number } | null = null;
-    const out = await runs.surveyReview(projectId, userId, calls, settings, async (all, failures) => {
-      // Every part of the survey failed (the summary alone answered): no review, said as a failure of the model
-      if (failures.slice(0, parts.length).every((f) => f !== null)) partsFailed = failures[0] ?? null;
-      const outputs = all.slice(0, parts.length);
-      const summary = plain((all[parts.length] as { summary?: unknown } | null)?.summary, MAX_SUMMARY_CHARS) || null;
-      const findings = await reviewFindings(outputs, reviewed(design, survey, records, surveyLanguage));
+    const r = reviewed(design, survey, records, surveyLanguage);
+    const triedOnce = new Map<string, ReturnType<typeof tried>>();
+    const startedAt = Date.now();
+    const build = async (ended: ReadonlyArray<ReviewCallOutcome | null>): Promise<StoredReview> => {
+      const outputs = parts.map((_, i) => kept[i] ?? ended[i]?.json ?? null);
+      const summary = keptSummary ?? (plain((ended[parts.length]?.json as { summary?: unknown } | null)?.summary, MAX_SUMMARY_CHARS) || null);
+      const failures = parts.map((_, i) => (kept[i] === null ? (ended[i]?.failure ?? null) : null));
+      const pending = parts.filter((_, i) => kept[i] === null && ended[i] === null).length;
       return {
-        revision: revisionOf(survey),
-        reviewedAt: Date.now(),
-        surveyLanguage,
-        summary,
-        findings,
-        parts: parts.length,
-        failedParts: outputs.filter((o) => o === null).length,
-        partFailures: failures.slice(0, parts.length).flatMap((f, i) =>
-          f ? [{ part: i + 1, failed: f.failed, ...(f.status !== undefined ? { status: f.status } : {}), ...(f.stopped ? { stopped: f.stopped } : {}) }] : [],
-        ),
-        leftParts: left,
-      } satisfies SurveyReviewAnswer;
+        result: {
+          revision,
+          reviewedAt: startedAt,
+          surveyLanguage,
+          summary,
+          findings: await reviewFindings(outputs, r, { tried: triedOnce }),
+          parts: parts.length,
+          failedParts: failures.filter((f) => f !== null).length,
+          partFailures: failures.flatMap((f, i) => (f ? [{ part: i + 1, ...f }] : [])),
+          leftParts: left,
+          ...(pending > 0 ? { pendingParts: pending } : {}),
+        },
+        pseudonyms: {},
+        plots: {},
+        reuse: { revision, language, surveyLanguage, parts: hashes.map((hash, i) => ({ hash, output: outputs[i] ?? null })), summary },
+      };
+    };
+    const out = await runs.startSurveyReview(projectId, userId, settings, {
+      calls,
+      update: build,
+      end: async (ended) => {
+        const result = await build(ended);
+        // Every part failed (the summary alone may have answered): no review, said as a failure of the model
+        const nothing = result.reuse.parts.every((p) => p.output === null);
+        const first = parts.map((_, i) => ended[i]?.failure ?? null).find((f) => f !== null) ?? { failed: 'invalid_answer' as const };
+        return { result, failed: nothing ? first : null };
+      },
     });
     if (!out.ok) return sendOneCallRefusal(reply, out, settings);
-    const failed = partsFailed as { failed: string; status?: number } | null;
-    if (failed) return sendOneCallRefusal(reply, { failed: failed.failed as keyof typeof FAILURE_MESSAGES, ...(failed.status !== undefined ? { status: failed.status } : {}) }, settings);
-    return reply.header('cache-control', 'no-store').send(out.answer);
+    return reply.code(202).header('cache-control', 'no-store').send(await lastReview(projectId));
   });
+
+  /** What a new review of this survey, in these languages, takes from the last one: when it stopped before the end */
+  async function reusable(projectId: string, revision: string, language: string, surveyLanguage: string): Promise<StoredReview['reuse'] | null> {
+    const last = (await store.listAiRuns(projectId, RUNS_LOOKED_AT)).find((x) => x.kind === 'survey_review');
+    if (!last || last.status === 'running') return null;
+    const reuse = ((await store.getAiRun(projectId, last.id))?.result as Partial<StoredReview> | null)?.reuse;
+    if (!reuse || reuse.revision !== revision || reuse.language !== language || reuse.surveyLanguage !== surveyLanguage) return null;
+    // A review that answered every part is done: asked again, the survey is reviewed afresh
+    return reuse.parts.some((p) => p.output === null) && reuse.parts.some((p) => p.output !== null) ? reuse : null;
+  }
 
   app.post('/v1/projects/:pid/survey/ask', admin, async (request: FastifyRequest, reply: FastifyReply) => {
     const { projectId, userId } = request.membership!;
@@ -431,28 +562,6 @@ export async function registerSurveyReviewRoutes(app: FastifyInstance, store: St
   app.get('/v1/projects/:pid/survey/review', admin, async (request: FastifyRequest, reply: FastifyReply) => {
     const { projectId, userId } = request.membership!;
     if (!userId) return reply.code(403).send(SESSION_REQUIRED);
-    const send = (answer: SurveyLastReviewAnswer) => reply.header('cache-control', 'no-store').send(answer);
-    // The last review with something reviewed: one whose every part failed is not one
-    let review: SurveyReviewAnswer | null = null;
-    for (const run of (await store.listAiRuns(projectId, RUNS_LOOKED_AT)).filter((x) => x.kind === 'survey_review' && x.status === 'done')) {
-      const row = await store.getAiRun(projectId, run.id);
-      const result = ((row?.result as { result?: SurveyReviewAnswer } | null)?.result ?? null) as SurveyReviewAnswer | null;
-      if (result && result.failedParts < result.parts) {
-        review = result;
-        break;
-      }
-    }
-    if (!review) return send({ review: null, current: false });
-    const cep = await store.getCep(projectId);
-    let current = false;
-    if (cep) {
-      try {
-        const files = readCep(cep);
-        current = revisionOf(files.entries.get(files.surveyPath)!) === review.revision;
-      } catch {
-        current = false;
-      }
-    }
-    return send({ review, current });
+    return reply.header('cache-control', 'no-store').send(await lastReview(projectId));
   });
 }

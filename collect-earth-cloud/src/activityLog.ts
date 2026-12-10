@@ -180,6 +180,8 @@ export function attentionKey(item: AttentionItem): string {
     unknownVersion: item.kind === 'oldCollectEarth' ? item.unknownVersion : null,
     // A new attempt finished, or a pass, is a new card.
     finished: item.kind === 'trainingFinished' ? item.people.map((p) => `${p.username}|${p.set}|${p.passed}`).sort() : null,
+    // Each review is a new card
+    reviewedAt: item.kind === 'surveyReviewed' ? item.reviewedAt : null,
   };
   return `${item.kind}:${createHash('sha256').update(JSON.stringify(content)).digest('hex').slice(0, 16)}`;
 }

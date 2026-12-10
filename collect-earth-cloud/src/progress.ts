@@ -60,6 +60,8 @@ export interface AttentionInput {
   worthALookWaiting?: number | null;
   /** People who submitted every plot of a learning set in their current attempt. */
   trainingFinished?: readonly { username: string; set: string; passed: boolean | null }[];
+  /** The survey's AI review that ended in the last SURVEY_REVIEW_CARD_DAYS, with suggestions (null or absent: none) */
+  surveyReviewed?: { reviewedAt: number; suggestions: number; failedParts: number } | null;
   /**
    * From the reference plots' figures at hand (null or absent without them): who is below the accuracy target for
    * certain (verdict `below`), the target in percent, and how many reference answers are in doubt.
@@ -438,6 +440,10 @@ function attentionOf(input: ProgressInput, a: AttentionInput, plotsOf: PlotUnits
   const finished = a.trainingFinished ?? [];
   if (finished.length > 0) {
     items.push({ kind: 'trainingFinished', count: finished.length, people: capped(finished.map((f) => ({ username: f.username, set: f.set, passed: f.passed }))) });
+  }
+  const reviewed = a.surveyReviewed;
+  if (reviewed && reviewed.suggestions > 0) {
+    items.push({ kind: 'surveyReviewed', count: reviewed.suggestions, reviewedAt: reviewed.reviewedAt, failedParts: reviewed.failedParts });
   }
   return items;
 }

@@ -730,22 +730,46 @@ export interface SurveyReviewAnswer {
   summary?: string | null;
   /** The most important first; at most MAX_FINDINGS */
   findings: ReviewFinding[];
-  /** How many parts the survey was sent in, how many of them got no answer, and how many were too many to send */
+  /**
+   * How many parts the survey was sent in, how many of them got no answer (in a review interrupted, the parts it had
+   * not reviewed yet too), and how many were too many to send
+   */
   parts: number;
   failedParts: number;
   leftParts: number;
+  /** A review on its way: the parts not reviewed yet (absent: none) */
+  pendingParts?: number;
   /**
    * Why each part that got no answer failed, by its number (from 1): the server's code ("ai_timeout", "blocked",
-   * "invalid_answer"…), the model's HTTP status, or why it stopped ("MAX_TOKENS"); never the model's words. Absent: a
-   * review stored before it was kept.
+   * "invalid_answer", "interrupted" for a review stopped before it…), the model's HTTP status, or why it stopped
+   * ("MAX_TOKENS"); never the model's words. Absent: a review stored before it was kept.
    */
   partFailures?: Array<{ part: number; failed: string; status?: number; stopped?: string }>;
 }
 
-/** GET /v1/projects/:pid/survey/review: the project's last review, and whether the survey is still the one reviewed */
+/**
+ * GET /v1/projects/:pid/survey/review, and POST (202: a review started, which goes on in the background): the review
+ * on its way, with its findings so far, else the project's last review (one interrupted kept, with what it had
+ * reviewed); and whether the survey is still the one reviewed. The page asks again every 2 s while one is running:
+ * those requests are what give the server the CPU to go on with it (DEPLOY.md, "Cloud Run billing").
+ */
 export interface SurveyLastReviewAnswer {
   review: SurveyReviewAnswer | null;
   current: boolean;
+  /** A review on its way: when it started, who started it (null: an account deleted), its parts reviewed of all */
+  running: SurveyReviewRunning | null;
+  /**
+   * The newest review failed with nothing reviewed (every part failed): why, as a refusal of the model says it, and
+   * when. `review` is then an earlier one, or none.
+   */
+  failed: { code: string; reason: string; modelStatus?: number; at: number } | null;
+}
+
+export interface SurveyReviewRunning {
+  startedAt: number;
+  startedBy: string | null;
+  parts: number;
+  done: number;
 }
 
 /**

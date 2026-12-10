@@ -38,7 +38,8 @@
     "smoke:pg:safety": "tsx scripts/pg-smoke-safety.mts",
     "smoke:pg:give": "tsx scripts/pg-smoke-give.mts",
     "smoke:pg:invite-plots": "tsx scripts/pg-smoke-invite-plots.mts",
-    "smoke:pg:offers": "tsx scripts/pg-smoke-offers.mts"
+    "smoke:pg:offers": "tsx scripts/pg-smoke-offers.mts",
+    "smoke:pg:review": "tsx scripts/pg-smoke-survey-review.mts"
   },
   "dependencies": {
     "@fastify/proxy-addr": "^5.1.3",

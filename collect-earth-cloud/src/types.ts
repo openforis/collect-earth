@@ -579,6 +579,8 @@ export interface AiRunProgress {
   inputTokens: number;
   outputTokens: number;
   toolCalls: AiToolCall[];
+  /** The result so far, stored with the run while it goes on (a survey review's parts done); absent: kept as it is */
+  result?: unknown;
 }
 
 export interface AiRunEnd extends AiRunProgress {

@@ -1,5 +1,5 @@
 import type { AttentionItem, AttentionKind, AttentionPerson, Forecast, ProgressDay, ProgressSettings, PublicProgress } from "./api";
-import { formatNumber } from "./format";
+import { formatDate, formatNumber } from "./format";
 import type { MessageKey, Translate } from "./i18n";
 import { rateText } from "./qualityView";
 import type { ProjectTab } from "./router";
@@ -145,6 +145,8 @@ export const ATTENTION_PLACE: Record<AttentionKind, { tab: ProjectTab; view?: st
   // The reference plots: who is under the accuracy target, and reference answers most collectors contradict
   belowAccuracy: { tab: "quality", view: "warnings", go: "progress.goWarnings" },
   doubtfulReference: { tab: "quality", view: "warnings", go: "progress.goWarnings" },
+  // Opens the designer's Review panel (openSurveyReview), not only the page
+  surveyReviewed: { tab: "setup", view: "survey", go: "survey.review.open" },
 };
 
 export function attentionAction(t: Translate, kind: AttentionKind): { tab: ProjectTab; view?: string; label: string } {
@@ -202,6 +204,14 @@ export function attentionText(t: Translate, item: AttentionItem, language: strin
       return { title: t("attention.belowAccuracyTitle"), text: [t(one ? "attention.belowAccuracyOne" : "attention.belowAccuracy", { count, target: item.target })] };
     case "doubtfulReference":
       return { title: t("attention.doubtfulTitle"), text: [t(one ? "attention.doubtfulOne" : "attention.doubtful", { count })] };
+    case "surveyReviewed":
+      return {
+        title: t("attention.surveyReviewedTitle"),
+        text: [
+          t("attention.surveyReviewed", { count, date: formatDate(item.reviewedAt, language) }),
+          ...(item.failedParts > 0 ? [t("attention.surveyReviewedPartly", { failed: formatNumber(item.failedParts, language) })] : []),
+        ],
+      };
   }
 }
 

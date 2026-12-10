@@ -236,3 +236,33 @@ A part now starts with 16,384 output tokens, not 8,192: they count the model's t
 3,000 to 4,000 tokens before it, so an answer that was right could be cut. More would not be written before the
 deadline (Flash writes 16,384 in one to two minutes), and a part that still runs out keeps what is whole and is not
 asked again (a call is asked again only with more tokens than it had).
+
+## In the background (10 December 2026)
+
+A review took up to 165 s with the coordinator waiting on the panel, and one left before it ended was lost (the
+server works between requests only while a page asks; see DEPLOY.md, "Cloud Run billing"). Now:
+
+- `POST /survey/review` answers 202 at once; the run goes on in the background (`AiRunService.startSurveyReview`).
+  After each call it stores its result so far with the run (`updateAiRun`'s new `result`, both stores; the smoke
+  script `npm run smoke:pg:review`): the answer with the findings so far (`pendingParts` while it runs) and each part's
+  model answer by a hash of what the part sends (`reuse`). A change is tried once per review (`reviewFindings`'
+  `tried` cache), not again each time the findings are put together.
+- `GET /survey/review` gives the review on its way (`running`: started when and by whom, parts done of all), else the
+  last one with something reviewed, an interrupted one included (its parts not reviewed said failed `interrupted`),
+  and `failed` when the newest one reviewed nothing. A review left running past its deadline and a minute by a server
+  that stopped is ended there as interrupted (one AI run at a time in a project: it is that one); one stopped with the
+  server (`close`) keeps what it had.
+- Reviewed again after a review that did not review every part, of the same revision and in the same languages: only
+  the parts not reviewed are asked, the others' answers and the summary kept. After a whole review, a review again is
+  a fresh one. Reusing parts across revisions (only the parts a change touched asked) is the next step.
+- The dashboard holds one copy of the answer (`["project", id, "surveyReview"]`, `surveyReviewWatch.ts`), read by the
+  coordinator's project page on every page (`SurveyReviewNotice`) and by the designer's Review panel, asked again every
+  2 s while a review runs. The panel shows how far it is ("3 of 6 parts reviewed", who started it and when) and the
+  findings so far; Review and Ask are off meanwhile. When a review ends elsewhere than in the panel shown, a notice
+  says so ("Suggestions: 8", or that it failed) with "Open the review", which opens the designer on its Review panel
+  (`?survey=edit&review=open`, or an event when the Survey form page is the one shown). A review that ended with
+  suggestions is a card of the bell and the Progress tab for 3 days (`surveyReviewed`), with the same button.
+
+Checked on screen with a local server whose AI stand-in answers each call after 8 s: progress, findings so far, the
+coordinator going to the Progress tab and the notice there after 17 s (9 requests, none once it ended), the card and
+the bell's "Open the review", and the notice over the designer open on another panel (none while the panel shows it).

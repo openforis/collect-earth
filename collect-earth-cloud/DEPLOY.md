@@ -1127,6 +1127,10 @@ decided (30 October 2026) to keep it. What it means:
   server the CPU to go on. A tab closed (or hidden) during a review pauses it; if it
   is not shown again it fails as "interrupted" or "took too long", **after its
   tokens were billed**. The panel says "Keep this page open until it has finished".
+- **A survey review (the designer's AI review) likewise runs while the project is
+  open in a tab**, on any of its pages: they ask for its progress every 2 seconds. A
+  review the tab left is ended as "interrupted" when the project is opened again past
+  its deadline; what it had reviewed is kept, and reviewing again asks only the rest.
 - **Fresh quality figures likewise** are worked out while the Quality tab or a
   report is open and asking for them; otherwise the figures shown are the last ones,
   with their time.

@@ -255,3 +255,19 @@ describe("the training card", () => {
     expect(personDetail(tr, item, item.people[0], "en", String)).toBe("Week 1: not passed");
   });
 });
+
+describe("the card of a survey review that ended", () => {
+  it("says its suggestions and its parts not reviewed, and opens the Review panel", async () => {
+    const { attentionAction, attentionText, peopleOf } = await import("./progressView");
+    const { translator } = await import("./i18n");
+    const tr = translator("en");
+    const item = { kind: "surveyReviewed" as const, count: 18, reviewedAt: Date.UTC(2026, 11, 9, 13, 48), failedParts: 0 };
+    const said = attentionText(tr, item, "en");
+    expect(said.title).toBe("The survey review has finished");
+    expect(said.text).toHaveLength(1);
+    expect(said.text[0]).toMatch(/suggestions: 18\. They are in the survey designer's Review panel\.$/);
+    expect(attentionText(tr, { ...item, failedParts: 2 }, "en").text[1]).toBe("Parts that could not be reviewed: 2. Review again to try them.");
+    expect(attentionAction(tr, "surveyReviewed")).toEqual({ tab: "setup", view: "survey", label: "Open the review" });
+    expect(peopleOf(item)).toEqual([]);
+  });
+});

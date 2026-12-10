@@ -2749,7 +2749,7 @@ export class InMemoryStore implements Store {
   async updateAiRun(projectId: string, runId: string, progress: AiRunProgress): Promise<void> {
     const run = this.projects.get(projectId)?.aiRuns.find((r) => r.id === runId);
     if (run?.status === 'running') {
-      Object.assign(run, structuredClone({ inputTokens: progress.inputTokens, outputTokens: progress.outputTokens, toolCalls: progress.toolCalls }));
+      Object.assign(run, structuredClone({ inputTokens: progress.inputTokens, outputTokens: progress.outputTokens, toolCalls: progress.toolCalls, ...('result' in progress ? { result: progress.result ?? null } : {}) }));
     }
   }
 
