@@ -82,9 +82,12 @@ export type HelpCallResult =
   | { ok: false; limit: 'daily' | 'monthly'; resetsAt: number }
   | { ok: false; failed: 'blocked' | 'invalid_answer' | CallFailure; status?: number };
 
-/** A whole survey reviewed (src/ai/surveyReview.ts): its parts a few at a time, all within this long */
+/**
+ * A whole survey reviewed (src/ai/surveyReview.ts): its calls so many at a time (the IPCC template's 10 parts and its
+ * summary in one round), all within this long
+ */
 export const REVIEW_TIMEOUT_MS = 170_000;
-export const REVIEW_CONCURRENCY = 3;
+export const REVIEW_CONCURRENCY = 12;
 
 /** A review's answer, built from the parts' JSON (null for a part that failed); or why there is none */
 /** Why one call of a survey review got no answer: the server's code, the model's status, why it stopped */
@@ -121,6 +124,8 @@ export interface HelpCall {
    * and asked again it runs out of time: two of Demo 2's three review parts ended so, at the deadline.
    */
   salvage?: (text: string) => unknown;
+  /** How much the model may think (default medium) */
+  thinking?: 'low' | 'medium';
 }
 
 /** What one call answered: its JSON, or why not; the tokens it used, and why the model stopped (for the log) */
@@ -415,7 +420,7 @@ export class AiRunService {
           turns: [{ role: 'user', text: call.turn }],
           ...(schema ? { responseSchema: schema } : {}),
           maxOutputTokens,
-          thinking: 'medium',
+          thinking: call.thinking ?? 'medium',
           timeoutMs: Math.max(1000, deadline - Date.now() - 5_000),
         });
       let res: AiResponse;

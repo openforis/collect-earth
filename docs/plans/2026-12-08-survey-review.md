@@ -286,3 +286,15 @@ another question asks every part. The summary is kept when the whole outline is 
 Checked on screen: a review of the demonstration survey (6 parts), one suggestion dismissed, the label of a question
 of the last card changed; "Review the changes" started at "5 of 6 parts reviewed", asked one part, said "Parts not
 changed since the review before, which kept its suggestions: 5 of 6", and the suggestion dismissed stayed dismissed.
+
+## Faster (10 December 2026)
+
+A call takes about as long as what the model writes (its thinking included), and a review as long as its slowest
+round. Parts are now of at most 12,000 characters (24,000 before) and all asked at once (twelve calls at a time, three
+before): the multipurpose template and Demo 2 in 5 parts, the IPCC template in 10 (6 in two rounds before, 153 s), each
+with its summary in one round. At most 24 parts (16). A card's piece and a list's piece are now measured as they are
+sent, in their part's "cards" or "lists" (they could be 12 characters over before).
+
+How much the model thinks over a part is still medium. A review can ask `thinking: "low"` (with `fresh: true`, since a
+part's answers are kept only for a review asked the same) to compare the two on the seeded project with its 12 known
+mistakes, for time and for what each finds, before the default changes.

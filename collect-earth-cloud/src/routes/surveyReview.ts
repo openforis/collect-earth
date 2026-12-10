@@ -360,6 +360,13 @@ interface StoredReview {
 /** A review left running past its deadline (and a margin) by a server that stopped: ended as interrupted */
 const REVIEW_STALE_MS = REVIEW_TIMEOUT_MS + 60_000;
 
+/**
+ * How much the model thinks over a part: medium, unless a review asks otherwise (`thinking`, to compare the two on a
+ * survey with known mistakes before changing it; docs/plans/2026-12-08-survey-review.md, "Faster")
+ */
+export type ReviewThinking = 'low' | 'medium';
+export const REVIEW_THINKING: ReviewThinking = 'medium';
+
 const hashOf = (...texts: string[]) => {
   const h = createHash('sha256');
   for (const t of texts) h.update(t).update('\u0000');
@@ -380,9 +387,16 @@ function structureOf(value: unknown): unknown {
  * checks and conditions name them) and its own content; a label changed elsewhere keeps it. The summary's is its
  * instructions and the whole outline.
  */
-export function reviewHashes(design: SurveyDesign, parts: readonly ReviewPart[], language: AiLanguage, surveyLanguage: string): { parts: string[]; outline: string } {
+export function reviewHashes(
+  design: SurveyDesign,
+  parts: readonly ReviewPart[],
+  language: AiLanguage,
+  surveyLanguage: string,
+  thinking: ReviewThinking = REVIEW_THINKING,
+): { parts: string[]; outline: string } {
   const outline = reviewOutline(design);
-  const system = surveyReviewSystem(language, surveyLanguage);
+  // How much the model thinks is part of how it was asked (the default's answers are those kept)
+  const system = `${thinking === REVIEW_THINKING ? '' : `thinking ${thinking}\n`}${surveyReviewSystem(language, surveyLanguage)}`;
   const structure = JSON.stringify(structureOf(outline));
   return {
     parts: parts.map((part) => hashOf(system, structure, JSON.stringify(part.content))),
@@ -497,7 +511,8 @@ export async function registerSurveyReviewRoutes(app: FastifyInstance, store: St
     if (before.running) return sendOneCallRefusal(reply, { limit: 'busy' }, settings);
     const revision = revisionOf(survey);
     const reuse = body.fresh === true ? null : await reusable(projectId, revision, language, surveyLanguage);
-    const hashed = reviewHashes(design, parts, language, surveyLanguage);
+    const thinking: ReviewThinking = body.thinking === 'low' || body.thinking === 'medium' ? body.thinking : REVIEW_THINKING;
+    const hashed = reviewHashes(design, parts, language, surveyLanguage, thinking);
     const hashes = hashed.parts;
     const kept = hashes.map((hash) => reuse?.parts.find((p) => p.hash === hash && p.output !== null)?.output ?? null);
     const reusedParts = kept.filter((k) => k !== null).length;
@@ -506,7 +521,7 @@ export async function registerSurveyReviewRoutes(app: FastifyInstance, store: St
     const outline = reviewOutline(design);
     const system = surveyReviewSystem(language, surveyLanguage);
     const calls: Array<HelpCall | null> = parts.map((part, i) =>
-      kept[i] !== null ? null : { system, turn: surveyReviewTurn(outline, part), schema: SURVEY_REVIEW_SCHEMA, maxOutputTokens: PART_OUTPUT_TOKENS, withoutSchemaIfRefused: true, salvage: salvageFindings },
+      kept[i] !== null ? null : { system, turn: surveyReviewTurn(outline, part), schema: SURVEY_REVIEW_SCHEMA, maxOutputTokens: PART_OUTPUT_TOKENS, withoutSchemaIfRefused: true, salvage: salvageFindings, thinking },
     );
     // And the survey summed up, from its outline, in the same run (last): none when that call fails
     calls.push(keptSummary !== null ? null : { system: surveySummarySystem(language), turn: surveySummaryTurn(outline), schema: SURVEY_SUMMARY_SCHEMA, maxOutputTokens: SUMMARY_OUTPUT_TOKENS });

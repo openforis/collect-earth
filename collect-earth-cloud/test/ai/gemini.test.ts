@@ -153,6 +153,7 @@ describe('toGeminiRequest', () => {
     expect(final.thinkingConfig).toEqual({ thinkingLevel: ThinkingLevel.MEDIUM });
     expect(final.httpOptions).toEqual({ timeout: 170_000 });
     expect(toGeminiRequest('m', { ...base, thinking: 'medium' }).config!.thinkingConfig).toEqual({ thinkingLevel: ThinkingLevel.MEDIUM });
+    expect(toGeminiRequest('m', { ...base, thinking: 'low' }).config!.thinkingConfig).toEqual({ thinkingLevel: ThinkingLevel.LOW });
     expect(toGeminiRequest('m', base).config).not.toHaveProperty('httpOptions');
     expect(toGeminiRequest('m', base).config).not.toHaveProperty('thinkingConfig');
   });

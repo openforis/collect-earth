@@ -323,6 +323,8 @@ describe('POST /survey/review', () => {
     expect(started.review).toMatchObject({ parts, pendingParts: parts, failedParts: 0, findings: [] });
     // One at a time: another review waits for this one
     expect((await start()).statusCode).toBe(409);
+    // Its calls all at once: every part and the summary asked before any answers
+    await vi.waitFor(() => expect(h.asked).toHaveLength(parts + 1));
     await h.next();
     await vi.waitFor(async () => expect((await last()).running?.done).toBe(1));
     expect((await last()).review?.pendingParts).toBe(parts - 1);
@@ -418,6 +420,25 @@ describe('POST /survey/review', () => {
     expect(hashes(d, 'fr').parts.filter((h, i) => h === before.parts[i])).toEqual([]);
     expect(hashes(d, 'en', 'es').parts.filter((h, i) => h === before.parts[i])).toEqual([]);
     expect(hashes(d)).toEqual(before);
+  });
+
+  it('thinks medium over each part, or as a review asks (to compare); its answers kept only for a review asked the same', async () => {
+    await setUp();
+    const parts = reviewParts(design).parts.length;
+    const asked: AiRequest[] = [];
+    const fake = createFakeClient();
+    client = { generate: (req) => (asked.push(req), fake.generate(req)) };
+    await review();
+    expect(asked.slice(0, parts).map((r) => r.thinking)).toEqual(Array(parts).fill('medium'));
+    asked.length = 0;
+    await review(owner.token, { language: 'en', thinking: 'low', fresh: true });
+    const partCalls = asked.filter((r) => r.responseSchema === SURVEY_REVIEW_SCHEMA);
+    expect(partCalls.map((r) => r.thinking)).toEqual(Array(parts).fill('low'));
+    // All at once: the parts and the summary in one round
+    expect(asked).toHaveLength(parts + 1);
+    const hashes = (thinking?: 'low' | 'medium') => reviewHashes(design, reviewParts(design).parts, 'en', 'en', thinking).parts;
+    expect(hashes('low').filter((h, i) => h === hashes()[i])).toEqual([]);
+    expect(hashes('medium')).toEqual(hashes());
   });
 
   it('after a change of the survey, asks only the parts it changed; asked fresh, every part', async () => {

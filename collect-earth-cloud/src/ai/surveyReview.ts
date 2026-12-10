@@ -8,9 +8,13 @@ import type { DesignItem, DesignList, DesignListItem, DesignQuestion, DesignRule
 import { conditionText, CONDITION_WORDS, DATA_NOTE, DOMAIN, RULE_WORDS, STRING } from './surveyHelp.js';
 import { languageName, type AiLanguage } from './prompts.js';
 
-/** The most characters of one part's JSON, the most parts of a survey (more are left out and said so) */
-export const PART_CHARS = 24_000;
-export const MAX_PARTS = 16;
+/**
+ * The most characters of one part's JSON, the most parts of a survey (more are left out and said so). A call takes
+ * as long as what the model writes, and the parts go together (REVIEW_CONCURRENCY): smaller parts, a shorter review
+ * (24,000 until 10 December 2026: the IPCC template in 6 parts, two rounds, 153 s; now 10 parts in one round).
+ */
+export const PART_CHARS = 12_000;
+export const MAX_PARTS = 24;
 /** The most findings the model gives for one part, and kept of a whole review */
 export const MAX_PART_FINDINGS = 25;
 export const MAX_FINDINGS = 200;
@@ -148,7 +152,8 @@ export function reviewParts(design: SurveyDesign, maxChars = PART_CHARS): { part
     const items = page.items.filter((i) => i.kind === 'table' || asked(i)).map(itemOf);
     let piece: Array<Record<string, unknown>> = [];
     for (const item of items) {
-      if (piece.length > 0 && size({ card, items: [...piece, item] }) > maxChars) {
+      // Measured as a part sends it (in its "cards"), so that a card's piece alone fits
+      if (piece.length > 0 && size({ cards: [{ card, items: [...piece, item] }] }) > maxChars) {
         blocks.push({ card, items: piece });
         piece = [];
       }
@@ -161,7 +166,7 @@ export function reviewParts(design: SurveyDesign, maxChars = PART_CHARS): { part
   // names its parent wherever that is)
   const lists: Array<Record<string, unknown>> = [];
   for (const whole of shownLists(design).map(listOf)) {
-    if (size(whole) <= maxChars) {
+    if (size({ lists: [whole] }) <= maxChars) {
       lists.push(whole);
       continue;
     }
@@ -174,7 +179,8 @@ export function reviewParts(design: SurveyDesign, maxChars = PART_CHARS): { part
     let piece: Array<Record<string, unknown>> = [];
     const header = { ...whole, piece: '1 of 9', firstLevelItems: firstLevel };
     for (const item of items) {
-      if (piece.length > 0 && size({ ...header, items: [...piece, item] }) > maxChars) {
+      // Measured as a part sends it (in its "lists")
+      if (piece.length > 0 && size({ lists: [{ ...header, items: [...piece, item] }] }) > maxChars) {
         pieces.push(piece);
         piece = [];
       }
