@@ -323,3 +323,9 @@ suggestions so far: 3" at 26 s), the notice on the Progress tab, and the Survey 
 A review's calls now have 4 minutes (170 s while the coordinator's request waited for the review): with several
 reviews at once, part 6 of the IPCC template took more than 170 s. A review left running by a server that stopped is
 ended as interrupted after 5 minutes.
+
+Three reviews at once with 4 minutes (the seeded projects and Demo 2): every part reviewed, IPCC 63 s, multipurpose
+95 s, Demo 2 115 s. Demo 2 is the slowest every time: 25 of its 44 suggestions are about its lists and their items
+(placeholders in four languages), written by one or two parts. Code lists now go in parts of at most 6,000 characters
+(`LIST_PART_CHARS`): Demo 2 in 6 parts (3 of lists, 2 before), multipurpose 6, IPCC 16 with its summary in one round
+(18 calls at a time).

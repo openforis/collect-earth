@@ -8,7 +8,7 @@ import { unzipSync } from 'fflate';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AiError, type AiClient, type AiRequest, type AiResponse } from '../../src/ai/client.js';
 import { createFakeClient } from '../../src/ai/fake.js';
-import { askParts, PART_CHARS, reviewOutline, reviewParts, salvageFindings, surveyAskSystem, surveyReviewSystem, SURVEY_ASK_SCHEMA, SURVEY_REVIEW_SCHEMA, SURVEY_SUMMARY_SCHEMA } from '../../src/ai/surveyReview.js';
+import { askParts, LIST_PART_CHARS, PART_CHARS, reviewOutline, reviewParts, salvageFindings, surveyAskSystem, surveyReviewSystem, SURVEY_ASK_SCHEMA, SURVEY_REVIEW_SCHEMA, SURVEY_SUMMARY_SCHEMA } from '../../src/ai/surveyReview.js';
 import { zipCep } from '../../src/cep.js';
 import { LOCAL_OFF_ROUTES } from '../../src/local.js';
 import { surveyDesign } from '../../src/survey/design.js';
@@ -35,7 +35,8 @@ describe('the survey in parts', () => {
       expect(left).toBe(0);
       const sent: string[] = [];
       for (const part of parts) {
-        expect(JSON.stringify(part.content).length).toBeLessThanOrEqual(PART_CHARS + (part.key === 'part1' ? 6000 : 0));
+        // Lists in smaller parts: most findings are about their items
+        expect(JSON.stringify(part.content).length).toBeLessThanOrEqual(('lists' in part.content ? LIST_PART_CHARS : PART_CHARS) + (part.key === 'part1' ? 6000 : 0));
         for (const block of (part.content.cards ?? []) as Array<{ items: Array<{ name: string; kind: string; columns?: Array<{ name: string }> }> }>) {
           for (const i of block.items) sent.push(i.name, ...(i.columns ?? []).map((c) => c.name));
         }

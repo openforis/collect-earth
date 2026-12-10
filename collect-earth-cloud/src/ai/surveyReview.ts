@@ -14,6 +14,8 @@ import { languageName, type AiLanguage } from './prompts.js';
  * (24,000 until 10 December 2026: the IPCC template in 6 parts, two rounds, 153 s; now 10 parts in one round).
  */
 export const PART_CHARS = 12_000;
+/** A part of code lists: smaller, since most findings are about items (a placeholder, a translation each) */
+export const LIST_PART_CHARS = 6_000;
 export const MAX_PARTS = 24;
 /** The most findings the model gives for one part, and kept of a whole review */
 export const MAX_PART_FINDINGS = 25;
@@ -127,18 +129,18 @@ export interface ReviewPart {
  * long one in several parts (a table never cut), then the lists the form shows (a long one in pieces of its items). The survey's title and the cards'
  * labels go with the first part. At most MAX_PARTS; `left` says how many were left out.
  */
-export function reviewParts(design: SurveyDesign, maxChars = PART_CHARS): { parts: ReviewPart[]; left: number } {
+export function reviewParts(design: SurveyDesign, maxChars = PART_CHARS, listChars = Math.min(maxChars, LIST_PART_CHARS)): { parts: ReviewPart[]; left: number } {
   const parts: ReviewPart[] = [];
   const size = (v: unknown) => JSON.stringify(v).length;
   /** Things in parts of at most maxChars, each part `wrap`ped; one thing too long alone is a part of its own */
-  function pack<T>(things: T[], wrap: (some: T[]) => Record<string, unknown>, name: (some: T[]) => string) {
+  function pack<T>(things: T[], wrap: (some: T[]) => Record<string, unknown>, name: (some: T[]) => string, limit = maxChars) {
     let some: T[] = [];
     const flush = () => {
       if (some.length > 0) parts.push({ key: '', holds: name(some), content: wrap(some) });
       some = [];
     };
     for (const thing of things) {
-      if (some.length > 0 && size(wrap([...some, thing])) > maxChars) flush();
+      if (some.length > 0 && size(wrap([...some, thing])) > limit) flush();
       some.push(thing);
     }
     flush();
@@ -166,7 +168,7 @@ export function reviewParts(design: SurveyDesign, maxChars = PART_CHARS): { part
   // names its parent wherever that is)
   const lists: Array<Record<string, unknown>> = [];
   for (const whole of shownLists(design).map(listOf)) {
-    if (size({ lists: [whole] }) <= maxChars) {
+    if (size({ lists: [whole] }) <= listChars) {
       lists.push(whole);
       continue;
     }
@@ -180,7 +182,7 @@ export function reviewParts(design: SurveyDesign, maxChars = PART_CHARS): { part
     const header = { ...whole, piece: '1 of 9', firstLevelItems: firstLevel };
     for (const item of items) {
       // Measured as a part sends it (in its "lists")
-      if (piece.length > 0 && size({ lists: [{ ...header, items: [...piece, item] }] }) > maxChars) {
+      if (piece.length > 0 && size({ lists: [{ ...header, items: [...piece, item] }] }) > listChars) {
         pieces.push(piece);
         piece = [];
       }
@@ -189,7 +191,7 @@ export function reviewParts(design: SurveyDesign, maxChars = PART_CHARS): { part
     if (piece.length > 0) pieces.push(piece);
     pieces.forEach((p, i) => lists.push({ ...whole, piece: `${i + 1} of ${pieces.length}`, firstLevelItems: firstLevel, items: p }));
   }
-  pack(lists, (some) => ({ lists: some }), (some) => [...new Set(some.map((l) => l.name as string))].join(', '));
+  pack(lists, (some) => ({ lists: some }), (some) => [...new Set(some.map((l) => l.name as string))].join(', '), listChars);
   // Every check with its messages in every language, apart: a message that says another number than its check is the
   // mistake most often missed among a card's other texts (the IPCC coverage check's Spanish and French messages)
   const checks: Array<Record<string, unknown>> = [];
