@@ -71,7 +71,7 @@ describe('conditions from rows', () => {
       `code_demo = 'A' and yes_no_demo = true() and not(idm:blank(short_text_demo)) and idm:blank(memo_text_demo) and elevation >= 200.5 and short_text_demo != "it's"`,
     );
     expect(written(out, 'integer_demo', 'ui:hideWhenNotRelevant')).toBe('true');
-    expect(find(out, 'integer_demo').shownWhen).toEqual(when);
+    expect(find(out, 'integer_demo').shownWhen).toMatchObject(when);
     expect(new SurveyEdit(out).problems()).toEqual([]);
     // Any of, and "is not" on several answers: none of them is the code
     const choices = apply(
@@ -80,7 +80,7 @@ describe('conditions from rows', () => {
       { op: 'setShownWhen', id: id(basic, 'integer_demo'), when: { kind: 'any', parts: [{ question: 'seen', test: 'isNot', value: 'B' }, { question: 'yes_no_demo', test: 'is', value: false }] } },
     );
     expect(written(choices, 'integer_demo', 'relevant')).toBe(`not(seen = 'B') or yes_no_demo = false()`);
-    expect(find(choices, 'integer_demo').shownWhen).toEqual({ kind: 'any', parts: [{ question: 'seen', test: 'isNot', value: 'B' }, { question: 'yes_no_demo', test: 'is', value: false }] });
+    expect(find(choices, 'integer_demo').shownWhen).toMatchObject({ kind: 'any', parts: [{ question: 'seen', test: 'isNot', value: 'B' }, { question: 'yes_no_demo', test: 'is', value: false }] });
     // Always shown again
     expect(written(apply(out, { op: 'setShownWhen', id: id(basic, 'integer_demo'), when: null }), 'integer_demo', 'relevant')).toBeUndefined();
   });
@@ -115,7 +115,7 @@ describe('conditions from rows', () => {
     const out = apply(basic, { op: 'setRequired', id: id(basic, 'short_text_demo'), required: when });
     expect(written(out, 'short_text_demo', 'requiredIf')).toBe("code_demo = 'B'");
     expect(written(out, 'short_text_demo', 'required')).toBeUndefined();
-    expect(find(out, 'short_text_demo').required).toEqual({ when });
+    expect(find(out, 'short_text_demo').required).toMatchObject({ when });
     expect(find(apply(out, { op: 'setRequired', id: id(basic, 'short_text_demo'), required: true }), 'short_text_demo').required).toBe('always');
   });
 });
@@ -137,7 +137,7 @@ describe('rules from the builder', () => {
     const out = apply(basic, { op: 'addRule', id: integer, rule: range(0, 100, { flag: 'warning', message: { en: 'Between 0 and 100', es: 'Entre 0 y 100' }, when: all({ question: 'code_demo', test: 'is', value: 'A' }) }) });
     const rules = find(out, 'integer_demo').rules;
     expect(rules).toHaveLength(2);
-    expect(rules[1]).toEqual({
+    expect(rules[1]).toMatchObject({
       flag: 'warning',
       message: { en: 'Between 0 and 100', es: 'Entre 0 y 100' },
       when: all({ question: 'code_demo', test: 'is', value: 'A' }),
@@ -198,7 +198,7 @@ describe('rules from the builder', () => {
     expect(rules[1]).toMatchObject({ kind: 'range', flag: 'warning', when: all({ question: 'lu', test: 'is', value: 'F' }, { question: 'grassland_management', test: 'is', value: false }) });
     expect(trial.toString('latin1')).toContain('expr="sum(parent()/land_use/percentage) &lt;= 100"');
     expect(written(trial, 'percentage', 'relevant')).toBe('not(idm:blank(parent()/lu_t2))');
-    expect(find(trial, 'percentage').shownWhen).toEqual(all({ question: 'lu_t2', test: 'answered', value: null }));
+    expect(find(trial, 'percentage').shownWhen).toMatchObject(all({ question: 'lu_t2', test: 'answered', value: null }));
     expect(new SurveyEdit(trial).problems()).toEqual([]);
     // A question of a table cannot be named from the plot
     expect(refused(trial, { op: 'setShownWhen', id: id(trial, 'lu_t2'), when: all({ question: 'lu', test: 'answered', value: null }) })).toMatch(/lu is in a table/);

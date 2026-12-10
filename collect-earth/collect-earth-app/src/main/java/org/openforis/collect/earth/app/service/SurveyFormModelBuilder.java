@@ -24,6 +24,7 @@ import org.openforis.collect.metamodel.ui.UIOptions;
 import org.openforis.collect.metamodel.ui.UIOptions.CodeAttributeLayoutType;
 import org.openforis.collect.metamodel.ui.UITable;
 import org.openforis.collect.model.CollectSurvey;
+import org.openforis.idm.metamodel.AttributeDefault;
 import org.openforis.idm.metamodel.AttributeDefinition;
 import org.openforis.idm.metamodel.BooleanAttributeDefinition;
 import org.openforis.idm.metamodel.CodeAttributeDefinition;
@@ -66,6 +67,8 @@ public class SurveyFormModelBuilder {
 			Arrays.asList("operator", "location", "plot_file", "actively_saved", "actively_saved_on"));
 
 	private static final String COLLECT_PREFIX = "collect_";
+	/** The default that numbers the rows the operator adds: the row's position among its entity's */
+	static final String ROW_NUMBER = "idm:position($context)";
 
 	private final CollectSurvey survey;
 	private final String language;
@@ -453,7 +456,29 @@ public class SurveyFormModelBuilder {
 	}
 
 	private boolean shownChild(NodeDefinition def) {
-		return def instanceof AttributeDefinition && available(def) && !uiOptions.isHidden(def);
+		return def instanceof AttributeDefinition && available(def) && !uiOptions.isHidden(def) && !isRowNumber(def);
+	}
+
+	/**
+	 * The key of a row the operator adds, numbered by Collect: a number, key of a multiple entity, whose first default,
+	 * under no condition, is the row's position ({@code idm:position($context)}). Collect fills it as the row is added
+	 * (1, 2, 3...), so the form does not ask it. The cloud's src/survey/design.ts (isRowNumber) reads it the same way.
+	 */
+	static boolean isRowNumber(NodeDefinition def) {
+		if (!(def instanceof NumberAttributeDefinition) || !((NumberAttributeDefinition) def).isKey()) {
+			return false;
+		}
+		EntityDefinition parent = def.getParentEntityDefinition();
+		if (parent == null || !parent.isMultiple()) {
+			return false;
+		}
+		List<AttributeDefault> defaults = ((NumberAttributeDefinition) def).getAttributeDefaults();
+		if (defaults == null || defaults.isEmpty()) {
+			return false;
+		}
+		AttributeDefault first = defaults.get(0);
+		return StringUtils.isBlank(first.getCondition()) && first.getExpression() != null
+				&& ROW_NUMBER.equals(first.getExpression().replaceAll("\\s+", ""));
 	}
 
 	private Map<String, Object> field(AttributeDefinition def, String name) {

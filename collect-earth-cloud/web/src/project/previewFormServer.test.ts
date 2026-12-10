@@ -105,9 +105,16 @@ describe("the preview's form server", () => {
     const { store, info } = await open(logic);
     expect(info("collect_entity_change[1].integer_change_num")).toBeUndefined();
     await store.addEntity("change");
-    expect(info("collect_entity_change[1].integer_change_num")).toMatchObject({ visible: true, inError: true });
+    // the key numbers the rows, as Collect fills it: never a field of the form, and never in error
+    expect(info("collect_entity_change[1].integer_change_num")).toMatchObject({ value: "1", inError: false });
+    expect(store.getState().model?.tabs.flatMap((tab) => tab.items).find((i) => i.kind === "multiple")?.fields.map((f) => f.name))
+      .not.toContain("collect_entity_change[$index].integer_change_num");
     await answer(store, "collect_entity_change[1].code_lu_change_type", "lu_change");
     expect(info("collect_entity_change[1].code_from_lu")?.visible).toBe(true);
+    await store.addEntity("change");
+    expect(info("collect_entity_change[2].integer_change_num")?.value).toBe("2");
+    await store.deleteEntity("change");
+    expect(info("collect_entity_change[2].integer_change_num")).toBeUndefined();
     await store.deleteEntity("change");
     expect(info("collect_entity_change[1].integer_change_num")).toBeUndefined();
   });
@@ -138,11 +145,49 @@ describe("the preview's form server", () => {
     const design: SurveyDesign = { ...tables, pages: [{ ...tables.pages[0], items: [constant, ...tables.pages[0].items.slice(1)] }, ...tables.pages.slice(1)] };
     const { info } = await open(design);
     expect(info(`collect_text_${constant.name}`)?.value).toBe("fixed");
-    const names = notTried(logic).map((i) => i.name);
-    expect(names).toEqual(expect.arrayContaining(["change_yr", "lu_change_type", "cyclical_system", "previous_label", "from_sub"]));
-    // not what the form shows nothing of (a hidden calculated value), nor what the builder says
-    expect(names).not.toContain("to_lu");
-    expect(names).not.toContain("lu_t2");
+    // hand-written expressions are evaluated as Collect does: nothing of this survey is left untried
+    expect(notTried(logic).map((i) => i.name)).toEqual([]);
     expect(notTried(design).map((i) => i.name)).not.toContain(constant.name);
+    // but for what the preview does not know (a lookup in the server's tables, a check of Collect's other kinds)
+    const lookup: DesignQuestion = { ...constant, name: "looked_up", formulas: [{ value: null, expression: "idm:lookup('sampling_design', 'region', 'plot', id)", when: null }], hidden: false };
+    const compared: DesignQuestion = { ...constant, name: "compared", formulas: null, rules: [{ kind: "advanced", text: "compare lt=10", expression: false, flag: "error", message: {}, when: null }] };
+    const unknown: SurveyDesign = { ...tables, pages: [{ ...tables.pages[0], items: [lookup, compared, ...tables.pages[0].items] }, ...tables.pages.slice(1)] };
+    expect(notTried(unknown).map((i) => i.name)).toEqual(["looked_up", "compared"]);
+  });
+
+  it("works out hand-written expressions as Collect does, in the rows added too", async () => {
+    const { store, info } = await open(logic);
+    await answer(store, "collect_code_lu_t2", "F");
+    await answer(store, "collect_code_sub_t2", "Forest_type1");
+    await store.addEntity("change");
+    const row = (n: number, name: string) => info(`collect_entity_change[${n}].${name}`);
+    // calculated from the plot: the land use and subdivision of the recent year, and their words
+    expect(row(1, "code_to_lu")?.value).toBe("F");
+    expect(row(1, "code_to_sub")?.value).toBe("Forest_type1");
+    expect(row(1, "code_previous_label")?.value).toBe("Forest: type I");
+    // a comparison with no answer is false in Collect, "is not" too: nothing of a land use change is asked yet
+    expect(row(1, "code_from_lu")?.visible).toBe(false);
+    expect(row(1, "code_how_long_was_non_forest_before")?.visible).toBe(false);
+    await answer(store, "collect_entity_change[1].code_lu_change_type", "lu_change");
+    await answer(store, "collect_entity_change[1].code_from_lu", "C");
+    // the sub-list hangs under a calculated land use, which the form never shows: its items are offered all the same
+    expect(row(1, "code_from_lu_actual")?.value).toBe("C");
+    expect(row(1, "code_from_sub")).toMatchObject({ visible: true, possibleCodedItems: [{ code: "Annual_crop" }, { code: "Perennial_crop" }] });
+    await answer(store, "collect_entity_change[1].code_from_sub", "Annual_crop");
+    // the next change starts from what the one before changed from, and a check between the two rows holds it
+    await store.addEntity("change");
+    expect(row(2, "code_previous_label")?.value).toBe("Cropland: Annual Crop");
+    await answer(store, "collect_entity_change[1].code_change_yr", "2015");
+    await answer(store, "collect_entity_change[2].code_change_yr", "2020");
+    expect(row(2, "code_change_yr")).toMatchObject({ inError: true, errorMessage: expect.stringMatching(/less than the year of the\s+previous one/) });
+    // the same subdivision as the recent year's is refused
+    await answer(store, "collect_entity_change[2].code_lu_change_type", "lu_change");
+    await answer(store, "collect_entity_change[2].code_from_lu", "C");
+    await answer(store, "collect_entity_change[2].code_from_sub", "Annual_crop");
+    expect(row(2, "code_from_sub")?.inError).toBe(true);
+    // the first change answered otherwise: the second follows, and what hung under the old answer is emptied
+    await answer(store, "collect_entity_change[1].code_from_lu", "G");
+    expect(row(1, "code_from_sub")?.value).toBe("");
+    expect(row(2, "code_to_lu")?.value).toBe("G");
   });
 });

@@ -207,6 +207,19 @@
               ]
             }
           ]
+        },
+        {
+          "kind" : "multiple",
+          "entity" : "change",
+          "label" : "Change",
+          "fields" : [
+            {
+              "kind" : "field",
+              "name" : "collect_entity_change[$index].integer_year_of_the_change",
+              "type" : "integer",
+              "label" : "Year of the change"
+            }
+          ]
         }
       ]
     }

@@ -95,6 +95,8 @@ const FIELD_TYPE: Partial<Record<QuestionType, FieldType>> = {
   integer: 'integer', decimal: 'real', text: 'text', memo: 'memo',
 };
 
+/** The prefix of a question's parameter name (collect_<prefix><name>, or <prefix><name> in a table's row); undefined for a kind the form cannot save */
+export const parameterPrefix = (q: DesignQuestion): string | undefined => prefixOf(q);
 const prefixOf = (q: DesignQuestion) => (q.type === 'range' ? (q.integerRange ? 'integer_range_' : 'real_range_') : PREFIX[q.type]);
 const fieldTypeOf = (q: DesignQuestion) => (q.type === 'range' ? (q.integerRange ? 'integerRange' : 'realRange') : FIELD_TYPE[q.type]);
 
@@ -189,7 +191,7 @@ class Builder {
       items.push({ kind: 'multiple', entity: table.name, label: this.label(table), ...this.description(table.help), fields: this.childFields(table, `${prefix}[$index].`) });
       return;
     }
-    const columns = table.columns.filter((c) => !c.uiHide && c !== enumerator);
+    const columns = table.columns.filter((c) => !c.uiHide && c !== enumerator && !c.rowNumber);
     const rowItems = this.lists.get(table.rowsList!) ?? [];
     const out: TableItem = {
       kind: 'table',
@@ -259,7 +261,8 @@ class Builder {
 
   private childFields(table: DesignTable, prefix: string): Field[] {
     const fields: Field[] = [];
-    for (const c of table.columns.filter((c) => !c.uiHide)) {
+    // a row's number is Collect's to fill: not asked
+    for (const c of table.columns.filter((c) => !c.uiHide && !c.rowNumber)) {
       const field = this.field(c, prefix + this.childPrefix(c), table.columns);
       if (field) fields.push(field);
     }

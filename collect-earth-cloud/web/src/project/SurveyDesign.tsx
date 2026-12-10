@@ -10,6 +10,10 @@ import DialogContentText from "@mui/material/DialogContentText";
 import DialogTitle from "@mui/material/DialogTitle";
 import Checkbox from "@mui/material/Checkbox";
 import FormControlLabel from "@mui/material/FormControlLabel";
+import RadioGroup from "@mui/material/RadioGroup";
+import Radio from "@mui/material/Radio";
+import FormLabel from "@mui/material/FormLabel";
+import FormControl from "@mui/material/FormControl";
 import Menu from "@mui/material/Menu";
 import MenuItem from "@mui/material/MenuItem";
 import TextField from "@mui/material/TextField";
@@ -1370,6 +1374,7 @@ function marksOf(w: Words, q: DesignQuestion): ReactNode {
       {q.rules.length > 0 && <Mark title={t("survey.designer.mark.checks")}><FactCheckOutlined /></Mark>}
       {q.formulas && <Mark title={t("survey.designer.mark.calculated")}><CalculateOutlined /></Mark>}
       {q.hidden && !q.formulas && <Mark title={t("survey.designer.mark.hidden")}><VisibilityOffOutlined /></Mark>}
+      {q.rowNumber && <Mark title={t("survey.key.numbered")}><KeyOutlined /></Mark>}
     </>
   );
 }
@@ -1653,12 +1658,9 @@ function PagePanel({ w, page, order, onSelect }: { w: Words; page: DesignPage & 
   );
 }
 
-/** An entity's settings: its texts, its rows, when it is relevant, and its attributes */
-function TablePanel({ w: survey, table, siblings, page, onSelect }: { w: Words; table: DesignTable; siblings: readonly DesignItem[]; page: string; onSelect: (to: Selected) => void }) {
-  const edit = useContext(EditContext);
-  const w = useMemo(() => tableWords(survey, table), [survey, table]);
+/** How an entity gets its rows, in words; and, when the person collecting adds them, the key that numbers them */
+function tableRows(w: Words, table: DesignTable): { kind: string; numbered: string | null } {
   const { t } = w;
-  if (!edit) return null;
   const list = table.rowsList ? w.lists.get(table.rowsList) : undefined;
   const listName = list ? textIn(list.label, w.language, w.design.languages) || list.name : (table.rowsList ?? "");
   const kind =
@@ -1667,6 +1669,18 @@ function TablePanel({ w: survey, table, siblings, page, onSelect }: { w: Words; 
       : table.layout === "table"
         ? table.rowsList ? t("survey.table.table", { list: listName }) : t("survey.table.tableFree")
         : table.rowsList ? t("survey.table.block", { list: listName }) : t("survey.table.blockFree");
+  const number = table.layout === "group" ? undefined : table.columns.find((c) => c.rowNumber);
+  return { kind, numbered: number ? t("survey.table.numbered", { key: textIn(number.label, w.language, w.design.languages) || number.name }) : null };
+}
+
+/** An entity's settings: its texts, its rows, when it is relevant, and its attributes */
+function TablePanel({ w: survey, table, siblings, page, onSelect }: { w: Words; table: DesignTable; siblings: readonly DesignItem[]; page: string; onSelect: (to: Selected) => void }) {
+  const edit = useContext(EditContext);
+  const w = useMemo(() => tableWords(survey, table), [survey, table]);
+  const { t } = w;
+  if (!edit) return null;
+  const list = table.rowsList ? w.lists.get(table.rowsList) : undefined;
+  const { kind, numbered } = tableRows(w, table);
   return (
     <ToolWords.Provider value>
       <Stack spacing={2.5} data-focus-home>
@@ -1682,6 +1696,7 @@ function TablePanel({ w: survey, table, siblings, page, onSelect }: { w: Words; 
         </Group>
         <Group title={t("survey.designer.group.rows")} tips={list ? ["codeList", "name"] : ["name"]}>
           <Detail>{kind}</Detail>
+          {numbered && <Detail>{numbered}</Detail>}
           {list && <Detail>{t("survey.answers", { items: answersText(w, list.items) })}</Detail>}
           {list && (
             <Box>
@@ -2675,7 +2690,10 @@ function QuestionView({ w, q, inTable, table, siblings, page, panel = false, onL
           {required && q.required === "always" && !requiredBox && <Chip size="small" color="primary" variant="outlined" icon={<EmergencyOutlined />} label={required} />}
           {/* A table's key column gives its rows, said on the table already */}
           {q.key && !inTable && <Chip size="small" variant="outlined" icon={<KeyOutlined />} label={t("survey.key")} />}
-          {q.hidden && <Chip size="small" variant="outlined" icon={<VisibilityOffOutlined />} label={t("survey.notShown")} />}
+          {/* The key of rows the person collecting adds: numbered by Collect (never asked), or typed */}
+          {q.rowNumber && <Chip size="small" color="primary" variant="outlined" icon={<KeyOutlined />} label={t("survey.key.numbered")} />}
+          {q.key && inTable && !q.rowNumber && table?.rowsList === null && table.layout !== "group" && <Chip size="small" variant="outlined" icon={<KeyOutlined />} label={t("survey.key.row")} />}
+          {(q.hidden || q.rowNumber) && <Chip size="small" variant="outlined" icon={<VisibilityOffOutlined />} label={t("survey.notShown")} />}
           {q.formulas && <Chip size="small" variant="outlined" icon={<CalculateOutlined />} label={t("survey.isCalculated")} />}
           {q.layout && (
             <Chip size="small" variant="outlined" icon={q.layout === "buttons" ? <SmartButtonOutlined /> : <ArrowDropDownCircleOutlined />}
@@ -2918,13 +2936,7 @@ function TableView({ w: survey, table, siblings, page }: { w: Words; table: Desi
   const w = useMemo(() => tableWords(survey, table), [survey, table]);
   const { t } = w;
   const list = table.rowsList ? w.lists.get(table.rowsList) : undefined;
-  const listName = list ? textIn(list.label, w.language, w.design.languages) || list.name : (table.rowsList ?? "");
-  const kind =
-    table.layout === "group"
-      ? t("survey.table.group")
-      : table.layout === "table"
-        ? table.rowsList ? t("survey.table.table", { list: listName }) : t("survey.table.tableFree")
-        : table.rowsList ? t("survey.table.block", { list: listName }) : t("survey.table.blockFree");
+  const { kind, numbered } = tableRows(w, table);
   const help = textIn(table.help, w.language, w.design.languages);
   return (
     <DropBox dropKey={`n${table.id}`} to={{ place: { kind: "card", page }, order: siblings.map((s) => s.id), on: table.id }}
@@ -2934,6 +2946,7 @@ function TableView({ w: survey, table, siblings, page }: { w: Words; table: Desi
       </Words>
       <ItemTools w={w} item={table} siblings={siblings} page={page} />
       <Detail>{kind}</Detail>
+      {numbered && <Detail>{numbered}</Detail>}
       {list && <Detail>{t("survey.answers", { items: answersText(w, list.items) })}</Detail>}
       <Words target={{ kind: "node", id: table.id }} part="help" value={table.help} label={t("survey.edit.help")} multiline>
         {help && <Detail>{help}</Detail>}
@@ -3807,7 +3820,10 @@ function AddQuestionDialog({ w, where, onClose, onAdd }: {
   );
 }
 
-/** A table on a page: its title and its rows, one per answer of a list (an existing one, or one written here) */
+/**
+ * An entity on a page: its title and its rows. The person collecting adds them, numbered by the key (the choice made
+ * already), or there is one per answer of a list (an existing one, or one written here)
+ */
 function AddTableDialog({ w, page, onClose, onAdd }: { w: Words; page: string; onClose: () => void; onAdd: (ops: SurveyOperation[]) => Promise<AddResult> }) {
   const { t, design, language } = w;
   const edit = useContext(EditContext);
@@ -3815,21 +3831,27 @@ function AddTableDialog({ w, page, onClose, onAdd }: { w: Words; page: string; o
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<ReactNode>(null);
   const [label, setLabel] = useState("");
+  /** Its rows: added by the person collecting and numbered, or one per item of a code list */
+  const [ofList, setOfList] = useState(false);
   const [listName, setListName] = useState(NEW_LIST);
   const [lines, setLines] = useState("");
-  const dirty = label.trim() !== "" || lines.trim() !== "";
+  const dirty = label.trim() !== "" || (ofList && lines.trim() !== "");
   useDraft(dirty);
   const name = uniqueName(slugName(label, "table"), new Set(w.questions.keys()));
   const { items, bad } = itemsFromLines(lines, language);
-  const ready = label.trim() !== "" && (listName !== NEW_LIST || (items.length > 0 && bad.length === 0));
+  const ready = label.trim() !== "" && (!ofList || listName !== NEW_LIST || (items.length > 0 && bad.length === 0));
   const add = async () => {
     const ops: SurveyOperation[] = [];
-    let rows = listName;
-    if (listName === NEW_LIST) {
-      rows = uniqueName(slugName(label, "list"), new Set(design.lists.map((l) => l.name)));
-      ops.push({ op: "addList", name: rows, label: { [language]: label.trim() }, items });
+    if (!ofList) {
+      ops.push({ op: "addTable", label: { [language]: label.trim() }, keyLabel: { [language]: t("survey.table.numberLabel", { label: label.trim() }) }, page, name });
+    } else {
+      let rows = listName;
+      if (listName === NEW_LIST) {
+        rows = uniqueName(slugName(label, "list"), new Set(design.lists.map((l) => l.name)));
+        ops.push({ op: "addList", name: rows, label: { [language]: label.trim() }, items });
+      }
+      ops.push({ op: "addTable", label: { [language]: label.trim() }, page, rows, name });
     }
-    ops.push({ op: "addTable", label: { [language]: label.trim() }, page, rows, name });
     setBusy(true);
     setProblem(null);
     const result = await onAdd(ops);
@@ -3847,15 +3869,34 @@ function AddTableDialog({ w, page, onClose, onAdd }: { w: Words; page: string; o
             onKeyDown={(e) => { if (enterPressed(e)) { e.preventDefault(); if (ready && !busy) void add(); } }}
             helperText={[edit ? writtenIn(edit, t) : "", label.trim() ? t("survey.add.name", { name }) : ""].filter(Boolean).join(" ") || " "}
             slotProps={{ htmlInput: { lang: language } }} />
-          <TextField select label={t("survey.table.rows")} value={listName} onChange={(e) => setListName(e.target.value)} helperText={t("survey.table.rowsHelp")}>
-            <MenuItem value={NEW_LIST}>{t("survey.add.newList")}</MenuItem>
-            {design.lists.filter((l) => !l.external && l.items.length > 0).map((l) => (
-              <MenuItem key={l.name} value={l.name}>
-                {textIn(l.label, language, design.languages) || l.name} ({l.items.length})
-              </MenuItem>
-            ))}
-          </TextField>
-          {listName === NEW_LIST && (
+          <FormControl>
+            <FormLabel id={`${titleId}-rows`}>{t("survey.table.rowsKind")}</FormLabel>
+            <RadioGroup aria-labelledby={`${titleId}-rows`} value={ofList ? "list" : "added"} onChange={(e) => setOfList(e.target.value === "list")}>
+              <FormControlLabel value="added" control={<Radio />} sx={{ alignItems: "flex-start", mt: 0.5 }} label={
+                <Box sx={{ pt: 1 }}>
+                  {t("survey.table.rowsAdded")}
+                  <Typography variant="body2" color="text.secondary">{t("survey.table.rowsAddedHelp")}</Typography>
+                </Box>
+              } />
+              <FormControlLabel value="list" control={<Radio />} sx={{ alignItems: "flex-start", mt: 0.5 }} label={
+                <Box sx={{ pt: 1 }}>
+                  {t("survey.table.rowsOfList")}
+                  <Typography variant="body2" color="text.secondary">{t("survey.table.rowsHelp")}</Typography>
+                </Box>
+              } />
+            </RadioGroup>
+          </FormControl>
+          {ofList && (
+            <TextField select label={t("survey.table.rows")} value={listName} onChange={(e) => setListName(e.target.value)}>
+              <MenuItem value={NEW_LIST}>{t("survey.add.newList")}</MenuItem>
+              {design.lists.filter((l) => !l.external && l.items.length > 0).map((l) => (
+                <MenuItem key={l.name} value={l.name}>
+                  {textIn(l.label, language, design.languages) || l.name} ({l.items.length})
+                </MenuItem>
+              ))}
+            </TextField>
+          )}
+          {ofList && listName === NEW_LIST && (
             <TextField label={t("survey.add.answers")} value={lines} onChange={(e) => setLines(e.target.value)} multiline minRows={4}
               error={bad.length > 0} helperText={answersHelp(t, bad)} slotProps={{ htmlInput: { lang: language } }} />
           )}

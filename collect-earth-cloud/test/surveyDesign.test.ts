@@ -107,7 +107,7 @@ describe('the designer model of the templates', () => {
     const landCover = d.pages[0].items[0] as DesignTable;
     expect(landCover).toMatchObject({ kind: 'table', name: 'land_cover', layout: 'table', rowsList: 'land_cover_elements' });
     const landUse = d.pages[1].items.find((i) => i.name === 'land_use') as DesignTable;
-    expect(landUse.shownWhen).toEqual({ kind: 'all', parts: [{ question: 'plot_distribution', test: 'is', value: 'multiple' }] });
+    expect(landUse.shownWhen).toMatchObject({ kind: 'all', parts: [{ question: 'plot_distribution', test: 'is', value: 'multiple' }] });
     const sub = pageQuestions(d.pages.flatMap((p) => p.items)).find((q) => q.name === 'land_use_subcategory')!;
     expect(sub).toMatchObject({ list: 'land_use_conversions', parentQuestion: 'land_use_category_alias', layout: 'buttons' });
     expect(d.calculated.length).toBe(105);

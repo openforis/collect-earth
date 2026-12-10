@@ -35,6 +35,16 @@
           <label type="instance">Share</label>
         </number>
       </entity>
+      <entity id="8" name="change" multiple="true">
+        <label type="instance">Change</label>
+        <number id="9" name="change_num" required="true" key="true" type="integer">
+          <label type="instance">Change number</label>
+          <default expr="idm:position($context)" />
+        </number>
+        <number id="12" name="change_year" type="integer">
+          <label type="instance">Year</label>
+        </number>
+      </entity>
     </entity>
   </schema>
 </survey>

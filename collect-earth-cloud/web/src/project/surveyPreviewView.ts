@@ -1,7 +1,9 @@
 // The survey's preview (docs/plans/2026-11-18-survey-designer.md, stage 6, "Preview" 1): the form as a person
 // collecting meets it, reacting to the answers typed in it (its server in the browser: previewFormServer.ts). The
 // conditions and rules the builder can say (rows, ranges, lengths, totals) are evaluated here, as the server's impact
-// does on the records (src/survey/impact.ts); an advanced one is not (its question counts as shown, its rule as passed).
+// does on the records (src/survey/impact.ts); a hand-written one is evaluated as Collect does when the caller gives
+// its `Expressions` (previewRecord.ts), else, or when it uses what the preview does not know, it is not (its question
+// counts as shown, its rule as passed).
 
 import type { ConditionPart, DesignCondition, DesignItem, DesignListItem, DesignQuestion, DesignRule, DesignTable, SurveyDesign } from "../api";
 
@@ -20,6 +22,17 @@ export const noAnswers = (): Answers => ({ plot: {}, rows: {} });
 export interface Place {
   table?: DesignTable;
   row?: string;
+}
+
+/**
+ * Hand-written expressions evaluated on the record as Collect evaluates them (previewRecord.ts), from a place (the
+ * plot, or a table's row), `self` naming the attribute a check or a default is of ($this). undefined: the preview
+ * cannot evaluate it.
+ */
+export interface Expressions {
+  condition(text: string, place: Place, self?: string): boolean | undefined;
+  /** A value expression's number; undefined also when it gives none */
+  number(text: string, place: Place, self?: string): number | undefined;
 }
 
 const blank = (a: Answer | undefined) => a === undefined || (Array.isArray(a) ? a.length === 0 : a.trim() === "");
@@ -64,15 +77,20 @@ export function holds(part: ConditionPart, a: Answer | undefined, type: DesignQu
   return part.test === "is" ? same : part.test === "isNot" ? !same : false;
 }
 
-/** Whether a condition holds; null for one the preview cannot evaluate (advanced) */
+/** Whether a condition holds; null for one the preview cannot evaluate (a hand-written one, without `expressions`) */
 export function conditionHolds(
   condition: DesignCondition,
   answers: Answers,
   place: Place,
   typeOf: (name: string) => DesignQuestion["type"] | undefined,
+  expressions?: Expressions,
+  self?: string,
 ): boolean | null {
   if (condition.kind === "never") return false;
-  if (condition.kind === "advanced") return null;
+  if (condition.kind === "advanced") return expressions?.condition(condition.text, place, self) ?? null;
+  // as written, when Collect's own reading of it is at hand: "is not" on no answer is false there, say
+  const asWritten = condition.written !== undefined ? expressions?.condition(condition.written, place, self) : undefined;
+  if (asWritten !== undefined) return asWritten;
   const results = condition.parts.map((p) => holds(p, answerOf(answers, p.question, place), typeOf(p.question)));
   return condition.kind === "all" ? results.every(Boolean) : results.some(Boolean);
 }
@@ -91,16 +109,16 @@ export function typesOf(design: SurveyDesign): (name: string) => DesignQuestion[
 }
 
 /** Whether an item is shown: its condition, when the preview can say (an advanced one shows it) */
-export function isShown(item: DesignItem, answers: Answers, place: Place, typeOf: (name: string) => DesignQuestion["type"] | undefined): boolean {
+export function isShown(item: DesignItem, answers: Answers, place: Place, typeOf: (name: string) => DesignQuestion["type"] | undefined, expressions?: Expressions): boolean {
   if (!item.shownWhen) return true;
-  return conditionHolds(item.shownWhen, answers, item.kind === "table" ? {} : place, typeOf) !== false;
+  return conditionHolds(item.shownWhen, answers, item.kind === "table" ? {} : place, typeOf, expressions) !== false;
 }
 
 /** Whether a question shown must be answered now */
-export function isRequired(q: DesignQuestion, answers: Answers, place: Place, typeOf: (name: string) => DesignQuestion["type"] | undefined): boolean {
+export function isRequired(q: DesignQuestion, answers: Answers, place: Place, typeOf: (name: string) => DesignQuestion["type"] | undefined, expressions?: Expressions): boolean {
   if (q.required === "always") return true;
   if (q.required === "never") return false;
-  return conditionHolds(q.required.when, answers, place, typeOf) === true;
+  return conditionHolds(q.required.when, answers, place, typeOf, expressions) === true;
 }
 
 /** The answers a choice offers: its list's first level, or for a sub-list those under its parent question's answer */
@@ -122,18 +140,19 @@ export function optionsOf(q: DesignQuestion, items: readonly DesignListItem[], a
 
 /**
  * The rules a question's answer breaks now: none while it is not answered (Collect checks only an answer), nor for a
- * rule whose condition does not hold; an advanced rule is not evaluated
+ * rule whose condition does not hold; a hand-written check is evaluated with `expressions`, else not
  */
 export function brokenRules(
   q: DesignQuestion,
   answers: Answers,
   place: Place,
   typeOf: (name: string) => DesignQuestion["type"] | undefined,
+  expressions?: Expressions,
 ): DesignRule[] {
   const a = answerOf(answers, q.name, place);
   if (blank(a)) return [];
   return q.rules.filter((rule) => {
-    if (rule.when && conditionHolds(rule.when, answers, place, typeOf) !== true) return false;
+    if (rule.when && conditionHolds(rule.when, answers, place, typeOf, expressions, q.name) !== true) return false;
     switch (rule.kind) {
       case "range": {
         const n = number(a);
@@ -145,6 +164,7 @@ export function brokenRules(
             const v = number(answerOf(answers, l.bound.question, place));
             return Number.isNaN(v) ? undefined : v;
           }
+          if ("expression" in l.bound) return expressions?.number(l.bound.expression, place, q.name);
           return undefined;
         };
         const lo = limit(rule.min);
@@ -168,6 +188,9 @@ export function brokenRules(
         const eps = 1e-9 * Math.max(1, Math.abs(rule.total));
         return rule.test === "atLeast" ? sum < rule.total - eps : rule.test === "atMost" ? sum > rule.total + eps : Math.abs(sum - rule.total) > eps;
       }
+      case "advanced":
+        // a check holds unless its expression is false (Collect's CustomCheck)
+        return rule.expression && expressions?.condition(rule.text, place, q.name) === false;
       default:
         return false;
     }

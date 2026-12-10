@@ -285,8 +285,17 @@ function readOperation(raw: unknown): SurveyOperation | null {
     }
     case 'addTable': {
       const label = readLocalized(o.label);
-      return label && isString(o.page) && isString(o.rows) && optionalString(o.name, 63) && optionalId(o.before)
-        ? { op: 'addTable', label, page: o.page, rows: o.rows, ...(o.name !== undefined ? { name: o.name } : {}), ...(o.before !== undefined ? { before: o.before } : {}) }
+      const keyLabel = o.keyLabel === undefined ? undefined : readLocalized(o.keyLabel);
+      return label && isString(o.page) && (o.rows === undefined || isString(o.rows)) && keyLabel !== null && optionalString(o.name, 63) && optionalId(o.before)
+        ? {
+            op: 'addTable',
+            label,
+            page: o.page,
+            ...(o.rows !== undefined ? { rows: o.rows } : {}),
+            ...(keyLabel !== undefined ? { keyLabel } : {}),
+            ...(o.name !== undefined ? { name: o.name } : {}),
+            ...(o.before !== undefined ? { before: o.before } : {}),
+          }
         : null;
     }
     case 'deleteTable':
