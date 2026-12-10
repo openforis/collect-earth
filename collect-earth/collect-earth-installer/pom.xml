@@ -3,7 +3,7 @@
 	<parent>
 		<groupId>org.openforis.collect.earth</groupId>
 		<artifactId>collect-earth</artifactId>
-		<version>2.0.2</version>
+		<version>2.0.3</version>
 	</parent>
 	<artifactId>collect-earth-installer</artifactId>
 	<packaging>pom</packaging>
@@ -47,6 +47,9 @@
 		<windows-installer-file-name>CollectEarth-${project.version}-windows-installer.exe</windows-installer-file-name>
 		<linux-x64-installer-file-name>CollectEarth-${project.version}-linux-x64-installer.run</linux-x64-installer-file-name>
 		<osx-installer-file-name>CollectEarth-${project.version}-osx-installer.dmg</osx-installer-file-name>
+		<!-- The same Mac installer as a zipped .app: what the autoupdater of a version 1 installation can unpack and
+		     run (collectEarthUpdateJRE11.xml sends those to the installers, not to the updaters). -->
+		<osx-installer-zip-file-name>CollectEarth-${project.version}-osx-installer.app.zip</osx-installer-zip-file-name>
 		<!-- autoupdater file names -->
 		<windows-autoupdater-file-name>CollectEarthUpdater-${project.version}-windows-installer.exe</windows-autoupdater-file-name>
 		<linux-x64-autoupdater-file-name>CollectEarthUpdater-${project.version}-linux-x64-installer.run</linux-x64-autoupdater-file-name>
@@ -54,22 +57,17 @@
 
 		<!-- The manifest the installations of this release check (update.ini), one per bundled Java: 2.0 moves from
 		     Java 11 to 21, as 1.20.0 moved from 8 to 11.
-		     2.0.0 is NOT offered to the 1.x installations: only who downloads its installer gets it, so
-		     autoupdate.previous-manifest.upload is false and the old manifest stays at 1.23.19. From 2.0 on,
-		     installations check the new one only.
-
-		     The release that offers 2.x to the 1.x installations (if it is decided) sets it to true: through the old
-		     manifest they get its updater, which carries the JRE (CollectEarthUpdater.xml includes java.xml) and an
-		     update.ini that points them to the new one. Until then java.xml stays in CollectEarthUpdater.xml and no
-		     baseline of the updaters is recorded.
+		     From 2.0.3 the old manifest (collectEarthUpdateJRE11.xml, published as collectEarthUpdate.xml too) sends
+		     the 1.x installations to the full installers of this release, not to its updaters, so
+		     autoupdate.previous-manifest.upload is true for it.
 
 		     AFTER THAT RELEASE: set it back to false, and take java.xml out of CollectEarthUpdater.xml
-		     (installations on 2.0+ have the JRE). The old manifest then stays at that release forever. And record it
+		     (installations on 2.0+ have the JRE). The old manifest then stays at that release. And record it
 		     as the baseline of the updaters, which then carry only what changed since (the updater-payload
 		     execution): CLAUDE.md, "After the release offered to version 1", has the commands. -->
 		<autoupdater-xml-file-name>collectEarthUpdateJRE21.xml</autoupdater-xml-file-name>
 		<previous-autoupdater-xml-file-name>collectEarthUpdateJRE11.xml</previous-autoupdater-xml-file-name>
-		<autoupdate.previous-manifest.upload>false</autoupdate.previous-manifest.upload>
+		<autoupdate.previous-manifest.upload>true</autoupdate.previous-manifest.upload>
 		<!-- download.html guesses the platform and offers all three; download-windows.html, -osx.html and
 		     -linux.html redirect straight to one installer with no JavaScript. They are uploaded with the manifest,
 		     so https://www.openforis.org/fileadmin/installer/download.html is a link that never needs editing. -->
@@ -570,6 +568,25 @@ With -Darguments="..." put it inside the quotes too: -Darguments="-rf :collect-e
 							</execution>
 
 							<execution>
+								<id>osx-installer-zip</id>
+								<phase>prepare-package</phase>
+								<goals>
+									<goal>exec</goal>
+								</goals>
+								<configuration>
+									<executable>${installbuilder-home}/bin/builder</executable>
+									<arguments>
+										<argument>build</argument>
+										<argument>${installer-build-path}/${installbuilder-file-name}</argument>
+										<argument>osx</argument>
+										<argument>--setvars</argument>
+										<argument>project.createOsxBundleDmg=0</argument>
+										<argument>project.createOsxBundleZip=1</argument>
+									</arguments>
+								</configuration>
+							</execution>
+
+							<execution>
 								<id>osx-updater</id>
 								<phase>prepare-package</phase>
 								<goals>
@@ -808,6 +825,7 @@ With -Darguments="..." put it inside the quotes too: -Darguments="-rf :collect-e
 										<move file="${installbuilder-output-directory}/${linux-x64-autoupdater-file-name}" tofile="${project.build.directory}/${linux-x64-autoupdater-file-name}" failonerror="true" />
 
 										<move file="${installbuilder-output-directory}/${osx-installer-file-name}" tofile="${project.build.directory}/${osx-installer-file-name}" failonerror="true" />
+										<move file="${installbuilder-output-directory}/${osx-installer-zip-file-name}" tofile="${project.build.directory}/${osx-installer-zip-file-name}" failonerror="true" />
 										<move file="${installbuilder-output-directory}/${osx-autoupdater-file-name}" tofile="${project.build.directory}/${osx-autoupdater-file-name}" failonerror="true" />
 
 									</target>
@@ -857,6 +875,7 @@ With -Darguments="..." put it inside the quotes too: -Darguments="-rf :collect-e
 										<copy file="${project.build.directory}/${linux-x64-installer-file-name}" tofile="${gh.dir}/collect-earth-installer-${project.version}-linux-x64.run" failonerror="false" />
 										<copy file="${project.build.directory}/${linux-x64-autoupdater-file-name}" tofile="${gh.dir}/collect-earth-installer-${project.version}-linux-x64-updater.run" failonerror="false" />
 										<copy file="${project.build.directory}/${osx-installer-file-name}" tofile="${gh.dir}/collect-earth-installer-${project.version}-osx.dmg" failonerror="false" />
+										<copy file="${project.build.directory}/${osx-installer-zip-file-name}" tofile="${gh.dir}/collect-earth-installer-${project.version}-osx.zip" failonerror="false" />
 										<copy file="${project.build.directory}/${osx-autoupdater-file-name}" tofile="${gh.dir}/collect-earth-installer-${project.version}-osx-updater.zip" failonerror="false" />
 										<!-- SHA256SUMS, in the format sha256sum -c reads : one "hash *name" line per
 										     installer, LF line ends whatever system builds it. -->
@@ -971,6 +990,7 @@ With -Darguments="..." put it inside the quotes too: -Darguments="-rf :collect-e
 										<gh-upload file="collect-earth-installer-${project.version}-linux-x64-updater.run" />
 										<gh-upload file="collect-earth-installer-${project.version}-windows.exe" />
 										<gh-upload file="collect-earth-installer-${project.version}-osx.dmg" />
+										<gh-upload file="collect-earth-installer-${project.version}-osx.zip" />
 										<gh-upload file="collect-earth-installer-${project.version}-linux-x64.run" />
 										<gh-upload file="${gh.sums}" />
 										<exec executable="gh" failonerror="false" failifexecutionfails="false" dir="${gh.dir}" if:set="gh.sums.verified">

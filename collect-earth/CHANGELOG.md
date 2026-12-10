@@ -6,6 +6,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.0.3] - 2026-12-10
+A maintenance release of Collect Earth 2, and the one that moves Collect Earth 1 to 2: an installation of version 1 is offered the installer of 2.0.3, which sets up Java 21 and the new Collect Earth. Installations of version 2 get its updater, as before.
+
+### Added
+- First start asks how you work, with the Collect Earth Cloud sign-in beside the name for this computer; the sign-in chooses Collect Earth Cloud by default, or another server whose address is typed
+- One person on two computers: sign in with the same account on both, and the later save of a plot wins on both
+- Collect Earth Cloud: the survey designer's AI review of a whole survey, in the background, with the changes it suggests ready to apply; ask the AI assistant for a change in your own words; every save is checked against Collect's XML Schemas
+- Collect Earth Cloud: a new project starts from its survey and takes its name; importing a survey you already have offers to open it, overwrite it or make another project, and never loses collected answers; the Projects page shows cards or a list, sorted by date or by name
+- Collect Earth Explorer: a handle folds the charts pane away; Landsat starts in 2000
+
+### Changed
+- Collect Earth Cloud: the AI assistant runs on Google's Gemini Enterprise Agent Platform (formerly Vertex AI), thinks at the medium level, and the server tests the model before it is switched on
+- Collect Earth Cloud: a first visit downloads only English and the language it opens in
+
+### Fixed
+- The form: a key that only numbers an entity's rows is shown as one and never asked; the survey's own logic is worked out as Collect does, also in rows a person adds; a date or time is saved once, not at every digit; a number box says what is wrong once it is left; the Enter that confirms Japanese, Chinese or Korean text no longer saves and moves on
+- The form for screen readers: Yes/No and "Still the same / Changed / Wrong" are heard as one choice; a question's description and the error of a question just answered are read; a table's total is no longer read at every key
+- The survey templates (IPCC among them), corrected from the AI review's findings
+- Collect Earth Cloud: no other site can show the dashboard inside a frame; phones no longer capitalise usernames; a form sent with a field missing puts the cursor in that field; dialogs of the survey designer no longer close on a click beside them with text typed
+
+### Removed
+- Collect Earth Explorer: the CSV download
+
 ## [2.0.2] - 2026-12-07
 A maintenance release of Collect Earth 2, after an audit of the whole repository (`../docs/audits/2026-12-06-ponytail-audit.md` in the repository). It fixes two ways in for other people's files and pages, settings lost by people moving from version 1, and inflated IPCC areas. The cloud dashboard shows the sampling design on a map, and its survey designer previews the real form.
 
