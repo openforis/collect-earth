@@ -323,8 +323,10 @@ describe('POST /survey/review', () => {
     expect(started.review).toMatchObject({ parts, pendingParts: parts, failedParts: 0, findings: [] });
     // One at a time: another review waits for this one
     expect((await start()).statusCode).toBe(409);
-    // Its calls all at once: every part and the summary asked before any answers
+    // Its calls all at once: every part and the summary asked before any answers, each with up to 4 minutes
     await vi.waitFor(() => expect(h.asked).toHaveLength(parts + 1));
+    expect(h.asked[0]!.timeoutMs).toBeGreaterThan(230_000);
+    expect(h.asked[0]!.timeoutMs).toBeLessThanOrEqual(240_000);
     await h.next();
     await vi.waitFor(async () => expect((await last()).running?.done).toBe(1));
     expect((await last()).review?.pendingParts).toBe(parts - 1);

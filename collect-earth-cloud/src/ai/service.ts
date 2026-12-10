@@ -84,9 +84,10 @@ export type HelpCallResult =
 
 /**
  * A whole survey reviewed (src/ai/surveyReview.ts): its calls so many at a time (the IPCC template's 10 parts and its
- * summary in one round), all within this long
+ * summary in one round), all within this long. 4 minutes: the review goes on in the background, no request waits for
+ * it (170 s while one did); with several reviews at once a part of the IPCC template took more than 170 s.
  */
-export const REVIEW_TIMEOUT_MS = 170_000;
+export const REVIEW_TIMEOUT_MS = 240_000;
 export const REVIEW_CONCURRENCY = 12;
 
 /** A review's answer, built from the parts' JSON (null for a part that failed); or why there is none */

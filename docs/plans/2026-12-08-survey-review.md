@@ -319,3 +319,7 @@ the default stays medium. IPCC alone went from 153 s to 57 s with smaller parts 
 Demo 2, from the Review panel on the deployed server: its 5 parts all reviewed (before, one or two ran to the deadline
 in every run), 40 suggestions in 114 s, none about a field "missing"; the progress shown ("1 of 5 parts reviewed,
 suggestions so far: 3" at 26 s), the notice on the Progress tab, and the Survey form page's cards once.
+
+A review's calls now have 4 minutes (170 s while the coordinator's request waited for the review): with several
+reviews at once, part 6 of the IPCC template took more than 170 s. A review left running by a server that stopped is
+ended as interrupted after 5 minutes.
