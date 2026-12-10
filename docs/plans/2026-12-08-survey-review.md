@@ -334,3 +334,13 @@ The review from outside the designer: the Survey form page's card has "Review th
 (wherever the server has the AI assistant). It opens the designer on its Review panel and, for a project never
 reviewed, starts a review; once there is one (or one is on its way) it says "Open the review" and opens it. With the
 assistant off for the project, the panel says how to switch it on.
+
+### The panel's speed (10 December 2026)
+
+With a review's findings shown the page was slow: measured with the processor four times slower (a common laptop),
+each letter typed in "Ask for a change" held the page 300 ms on the IPCC project (82 findings) and 150 ms on Demo 2
+(37), and dismissing or ticking one took 0.6 to 0.8 s. A CPU profile: almost all of it React drawing and MUI's styles,
+for every card on every change. Now the request in words is a component of its own (a letter draws it alone), each
+card is drawn again only when it changes (`memo`, callbacks the same from one drawing to the next), and 30 cards are
+drawn at once ("Show N more"). The same measure: 20 letters in 1.0 s without a long task (7.3 s), dismissing 0.36 s,
+ticking 0.23 s, the review opened in 4.3 s (7.3 s).

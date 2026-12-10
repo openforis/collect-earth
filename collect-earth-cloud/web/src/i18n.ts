@@ -1146,6 +1146,7 @@ const en = {
   "survey.review.applySelected": "Apply the {count} selected",
   "survey.review.nothingLeft": "Nothing left to look at here.",
   "survey.review.showDone": "Show the applied and dismissed ({count})",
+  "survey.review.more": "Show {count} more (of {left})",
   "survey.review.hideDone": "Hide the applied and dismissed",
   "survey.review.tick": "Select this suggestion",
   "survey.review.applied": "Applied",

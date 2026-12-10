@@ -1143,6 +1143,7 @@ export const es: Catalogue = {
   "survey.review.applySelected": "Aplicar las {count} seleccionadas",
   "survey.review.nothingLeft": "No queda nada por ver aquí.",
   "survey.review.showDone": "Mostrar las aplicadas y descartadas ({count})",
+  "survey.review.more": "Mostrar {count} más (de {left})",
   "survey.review.hideDone": "Ocultar las aplicadas y descartadas",
   "survey.review.tick": "Seleccionar esta sugerencia",
   "survey.review.applied": "Aplicada",

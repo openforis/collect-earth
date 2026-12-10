@@ -1143,6 +1143,7 @@ export const pt: Catalogue = {
   "survey.review.applySelected": "Aplicar as {count} selecionadas",
   "survey.review.nothingLeft": "Não há mais nada para ver aqui.",
   "survey.review.showDone": "Mostrar as aplicadas e descartadas ({count})",
+  "survey.review.more": "Mostrar mais {count} (de {left})",
   "survey.review.hideDone": "Ocultar as aplicadas e descartadas",
   "survey.review.tick": "Selecionar esta sugestão",
   "survey.review.applied": "Aplicada",

@@ -1143,6 +1143,7 @@ export const tr: Catalogue = {
   "survey.review.applySelected": "Seçilen {count} öneriyi uygula",
   "survey.review.nothingLeft": "Burada bakılacak bir şey kalmadı.",
   "survey.review.showDone": "Uygulananları ve reddedilenleri göster ({count})",
+  "survey.review.more": "{count} tane daha göster ({left} tanesinden)",
   "survey.review.hideDone": "Uygulananları ve reddedilenleri gizle",
   "survey.review.tick": "Bu öneriyi seç",
   "survey.review.applied": "Uygulandı",
