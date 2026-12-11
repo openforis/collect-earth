@@ -6,10 +6,12 @@ WORKDIR /app
 COPY web/package.json web/package-lock.json ./web/
 RUN cd web && npm ci
 COPY web ./web
-# The types of what the server and the dashboard send each other: the dashboard's typecheck reads them (src/wire/README.md).
-COPY src/wire ./src/wire
-# The survey designer's preview builds the form's model with it (src/survey/formModel.ts), its tests read surveys with it.
-COPY src/survey ./src/survey
+# The dashboard's typecheck reads server code: the wire types (src/wire/README.md), the survey designer's form model
+# (src/survey/formModel.ts), and tests that build surveys with src/survey/templates.ts, which reach src/ceo, src/cep.ts
+# and the server's packages. So the whole src and the server's packages, for the typecheck only.
+COPY package.json package-lock.json ./
+RUN npm ci --ignore-scripts
+COPY src ./src
 RUN cd web && npm run build
 
 # Stage 2: the API server, serving the built dashboard from web/dist.
