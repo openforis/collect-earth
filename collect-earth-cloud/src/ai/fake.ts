@@ -255,34 +255,43 @@ function describeRelevance(req: AiRequest): unknown {
 function writeCalculated(req: AiRequest): unknown {
   const { structure, lines } = helpTurn(req);
   const words = (jsonLine<string>(lines, 'description') ?? '').toLowerCase();
-  const existingLine = lines.find((l) => l.startsWith('The calculated attribute to write the cases of: '));
-  const existing = existingLine ? (JSON.parse(existingLine.slice('The calculated attribute to write the cases of: '.length).replace(/\. Its type and list stay as they are: leave "attribute" out\.$/, '')) as { name: string; type: string; list?: string }) : null;
+  const existingJson = /^The calculated attribute to write the cases of: (\{.*?\})\. Its label/.exec(lines.find((l) => l.startsWith('The calculated attribute to write')) ?? '')?.[1];
+  const existing = existingJson ? (JSON.parse(existingJson) as { name: string; label: string; type: string; list?: string }) : null;
+  const none = { label: '', valueType: 'text', list: '', newList: [], cases: [], tryWith: [] };
   const numbers = structure.questions.filter((q) => (q.type === 'integer' || q.type === 'decimal') && q.name !== existing?.name);
   const q = numbers.find((x) => words.includes(x.label.toLowerCase()) || words.includes(x.name.toLowerCase()));
-  if (!q) return { possible: false, why: `${PREFIX}name a number of the survey to make classes of it.` };
+  if (!q) return { possible: false, why: `${PREFIX}name a number of the survey to make classes of it.`, ...none };
   const step = Number(/\d+(\.\d+)?/.exec(words)?.[0] ?? 500);
-  const codes = existing ? (structure.lists.find((l) => l.name === existing.list)?.codes.map((c) => c.code) ?? []) : ['LOW', 'MID', 'HIGH'];
+  const when = (parts: object[]) => JSON.stringify({ kind: 'all', parts });
+  const tryWith = [step / 2, step, step * 2].map((v, i) => ({ example: i + 1, question: q.name, answer: String(v) }));
   if (existing && existing.type !== 'choice') {
     return {
       possible: true,
       why: `${PREFIX}${q.label} in steps of ${step}.`,
-      cases: [{ when: { kind: 'all', parts: [{ question: q.name, test: 'answered' }] }, expression: `floor(${q.name} div ${step})` }],
-      examples: [{ answers: [{ question: q.name, value: step / 2 }] }, { answers: [{ question: q.name, value: step * 2 }] }],
+      ...none,
+      label: existing.label,
+      valueType: existing.type,
+      cases: [{ condition: when([{ question: q.name, test: 'answered' }]), conditionExpression: '', result: 'expression', value: `floor(${q.name} div ${step})` }],
+      tryWith,
     };
   }
-  if (codes.length < 3) return { possible: false, why: `${PREFIX}its list has fewer than three answers.` };
-  const cases: unknown[] = [
-    { when: { kind: 'all', parts: [{ question: q.name, test: 'lt', value: step }] }, value: codes[0] },
-    { when: { kind: 'all', parts: [{ question: q.name, test: 'gte', value: step }, { question: q.name, test: 'lt', value: step * 2 }] }, value: codes[1] },
-    { when: { kind: 'all', parts: [{ question: q.name, test: 'gte', value: step * 2 }] }, value: codes[2] },
+  const codes = existing ? (structure.lists.find((l) => l.name === existing.list)?.codes.map((c) => c.code) ?? []) : ['LOW', 'MID', 'HIGH'];
+  if (codes.length < 3) return { possible: false, why: `${PREFIX}its list has fewer than three answers.`, ...none };
+  const cases = [
+    { condition: when([{ question: q.name, test: 'lt', value: step }]), conditionExpression: '', result: 'value', value: codes[0] },
+    { condition: when([{ question: q.name, test: 'gte', value: step }, { question: q.name, test: 'lt', value: step * 2 }]), conditionExpression: '', result: 'value', value: codes[1] },
+    { condition: when([{ question: q.name, test: 'gte', value: step * 2 }]), conditionExpression: '', result: 'value', value: codes[2] },
   ];
-  if (words.includes('unknown')) cases.splice(1, 0, { when: { kind: 'all', parts: [{ question: 'no_such_question', test: 'answered' }] }, value: codes[0] });
+  if (words.includes('unknown')) cases.splice(1, 0, { condition: when([{ question: 'no_such_question', test: 'answered' }]), conditionExpression: '', result: 'value', value: codes[0] });
   return {
     possible: true,
     why: `${PREFIX}${q.label} in three classes of ${step}.`,
-    ...(existing ? {} : { attribute: { label: `${q.label} class`, type: 'choice', newList: [{ code: 'LOW', label: `Below ${step}` }, { code: 'MID', label: `${step} to ${step * 2}` }, { code: 'HIGH', label: `${step * 2} or more` }] } }),
+    label: existing ? existing.label : `${q.label} class`,
+    valueType: 'choice',
+    list: '',
+    newList: existing ? [] : [{ code: 'LOW', label: `Below ${step}` }, { code: 'MID', label: `${step} to ${step * 2}` }, { code: 'HIGH', label: `${step * 2} or more` }],
     cases,
-    examples: [step / 2, step, step * 2].map((value) => ({ answers: [{ question: q.name, value }] })),
+    tryWith,
   };
 }
 

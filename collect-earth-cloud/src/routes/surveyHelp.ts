@@ -321,7 +321,7 @@ export async function registerSurveyHelpRoutes(app: FastifyInstance, store: Stor
           : { kind: 'new', place: table ? table.name : 'plot' };
         const out = await call(writeCalculatedSystem(language, surveyLanguage), writeCalculatedTurn(structure(), target, plain(body.text, MAX_REQUEST)), WRITE_CALCULATED_SCHEMA, 8192);
         if (!out.ok) return sendOneCallRefusal(reply, out, settings);
-        const json = out.json as { possible?: unknown; why?: unknown; attribute?: unknown; cases?: unknown; examples?: unknown };
+        const json = out.json as { possible?: unknown; why?: unknown; cases?: unknown; tryWith?: unknown };
         const why = plain(json.why, MAX_WHY_TEXT);
         const none = (more = '') => send({ task: 'writeCalculated', why: `${why} ${more}`.trim(), proposal: null });
         if (json.possible !== true) return none();
@@ -331,7 +331,7 @@ export async function registerSurveyHelpRoutes(app: FastifyInstance, store: Stor
         let newList: string | null = null;
         let attribute: ReturnType<typeof calculatedOfModel> = null;
         if (!existing) {
-          attribute = calculatedOfModel(json.attribute, new Set(design.lists.filter((l) => !l.external).map((l) => l.name)));
+          attribute = calculatedOfModel(json, new Set(design.lists.filter((l) => !l.external).map((l) => l.name)));
           if (!attribute) return none('The assistant gave no attribute the designer can add.');
           const taken = new Set([...questions.map((q) => q.name), ...tables.map((t) => t.name), ...design.lists.map((l) => l.name), ...design.pages.map((p) => p.name)]);
           name = uniqueName(slugName(attribute.label, 'value'), taken);
@@ -389,7 +389,7 @@ export async function registerSurveyHelpRoutes(app: FastifyInstance, store: Stor
             list: newList ? (after.lists.find((l) => l.name === newList) ?? null) : null,
             operations: operations(kept),
             dropped,
-            examples: examplesOfModel(json.examples, new Set(question.uses)),
+            examples: examplesOfModel(json.tryWith, new Map(questionsOf(after).filter((x) => question.uses.includes(x.name)).map((x) => [x.name, x.type]))),
           },
         });
       }

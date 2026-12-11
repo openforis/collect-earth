@@ -6,7 +6,7 @@ import { unzipSync } from 'fflate';
 import { afterEach, describe, expect, it } from 'vitest';
 import { AiError, type AiClient, type AiRequest } from '../../src/ai/client.js';
 import { createFakeClient } from '../../src/ai/fake.js';
-import { DESCRIBE_SCHEMA, helpStructure, ruleOfModel, SUGGEST_SCHEMA } from '../../src/ai/surveyHelp.js';
+import { DESCRIBE_SCHEMA, helpStructure, ruleOfModel, SUGGEST_SCHEMA, WRITE_CALCULATED_SCHEMA } from '../../src/ai/surveyHelp.js';
 import { zipCep } from '../../src/cep.js';
 import { LOCAL_OFF_ROUTES } from '../../src/local.js';
 import { surveyDesign } from '../../src/survey/design.js';
@@ -44,6 +44,25 @@ describe('what the model is sent and what is kept of its answer', () => {
       kind: 'all',
       parts: [{ question: 'a', test: 'answered', value: null }],
     });
+  });
+});
+
+describe("the calculated attribute's schema", () => {
+  it('is flat, every field required, none named as a keyword of JSON Schema: Gemini refused the first one', () => {
+    const depth = (v: unknown): number => (v && typeof v === 'object' ? 1 + Math.max(0, ...Object.values(v).map(depth)) : 0);
+    expect(depth(WRITE_CALCULATED_SCHEMA)).toBeLessThanOrEqual(7);
+    const objects: Array<{ properties: Record<string, { type?: string }>; required?: string[] }> = [];
+    const walk = (v: unknown) => {
+      if (!v || typeof v !== 'object') return;
+      const o = v as Record<string, unknown>;
+      if (o.properties && typeof o.properties === 'object') objects.push(o as never);
+      Object.values(o).forEach(walk);
+    };
+    walk(WRITE_CALCULATED_SCHEMA);
+    for (const o of objects) {
+      expect(Object.keys(o.properties).filter((n) => ['required', 'type', 'properties', 'items', 'enum', 'examples', 'default', 'anyOf', 'title'].includes(n))).toEqual([]);
+      expect([...(o.required ?? [])].sort()).toEqual(Object.keys(o.properties).sort());
+    }
   });
 });
 
@@ -350,17 +369,25 @@ describe('POST /survey/help', () => {
       answer({
         possible: true,
         why: 'Classes of the integer.',
-        attribute: { label: 'Integer class', type: 'choice', newList: [{ code: 'LOW', label: 'Low' }, { code: 'HIGH', label: 'High' }, { code: 'bad code!', label: 'Bad' }] },
+        label: 'Integer class',
+        valueType: 'choice',
+        list: '',
+        newList: [{ code: 'LOW', label: 'Low' }, { code: 'HIGH', label: 'High' }, { code: 'bad code!', label: 'Bad' }],
         cases: [
-          { when: { kind: 'all', parts: [{ question: 'integer_demo', test: 'lt', value: 100 }] }, value: 'LOW' },
-          { when: { kind: 'all', parts: [{ question: 'made_up', test: 'answered' }] }, value: 'LOW' },
-          { when: { kind: 'all', parts: [{ question: 'integer_demo', test: 'gte', value: 100 }] }, value: 'NOPE' },
-          { when: { kind: 'all', parts: [{ question: 'integer_demo', test: 'gte', value: 100 }] }, value: 'HIGH', sameAs: 'code_demo' },
-          { whenExpression: 'integer_demo >= 100', value: 'HIGH' },
+          { condition: JSON.stringify({ kind: 'all', parts: [{ question: 'integer_demo', test: 'lt', value: 100 }] }), conditionExpression: '', result: 'value', value: 'LOW' },
+          { condition: JSON.stringify({ kind: 'all', parts: [{ question: 'made_up', test: 'answered' }] }), conditionExpression: '', result: 'value', value: 'LOW' },
+          { condition: JSON.stringify({ kind: 'all', parts: [{ question: 'integer_demo', test: 'gte', value: 100 }] }), conditionExpression: '', result: 'value', value: 'NOPE' },
+          { condition: '{"kind":', conditionExpression: '', result: 'value', value: 'HIGH' },
+          { condition: '', conditionExpression: 'integer_demo >= 100', result: 'value', value: 'HIGH' },
         ],
-        examples: [{ answers: [{ question: 'integer_demo', value: 50 }, { question: 'made_up', value: 1 }] }, { answers: [{ question: 'made_up', value: 2 }] }],
+        tryWith: [
+          { example: 1, question: 'integer_demo', answer: '50' },
+          { example: 1, question: 'made_up', answer: '1' },
+          { example: 2, question: 'made_up', answer: '2' },
+          { example: 3, question: 'integer_demo', answer: 'many' },
+        ],
       }),
-      answer({ possible: false, why: 'The survey has no date of the image.' }),
+      answer({ possible: false, why: 'The survey has no date of the image.', label: '', valueType: 'text', list: '', newList: [], cases: [], tryWith: [] }),
     ]);
     client = fake;
     const page = design.pages[0].name;
@@ -377,7 +404,7 @@ describe('POST /survey/help', () => {
     ]);
     expect(p.list!.items.map((i) => i.code)).toEqual(['LOW', 'HIGH']);
     expect(p.dropped.map((d) => d.case)).toEqual([2, 3, 4]);
-    expect(p.dropped[2].reason).toBe('It does not give one result.');
+    expect(p.dropped[2].reason).toBe('Its condition cannot be read.');
     expect(p.examples).toEqual([{ integer_demo: 50 }]);
     expect(p.operations.map((o) => o.op)).toEqual(['addList', 'addQuestion']);
     const sent = JSON.stringify(fake.requests[0]);

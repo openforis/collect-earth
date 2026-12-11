@@ -586,45 +586,34 @@ const MAX_EXPRESSION = 600;
 export const CALCULATED_TYPES = ['choice', 'yesNo', 'integer', 'decimal', 'text'] as const;
 export type CalculatedType = (typeof CALCULATED_TYPES)[number];
 
-const SCALAR = { anyOf: [{ type: 'string' }, { type: 'number' }, { type: 'boolean' }] };
+/**
+ * Flat, every field required and no field named as a keyword of JSON Schema: Gemini refused the first one, a condition
+ * nested in each case and a field named "examples" (as it refused the review's first schema). A case's condition comes as
+ * JSON text, an example as one row per answer.
+ */
 export const WRITE_CALCULATED_SCHEMA = {
   type: 'object',
   properties: {
     possible: { type: 'boolean' },
     why: STRING,
-    attribute: {
-      type: 'object',
-      properties: {
-        label: STRING,
-        type: { type: 'string', enum: [...CALCULATED_TYPES] },
-        list: STRING,
-        newList: {
-          type: 'array',
-          maxItems: MAX_NEW_ITEMS,
-          items: { type: 'object', properties: { code: STRING, label: STRING }, required: ['code', 'label'] },
-        },
-      },
-      required: ['label', 'type'],
-    },
+    label: STRING,
+    valueType: { type: 'string', enum: [...CALCULATED_TYPES] },
+    list: STRING,
+    newList: { type: 'array', items: { type: 'object', properties: { code: STRING, label: STRING }, required: ['code', 'label'] } },
     cases: {
       type: 'array',
-      maxItems: MAX_CASES,
       items: {
         type: 'object',
-        properties: { when: CONDITION, whenExpression: STRING, value: SCALAR, sameAs: STRING, expression: STRING },
+        properties: { condition: STRING, conditionExpression: STRING, result: { type: 'string', enum: ['value', 'sameAs', 'expression'] }, value: STRING },
+        required: ['condition', 'conditionExpression', 'result', 'value'],
       },
     },
-    examples: {
+    tryWith: {
       type: 'array',
-      maxItems: MAX_EXAMPLES,
-      items: {
-        type: 'object',
-        properties: { answers: { type: 'array', items: { type: 'object', properties: { question: STRING, value: SCALAR }, required: ['question', 'value'] } } },
-        required: ['answers'],
-      },
+      items: { type: 'object', properties: { example: { type: 'integer' }, question: STRING, answer: STRING }, required: ['example', 'question', 'answer'] },
     },
   },
-  required: ['possible', 'why'],
+  required: ['possible', 'why', 'label', 'valueType', 'list', 'newList', 'cases', 'tryWith'],
 };
 
 export function writeCalculatedSystem(lang: AiLanguage, surveyLanguage: string): string {
@@ -632,14 +621,14 @@ export function writeCalculatedSystem(lang: AiLanguage, surveyLanguage: string):
     ...designCommon(lang, surveyLanguage),
     'A calculated attribute is a value the form works out by itself from other answers; nobody answers it. It is a list of cases tried from the first: the first whose condition holds gives the value; a case without a condition holds always, so it comes last ("otherwise"). When no case holds, the value stays empty.',
     CONDITION_WORDS.replace('the question the condition is for', 'the calculated attribute'),
-    'Each case has a condition ("when", as rows; or "whenExpression", an expression of Collect\'s language, only when rows cannot say it; neither for the last "otherwise") and one result:',
+    `Each case (at most ${MAX_CASES}) has a condition and one result. "condition": the condition as JSON text, {"kind":"all"|"any","parts":[{"question":<name>,"test":<test>,"value":<value>}]}; or "" when "conditionExpression" says it (an expression of Collect's language, only when the rows cannot say it), or when both are "" (the last case, "otherwise"). "result" and "value":`,
     '- "value": the value as it is: for a choice one of its list\'s codes, for yes/no true or false, a number, or a text;',
-    '- "sameAs": the name of another question whose answer it copies;',
-    '- "expression": an expression of Collect\'s language (XPath 1.0) giving the value, naming questions by their name: arithmetic (+, -, *, div, mod), floor(), ceiling(), round(), number(), concat(), substring(), string-length(), normalize-space(), translate(), idm:blank(name), idm:not-blank(name), math:pow(x, y). Only when neither a value nor sameAs says it.',
+    '- "sameAs": "value" is the name of another question whose answer it copies;',
+    '- "expression": "value" is an expression of Collect\'s language (XPath 1.0) giving the value, naming questions by their name: arithmetic (+, -, *, div, mod), floor(), ceiling(), round(), number(), concat(), substring(), string-length(), normalize-space(), translate(), idm:blank(name), idm:not-blank(name), math:pow(x, y). Only when neither a value nor sameAs says it.',
     'A question named in a case is one of the plot, or of the same table as the calculated attribute. Never the calculated attribute itself.',
     'Prefer few cases that are easy to read: classes of a number are cases "gte" the lower bound and "lt" the upper bound, with no gap and no overlap between them.',
-    'Also give up to four "examples": answers to the questions the cases use (by name; a choice\'s by its code) that show the cases at work, the edges of the classes among them.',
-    'When the description cannot be worked out from the survey\'s answers (a question the survey does not have, something read on the imagery, a computation the form cannot make), answer possible false and say in "why" what could be done instead. Otherwise possible true, and "why" says in one or two sentences what the cases do.',
+    `"tryWith": up to ${MAX_EXAMPLES} examples that show the cases at work, the edges of the classes among them: one row per answer, "example" its number (1, 2…), "question" a question the cases use (by name), "answer" its answer as text (a choice's by its code, a yes/no true or false).`,
+    'When the description cannot be worked out from the survey\'s answers (a question the survey does not have, something read on the imagery, a computation the form cannot make), answer possible false, no case, and say in "why" what could be done instead. Otherwise possible true, and "why" says in one or two sentences what the cases do.',
   ].join('\n');
 }
 
@@ -652,11 +641,11 @@ export function writeCalculatedTurn(structure: HelpStructure, target: Calculated
   const what =
     target.kind === 'existing'
       ? [
-          `The calculated attribute to write the cases of: ${JSON.stringify({ name: target.name, label: target.label, type: target.type, list: target.list, place: target.place })}. Its type and list stay as they are: leave "attribute" out.`,
+          `The calculated attribute to write the cases of: ${JSON.stringify({ name: target.name, label: target.label, type: target.type, list: target.list, place: target.place })}. Its label, type and list stay as they are: give its label and type, "list" "" and "newList" [].`,
           target.cases.length > 0 ? `Its cases now, replaced by yours: ${JSON.stringify(target.cases)}` : 'It has no case yet.',
         ]
       : [
-          `A new calculated attribute, at ${target.place === 'plot' ? 'the plot' : `the table ${JSON.stringify(target.place)} (one per row)`}. Give its "attribute": a short label in the survey language, its type, and for a choice the name of one of the survey's lists ("list"), or the answers of a new list ("newList": codes of letters, digits and _, labels in the survey language).`,
+          `A new calculated attribute, at ${target.place === 'plot' ? 'the plot' : `the table ${JSON.stringify(target.place)} (one per row)`}. Give its "label" (short, in the survey language) and "valueType"; for a choice the name of one of the survey's lists ("list", and "newList" []), or "list" "" and the answers of a new list ("newList": codes of letters, digits and _, labels in the survey language). For another type, "list" "" and "newList" [].`,
         ];
   return [
     'The structure of the survey:',
@@ -667,26 +656,36 @@ export function writeCalculatedTurn(structure: HelpStructure, target: Calculated
   ].join('\n');
 }
 
-const isScalar = (v: unknown): v is string | number | boolean => typeof v === 'string' || typeof v === 'boolean' || finite(v);
 const CODE = /^[A-Za-z0-9_.-]{1,40}$/;
+
+/** A condition the model wrote as JSON text (or as an object) */
+function conditionOfText(raw: unknown): ConditionRows | null {
+  if (typeof raw === 'string') {
+    try {
+      return conditionOfModel(JSON.parse(raw));
+    } catch {
+      return null;
+    }
+  }
+  return conditionOfModel(raw);
+}
 
 /** One case of the model as the designer's (NewFormula); a reason when its shape is not one */
 export function caseOfModel(raw: unknown): NewFormula | string {
   const c = (raw ?? {}) as Record<string, unknown>;
   const out: NewFormula = {};
-  if (c.when && typeof c.when === 'object') {
-    const rows = conditionOfModel(c.when);
+  const condition = typeof c.condition === 'string' ? c.condition.trim() : c.condition;
+  if (condition && condition !== '{}') {
+    const rows = conditionOfText(condition);
     if (!rows) return 'Its condition cannot be read.';
     out.whenRows = rows;
-  } else if (typeof c.whenExpression === 'string' && c.whenExpression.trim()) out.when = c.whenExpression.trim().slice(0, MAX_EXPRESSION);
-  const results = [c.value !== undefined && c.value !== null, typeof c.sameAs === 'string' && c.sameAs.trim() !== '', typeof c.expression === 'string' && c.expression.trim() !== ''];
-  if (results.filter(Boolean).length !== 1) return 'It does not give one result.';
-  if (results[0]) {
-    if (!isScalar(c.value)) return 'Its value cannot be read.';
-    out.value = plain(String(c.value), 200);
-    if (out.value === '') return 'Its value is empty.';
-  } else if (results[1]) out.sameAs = (c.sameAs as string).trim();
-  else out.expression = (c.expression as string).trim().slice(0, MAX_EXPRESSION);
+  } else if (typeof c.conditionExpression === 'string' && c.conditionExpression.trim()) out.when = c.conditionExpression.trim().slice(0, MAX_EXPRESSION);
+  const value = typeof c.value === 'string' || typeof c.value === 'boolean' || finite(c.value) ? String(c.value).trim() : '';
+  if (value === '') return 'It gives no result.';
+  if (c.result === 'sameAs') out.sameAs = value;
+  else if (c.result === 'expression') out.expression = value.slice(0, MAX_EXPRESSION);
+  else if (c.result === 'value') out.value = plain(value, 200);
+  else return 'It does not say what kind of result it gives.';
   return out;
 }
 
@@ -696,8 +695,8 @@ export function calculatedOfModel(raw: unknown, listNames: ReadonlySet<string>):
   | null {
   const a = (raw ?? {}) as Record<string, unknown>;
   const label = plain(a.label, MAX_ITEM_LABEL);
-  if (!label || !(CALCULATED_TYPES as readonly string[]).includes(a.type as string)) return null;
-  const type = a.type as CalculatedType;
+  if (!label || !(CALCULATED_TYPES as readonly string[]).includes(a.valueType as string)) return null;
+  const type = a.valueType as CalculatedType;
   if (type !== 'choice') return { label, type };
   if (typeof a.list === 'string' && listNames.has(a.list)) return { label, type, list: a.list };
   const newItems: Array<{ code: string; label: string }> = [];
@@ -710,17 +709,28 @@ export function calculatedOfModel(raw: unknown, listNames: ReadonlySet<string>):
   return newItems.length > 0 ? { label, type, newItems } : null;
 }
 
-/** The model's examples: answers by the name of a question the cases may use, at most MAX_EXAMPLES */
-export function examplesOfModel(raw: unknown, names: ReadonlySet<string>): Array<Record<string, string | number | boolean>> {
-  const out: Array<Record<string, string | number | boolean>> = [];
-  for (const e of Array.isArray(raw) ? raw.slice(0, MAX_EXAMPLES) : []) {
-    const answers: Record<string, string | number | boolean> = {};
-    for (const a of Array.isArray((e as { answers?: unknown })?.answers) ? (e as { answers: unknown[] }).answers : []) {
-      const x = (a ?? {}) as { question?: unknown; value?: unknown };
-      if (typeof x.question === 'string' && names.has(x.question) && isScalar(x.value)) answers[x.question] = typeof x.value === 'string' ? plain(x.value, 200) : x.value;
-    }
-    if (Object.keys(answers).length > 0) out.push(answers);
+/**
+ * The model's examples (rows of {example, question, answer}) as answers by question name, at most MAX_EXAMPLES: only the
+ * questions the cases use (`types`, by name), a number's as a number and a yes/no's as true or false
+ */
+export function examplesOfModel(raw: unknown, types: ReadonlyMap<string, QuestionType>): Array<Record<string, string | number | boolean>> {
+  const byExample = new Map<number, Record<string, string | number | boolean>>();
+  for (const r of Array.isArray(raw) ? raw.slice(0, 50) : []) {
+    const x = (r ?? {}) as { example?: unknown; question?: unknown; answer?: unknown };
+    const type = typeof x.question === 'string' ? types.get(x.question) : undefined;
+    if (!type || !Number.isInteger(x.example)) continue;
+    const text = typeof x.answer === 'string' || typeof x.answer === 'boolean' || finite(x.answer) ? plain(String(x.answer), 200) : '';
+    let value: string | number | boolean = text;
+    if (type === 'integer' || type === 'decimal') {
+      if (!Number.isFinite(Number(text)) || text === '') continue;
+      value = Number(text);
+    } else if (type === 'yesNo') {
+      if (text !== 'true' && text !== 'false') continue;
+      value = text === 'true';
+    } else if (text === '') continue;
+    const example = byExample.get(x.example as number) ?? {};
+    example[x.question as string] = value;
+    byExample.set(x.example as number, example);
   }
-  return out;
+  return [...byExample.entries()].sort((p, q) => p[0] - q[0]).slice(0, MAX_EXAMPLES).map(([, e]) => e);
 }
-
