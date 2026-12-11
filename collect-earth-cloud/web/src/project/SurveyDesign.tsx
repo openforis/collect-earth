@@ -171,6 +171,7 @@ import { ReviewPanel, useSurveyReview } from "./SurveyReview";
 import { OPEN_REVIEW_EVENT, useSurveyReviewWatch } from "./surveyReviewWatch";
 import { CalculatedCases } from "./CalculatedCases";
 import { AddPlotFileDialog, PlotFileColumn, PlotFileColumnsContext } from "./PlotFileAttribute";
+import { WriteCalculatedDialog } from "./CalculatedAssistant";
 import { columnsToAdd } from "./plotFileView";
 import { closeUnlessDraft, DraftContext, useDraft, useSubmit, type AddResult } from "./surveyDialogs";
 import { NewSurvey } from "./SurveyNew";
@@ -2840,6 +2841,8 @@ function QuestionView({ w, q, inTable, table, siblings, page, panel = false, onL
   const [ruleOpen, setRuleOpen] = useState<{ index: number | null; anchor?: string } | null>(null);
   const [translating, setTranslating] = useState<{ index: number; anchor: string } | null>(null);
   const [editingFormulas, setEditingFormulas] = useState(false);
+  /** The assistant writing its cases from words (stage 4 of docs/plans/2026-12-11-…) */
+  const [assisting, setAssisting] = useState(false);
   // Outside the designer (the survey as it reads): who uses a calculated value, from the survey itself
   const allUsers = useMemo(() => (q.formulas && !edit ? questionUsers(w.design) : new Map<string, string[]>()), [q.formulas, edit, w.design]);
   /** The dialog changing its name, or its type and code list */
@@ -3004,12 +3007,20 @@ function QuestionView({ w, q, inTable, table, siblings, page, panel = false, onL
         )}
         {q.uses.length > 0 && <Detail>{t("survey.uses", { names: q.uses.join(", ") })}</Detail>}
         {edit && q.formulas && (
-          <Box sx={{ my: 0.5 }}>
+          <Stack direction="row" spacing={1} useFlexGap sx={{ my: 0.5, flexWrap: "wrap" }}>
+            {assistant && panel && (
+              <Button size="small" startIcon={<AutoAwesome />} disabled={edit.busy} onClick={() => setAssisting(true)}>
+                {t("survey.assist.button")}
+              </Button>
+            )}
             {/* What the cases cannot say: the formulas as Collect writes them */}
             <Button size="small" color="inherit" startIcon={<EditOutlined />} disabled={edit.busy} onClick={() => setEditingFormulas(true)}>
               {t("survey.formulas.edit")}
             </Button>
-          </Box>
+          </Stack>
+        )}
+        {edit && assisting && (
+          <WriteCalculatedDialog w={w} question={q} table={table ?? null} onClose={() => setAssisting(false)} onApply={(ops) => edit.submit(ops)} />
         )}
         {edit && editingFormulas && (
           <FormulasDialog
@@ -3873,6 +3884,9 @@ function AddQuestionDialog({ w, where, onClose, onAdd }: {
   const [shownReadOnly, setShownReadOnly] = useState(false);
   /** "Add and write another": the last question added, said while the next is written */
   const [added, setAdded] = useState("");
+  /** The assistant asked to write it from words instead (stage 4 of docs/plans/2026-12-11-…) */
+  const help = useContext(HelpContext);
+  const [assist, setAssist] = useState(false);
   const labelRef = useRef<HTMLInputElement>(null);
   const dirty = label.trim() !== "" || lines.trim() !== "";
   useDraft(dirty);
@@ -3945,6 +3959,10 @@ function AddQuestionDialog({ w, where, onClose, onAdd }: {
     });
     void submit(ops, another);
   };
+  if (assist) {
+    const table = where.table !== undefined ? design.pages.flatMap((p) => p.items).find((i): i is DesignTable => i.kind === "table" && i.id === where.table) ?? null : null;
+    return <WriteCalculatedDialog w={w} page={where.page} table={table} onClose={onClose} onApply={(ops) => onAdd(ops)} />;
+  }
   return (
     <Dialog open onClose={busy ? undefined : closeUnlessDraft(onClose, dirty)} aria-labelledby="add-question-title" maxWidth="sm" fullWidth>
       <DialogTitle id="add-question-title">{where.table !== undefined ? t("survey.add.columnTitle") : t("survey.add.title")}</DialogTitle>
@@ -3964,6 +3982,12 @@ function AddQuestionDialog({ w, where, onClose, onAdd }: {
             <ToggleButton value="calculated">{t("survey.add.calculated")}</ToggleButton>
           </ToggleButtonGroup>
           {calculated && <Typography variant="body2" color="text.secondary">{t("survey.add.calculatedHelp")}</Typography>}
+          {calculated && help && (
+            <Box sx={{ display: "flex", alignItems: "center", flexWrap: "wrap", columnGap: 1 }}>
+              <Typography variant="body2" color="text.secondary">{t("survey.assist.or")}</Typography>
+              <Button size="small" startIcon={<AutoAwesome />} disabled={busy} onClick={() => setAssist(true)}>{t("survey.assist.button")}</Button>
+            </Box>
+          )}
           <TextField autoFocus inputRef={labelRef} label={t("survey.add.label")} value={label} onChange={(e) => setLabel(e.target.value)}
             onKeyDown={(e) => { if (enterPressed(e)) { e.preventDefault(); if (ready && !busy) add(); } }}
             helperText={[edit ? writtenIn(edit, t) : "", label.trim() ? t("survey.add.name", { name }) : ""].filter(Boolean).join(" ") || " "}

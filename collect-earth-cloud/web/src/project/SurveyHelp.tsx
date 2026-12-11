@@ -347,7 +347,7 @@ export function ExplainButton({ w, question, which, index }: { w: Words; questio
 }
 
 /** "The assistant is working…" */
-function Working({ w }: { w: Words }) {
+export function Working({ w }: { w: Words }) {
   return (
     <Stack direction="row" spacing={1} sx={{ alignItems: "center" }} role="status">
       <CircularProgress size={20} />

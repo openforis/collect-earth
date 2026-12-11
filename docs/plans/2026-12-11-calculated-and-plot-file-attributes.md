@@ -80,7 +80,7 @@ expressions" keeps the formulas dialog for what the cases cannot say. Then:
   "Worked out by the form (N)" after the others (Demo 2's change table: 8 of its 26 columns); a fold holding the
   attribute chosen opens. "What the marks mean" under the outline.
 
-## Stage 4 (plan): the AI assistant writes a calculated attribute
+## Stage 4: the AI assistant writes a calculated attribute
 
 "Describe what to work out" in the calculated attribute's panel and in "Add a calculated attribute": the coordinator
 writes it in their words ("the elevation in classes of 500 m", "the land use's label in French", "the year of change
@@ -96,3 +96,10 @@ said; the cases shown in the editor of stage 1, **tried** on the answers the mod
 anything is saved (the coordinator saves, as for every change). Counted as the designer's other help (one of the day's
 follow-ups, the month's tokens); never in local mode. The review (`survey/review`) already reads formulas: a finding
 about one can then propose new cases as a change (`setFormulas`), once stage 1 gives them a form it can write.
+
+Done (11 December 2026): `writeCalculated` of `POST /survey/help`. Each case is checked alone (one that fails is
+left out with the survey check's reason) and then all together; the answer is the attribute as the designer would read
+it once saved, so the dialog shows its cases with the words of stage 1 and tries them with the same evaluator, on the
+model's examples and on the coordinator's answers (`web/src/project/CalculatedAssistant.tsx`). "Describe what to work
+out" is in the attribute's panel (Replace the cases) and in "Add an attribute" when "Worked out by the form" is chosen
+(Add it). The review proposing cases (`setFormulas`) is not done.

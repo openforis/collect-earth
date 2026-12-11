@@ -25,6 +25,7 @@ import {
   SUGGEST_SCHEMA,
   TRANSLATE_SCHEMA,
   TRANSLATE_TEXTS_SCHEMA,
+  WRITE_CALCULATED_SCHEMA,
   type HelpList,
   type HelpStructure,
 } from './surveyHelp.js';
@@ -93,6 +94,7 @@ function respond(req: AiRequest): { text: string | null; calls: AiCall[] } {
   if (req.responseSchema === EXPLAIN_SCHEMA) return json(explain(req));
   if (req.responseSchema === RELEVANCE_SCHEMA) return json(describeRelevance(req));
   if (req.responseSchema === SUGGEST_RELEVANCE_SCHEMA) return json(suggestRelevance(req));
+  if (req.responseSchema === WRITE_CALCULATED_SCHEMA) return json(writeCalculated(req));
   if (req.responseSchema === ITEMS_SCHEMA) return json(suggestItems(req));
   if (req.responseSchema === REVIEW_SCHEMA) return json(reviewList(req));
   if (req.responseSchema === DESCRIPTION_SCHEMA) return json(describeQuestion(req));
@@ -243,6 +245,45 @@ function describeRelevance(req: AiRequest): unknown {
     }
   }
   return { possible: false, why: `${PREFIX}this cannot be said with the builder's conditions.` };
+}
+
+/**
+ * A calculated attribute from the words: classes of a number the description names (by its label or name), every N
+ * (the description's number, else 500): a new list of three classes, or the existing attribute's list's first three
+ * codes; "unknown" in the description adds a case naming a question the survey lacks, which the checks leave out
+ */
+function writeCalculated(req: AiRequest): unknown {
+  const { structure, lines } = helpTurn(req);
+  const words = (jsonLine<string>(lines, 'description') ?? '').toLowerCase();
+  const existingLine = lines.find((l) => l.startsWith('The calculated attribute to write the cases of: '));
+  const existing = existingLine ? (JSON.parse(existingLine.slice('The calculated attribute to write the cases of: '.length).replace(/\. Its type and list stay as they are: leave "attribute" out\.$/, '')) as { name: string; type: string; list?: string }) : null;
+  const numbers = structure.questions.filter((q) => (q.type === 'integer' || q.type === 'decimal') && q.name !== existing?.name);
+  const q = numbers.find((x) => words.includes(x.label.toLowerCase()) || words.includes(x.name.toLowerCase()));
+  if (!q) return { possible: false, why: `${PREFIX}name a number of the survey to make classes of it.` };
+  const step = Number(/\d+(\.\d+)?/.exec(words)?.[0] ?? 500);
+  const codes = existing ? (structure.lists.find((l) => l.name === existing.list)?.codes.map((c) => c.code) ?? []) : ['LOW', 'MID', 'HIGH'];
+  if (existing && existing.type !== 'choice') {
+    return {
+      possible: true,
+      why: `${PREFIX}${q.label} in steps of ${step}.`,
+      cases: [{ when: { kind: 'all', parts: [{ question: q.name, test: 'answered' }] }, expression: `floor(${q.name} div ${step})` }],
+      examples: [{ answers: [{ question: q.name, value: step / 2 }] }, { answers: [{ question: q.name, value: step * 2 }] }],
+    };
+  }
+  if (codes.length < 3) return { possible: false, why: `${PREFIX}its list has fewer than three answers.` };
+  const cases: unknown[] = [
+    { when: { kind: 'all', parts: [{ question: q.name, test: 'lt', value: step }] }, value: codes[0] },
+    { when: { kind: 'all', parts: [{ question: q.name, test: 'gte', value: step }, { question: q.name, test: 'lt', value: step * 2 }] }, value: codes[1] },
+    { when: { kind: 'all', parts: [{ question: q.name, test: 'gte', value: step * 2 }] }, value: codes[2] },
+  ];
+  if (words.includes('unknown')) cases.splice(1, 0, { when: { kind: 'all', parts: [{ question: 'no_such_question', test: 'answered' }] }, value: codes[0] });
+  return {
+    possible: true,
+    why: `${PREFIX}${q.label} in three classes of ${step}.`,
+    ...(existing ? {} : { attribute: { label: `${q.label} class`, type: 'choice', newList: [{ code: 'LOW', label: `Below ${step}` }, { code: 'MID', label: `${step} to ${step * 2}` }, { code: 'HIGH', label: `${step * 2} or more` }] } }),
+    cases,
+    examples: [step / 2, step, step * 2].map((value) => ({ answers: [{ question: q.name, value }] })),
+  };
 }
 
 /** The question after a yes/no or a choice, shown only when it is yes or the list's first item */

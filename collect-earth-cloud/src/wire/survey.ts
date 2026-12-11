@@ -603,7 +603,13 @@ export type SurveyHelpInput =
   /** A question's description (help text) drafted in the survey language */
   | { task: 'writeDescription'; question: number; language: string; surveyLanguage: string }
   /** A description drafted for each item of a list that has none in the survey language */
-  | { task: 'describeItems'; list: string; language: string; surveyLanguage: string };
+  | { task: 'describeItems'; list: string; language: string; surveyLanguage: string }
+  /**
+   * A calculated attribute's cases written from the coordinator's words (`text`): of the one `question` names (its type
+   * and list stay), or of a new one at the plot (`page`, the card it goes on) or in a `table`, the assistant choosing its
+   * label, type and list (docs/plans/2026-12-11-calculated-and-plot-file-attributes.md, stage 4)
+   */
+  | { task: 'writeCalculated'; text: string; question?: number; page?: string; table?: number; language: string; surveyLanguage: string };
 
 /** A rule the assistant proposes, checked as a coordinator's and tried on the plots collected */
 export interface SuggestedRule {
@@ -634,7 +640,23 @@ export type SurveyHelpAnswer =
   /** In the survey language; "" when the assistant wrote none */
   | { task: 'writeDescription'; text: string }
   /** By item code, in the survey language; one the model left out is absent */
-  | { task: 'describeItems'; descriptions: Record<string, string> };
+  | { task: 'describeItems'; descriptions: Record<string, string> }
+  /** proposal null: it cannot be worked out from the survey's answers, or no case passed the checks (`why` says) */
+  | { task: 'writeCalculated'; why: string; proposal: CalculatedProposal | null };
+
+/** A calculated attribute the assistant wrote, checked as a coordinator's change and not saved */
+export interface CalculatedProposal {
+  /** The attribute as it would be once saved, its cases (formulas) read as the designer reads them */
+  question: DesignQuestion;
+  /** The new list it would add (a choice's), as it would be; null: none */
+  list: DesignList | null;
+  /** The changes that save it: setFormulas, or addList (when it has a new list) and addQuestion */
+  operations: SurveyOperation[];
+  /** The assistant's cases left out, by their place in its answer (from 1), each with why */
+  dropped: Array<{ case: number; reason: string }>;
+  /** Answers to try the cases on, by question name (a choice's by its code) */
+  examples: Array<Record<string, string | number | boolean>>;
+}
 
 /** When a question should be shown, as the assistant proposes it, checked as a coordinator's */
 export interface SuggestedRelevance {

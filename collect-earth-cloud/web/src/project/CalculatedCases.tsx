@@ -25,7 +25,7 @@ import ArrowUpward from "@mui/icons-material/ArrowUpward";
 import DeleteOutline from "@mui/icons-material/DeleteOutlined";
 import PlayArrowOutlined from "@mui/icons-material/PlayArrowOutlined";
 import { useId, useMemo, useState, type ReactNode } from "react";
-import type { ConditionRows, DesignQuestion, DesignTable, Formula, NewFormula } from "../api";
+import type { ConditionRows, DesignList, DesignQuestion, DesignTable, Formula, NewFormula } from "../api";
 import { allItems, moved, removed, resultOf, sameAsCandidates, tryCases, unreachable, withCase, withCondition, withResult, type CaseCondition, type CaseResult } from "./calculatedView";
 import { ExplainButton } from "./SurveyHelp";
 import { ConditionDialog, ExpressionField } from "./SurveyLogic";
@@ -33,13 +33,16 @@ import { conditionWords, questionLabel, textIn, type Words } from "./surveyDesig
 import { useDraft, useSubmit, type AddResult } from "./surveyDialogs";
 import { conditionQuestions } from "./surveyLogicView";
 
-/** What a case gives, in words: an answer by its label, yes or no, a number or a text, another answer's, an expression */
-export function resultWords(w: Words, q: DesignQuestion, r: CaseResult): ReactNode {
+/**
+ * What a case gives, in words: an answer by its label, yes or no, a number or a text, another answer's, an expression;
+ * `newList`: the list a proposal would add, not in the survey yet
+ */
+export function resultWords(w: Words, q: DesignQuestion, r: CaseResult, newList?: DesignList | null): ReactNode {
   const { t } = w;
   if (r.kind === "sameAs") return t("survey.cases.sameAs", { question: questionLabel(w, r.name) });
   if (r.kind === "expression") return <Box component="code" sx={{ fontFamily: "monospace", fontSize: "0.8125rem", overflowWrap: "anywhere" }}>{r.text}</Box>;
   if (q.type === "yesNo") return r.value === "true" ? t("common.yes") : t("common.no");
-  const list = q.list ? w.lists.get(q.list) : undefined;
+  const list = newList ?? (q.list ? w.lists.get(q.list) : undefined);
   if (list) {
     const found = allItems(list.items).find((x) => x.item.code === r.value);
     const label = found ? textIn(found.item.label, w.language, w.design.languages) : "";
@@ -48,7 +51,8 @@ export function resultWords(w: Words, q: DesignQuestion, r: CaseResult): ReactNo
   return `“${r.value}”`;
 }
 
-function conditionText(w: Words, f: Formula): ReactNode {
+/** A case's condition in words: "When …", the expression as written, or "Otherwise" */
+export function conditionText(w: Words, f: Formula): ReactNode {
   if (!f.when) return w.t("survey.cases.otherwise");
   if (f.whenRows && f.whenRows.kind !== "advanced") return w.t("survey.cases.when", { condition: conditionWords(w, f.whenRows) });
   return (
@@ -184,9 +188,16 @@ export function CalculatedCases({ w, q, table, editable, busy, usedBy, onSave, o
  * The cases tried: an answer for each answer they use (a list's by its label, yes or no, a number, a text; or none),
  * and the case that holds first with what it gives, worked out with Collect's rules as the form preview does
  */
-function TryIt({ w, q, table }: { w: Words; q: DesignQuestion; table: DesignTable | null }) {
+export function TryIt({ w, q, table, newList, startOpen = false }: {
+  w: Words;
+  q: DesignQuestion;
+  table: DesignTable | null;
+  /** The list a proposal would add (the assistant's), not in the survey yet */
+  newList?: DesignList | null;
+  startOpen?: boolean;
+}) {
   const { t } = w;
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(startOpen);
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const inputs = useMemo(() => q.uses.map((name) => w.questions.get(name)).filter((x): x is DesignQuestion => x !== undefined), [q.uses, w.questions]);
   const rowNames = useMemo(() => (table ? new Set(table.columns.map((c) => c.name)) : null), [table]);
@@ -240,7 +251,7 @@ function TryIt({ w, q, table }: { w: Words; q: DesignQuestion; table: DesignTabl
             : (
               <>
                 {t("survey.cases.tryHolds", { n: tried.index + 1 })}{" "}
-                <Box component="span" sx={{ fontWeight: 600 }}>{tried.value === null ? t("survey.cases.tryEmpty") : resultWords(w, q, { kind: "value", value: String(tried.value) })}</Box>
+                <Box component="span" sx={{ fontWeight: 600 }}>{tried.value === null ? t("survey.cases.tryEmpty") : resultWords(w, q, { kind: "value", value: String(tried.value) }, newList)}</Box>
               </>
             )}
       </Typography>

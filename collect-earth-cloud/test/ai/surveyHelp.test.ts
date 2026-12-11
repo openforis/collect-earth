@@ -344,6 +344,77 @@ describe('POST /survey/help', () => {
     expect(Object.keys((await ok({ task: 'describeItems', list: 'demo_codelist', surveyLanguage: 'es' })).descriptions)).toEqual(['X', 'Y']);
   });
 
+  it('writes a new calculated attribute from words: each case checked, the others left out and said, saved as proposed', async () => {
+    await setUp();
+    const fake = scripted([
+      answer({
+        possible: true,
+        why: 'Classes of the integer.',
+        attribute: { label: 'Integer class', type: 'choice', newList: [{ code: 'LOW', label: 'Low' }, { code: 'HIGH', label: 'High' }, { code: 'bad code!', label: 'Bad' }] },
+        cases: [
+          { when: { kind: 'all', parts: [{ question: 'integer_demo', test: 'lt', value: 100 }] }, value: 'LOW' },
+          { when: { kind: 'all', parts: [{ question: 'made_up', test: 'answered' }] }, value: 'LOW' },
+          { when: { kind: 'all', parts: [{ question: 'integer_demo', test: 'gte', value: 100 }] }, value: 'NOPE' },
+          { when: { kind: 'all', parts: [{ question: 'integer_demo', test: 'gte', value: 100 }] }, value: 'HIGH', sameAs: 'code_demo' },
+          { whenExpression: 'integer_demo >= 100', value: 'HIGH' },
+        ],
+        examples: [{ answers: [{ question: 'integer_demo', value: 50 }, { question: 'made_up', value: 1 }] }, { answers: [{ question: 'made_up', value: 2 }] }],
+      }),
+      answer({ possible: false, why: 'The survey has no date of the image.' }),
+    ]);
+    client = fake;
+    const page = design.pages[0].name;
+    const res = await help({ task: 'writeCalculated', page, text: 'the integer in two classes, under 100 and from 100', language: 'en', surveyLanguage: 'en' });
+    expect(res.statusCode, res.body).toBe(200);
+    const json = res.json() as Extract<SurveyHelpAnswer, { task: 'writeCalculated' }>;
+    expect(json.why).toBe('Classes of the integer.');
+    const p = json.proposal!;
+    expect(p.question).toMatchObject({ name: 'integer_class', type: 'choice', list: 'integer_class', hidden: true });
+    // The fifth case's condition, written as an expression, reads as rows too
+    expect(p.question.formulas!.map((f) => [f.whenRows?.kind === 'all' ? f.whenRows.parts : null, f.value])).toEqual([
+      [[{ question: 'integer_demo', test: 'lt', value: 100 }], 'LOW'],
+      [[{ question: 'integer_demo', test: 'gte', value: 100 }], 'HIGH'],
+    ]);
+    expect(p.list!.items.map((i) => i.code)).toEqual(['LOW', 'HIGH']);
+    expect(p.dropped.map((d) => d.case)).toEqual([2, 3, 4]);
+    expect(p.dropped[2].reason).toBe('It does not give one result.');
+    expect(p.examples).toEqual([{ integer_demo: 50 }]);
+    expect(p.operations.map((o) => o.op)).toEqual(['addList', 'addQuestion']);
+    const sent = JSON.stringify(fake.requests[0]);
+    expect(sent).toContain('A new calculated attribute, at the plot');
+    for (const secret of secrets) expect(sent).not.toContain(secret);
+    // Saved as proposed, the designer reads it back the same
+    const read = (await ctx.app.inject({ method: 'GET', url: `/v1/projects/${pid}/survey/design`, headers: bearer(owner.token) })).json() as SurveyDesignAnswer;
+    const saved = await ctx.app.inject({ method: 'POST', url: `/v1/projects/${pid}/survey/design`, headers: bearer(owner.token), payload: { revision: read.revision, operations: p.operations } });
+    expect(saved.statusCode, saved.body).toBe(200);
+    const after = (saved.json() as SurveyDesignAnswer).design!;
+    expect(after.calculated.find((q) => q.name === 'integer_class')!.formulas).toEqual(p.question.formulas);
+    // Not possible: said, nothing proposed
+    expect((await help({ task: 'writeCalculated', page, text: 'the date of the image', language: 'en' })).json()).toEqual({ task: 'writeCalculated', why: 'The survey has no date of the image.', proposal: null });
+    // Only a calculated attribute, a card or a table
+    for (const payload of [{ question: id('integer_demo') }, { question: 999999 }, { page: 'no_such_card' }, {}, { table: 999999 }]) {
+      expect((await help({ task: 'writeCalculated', text: 'x', language: 'en', ...payload })).statusCode).toBe(400);
+    }
+  });
+
+  it("rewrites an existing calculated attribute's cases with the development fake, its list kept", async () => {
+    await setUp();
+    const target = design.calculated.find((q) => q.name === 'calculated_elevation_range')!;
+    const res = await help({ task: 'writeCalculated', question: target.id, text: 'the elevation in classes of 1000', language: 'en' });
+    expect(res.statusCode, res.body).toBe(200);
+    const p = (res.json() as Extract<SurveyHelpAnswer, { task: 'writeCalculated' }>).proposal!;
+    expect(p.operations).toEqual([{ op: 'setFormulas', id: target.id, formulas: expect.any(Array) }]);
+    expect(p.list).toBeNull();
+    expect(p.question).toMatchObject({ name: 'calculated_elevation_range', list: target.list });
+    expect(p.question.formulas!.map((f) => f.whenRows?.kind === 'all' ? f.whenRows.parts.map((x) => `${x.test} ${String(x.value)}`).join(' & ') : null)).toEqual(['lt 1000', 'gte 1000 & lt 2000', 'gte 2000']);
+    expect(p.examples).toEqual([{ elevation: 500 }, { elevation: 1000 }, { elevation: 2000 }]);
+    expect(p.question.uses).toEqual(['elevation']);
+    // A case naming a question the survey lacks is left out and said
+    const unknown = (await help({ task: 'writeCalculated', question: target.id, text: 'the elevation in classes of 1000, and an unknown one', language: 'en' })).json() as Extract<SurveyHelpAnswer, { task: 'writeCalculated' }>;
+    expect(unknown.proposal!.dropped).toEqual([{ case: 2, reason: expect.any(String) }]);
+    expect(unknown.proposal!.question.formulas).toHaveLength(3);
+  });
+
   it('follows the switches and the limits for the new kinds, and refuses a person collecting', async () => {
     await setUp(false);
     const ask = (token = owner.token) => help({ task: 'reviewList', list: 'demo_codelist', language: 'en' }, token);

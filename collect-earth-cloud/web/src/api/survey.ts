@@ -34,6 +34,7 @@ export type {
   TotalTest,
   SurveyChangeRefusal,
   SurveyHelpAnswer,
+  CalculatedProposal,
   SurveyHelpInput,
   SurveyNewInput,
   ExpressionCheckAnswer,

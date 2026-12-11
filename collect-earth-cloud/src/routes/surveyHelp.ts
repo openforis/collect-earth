@@ -63,6 +63,14 @@ import {
   translateTextsTurn,
   translateTurn,
   translationsOfModel,
+  calculatedOfModel,
+  caseOfModel,
+  examplesOfModel,
+  MAX_CASES,
+  WRITE_CALCULATED_SCHEMA,
+  writeCalculatedSystem,
+  writeCalculatedTurn,
+  type CalculatedTarget,
 } from '../ai/surveyHelp.js';
 import { CepError, readCep, type CepFiles } from '../cep.js';
 import type { Config } from '../config.js';
@@ -70,7 +78,7 @@ import { requireProjectMembership } from '../plugins/projectAuth.js';
 import type { Store } from '../store/store.js';
 import { checkSurvey, newProblems } from '../survey/check.js';
 import { surveyDesign } from '../survey/design.js';
-import { MAX_TEXT, SurveyEdit, SurveyEditError } from '../survey/edit.js';
+import { MAX_TEXT, slugName, SurveyEdit, SurveyEditError, uniqueName } from '../survey/edit.js';
 import { surveyImpact, type ImpactRecord } from '../survey/impact.js';
 import type {
   ConditionRows,
@@ -84,6 +92,7 @@ import type {
   SuggestedRule,
   SurveyDesign,
   SurveyEffect,
+  NewFormula,
   SurveyHelpAnswer,
   SurveyOperation,
   SurveyProblem,
@@ -290,6 +299,100 @@ export async function registerSurveyHelpRoutes(app: FastifyInstance, store: Stor
         if (!out.ok) return sendOneCallRefusal(reply, out, settings);
         return reply.header('cache-control', 'no-store').send({ task: 'explain', text: plain((out.json as { text?: unknown }).text, MAX_EXPLAIN) } satisfies SurveyHelpAnswer);
       }
+      case 'writeCalculated': {
+        if (!isString(body.text, MAX_REQUEST)) return reply.code(400).send(bad(`text at most ${MAX_REQUEST} characters`));
+        const tables = design.pages.flatMap((p) => p.items).filter((i): i is DesignTable => i.kind === 'table');
+        const existing = body.question !== undefined && Number.isInteger(body.question) ? byId.get(body.question as number) : undefined;
+        const table = existing ? undefined : tables.find((t) => t.id === body.table);
+        const page = existing || table ? undefined : design.pages.find((p) => p.name === body.page)?.name;
+        if (body.question !== undefined ? !existing?.formulas : !table && !page) {
+          return reply.code(400).send(bad("question must be a calculated attribute's id; else page a card's name or table a table's id"));
+        }
+        const target: CalculatedTarget = existing
+          ? {
+              kind: 'existing',
+              name: existing.name,
+              label: existing.label[surveyLanguage] || Object.values(existing.label)[0] || existing.name,
+              type: existing.type,
+              ...(existing.list ? { list: existing.list } : {}),
+              place: tables.find((t) => t.columns.some((c) => c.id === existing.id))?.name ?? 'plot',
+              cases: existing.formulas!.map((f) => `${f.when ? `when ${f.when}` : 'otherwise'} -> ${f.expression ?? JSON.stringify(f.value)}`),
+            }
+          : { kind: 'new', place: table ? table.name : 'plot' };
+        const out = await call(writeCalculatedSystem(language, surveyLanguage), writeCalculatedTurn(structure(), target, plain(body.text, MAX_REQUEST)), WRITE_CALCULATED_SCHEMA, 8192);
+        if (!out.ok) return sendOneCallRefusal(reply, out, settings);
+        const json = out.json as { possible?: unknown; why?: unknown; attribute?: unknown; cases?: unknown; examples?: unknown };
+        const why = plain(json.why, MAX_WHY_TEXT);
+        const none = (more = '') => send({ task: 'writeCalculated', why: `${why} ${more}`.trim(), proposal: null });
+        if (json.possible !== true) return none();
+        // A new attribute: its name, and its new list's, free in the survey
+        let name = existing?.name ?? '';
+        let prefix: SurveyOperation[] = [];
+        let newList: string | null = null;
+        let attribute: ReturnType<typeof calculatedOfModel> = null;
+        if (!existing) {
+          attribute = calculatedOfModel(json.attribute, new Set(design.lists.filter((l) => !l.external).map((l) => l.name)));
+          if (!attribute) return none('The assistant gave no attribute the designer can add.');
+          const taken = new Set([...questions.map((q) => q.name), ...tables.map((t) => t.name), ...design.lists.map((l) => l.name), ...design.pages.map((p) => p.name)]);
+          name = uniqueName(slugName(attribute.label, 'value'), taken);
+          if (attribute.newItems) {
+            newList = uniqueName(slugName(attribute.label, 'list'), new Set(design.lists.map((l) => l.name)));
+            prefix = [{ op: 'addList', name: newList, label: { [surveyLanguage]: attribute.label }, items: attribute.newItems.map((i) => ({ code: i.code, label: { [surveyLanguage]: i.label } })) }];
+          }
+        }
+        const operations = (formulas: NewFormula[]): SurveyOperation[] =>
+          existing
+            ? [{ op: 'setFormulas', id: existing.id, formulas }]
+            : [
+                ...prefix,
+                {
+                  op: 'addQuestion',
+                  type: attribute!.type,
+                  label: { [surveyLanguage]: attribute!.label },
+                  name,
+                  ...(table ? { table: table.id } : { page: page! }),
+                  ...(attribute!.type === 'choice' ? { list: newList ?? attribute!.list! } : {}),
+                  calculated: { formulas },
+                },
+              ];
+        // Each case checked alone as the coordinator's, then all of them together
+        const before = checkSurvey(survey);
+        const check = (formulas: NewFormula[]): SurveyEdit | string => {
+          try {
+            const edit = new SurveyEdit(survey);
+            for (const op of operations(formulas)) edit.apply(op);
+            return newProblems(before, edit.problems()).length > 0 ? 'The survey check refuses it.' : edit;
+          } catch (err) {
+            if (err instanceof SurveyEditError) return err.message;
+            throw err;
+          }
+        };
+        const kept: NewFormula[] = [];
+        const dropped: Array<{ case: number; reason: string }> = [];
+        (Array.isArray(json.cases) ? json.cases.slice(0, MAX_CASES) : []).forEach((raw, i) => {
+          const c = caseOfModel(raw);
+          const result = typeof c === 'string' ? c : check([c]);
+          if (typeof result === 'string') dropped.push({ case: i + 1, reason: result });
+          else kept.push(c as NewFormula);
+        });
+        if (kept.length === 0) return none(dropped.length > 0 ? 'No case the assistant wrote passed the checks.' : 'The assistant wrote no case.');
+        const all = check(kept);
+        if (typeof all === 'string') return none(all);
+        const after = surveyDesign(all.bytes());
+        const question = questionsOf(after).find((q) => q.name === name);
+        if (!question) return none('The attribute could not be read back.');
+        return send({
+          task: 'writeCalculated',
+          why,
+          proposal: {
+            question,
+            list: newList ? (after.lists.find((l) => l.name === newList) ?? null) : null,
+            operations: operations(kept),
+            dropped,
+            examples: examplesOfModel(json.examples, new Set(question.uses)),
+          },
+        });
+      }
       case 'describeRelevance': {
         const node = Number.isInteger(body.question) ? shownNodes.get(body.question as number) : undefined;
         if (!node || !isString(body.text, MAX_REQUEST)) return reply.code(400).send(bad(`question must be the id of a question or table of the form, text at most ${MAX_REQUEST} characters`));
@@ -390,7 +493,7 @@ export async function registerSurveyHelpRoutes(app: FastifyInstance, store: Stor
         return send({ task: 'describeItems', descriptions });
       }
       default:
-        return reply.code(400).send(bad('task must be describe, suggest, translate, translateTexts, explain, describeRelevance, suggestRelevance, suggestItems, reviewList, writeDescription or describeItems'));
+        return reply.code(400).send(bad('task must be describe, suggest, translate, translateTexts, explain, describeRelevance, suggestRelevance, suggestItems, reviewList, writeDescription, describeItems or writeCalculated'));
     }
   });
 }
