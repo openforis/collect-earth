@@ -289,4 +289,34 @@ describe('the routes', () => {
     expect(saved.statusCode, saved.body).toBe(200);
     expect(questions((saved.json() as SurveyDesignAnswer).design!).find((q) => q.name === 'integer_demo')!.rules[1]).toMatchObject({ flag: 'warning', message: { en: 'Below 100?' } });
   });
+
+  it('saves cases sent as rows and other answers, and a value worked out by the form added', async () => {
+    const files = unzipSync(realDemoCep());
+    delete files['survey_guide.pdf'];
+    const entries = new Map(Object.entries(files));
+    entries.set('placemark.idm.xml', basic);
+    const p = await createProject(ctx.app);
+    const up = await ctx.app.inject({ method: 'PUT', url: `/v1/projects/${p.projectId}/cep`, headers: { ...bearer(p.adminToken), 'content-type': 'application/zip' }, payload: zipCep(entries, FIXTURE_DATE) });
+    expect(up.statusCode, up.body).toBeLessThan(300);
+    const first = (await ctx.app.inject({ method: 'GET', url: `/v1/projects/${p.projectId}/survey/design`, headers: bearer(p.adminToken) })).json() as SurveyDesignAnswer;
+    const range = first.design!.calculated.find((q) => q.name === 'calculated_elevation_range')!;
+    const save = (revision: string, operations: object[]) => ctx.app.inject({ method: 'POST', url: `/v1/projects/${p.projectId}/survey/design`, headers: bearer(p.adminToken), payload: { revision, operations } });
+    const cases = [{ value: '1', whenRows: { kind: 'all', parts: [{ question: 'elevation', test: 'lt', value: 100 }] } }, { value: '2' }];
+    const saved = await save(first.revision!, [{ op: 'setFormulas', id: range.id, formulas: cases }]);
+    expect(saved.statusCode, saved.body).toBe(200);
+    const after = (saved.json() as SurveyDesignAnswer).design!;
+    // The rows came through the route: the condition written, read back as rows
+    expect(after.calculated.find((q) => q.name === 'calculated_elevation_range')!.formulas).toMatchObject([
+      { value: '1', when: 'elevation < 100', whenRows: { kind: 'all', parts: [{ question: 'elevation', test: 'lt', value: 100 }] } },
+      { value: '2', when: null },
+    ]);
+    const added = await save((saved.json() as SurveyDesignAnswer).revision!, [
+      { op: 'addQuestion', type: 'integer', label: { en: 'Elevation again' }, name: 'elevation_again', page: after.pages[0]!.name, calculated: { formulas: [{ sameAs: 'elevation' }] } },
+    ]);
+    expect(added.statusCode, added.body).toBe(200);
+    expect((added.json() as SurveyDesignAnswer).design!.calculated.find((q) => q.name === 'elevation_again')).toMatchObject({ hidden: true, formulas: [{ expression: 'elevation', sameAs: 'elevation' }] });
+    // Rows that are not rows are refused as a bad request
+    const bad = await save((added.json() as SurveyDesignAnswer).revision!, [{ op: 'setFormulas', id: range.id, formulas: [{ value: '1', whenRows: { kind: 'some' } }] }]);
+    expect(bad.statusCode).toBe(400);
+  });
 });

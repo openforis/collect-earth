@@ -3615,6 +3615,8 @@ function NameDialog({ title, label, onClose, onDone }: { title: string; label: s
 }
 
 const NEW_TYPES: NewQuestionType[] = ["choice", "choices", "yesNo", "integer", "decimal", "text", "memo", "date"];
+/** The kinds of a value worked out by the form (the server's addQuestion takes no other) */
+const CALCULATED_TYPES: NewQuestionType[] = ["choice", "yesNo", "integer", "decimal", "text"];
 /** "A new list" in the list choice: no list name has a colon */
 const NEW_LIST = "new:";
 /** The value of "the answers under the answer to…" in the list choice: no list name has a colon */
@@ -3737,6 +3739,10 @@ function AddQuestionDialog({ w, where, onClose, onAdd }: {
   const [listName, setListName] = useState(NEW_LIST);
   const [lines, setLines] = useState("");
   const [required, setRequired] = useState(false);
+  /** Worked out by the form, not answered (docs/plans/2026-12-11-…, stage 1): its value at first, and shown or not */
+  const [calculated, setCalculated] = useState(false);
+  const [firstValue, setFirstValue] = useState("");
+  const [shownReadOnly, setShownReadOnly] = useState(false);
   /** "Add and write another": the last question added, said while the next is written */
   const [added, setAdded] = useState("");
   const labelRef = useRef<HTMLInputElement>(null);
@@ -3746,7 +3752,13 @@ function AddQuestionDialog({ w, where, onClose, onAdd }: {
   const taken = new Set(w.questions.keys());
   const name = uniqueName(slugName(label, "question"), taken);
   const { items, bad } = itemsFromLines(lines, language);
-  const ready = label.trim() !== "" && (!choice || listName !== NEW_LIST || (items.length > 0 && bad.length === 0)) && !(listName.startsWith(SUB_LIST) && type !== "choice");
+  // A value worked out by the form starts with one case that always holds: one of its list's answers, yes or no, a
+  // number or a text (its other cases are written in its panel)
+  const firstItems = choice ? (listName === NEW_LIST ? items : (w.lists.get(listName)?.items ?? [])) : [];
+  const numeric = type === "integer" || type === "decimal";
+  const startValue = calculated ? (choice ? (firstItems.some((i) => i.code === firstValue) ? firstValue : (firstItems[0]?.code ?? "")) : type === "yesNo" ? (firstValue || "false") : firstValue.trim()) : "";
+  const calculatedReady = !calculated || (startValue !== "" && (!numeric || /^-?\d+(\.\d+)?$/.test(startValue)) && !listName.startsWith(SUB_LIST));
+  const ready = label.trim() !== "" && (!choice || listName !== NEW_LIST || (items.length > 0 && bad.length === 0)) && !(listName.startsWith(SUB_LIST) && type !== "choice") && calculatedReady;
   const submit = async (ops: SurveyOperation[], another: boolean) => {
     setBusy(true);
     setProblem(null);
@@ -3800,7 +3812,8 @@ function AddQuestionDialog({ w, where, onClose, onAdd }: {
       ...(where.table !== undefined ? { table: where.table } : {}),
       ...(where.before !== undefined ? { before: where.before } : {}),
       ...(choice ? { list } : {}),
-      ...(required ? { required: true } : {}),
+      ...(required && !calculated ? { required: true } : {}),
+      ...(calculated ? { calculated: { formulas: [{ value: startValue }], ...(shownReadOnly ? { shown: true } : {}) } } : {}),
     });
     void submit(ops, another);
   };
@@ -3811,6 +3824,18 @@ function AddQuestionDialog({ w, where, onClose, onAdd }: {
         <Stack spacing={2} sx={{ mt: 1 }}>
           {/* One line: Enter adds the question (when it can be) */}
           {added && <Typography variant="body2" color="success.main" role="status">{t("survey.add.added", { label: added })}</Typography>}
+          <ToggleButtonGroup size="small" exclusive value={calculated ? "calculated" : "asked"} aria-label={t("survey.add.who")}
+            onChange={(_, v: "asked" | "calculated" | null) => {
+              if (!v) return;
+              setCalculated(v === "calculated");
+              // Worked out: a choice, yes/no, a number or a short text, never a sub-list
+              if (v === "calculated" && !CALCULATED_TYPES.includes(type)) setType("choice");
+              if (v === "calculated" && listName.startsWith(SUB_LIST)) setListName(NEW_LIST);
+            }}>
+            <ToggleButton value="asked">{t("survey.add.asked")}</ToggleButton>
+            <ToggleButton value="calculated">{t("survey.add.calculated")}</ToggleButton>
+          </ToggleButtonGroup>
+          {calculated && <Typography variant="body2" color="text.secondary">{t("survey.add.calculatedHelp")}</Typography>}
           <TextField autoFocus inputRef={labelRef} label={t("survey.add.label")} value={label} onChange={(e) => setLabel(e.target.value)}
             onKeyDown={(e) => { if (enterPressed(e)) { e.preventDefault(); if (ready && !busy) add(); } }}
             helperText={[edit ? writtenIn(edit, t) : "", label.trim() ? t("survey.add.name", { name }) : ""].filter(Boolean).join(" ") || " "}
@@ -3822,7 +3847,7 @@ function AddQuestionDialog({ w, where, onClose, onAdd }: {
               // The answers under another's follow a question of one answer: another kind takes a list of its own
               if (next !== "choice" && listName.startsWith(SUB_LIST)) setListName(NEW_LIST);
             }}>
-            {NEW_TYPES.map((k) => {
+            {NEW_TYPES.filter((k) => !calculated || CALCULATED_TYPES.includes(k)).map((k) => {
               const Icon = TYPE_ICONS[k];
               return (
                 <MenuItem key={k} value={k}>
@@ -3841,7 +3866,7 @@ function AddQuestionDialog({ w, where, onClose, onAdd }: {
                   {textIn(l.label, language, design.languages) || l.name} ({l.items.length})
                 </MenuItem>
               ))}
-              {type === "choice" && parents.map((q) => (
+              {type === "choice" && !calculated && parents.map((q) => (
                 <MenuItem key={`sub-${q.name}`} value={`${SUB_LIST}${q.name}`}>
                   {t("survey.add.subList", { question: textIn(q.label, language, design.languages) || q.name })}
                 </MenuItem>
@@ -3853,7 +3878,28 @@ function AddQuestionDialog({ w, where, onClose, onAdd }: {
             <TextField label={t("survey.add.answers")} value={lines} onChange={(e) => setLines(e.target.value)} multiline minRows={4}
               error={bad.length > 0} helperText={answersHelp(t, bad)} slotProps={{ htmlInput: { lang: language } }} />
           )}
-          <FormControlLabel control={<Checkbox checked={required} onChange={(e) => setRequired(e.target.checked)} />} label={t("survey.add.required")} />
+          {calculated && choice && firstItems.length > 0 && (
+            <TextField select label={t("survey.add.firstValue")} value={startValue} onChange={(e) => setFirstValue(e.target.value)}>
+              {firstItems.map((i) => (
+                <MenuItem key={i.code} value={i.code}>{textIn(i.label, language, design.languages) || i.code} ({i.code})</MenuItem>
+              ))}
+            </TextField>
+          )}
+          {calculated && type === "yesNo" && (
+            <TextField select label={t("survey.add.firstValue")} value={startValue} onChange={(e) => setFirstValue(e.target.value)}>
+              <MenuItem value="true">{t("common.yes")}</MenuItem>
+              <MenuItem value="false">{t("common.no")}</MenuItem>
+            </TextField>
+          )}
+          {calculated && !choice && type !== "yesNo" && (
+            <TextField label={t("survey.add.firstValue")} value={firstValue} onChange={(e) => setFirstValue(e.target.value)}
+              error={numeric && firstValue.trim() !== "" && !/^-?\d+(\.\d+)?$/.test(firstValue.trim())} />
+          )}
+          {calculated ? (
+            <FormControlLabel control={<Checkbox checked={shownReadOnly} onChange={(e) => setShownReadOnly(e.target.checked)} />} label={t("survey.add.shownReadOnly")} />
+          ) : (
+            <FormControlLabel control={<Checkbox checked={required} onChange={(e) => setRequired(e.target.checked)} />} label={t("survey.add.required")} />
+          )}
           {problem}
         </Stack>
       </DialogContent>

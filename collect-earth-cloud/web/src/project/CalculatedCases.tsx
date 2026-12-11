@@ -23,9 +23,10 @@ import Add from "@mui/icons-material/Add";
 import ArrowDownward from "@mui/icons-material/ArrowDownward";
 import ArrowUpward from "@mui/icons-material/ArrowUpward";
 import DeleteOutline from "@mui/icons-material/DeleteOutlined";
+import PlayArrowOutlined from "@mui/icons-material/PlayArrowOutlined";
 import { useId, useMemo, useState, type ReactNode } from "react";
 import type { ConditionRows, DesignQuestion, DesignTable, Formula, NewFormula } from "../api";
-import { allItems, moved, removed, resultOf, sameAsCandidates, unreachable, withCase, withCondition, withResult, type CaseCondition, type CaseResult } from "./calculatedView";
+import { allItems, moved, removed, resultOf, sameAsCandidates, tryCases, unreachable, withCase, withCondition, withResult, type CaseCondition, type CaseResult } from "./calculatedView";
 import { ExplainButton } from "./SurveyHelp";
 import { ConditionDialog, ExpressionField } from "./SurveyLogic";
 import { conditionWords, questionLabel, textIn, type Words } from "./surveyDesignView";
@@ -135,6 +136,7 @@ export function CalculatedCases({ w, q, table, editable, busy, usedBy, onSave, o
           {t("survey.cases.add")}
         </Button>
       )}
+      <TryIt w={w} q={q} table={table} />
       <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
         {usedBy.length > 0 ? t("survey.cases.usedBy", { names: usedBy.map((n) => questionLabel(w, n)).join(", ") }) : t("survey.cases.unused")}
       </Typography>
@@ -174,6 +176,74 @@ export function CalculatedCases({ w, q, table, editable, busy, usedBy, onSave, o
       {open?.part === "newResult" && (
         <ResultDialog w={w} q={q} title={t("survey.cases.newResult")} initial={null} candidates={candidates} onClose={close} onApply={(r) => onSave(withCase(cases, open.condition, r))} />
       )}
+    </Box>
+  );
+}
+
+/**
+ * The cases tried: an answer for each answer they use (a list's by its label, yes or no, a number, a text; or none),
+ * and the case that holds first with what it gives, worked out with Collect's rules as the form preview does
+ */
+function TryIt({ w, q, table }: { w: Words; q: DesignQuestion; table: DesignTable | null }) {
+  const { t } = w;
+  const [open, setOpen] = useState(false);
+  const [answers, setAnswers] = useState<Record<string, string>>({});
+  const inputs = useMemo(() => q.uses.map((name) => w.questions.get(name)).filter((x): x is DesignQuestion => x !== undefined), [q.uses, w.questions]);
+  const rowNames = useMemo(() => (table ? new Set(table.columns.map((c) => c.name)) : null), [table]);
+  if (!q.formulas || q.formulas.length === 0) return null;
+  if (!open) {
+    return (
+      <Button size="small" startIcon={<PlayArrowOutlined />} onClick={() => setOpen(true)}>
+        {t("survey.cases.try")}
+      </Button>
+    );
+  }
+  const given: Record<string, string | number | boolean | null> = {};
+  for (const x of inputs) {
+    const raw = (answers[x.name] ?? "").trim();
+    given[x.name] = raw === "" ? null : x.type === "yesNo" ? raw === "true" : x.type === "integer" || x.type === "decimal" ? (Number.isFinite(Number(raw)) ? Number(raw) : null) : raw;
+  }
+  const tried = tryCases(q, rowNames, given);
+  return (
+    <Box sx={{ mt: 1, p: 1.5, border: 1, borderColor: "divider", borderRadius: 1 }}>
+      <Typography variant="subtitle2" component="h4">{t("survey.cases.try")}</Typography>
+      <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>{t("survey.cases.tryHelp")}</Typography>
+      <Stack spacing={1.5}>
+        {inputs.map((x) => {
+          const list = x.list ? w.lists.get(x.list) : undefined;
+          const label = questionLabel(w, x.name);
+          const value = answers[x.name] ?? "";
+          const set = (v: string) => setAnswers((a) => ({ ...a, [x.name]: v }));
+          if (list || x.type === "yesNo") {
+            return (
+              <TextField key={x.name} select size="small" label={label} value={value} onChange={(e) => set(e.target.value)}>
+                <MenuItem value="">{t("survey.cases.tryNone")}</MenuItem>
+                {list
+                  ? allItems(list.items).map(({ item, depth }) => (
+                      <MenuItem key={item.code} value={item.code} sx={{ pl: 2 + depth * 2 }}>{textIn(item.label, w.language, w.design.languages) || item.code} ({item.code})</MenuItem>
+                    ))
+                  : [
+                      <MenuItem key="true" value="true">{t("common.yes")}</MenuItem>,
+                      <MenuItem key="false" value="false">{t("common.no")}</MenuItem>,
+                    ]}
+              </TextField>
+            );
+          }
+          return <TextField key={x.name} size="small" label={label} value={value} onChange={(e) => set(e.target.value)} helperText={value.trim() === "" ? t("survey.cases.tryNone") : " "} />;
+        })}
+      </Stack>
+      <Typography variant="body2" role="status" sx={{ mt: 1.5 }}>
+        {"unsupported" in tried
+          ? t("survey.cases.tryUnsupported")
+          : tried.index === null
+            ? t("survey.cases.tryNothing")
+            : (
+              <>
+                {t("survey.cases.tryHolds", { n: tried.index + 1 })}{" "}
+                <Box component="span" sx={{ fontWeight: 600 }}>{tried.value === null ? t("survey.cases.tryEmpty") : resultWords(w, q, { kind: "value", value: String(tried.value) })}</Box>
+              </>
+            )}
+      </Typography>
     </Box>
   );
 }

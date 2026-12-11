@@ -3,6 +3,7 @@
 // condition always holds ("otherwise"). A change of one case saves them all again: the others as they are written.
 
 import type { ConditionRows, DesignListItem, DesignQuestion, Formula, NewFormula } from "../api";
+import { evaluateBoolean, evaluateValue, UnsupportedExpression, type EvalAttribute, type EvalEntity, type Scalar } from "../../../src/survey/evaluate";
 
 /** What a case gives: one of the list's answers, a number, a text or yes/no; another answer's; or an expression */
 export type CaseResult = { kind: "value"; value: string } | { kind: "sameAs"; name: string } | { kind: "expression"; text: string };
@@ -91,4 +92,36 @@ export function sameAsCandidates(q: DesignQuestion, candidates: readonly DesignQ
 /** Every answer of a list, at every level, with its depth (for a choice of a value) */
 export function allItems(items: readonly DesignListItem[], depth = 0): Array<{ item: DesignListItem; depth: number }> {
   return items.flatMap((item) => [{ item, depth }, ...allItems(item.items, depth + 1)]);
+}
+
+/** What trying the cases gives: the case that holds first and its value (null: none holds), or that it cannot be tried */
+export type Tried = { index: number | null; value: Scalar | null } | { unsupported: true };
+
+/**
+ * The cases tried on answers given for the attribute's inputs (`answers`, by name; null: not answered), with Collect's
+ * own rules (src/survey/evaluate.ts, the form preview's): the answers of its table's row on a row, the others on the plot
+ */
+export function tryCases(q: DesignQuestion, rowNames: ReadonlySet<string> | null, answers: Readonly<Record<string, Scalar | null>>): Tried {
+  const plot: EvalEntity = { kind: "entity", name: "plot", parent: null, index: 0, children: new Map() };
+  const row: EvalEntity | null = rowNames ? { kind: "entity", name: "row", parent: plot, index: 0, children: new Map() } : null;
+  if (row) plot.children.set("row", [row]);
+  for (const [name, value] of Object.entries(answers)) {
+    const at = row && rowNames!.has(name) ? row : plot;
+    const node: EvalAttribute = { kind: "attribute", name, parent: at, index: 0, value };
+    at.children.set(name, [node]);
+  }
+  const context = row ?? plot;
+  try {
+    const formulas = q.formulas ?? [];
+    for (let i = 0; i < formulas.length; i++) {
+      const f = formulas[i]!;
+      if (f.when !== null && !evaluateBoolean(f.when, context, null)) continue;
+      if (f.value !== null) return { index: i, value: f.value };
+      return { index: i, value: evaluateValue(f.expression ?? "", context, null) };
+    }
+    return { index: null, value: null };
+  } catch (err) {
+    if (err instanceof UnsupportedExpression) return { unsupported: true };
+    throw err;
+  }
 }

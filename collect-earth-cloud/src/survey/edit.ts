@@ -545,7 +545,14 @@ export class SurveyEdit {
     const name = op.name ?? this.nameFrom(labels, 'question');
     checkName(name);
     if (this.schemaNames().has(name)) throw new SurveyEditError(`There is a question ${name} already.`, 'nameTaken', { what: 'question', name });
-    const attrs: Array<[string, string]> = [['id', String(this.nextId())], ['name', name]];
+    const id = this.nextId();
+    const attrs: Array<[string, string]> = [['id', String(id)], ['name', name]];
+    const calculated = op.calculated ?? null;
+    if (calculated) {
+      if (!['choice', 'yesNo', 'integer', 'decimal', 'text'].includes(op.type)) throw new SurveyEditError('A value worked out by the form is a choice, yes/no, a number or a short text.');
+      if (op.required) throw new SurveyEditError('A value worked out by the form is never required: nobody answers it.');
+      if (op.parent !== undefined) throw new SurveyEditError('A value worked out by the form takes a list, not a sub-list.');
+    }
     if (op.required) attrs.push(['required', 'true']);
     const prefix = this.uiPrefix();
     if (parent === this.rootEntity()) {
@@ -591,8 +598,14 @@ export class SurveyEdit {
         attrs.push(['list', op.list]);
       }
     }
+    if (calculated) {
+      attrs.push(['calculated', 'true']);
+      // Left off the form unless shown, as the templates' calculated values (the form shows one shown, read only)
+      if (!calculated.shown && prefix) attrs.push([`${prefix}:hide`, 'true']);
+    }
     const question = newElement(kind[0], attrs, this.labelsOf(labels, 'instance'));
     insertElement(this.doc, parent, question, this.placeOnPage(parent, op.page, null, op.before));
+    if (calculated) this.setFormulas(id, Array.isArray(calculated.formulas) ? calculated.formulas : []);
     return question;
   }
 

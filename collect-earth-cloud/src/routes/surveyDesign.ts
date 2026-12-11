@@ -205,6 +205,14 @@ function readOperation(raw: unknown): SurveyOperation | null {
       const label = readLocalized(o.label);
       if (!label || !NEW_TYPES.has(o.type as string) || !optionalString(o.name, 63) || !optionalString(o.page) || !optionalId(o.table) || !optionalId(o.before)) return null;
       if (!optionalString(o.list) || !optionalString(o.parent, 63) || (o.required !== undefined && typeof o.required !== 'boolean')) return null;
+      // Worked out by the form: its cases, and whether the form shows it (read only)
+      let calculated: { formulas: NewFormula[]; shown?: boolean } | undefined;
+      if (o.calculated !== undefined) {
+        const c = (o.calculated ?? {}) as Record<string, unknown>;
+        const formulas = readFormulas(c.formulas);
+        if (!formulas || (c.shown !== undefined && typeof c.shown !== 'boolean')) return null;
+        calculated = { formulas, ...(c.shown === true ? { shown: true } : {}) };
+      }
       return {
         op: 'addQuestion',
         type: o.type as Extract<SurveyOperation, { op: 'addQuestion' }>['type'],
@@ -216,6 +224,7 @@ function readOperation(raw: unknown): SurveyOperation | null {
         ...(o.list !== undefined ? { list: o.list } : {}),
         ...(o.parent !== undefined ? { parent: o.parent } : {}),
         ...(o.required !== undefined ? { required: o.required } : {}),
+        ...(calculated ? { calculated } : {}),
       };
     }
     case 'moveQuestion':
@@ -255,18 +264,9 @@ function readOperation(raw: unknown): SurveyOperation | null {
         ? { op: 'setExpression', id: o.id as number, part: o.part, text: o.text as string | null }
         : null;
     case 'setFormulas': {
-      if (!Number.isInteger(o.id) || !Array.isArray(o.formulas) || o.formulas.length > 100) return null;
-      const formulas: NewFormula[] = [];
-      for (const raw of o.formulas) {
-        const f = (raw ?? {}) as Record<string, unknown>;
-        if (!optionalString(f.expression, 4000) || !optionalString(f.value, 4000) || !optionalString(f.when, 4000)) return null;
-        formulas.push({
-          ...(f.expression !== undefined ? { expression: f.expression } : {}),
-          ...(f.value !== undefined ? { value: f.value } : {}),
-          ...(f.when !== undefined ? { when: f.when } : {}),
-        });
-      }
-      return { op: 'setFormulas', id: o.id as number, formulas };
+      if (!Number.isInteger(o.id)) return null;
+      const formulas = readFormulas(o.formulas);
+      return formulas ? { op: 'setFormulas', id: o.id as number, formulas } : null;
     }
     case 'addList': {
       const label = readLocalized(o.label);
@@ -315,6 +315,26 @@ const isIndex = (v: unknown) => Number.isInteger(v) && (v as number) >= 0 && (v 
 const CONDITION_TESTS = new Set(['is', 'isNot', 'lt', 'lte', 'gt', 'gte', 'answered', 'notAnswered']);
 
 /** A condition's rows as the builder sends them; what they say is checked when they are written (logic.ts) */
+/** A calculated value's formulas as sent: each a value, another answer or an expression, with its condition as text or rows */
+function readFormulas(v: unknown): NewFormula[] | null {
+  if (!Array.isArray(v) || v.length > 100) return null;
+  const formulas: NewFormula[] = [];
+  for (const raw of v) {
+    const f = (raw ?? {}) as Record<string, unknown>;
+    if (!optionalString(f.expression, 4000) || !optionalString(f.value, 4000) || !optionalString(f.when, 4000) || !optionalString(f.sameAs, 63)) return null;
+    const whenRows = f.whenRows === undefined ? undefined : readRows(f.whenRows);
+    if (whenRows === null) return null;
+    formulas.push({
+      ...(f.expression !== undefined ? { expression: f.expression } : {}),
+      ...(f.value !== undefined ? { value: f.value } : {}),
+      ...(f.sameAs !== undefined ? { sameAs: f.sameAs } : {}),
+      ...(f.when !== undefined ? { when: f.when } : {}),
+      ...(whenRows !== undefined ? { whenRows } : {}),
+    });
+  }
+  return formulas;
+}
+
 function readRows(v: unknown): ConditionRows | null {
   const o = (v ?? {}) as Record<string, unknown>;
   if ((o.kind !== 'all' && o.kind !== 'any') || !Array.isArray(o.parts) || o.parts.length > 50) return null;

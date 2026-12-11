@@ -347,6 +347,11 @@ export type SurveyOperation =
       /** A sub-list: the choice of the same page or table whose answer's sub-answers it offers (its list is that one's) */
       parent?: string;
       required?: boolean;
+      /**
+       * Worked out by the form, not answered: its cases (docs/plans/2026-12-11-…, stage 1), the first that holds giving
+       * its value; left off the form unless `shown` (then read only). A choice, yes/no, a number or a short text.
+       */
+      calculated?: { formulas: NewFormula[]; shown?: boolean };
     }
   /** A question moved before another of the same page or table, or last; to another page of the plot */
   | { op: 'moveQuestion'; id: number; page?: string; before?: number }

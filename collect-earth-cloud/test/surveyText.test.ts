@@ -114,8 +114,37 @@ describe('formulas, conditions and rules as text', () => {
     const asWritten = slope.formulas!.map((f) => ({ ...(f.value !== null ? { value: f.value } : { expression: f.expression! }), ...(f.when ? { when: f.when } : {}) }));
     const s = new SurveyEdit(mp);
     s.apply({ op: 'setFormulas', id: slope.id, formulas: [...asWritten.slice(1), asWritten[0]!] });
-    expect(surveyDesign(s.bytes()).calculated.find((q) => q.name === 'calculated_slope')!.formulas![0]!.value).toBe(asWritten[1]!.value);
+    expect(surveyDesign(s.bytes()).calculated.find((q) => q.name === 'calculated_slope')!.formulas![0]!.value).toBe((asWritten[1] as { value?: string }).value);
     expect(() => new SurveyEdit(mp).apply({ op: 'setFormulas', id: slope.id, formulas: [...asWritten, { value: 'ZZZ' }] })).toThrow(/the list has no code ZZZ/);
+  });
+
+  it('adds a value worked out by the form, with its cases: on the plot, or a column of a table', () => {
+    const mp = newSurvey({ template: 'multipurpose', title: 'T', language: 'en', projectId: 'abcdef12', years: { first: 2000, last: 2024 } }).survey;
+    const d = surveyDesign(mp);
+    const page = d.pages[0]!.name;
+    const change = d.pages.flatMap((p) => p.items).find((i) => i.kind === 'table' && i.name === 'change')!;
+    const s = new SurveyEdit(mp);
+    s.apply({
+      op: 'addQuestion',
+      type: 'integer',
+      label: { en: 'Elevation class' },
+      name: 'elevation_class',
+      page,
+      calculated: { formulas: [{ value: '1', whenRows: { kind: 'all', parts: [{ question: 'elevation', test: 'lt', value: 1000 }] } }, { value: '2' }] },
+    });
+    s.apply({ op: 'addQuestion', type: 'text', label: { en: 'Previous land use' }, name: 'previous_lu', table: change.id, calculated: { formulas: [{ sameAs: 'lu_t2' }], shown: true } });
+    const out = s.bytes();
+    const after = surveyDesign(out);
+    const added = after.calculated.find((q) => q.name === 'elevation_class')!;
+    // Left off the form, its cases as written
+    expect(added).toMatchObject({ hidden: true, formulas: [{ value: '1', when: 'elevation < 1000' }, { value: '2', when: null }] });
+    const column = after.pages.flatMap((p) => p.items).flatMap((i) => (i.kind === 'table' ? i.columns : [])).find((c) => c.name === 'previous_lu')!;
+    expect(column).toMatchObject({ hidden: false, formulas: [{ expression: 'parent()/lu_t2', sameAs: 'lu_t2' }] });
+    expect(new SurveyEdit(out).problems()).toEqual([]);
+    const refuse = (extra: object) => () => new SurveyEdit(mp).apply({ op: 'addQuestion', type: 'integer', label: { en: 'X' }, page, calculated: { formulas: [{ value: '1' }] }, ...extra } as SurveyOperation);
+    expect(refuse({ required: true })).toThrow(/never required/);
+    expect(refuse({ type: 'date' })).toThrow(/a choice, yes\/no, a number or a short text/);
+    expect(refuse({ calculated: { formulas: [] } })).toThrow(/1 to 100 formulas/);
   });
 
   it('writes a show-when and a required-when as expressions, and takes them away', () => {

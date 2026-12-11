@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { surveyDesign } from "../../../src/survey/design";
 import { newSurvey } from "../../../src/survey/templates";
 import type { DesignQuestion, Formula } from "../api";
-import { asNew, moved, removed, resultOf, sameAsCandidates, unreachable, withCase, withCondition, withResult } from "./calculatedView";
+import { asNew, moved, removed, resultOf, sameAsCandidates, tryCases, unreachable, withCase, withCondition, withResult } from "./calculatedView";
 import { conditionQuestions } from "./surveyLogicView";
 
 const design = surveyDesign(newSurvey({ template: "multipurpose", title: "T", language: "en", projectId: "abcdef12", years: { first: 2000, last: 2024 } }).survey);
@@ -55,5 +55,18 @@ describe("a calculated attribute's cases should", () => {
     expect(offered).toContain("from_lu");
     expect(offered).not.toContain("to_lu");
     expect(offered).not.toContain("year_of_change");
+  });
+
+  it("be tried on answers given, with Collect's rules: the case that holds first and its value", () => {
+    const slope = design.calculated.find((q) => q.name === "calculated_slope")!;
+    expect(tryCases(slope, null, { slope: 20, aspect: 90 })).toEqual({ index: 2, value: "STEEP" });
+    expect(tryCases(slope, null, { slope: 3, aspect: 90 })).toEqual({ index: 0, value: "FLAT" });
+    // No aspect: the case "Aspect is not answered" (after the slope's classes, which hold first when the slope is given)
+    expect(tryCases(slope, null, { slope: null, aspect: null })).toMatchObject({ value: "NA" });
+    // A column of a table: the row's answers on the row, the plot's through parent()
+    const rowNames = new Set(columns.map((c) => c.name));
+    expect(tryCases(column("to_lu"), rowNames, { change_num: 1, lu_t2: "F", from_lu: "G" })).toEqual({ index: 0, value: "F" });
+    expect(tryCases(column("to_sub_label"), rowNames, { to_sub: "Forest_type1" })).toEqual({ index: 0, value: "type I" });
+    expect(tryCases(column("to_sub_label"), rowNames, { to_sub: "nothing" })).toEqual({ index: null, value: null });
   });
 });
