@@ -1045,6 +1045,9 @@ export class SurveyEdit {
     if (!Array.isArray(formulas) || formulas.length === 0 || formulas.length > 100) throw new SurveyEditError('A calculated value has 1 to 100 formulas.');
     const list = node.name === 'code' ? this.logicScope().list(attrValue(this.doc, node, 'list') ?? '') : undefined;
     const scope = this.logicScope();
+    // The values its formulas give already stay, though the list lacks one (Demo 2's slope classes give "NA"): saved
+    // again with the others, a case is not refused for what it was
+    const given = new Set(childrenNamed(node, 'default').map((d) => attrValue(this.doc, d, 'value')).filter((v): v is string => v !== undefined));
     const elements = formulas.map((f, i) => {
       // Another answer's value: the expression that names it from here (parent() from a table's row)
       const sameAs = f.sameAs !== undefined && f.sameAs !== null ? reference(scope, node, f.sameAs).text : '';
@@ -1060,7 +1063,7 @@ export class SurveyEdit {
       if (expression !== '') attrs.push(['expr', this.checked(node, 'value', expression)]);
       else {
         // A value as it is: one of the list's codes, a number, yes or no
-        if (list && !listCodes(this.doc, list).has(value)) throw new SurveyEditError(`Formula ${i + 1}: the list has no code ${value}.`, 'formulaCode', { index: String(i + 1), code: value });
+        if (list && !listCodes(this.doc, list).has(value) && !given.has(value)) throw new SurveyEditError(`Formula ${i + 1}: the list has no code ${value}.`, 'formulaCode', { index: String(i + 1), code: value });
         if (node.name === 'number' && !/^-?\d+(\.\d+)?$/.test(value)) throw new SurveyEditError(`Formula ${i + 1}: ${value} is not a number.`, 'formulaNumber', { index: String(i + 1), value });
         if (node.name === 'boolean' && value !== 'true' && value !== 'false') throw new SurveyEditError(`Formula ${i + 1}: a yes/no value is true or false.`, 'formulaYesNo', { index: String(i + 1) });
         attrs.push(['value', value]);

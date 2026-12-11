@@ -167,6 +167,7 @@ import { csvBlob } from "../csv";
 import { ExplainButton, HelpContext, ListHelp, SuggestRulesDialog, TranslateDialog, WriteDescription, type SurveyHelp } from "./SurveyHelp";
 import { ReviewPanel, useSurveyReview } from "./SurveyReview";
 import { OPEN_REVIEW_EVENT, useSurveyReviewWatch } from "./surveyReviewWatch";
+import { CalculatedCases } from "./CalculatedCases";
 import { closeUnlessDraft, DraftContext, useDraft, useSubmit, type AddResult } from "./surveyDialogs";
 import { NewSurvey } from "./SurveyNew";
 import { SurveyPreview } from "./SurveyPreview";
@@ -2716,6 +2717,8 @@ function QuestionView({ w, q, inTable, table, siblings, page, panel = false, onL
   const [ruleOpen, setRuleOpen] = useState<{ index: number | null; anchor?: string } | null>(null);
   const [translating, setTranslating] = useState<{ index: number; anchor: string } | null>(null);
   const [editingFormulas, setEditingFormulas] = useState(false);
+  // Outside the designer (the survey as it reads): who uses a calculated value, from the survey itself
+  const allUsers = useMemo(() => (q.formulas && !edit ? questionUsers(w.design) : new Map<string, string[]>()), [q.formulas, edit, w.design]);
   /** The dialog changing its name, or its type and code list */
   const [retyping, setRetyping] = useState<"name" | "type" | null>(null);
   const assistant = useContext(HelpContext);
@@ -2862,25 +2865,25 @@ function QuestionView({ w, q, inTable, table, siblings, page, panel = false, onL
   );
   const formulasPart = (
     <>
+        {/* Its formulas as cases in words, changed one by one while the survey is edited (CalculatedCases) */}
+        {q.formulas && panel && <Typography variant="body2" color="text.secondary" sx={{ mb: 0.5 }}>{t("survey.cases.explain")}</Typography>}
         {q.formulas && (
-          <Box component="ol" sx={{ m: 0, mt: 0.5, pl: 3, fontFamily: "monospace", fontSize: "0.8125rem", color: "text.secondary" }}>
-            {q.formulas.map((f, i) => {
-              const formula = f.expression ?? f.value ?? "";
-              return (
-                <li key={i} style={{ overflowWrap: "anywhere" }}>
-                  {f.when ? t("survey.formula.if", { formula, condition: f.when }) : formula}
-                  <Box component="span" sx={{ fontFamily: "body1.fontFamily" }}>
-                    <ExplainButton w={w} question={q.id} which="formula" index={i} />
-                  </Box>
-                </li>
-              );
-            })}
-          </Box>
+          <CalculatedCases
+            w={w}
+            q={q}
+            table={table ?? null}
+            editable={edit !== null && panel}
+            busy={edit?.busy ?? false}
+            usedBy={usersOfQuestion(edit?.users ?? allUsers, q)}
+            onSave={(formulas) => (edit ? edit.submit([{ op: "setFormulas", id: q.id, formulas }]) : Promise.resolve({ saved: false }))}
+            onChange={(formulas) => edit?.change([{ op: "setFormulas", id: q.id, formulas }])}
+          />
         )}
         {q.uses.length > 0 && <Detail>{t("survey.uses", { names: q.uses.join(", ") })}</Detail>}
         {edit && q.formulas && (
           <Box sx={{ my: 0.5 }}>
-            <Button size="small" startIcon={<EditOutlined />} disabled={edit.busy} onClick={() => setEditingFormulas(true)}>
+            {/* What the cases cannot say: the formulas as Collect writes them */}
+            <Button size="small" color="inherit" startIcon={<EditOutlined />} disabled={edit.busy} onClick={() => setEditingFormulas(true)}>
               {t("survey.formulas.edit")}
             </Button>
           </Box>

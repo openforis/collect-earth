@@ -106,6 +106,18 @@ describe('formulas, conditions and rules as text', () => {
     expect(() => new SurveyEdit(mp).apply({ op: 'setFormulas', id: toLu.id, formulas: [{ sameAs: 'lu_t2', expression: 'x' }] })).toThrow(/a value, another answer or an expression/);
   });
 
+  it('keeps a value its formulas give already though the list lacks it, and refuses a new one', () => {
+    const mp = newSurvey({ template: 'multipurpose', title: 'T', language: 'en', projectId: 'abcdef12', years: { first: 2000, last: 2024 } }).survey;
+    const slope = surveyDesign(mp).calculated.find((q) => q.name === 'calculated_slope')!;
+    // The template's slope classes give NA, which their list lacks: saved again in another order, they stay
+    expect(slope.formulas!.some((f) => f.value === 'NA')).toBe(true);
+    const asWritten = slope.formulas!.map((f) => ({ ...(f.value !== null ? { value: f.value } : { expression: f.expression! }), ...(f.when ? { when: f.when } : {}) }));
+    const s = new SurveyEdit(mp);
+    s.apply({ op: 'setFormulas', id: slope.id, formulas: [...asWritten.slice(1), asWritten[0]!] });
+    expect(surveyDesign(s.bytes()).calculated.find((q) => q.name === 'calculated_slope')!.formulas![0]!.value).toBe(asWritten[1]!.value);
+    expect(() => new SurveyEdit(mp).apply({ op: 'setFormulas', id: slope.id, formulas: [...asWritten, { value: 'ZZZ' }] })).toThrow(/the list has no code ZZZ/);
+  });
+
   it('writes a show-when and a required-when as expressions, and takes them away', () => {
     const out = apply(
       basic,

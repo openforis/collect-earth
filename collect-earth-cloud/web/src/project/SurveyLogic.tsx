@@ -154,12 +154,16 @@ function ValueField({ w, q, value, onChange }: { w: Words; q: DesignQuestion; va
  * `allowAlways` false); with `onApplyText`, also written as an expression (stage 7). A condition the rows cannot say
  * opens as the expression written.
  */
-export function ConditionDialog({ w, title, initial, candidates, allowAlways, node, relevance = false, onClose, onApply, onApplyText }: {
+export function ConditionDialog({ w, title, initial, candidates, allowAlways, alwaysLabel, startWithRows = false, node, relevance = false, onClose, onApply, onApplyText }: {
   w: Words;
   title: string;
   initial: DesignCondition | null;
   candidates: readonly DesignQuestion[];
   allowAlways: boolean;
+  /** What "always" is called here (a calculated attribute's case: "always (otherwise)") */
+  alwaysLabel?: string;
+  /** Opens on the rows though "always" is offered and there is no condition yet (a new case) */
+  startWithRows?: boolean;
   /** The question or table it belongs to: an expression is checked from its place */
   node?: number;
   /** When `node` is relevant: the assistant can write the rows from words */
@@ -173,7 +177,7 @@ export function ConditionDialog({ w, title, initial, candidates, allowAlways, no
   const titleId = useId();
   const start = draftOf(initial);
   const advanced = initial?.kind === "advanced" ? initial.text : null;
-  const [mode, setMode] = useState<"always" | "rows" | "text">(advanced !== null && onApplyText ? "text" : allowAlways && initial === null ? "always" : "rows");
+  const [mode, setMode] = useState<"always" | "rows" | "text">(advanced !== null && onApplyText ? "text" : allowAlways && initial === null && !startWithRows ? "always" : "rows");
   const [draft, setDraft] = useState<ConditionDraft>(start ?? { kind: "all", rows: [newRow(candidates[0])] });
   const [text, setText] = useState(advanced ?? "");
   const [bad, setBad] = useState(false);
@@ -191,7 +195,7 @@ export function ConditionDialog({ w, title, initial, candidates, allowAlways, no
           {initial && !start && initial.kind !== "never" && !onApplyText && <Alert severity="info">{t("survey.logic.advanced", { condition: conditionWords(w, initial) })}</Alert>}
           {choices.length > 1 && (
             <RadioGroup row value={mode} onChange={(e) => setMode(e.target.value as typeof mode)}>
-              {allowAlways && <FormControlLabel value="always" control={<Radio />} label={t("survey.logic.always")} />}
+              {allowAlways && <FormControlLabel value="always" control={<Radio />} label={alwaysLabel ?? t("survey.logic.always")} />}
               <FormControlLabel value="rows" control={<Radio />} label={t("survey.logic.onlyWhen")} />
               {onApplyText && <FormControlLabel value="text" control={<Radio />} label={t("survey.logic.written")} />}
             </RadioGroup>

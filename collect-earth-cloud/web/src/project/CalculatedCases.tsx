@@ -1,0 +1,262 @@
+// A calculated attribute's cases in words (docs/plans/2026-12-11-calculated-and-plot-file-attributes.md, stage 1):
+// "When Slope is at least 6 and less than 16 → Slight", the first that holds giving the value, "Otherwise" last. While
+// the survey is edited each case's condition is changed with the builder of "shown when", its result with the control of
+// its kind (one of the list's answers, a number, a text, yes or no; another answer's; an expression), and cases are
+// added, moved and removed: each change saved at once, as the designer's other changes.
+
+import Alert from "@mui/material/Alert";
+import Box from "@mui/material/Box";
+import Button from "@mui/material/Button";
+import Dialog from "@mui/material/Dialog";
+import DialogActions from "@mui/material/DialogActions";
+import DialogContent from "@mui/material/DialogContent";
+import DialogTitle from "@mui/material/DialogTitle";
+import IconButton from "@mui/material/IconButton";
+import MenuItem from "@mui/material/MenuItem";
+import Stack from "@mui/material/Stack";
+import TextField from "@mui/material/TextField";
+import ToggleButton from "@mui/material/ToggleButton";
+import ToggleButtonGroup from "@mui/material/ToggleButtonGroup";
+import Tooltip from "@mui/material/Tooltip";
+import Typography from "@mui/material/Typography";
+import Add from "@mui/icons-material/Add";
+import ArrowDownward from "@mui/icons-material/ArrowDownward";
+import ArrowUpward from "@mui/icons-material/ArrowUpward";
+import DeleteOutline from "@mui/icons-material/DeleteOutlined";
+import { useId, useMemo, useState, type ReactNode } from "react";
+import type { ConditionRows, DesignQuestion, DesignTable, Formula, NewFormula } from "../api";
+import { allItems, moved, removed, resultOf, sameAsCandidates, unreachable, withCase, withCondition, withResult, type CaseCondition, type CaseResult } from "./calculatedView";
+import { ExplainButton } from "./SurveyHelp";
+import { ConditionDialog, ExpressionField } from "./SurveyLogic";
+import { conditionWords, questionLabel, textIn, type Words } from "./surveyDesignView";
+import { useDraft, useSubmit, type AddResult } from "./surveyDialogs";
+import { conditionQuestions } from "./surveyLogicView";
+
+/** What a case gives, in words: an answer by its label, yes or no, a number or a text, another answer's, an expression */
+export function resultWords(w: Words, q: DesignQuestion, r: CaseResult): ReactNode {
+  const { t } = w;
+  if (r.kind === "sameAs") return t("survey.cases.sameAs", { question: questionLabel(w, r.name) });
+  if (r.kind === "expression") return <Box component="code" sx={{ fontFamily: "monospace", fontSize: "0.8125rem", overflowWrap: "anywhere" }}>{r.text}</Box>;
+  if (q.type === "yesNo") return r.value === "true" ? t("common.yes") : t("common.no");
+  const list = q.list ? w.lists.get(q.list) : undefined;
+  if (list) {
+    const found = allItems(list.items).find((x) => x.item.code === r.value);
+    const label = found ? textIn(found.item.label, w.language, w.design.languages) : "";
+    return label ? `${label} (${r.value})` : r.value;
+  }
+  return `“${r.value}”`;
+}
+
+function conditionText(w: Words, f: Formula): ReactNode {
+  if (!f.when) return w.t("survey.cases.otherwise");
+  if (f.whenRows && f.whenRows.kind !== "advanced") return w.t("survey.cases.when", { condition: conditionWords(w, f.whenRows) });
+  return (
+    <>
+      {w.t("survey.cases.whenWritten")}{" "}
+      <Box component="code" sx={{ fontFamily: "monospace", fontSize: "0.8125rem", overflowWrap: "anywhere" }}>{f.when}</Box>
+    </>
+  );
+}
+
+export function CalculatedCases({ w, q, table, editable, busy, usedBy, onSave, onChange }: {
+  w: Words;
+  q: DesignQuestion;
+  /** The table it is a column of: its conditions can name the row's answers and the plot's */
+  table: DesignTable | null;
+  /** While the survey is edited */
+  editable: boolean;
+  busy: boolean;
+  /** The questions whose conditions, checks or formulas name it */
+  usedBy: readonly string[];
+  /** From a dialog: whether it was saved, and what to show when it was not */
+  onSave: (formulas: NewFormula[]) => Promise<AddResult>;
+  /** From a button (move, remove): saved at once */
+  onChange: (formulas: NewFormula[]) => void;
+}) {
+  const { t } = w;
+  const cases = q.formulas ?? [];
+  const never = useMemo(() => unreachable(cases), [cases]);
+  // The answers its cases already use first: a new case starts on them (the slope's classes on the slope)
+  const candidates = useMemo(() => {
+    const all = conditionQuestions(w.design, table, q.name);
+    return [...all.filter((c) => q.uses.includes(c.name)), ...all.filter((c) => !q.uses.includes(c.name))];
+  }, [w.design, table, q.name, q.uses]);
+  const list = q.list ? w.lists.get(q.list) : undefined;
+  const codes = useMemo(() => (list ? new Set(allItems(list.items).map((x) => x.item.code)) : null), [list]);
+  /** The dialog open: a case's condition or result, or a new case (its condition first, then its result) */
+  const [open, setOpen] = useState<{ part: "condition" | "result"; index: number } | { part: "newCondition" } | { part: "newResult"; condition: CaseCondition } | null>(null);
+  const close = () => setOpen(null);
+  const at = open && "index" in open ? cases[open.index] : undefined;
+  return (
+    <Box>
+      <Box component="ol" sx={{ m: 0, mt: 0.5, pl: 3 }}>
+        {cases.map((f, i) => (
+          <Box component="li" key={i} sx={{ mb: 1 }}>
+            <Typography variant="body2" sx={{ overflowWrap: "anywhere" }}>
+              {conditionText(w, f)} → <Box component="span" sx={{ fontWeight: 600 }}>{resultWords(w, q, resultOf(f))}</Box>
+              <Box component="span" sx={{ fontFamily: "body1.fontFamily" }}>
+                <ExplainButton w={w} question={q.id} which="formula" index={i} />
+              </Box>
+            </Typography>
+            {never.has(i) && <Typography variant="caption" color="warning.dark" sx={{ display: "block" }}>{t("survey.cases.never")}</Typography>}
+            {codes && f.value !== null && !codes.has(f.value) && <Typography variant="caption" color="warning.dark" sx={{ display: "block" }}>{t("survey.cases.notInList", { code: f.value })}</Typography>}
+            {editable && (
+              <Stack direction="row" spacing={0.5} useFlexGap sx={{ flexWrap: "wrap", alignItems: "center", mt: 0.25 }}>
+                <Button size="small" disabled={busy} onClick={() => setOpen({ part: "condition", index: i })}>{t("survey.cases.changeCondition")}</Button>
+                <Button size="small" disabled={busy} onClick={() => setOpen({ part: "result", index: i })}>{t("survey.cases.changeResult")}</Button>
+                <Tooltip title={t("survey.cases.up")}>
+                  <span>
+                    <IconButton size="small" aria-label={`${t("survey.cases.up")} ${i + 1}`} disabled={busy || i === 0} onClick={() => { const all = moved(cases, i, -1); if (all) onChange(all); }}>
+                      <ArrowUpward fontSize="small" />
+                    </IconButton>
+                  </span>
+                </Tooltip>
+                <Tooltip title={t("survey.cases.down")}>
+                  <span>
+                    <IconButton size="small" aria-label={`${t("survey.cases.down")} ${i + 1}`} disabled={busy || i === cases.length - 1} onClick={() => { const all = moved(cases, i, 1); if (all) onChange(all); }}>
+                      <ArrowDownward fontSize="small" />
+                    </IconButton>
+                  </span>
+                </Tooltip>
+                <Tooltip title={t("survey.cases.remove")}>
+                  <span>
+                    <IconButton size="small" aria-label={`${t("survey.cases.remove")} ${i + 1}`} disabled={busy || cases.length <= 1} onClick={() => { const all = removed(cases, i); if (all) onChange(all); }}>
+                      <DeleteOutline fontSize="small" />
+                    </IconButton>
+                  </span>
+                </Tooltip>
+              </Stack>
+            )}
+          </Box>
+        ))}
+      </Box>
+      {editable && (
+        <Button size="small" startIcon={<Add />} disabled={busy} onClick={() => setOpen({ part: "newCondition" })}>
+          {t("survey.cases.add")}
+        </Button>
+      )}
+      <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+        {usedBy.length > 0 ? t("survey.cases.usedBy", { names: usedBy.map((n) => questionLabel(w, n)).join(", ") }) : t("survey.cases.unused")}
+      </Typography>
+      {open?.part === "condition" && at && (
+        <ConditionDialog
+          w={w}
+          title={t("survey.cases.conditionTitle", { n: open.index + 1 })}
+          initial={at.whenRows}
+          candidates={candidates}
+          allowAlways
+          alwaysLabel={t("survey.cases.always")}
+          node={q.id}
+          onClose={close}
+          onApply={(rows: ConditionRows | null) => onSave(withCondition(cases, open.index, rows ? { rows } : null))}
+          onApplyText={(text) => onSave(withCondition(cases, open.index, { text }))}
+        />
+      )}
+      {open?.part === "result" && at && (
+        <ResultDialog w={w} q={q} title={t("survey.cases.resultTitle", { n: open.index + 1 })} initial={resultOf(at)} candidates={candidates} onClose={close} onApply={(r) => onSave(withResult(cases, open.index, r))} />
+      )}
+      {open?.part === "newCondition" && (
+        <ConditionDialog
+          w={w}
+          title={t("survey.cases.newCondition")}
+          initial={null}
+          candidates={candidates}
+          allowAlways
+          startWithRows
+          alwaysLabel={t("survey.cases.always")}
+          node={q.id}
+          onClose={close}
+          // The condition is kept; the result is asked next, and the case saved with it
+          onApply={(rows) => { setOpen({ part: "newResult", condition: rows ? { rows } : null }); return Promise.resolve({ saved: false }); }}
+          onApplyText={(text) => { setOpen({ part: "newResult", condition: { text } }); return Promise.resolve({ saved: false }); }}
+        />
+      )}
+      {open?.part === "newResult" && (
+        <ResultDialog w={w} q={q} title={t("survey.cases.newResult")} initial={null} candidates={candidates} onClose={close} onApply={(r) => onSave(withCase(cases, open.condition, r))} />
+      )}
+    </Box>
+  );
+}
+
+/** What a case gives: one of the list's answers (by its label), yes or no, a number, a text; another answer's; an expression */
+function ResultDialog({ w, q, title, initial, candidates, onClose, onApply }: {
+  w: Words;
+  q: DesignQuestion;
+  title: string;
+  initial: CaseResult | null;
+  candidates: readonly DesignQuestion[];
+  onClose: () => void;
+  onApply: (r: CaseResult) => Promise<AddResult>;
+}) {
+  const { t } = w;
+  const titleId = useId();
+  const submit = useSubmit(onClose);
+  const [kind, setKind] = useState<CaseResult["kind"]>(initial?.kind ?? "value");
+  const [value, setValue] = useState(initial?.kind === "value" ? initial.value : "");
+  const [name, setName] = useState(initial?.kind === "sameAs" ? initial.name : "");
+  const [text, setText] = useState(initial?.kind === "expression" ? initial.text : "");
+  const [bad, setBad] = useState(false);
+  const others = useMemo(() => sameAsCandidates(q, candidates), [q, candidates]);
+  const list = q.list ? w.lists.get(q.list) : undefined;
+  const numeric = q.type === "integer" || q.type === "decimal";
+  const result: CaseResult | null =
+    kind === "value" ? (value.trim() !== "" && (!numeric || /^-?\d+(\.\d+)?$/.test(value.trim())) ? { kind, value: value.trim() } : null)
+    : kind === "sameAs" ? (name ? { kind, name } : null)
+    : text.trim() !== "" && !bad ? { kind, text: text.trim() } : null;
+  const initialKey = JSON.stringify(initial);
+  useDraft(result !== null && JSON.stringify(result) !== initialKey);
+  return (
+    <Dialog open onClose={submit.busy ? undefined : onClose} aria-labelledby={titleId} maxWidth="sm" fullWidth>
+      <DialogTitle id={titleId}>{title}</DialogTitle>
+      <DialogContent>
+        <Stack spacing={2} sx={{ mt: 1 }}>
+          <ToggleButtonGroup size="small" exclusive value={kind} onChange={(_, k: CaseResult["kind"] | null) => k && setKind(k)} aria-label={t("survey.cases.resultKind")}>
+            <ToggleButton value="value">{list ? t("survey.cases.kind.answer") : t("survey.cases.kind.value")}</ToggleButton>
+            {others.length > 0 && <ToggleButton value="sameAs">{t("survey.cases.kind.sameAs")}</ToggleButton>}
+            <ToggleButton value="expression">{t("survey.cases.kind.expression")}</ToggleButton>
+          </ToggleButtonGroup>
+          {kind === "value" && list && (
+            <TextField select label={t("survey.cases.answer")} value={value} onChange={(e) => setValue(e.target.value)}>
+              {allItems(list.items).map(({ item, depth }) => (
+                <MenuItem key={item.code} value={item.code} sx={{ pl: 2 + depth * 2 }}>
+                  {textIn(item.label, w.language, w.design.languages) || item.code} ({item.code})
+                </MenuItem>
+              ))}
+            </TextField>
+          )}
+          {kind === "value" && !list && q.type === "yesNo" && (
+            <ToggleButtonGroup size="small" exclusive value={value} onChange={(_, v: string | null) => v && setValue(v)}>
+              <ToggleButton value="true">{t("common.yes")}</ToggleButton>
+              <ToggleButton value="false">{t("common.no")}</ToggleButton>
+            </ToggleButtonGroup>
+          )}
+          {kind === "value" && !list && q.type !== "yesNo" && (
+            <TextField
+              label={numeric ? t("survey.cases.number") : t("survey.cases.text")}
+              value={value}
+              onChange={(e) => setValue(e.target.value)}
+              inputMode={numeric ? "decimal" : undefined}
+              error={numeric && value.trim() !== "" && !/^-?\d+(\.\d+)?$/.test(value.trim())}
+            />
+          )}
+          {kind === "sameAs" && (
+            <TextField select label={t("survey.cases.otherAnswer")} value={name} onChange={(e) => setName(e.target.value)}>
+              {others.map((o) => (
+                <MenuItem key={o.name} value={o.name}>{questionLabel(w, o.name)}</MenuItem>
+              ))}
+            </TextField>
+          )}
+          {kind === "expression" && <ExpressionField w={w} node={q.id} kind="value" label={t("survey.formulas.expression")} value={text} onChange={setText} onBad={setBad} />}
+          {kind === "expression" && <Alert severity="info">{t("survey.cases.expressionHelp")}</Alert>}
+          {submit.problem}
+        </Stack>
+      </DialogContent>
+      <DialogActions>
+        <Button onClick={onClose} disabled={submit.busy}>{t("common.cancel")}</Button>
+        <Button variant="contained" disabled={result === null || submit.busy} onClick={() => result && void submit.run(onApply(result))}>
+          {t("survey.logic.apply")}
+        </Button>
+      </DialogActions>
+    </Dialog>
+  );
+}
