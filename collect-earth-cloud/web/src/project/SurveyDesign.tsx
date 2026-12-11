@@ -164,6 +164,7 @@ import {
   type Words,
 } from "./surveyDesignView";
 import { ConditionDialog, ExpressionCheckContext, FormulasDialog, RequiredControl, RuleDialog } from "./SurveyLogic";
+import { codeListChanges, codeListXlsx, readCodeListFile, setListItemsOp, type CodeListProblem, type CodeListRead } from "./codeListFile";
 import { decodeTexts, importTexts, missingTexts, textsCsv, translationBatches, type MissingText } from "./surveyTextsView";
 import { csvBlob } from "../csv";
 import { ExplainButton, HelpContext, ListHelp, SuggestRulesDialog, TranslateDialog, WriteDescription, type SurveyHelp } from "./SurveyHelp";
@@ -3187,6 +3188,7 @@ const ListView = memo(function ListView({ w, list, plain = false }: { w: Words; 
           </Button>
         )}
       </Detail>
+      {!list.external && <ListFileButtons w={w} list={list} />}
       <ItemTree w={w} list={list.name} items={list.items} />
       {edit && !list.external && <AddItemForm w={w} list={list} />}
       {edit && list.usedBy.length === 0 && (
@@ -3201,6 +3203,136 @@ const ListView = memo(function ListView({ w, list, plain = false }: { w: Words; 
     </Box>
   );
 });
+
+/** The list as an Excel file, and its items replaced by a file's (Collect's code list export and import) */
+function ListFileButtons({ w, list }: { w: Words; list: DesignList }) {
+  const { t, design } = w;
+  const edit = useContext(EditContext);
+  const { language: uiLanguage } = useApp();
+  const names = useMemo(() => languageNames(uiLanguage), [uiLanguage]);
+  const [read, setRead] = useState<{ file: string; result: CodeListRead } | null>(null);
+  const listName = textIn(list.label, w.language, design.languages) || list.name;
+  const download = () => {
+    const blob = new Blob([codeListXlsx(list, design.languages) as BlobPart], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${list.name}.xlsx`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+  const changes = read && read.result.problems.length === 0 ? codeListChanges(list, read.result) : null;
+  const refused = changes !== null && changes.removedInUse.length > 0;
+  const codes = (list: readonly string[]) => (list.length > 12 ? `${list.slice(0, 12).join(", ")}…` : list.join(", "));
+  return (
+    <>
+      <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: "wrap", mb: 0.5 }}>
+        <Button size="small" startIcon={<Download />} onClick={download}>
+          {t("survey.list.download")}
+        </Button>
+        {edit && (
+          <Button size="small" component="label" startIcon={<Upload />} disabled={edit.busy}>
+            {t("survey.list.upload")}
+            <input
+              hidden
+              type="file"
+              accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                e.target.value = "";
+                if (file) void file.arrayBuffer().then((bytes) => setRead({ file: file.name, result: readCodeListFile(new Uint8Array(bytes), file.name, design.languages) }));
+              }}
+            />
+          </Button>
+        )}
+      </Stack>
+      {read && edit && (
+        <Dialog open onClose={() => setRead(null)} maxWidth="sm" fullWidth>
+          <DialogTitle>{t("survey.listFile.title", { file: read.file })}</DialogTitle>
+          <DialogContent>
+            {read.result.problems.length > 0 ? (
+              <>
+                <DialogContentText>{t("survey.listFile.problems")}</DialogContentText>
+                <Box component="ul" sx={{ pl: 3, mb: 0 }}>
+                  {read.result.problems.map((p, i) => (
+                    <Typography component="li" variant="body2" key={i}>
+                      {codeListProblemText(t, p)}
+                    </Typography>
+                  ))}
+                </Box>
+                {read.result.moreProblems > 0 && (
+                  <Typography variant="body2" color="text.secondary">
+                    {t("survey.listFile.moreProblems", { count: read.result.moreProblems })}
+                  </Typography>
+                )}
+              </>
+            ) : changes ? (
+              <Stack spacing={1}>
+                <DialogContentText>{t("survey.listFile.replace", { count: changes.count, list: listName })}</DialogContentText>
+                <Box component="ul" sx={{ pl: 3, my: 0 }}>
+                  <Typography component="li" variant="body2">
+                    {changes.added.length > 0 ? t("survey.listFile.added", { count: changes.added.length, codes: codes(changes.added) }) : t("survey.listFile.noneAdded")}
+                  </Typography>
+                  <Typography component="li" variant="body2">
+                    {t("survey.listFile.changed", { count: changes.changed.length })}
+                  </Typography>
+                  <Typography component="li" variant="body2">
+                    {changes.removed.length > 0 ? t("survey.listFile.removed", { count: changes.removed.length, codes: codes(changes.removed) }) : t("survey.listFile.noneRemoved")}
+                  </Typography>
+                </Box>
+                <Typography variant="body2" color="text.secondary">
+                  {t("survey.listFile.languages", { languages: read.result.labelLanguages.map(names).join(", ") })}
+                </Typography>
+                {read.result.windows && <Alert severity="info">{t("survey.texts.windows")}</Alert>}
+                {refused && (
+                  <Alert severity="error">
+                    {t("survey.listFile.inUse", {
+                      items: changes.removedInUse.map((r) => t("survey.listFile.inUseItem", { code: r.code, names: r.usedBy.map((n) => questionLabel(w, n)).join(", ") })).join("; "),
+                    })}
+                  </Alert>
+                )}
+              </Stack>
+            ) : null}
+          </DialogContent>
+          <DialogActions>
+            <Button onClick={() => setRead(null)}>{t(changes && !refused ? "common.cancel" : "common.close")}</Button>
+            {changes && !refused && (
+              <Button
+                variant="contained"
+                disabled={edit.busy}
+                onClick={() => {
+                  edit.change([setListItemsOp(list, read.result)], changes.removed.length > 0 ? listName : undefined);
+                  setRead(null);
+                }}
+              >
+                {t("survey.listFile.confirm")}
+              </Button>
+            )}
+          </DialogActions>
+        </Dialog>
+      )}
+    </>
+  );
+}
+
+/** What is wrong in a code list file, in words */
+function codeListProblemText(t: Words["t"], p: CodeListProblem): string {
+  const row = "row" in p ? t("survey.listFile.row", { row: p.row }) + " " : "";
+  switch (p.kind) {
+    case "unreadable": return t("survey.listFile.unreadable");
+    case "empty": return t("survey.listFile.empty");
+    case "noCodeColumn": return t("survey.listFile.noCodeColumn");
+    case "unknownColumn": return t("survey.listFile.unknownColumn", { column: p.column });
+    case "unknownLanguage": return t("survey.listFile.unknownLanguage", { column: p.column, language: p.language });
+    case "noLabelColumn": return t("survey.listFile.noLabelColumn", { level: p.level });
+    case "emptyCode": return row + t("survey.listFile.emptyCode", { level: p.level });
+    case "badCode": return row + t("survey.listFile.badCode", { code: p.code });
+    case "tooLong": return row + t("survey.listFile.tooLong", { column: p.column, max: p.max });
+    case "missingLabel": return row + t("survey.listFile.missingLabel", { code: p.code });
+    case "differentLabel": return row + t("survey.listFile.differentLabel", { code: p.code });
+    case "codeTwice": return row + t("survey.listFile.codeTwice", { code: p.code });
+  }
+}
 
 function ItemTree({ w, list, items, codes, parent }: { w: Words; list: string; items: DesignListItem[]; codes?: ReadonlySet<string>; parent?: string }) {
   const edit = useContext(EditContext);

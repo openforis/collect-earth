@@ -47,6 +47,7 @@ import type {
   WordTarget,
   PlotFileColumnsAnswer,
   SurveyDesign,
+  ImportedItem,
 } from '../wire/survey.js';
 import { fileKeyCount } from '../rounds.js';
 import { plotFileOf } from '../plotFileCache.js';
@@ -178,6 +179,25 @@ function readLocalized(v: unknown): Record<string, string> | null {
 const optionalString = (v: unknown, max = 200): v is string | undefined => v === undefined || isString(v, max);
 const optionalId = (v: unknown): v is number | undefined => v === undefined || Number.isInteger(v);
 const NEW_TYPES = new Set(['choice', 'choices', 'yesNo', 'integer', 'decimal', 'text', 'memo', 'date']);
+
+/** The most answers a code list file gives a list */
+const MAX_IMPORTED_ITEMS = 20_000;
+/** A code list file's answers (Collect's limits: code 255, label 255, description 1023), at most 10 levels */
+function readImportedItems(v: unknown, depth = 1, count = { n: 0 }): ImportedItem[] | null {
+  if (!Array.isArray(v) || depth > 10) return null;
+  const out: ImportedItem[] = [];
+  for (const i of v) {
+    if (++count.n > MAX_IMPORTED_ITEMS) return null;
+    const o = (i ?? {}) as Record<string, unknown>;
+    const label = readLocalized(o.label);
+    const help = readLocalized(o.help);
+    const items = readImportedItems(o.items, depth + 1, count);
+    if (!isString(o.code, 255) || !label || !help || !items || (o.qualifiable !== undefined && typeof o.qualifiable !== 'boolean')) return null;
+    out.push({ code: o.code, label, help, ...(o.qualifiable !== undefined ? { qualifiable: o.qualifiable as boolean } : {}), items });
+  }
+  return out;
+}
+const isLanguages = (v: unknown): v is string[] => Array.isArray(v) && v.length <= 50 && v.every((l) => isString(l, 20));
 
 function readItem(v: unknown): { code: string; label: Record<string, string> } | null {
   const o = (v ?? {}) as Record<string, unknown>;
@@ -320,6 +340,20 @@ function readOperation(raw: unknown): SurveyOperation | null {
         : null;
     case 'deleteItem':
       return isString(o.list) && isString(o.code, 100) ? { op: 'deleteItem', list: o.list, code: o.code } : null;
+    case 'setListItems': {
+      const items = readImportedItems(o.items);
+      const levels = o.levels;
+      return isString(o.list) && items && isLanguages(o.labelLanguages) && isLanguages(o.helpLanguages) && (levels === undefined || (Array.isArray(levels) && levels.length <= 10 && levels.every((l) => isString(l, 63))))
+        ? {
+            op: 'setListItems',
+            list: o.list,
+            items,
+            labelLanguages: o.labelLanguages,
+            helpLanguages: o.helpLanguages,
+            ...(levels !== undefined ? { levels: levels as string[] } : {}),
+          }
+        : null;
+    }
     default:
       return null;
   }

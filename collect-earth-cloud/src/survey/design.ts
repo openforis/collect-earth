@@ -412,6 +412,8 @@ class DesignReader {
       });
     return (lists ? childrenNamed(lists, 'list') : []).map((l) => {
       const name = attrValue(this.doc, l, 'name') ?? '';
+      const hierarchy = firstChild(l, 'hierarchy');
+      const levels = hierarchy ? childrenNamed(hierarchy, 'level').map((v) => attrValue(this.doc, v, 'name') ?? '') : [];
       return {
         id: Number(attrValue(this.doc, l, 'id')),
         name,
@@ -419,6 +421,7 @@ class DesignReader {
         items: items(firstChild(l, 'items'), name),
         external: attrValue(this.doc, l, 'lookup') !== undefined,
         usedBy: usedBy.get(name) ?? [],
+        ...(levels.length > 0 ? { levels } : {}),
       };
     });
   }
