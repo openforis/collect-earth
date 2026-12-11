@@ -1,6 +1,7 @@
 package org.openforis.collect.earth.app.service.notices;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.File;
@@ -146,5 +147,34 @@ public class AnnouncementServiceTest {
 
 	private static List<Integer> toList(int[] v) {
 		return v == null ? null : java.util.Arrays.stream(v).boxed().toList();
+	}
+
+	/**
+	 * The copy of the published file kept in the repository (collect-earth-installer/src/main/announcements.json, copied
+	 * to the web server by hand): every announcement reads, none is dropped, its id is its own, its dates and versions
+	 * can be read (one that cannot would never show), and those of version 1 are not shown to version 2.
+	 */
+	@Test
+	public void theRepositorysCopyOfThePublishedFileReadsWhole() throws Exception {
+		File file = new File("../collect-earth-installer/src/main/announcements.json");
+		String text = new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8);
+		com.google.gson.JsonArray raw = com.google.gson.JsonParser.parseString(text).getAsJsonArray();
+		AnnouncementService service = new AnnouncementService(notices, () -> text, new File(folder, "shown.txt"), () -> "2.0.0");
+		List<AnnouncementService.Announcement> read = service.parse(text);
+		assertEquals(raw.size(), read.size(), "an announcement that does not read is left out");
+		assertEquals(read.size(), read.stream().map(a -> a.id).distinct().count(), "ids are each announcement's own");
+		int[] two = AnnouncementService.versionOf("2.0.3");
+		int[] one = AnnouncementService.versionOf("1.23.19");
+		for (com.google.gson.JsonElement element : raw) {
+			com.google.gson.JsonObject o = element.getAsJsonObject();
+			AnnouncementService.Announcement a = read.stream().filter(x -> x.id.equals(o.get("id").getAsString())).findFirst().get();
+			LocalDate start = o.has("start_date") ? LocalDate.parse(o.get("start_date").getAsString()) : LocalDate.of(2020, 1, 1);
+			assertTrue(a.isValidOn(start), a.id + ": its dates read");
+			assertTrue(a.isFor(one) || a.isFor(two), a.id + ": its versions read");
+			// An announcement about Collect Earth 1 (its menus, Google Earth Pro, an update to 2) is for version 1 only
+			if (o.has("max_version") && o.get("max_version").getAsString().startsWith("1.")) {
+				assertFalse(a.isFor(two), a.id + " is not for version 2");
+			}
+		}
 	}
 }
