@@ -1,6 +1,6 @@
 // The survey designer (docs/plans/2026-11-18-survey-designer.md): the project's survey as the designer shows it.
 
-import type { ExpressionCheckAnswer, ExpressionCheckInput, SurveyChangeInput, SurveyDesignAnswer, SurveyHelpAnswer, SurveyHelpInput, SurveyImpactAnswer, SurveyNewInput, SurveyOlderAnswer, SurveyAskAnswer, SurveyLastReviewAnswer, SurveyOperation, SurveyUndoAnswer, SurveyVersionsAnswer } from "../../../src/wire/survey";
+import type { ExpressionCheckAnswer, ExpressionCheckInput, SurveyChangeInput, SurveyDesignAnswer, SurveyHelpAnswer, SurveyHelpInput, SurveyImpactAnswer, SurveyNewInput, SurveyOlderAnswer, SurveyAskAnswer, SurveyLastReviewAnswer, SurveyOperation, SurveyUndoAnswer, SurveyVersionsAnswer, PlotFileColumnsAnswer } from "../../../src/wire/survey";
 import { p, request } from "./transport";
 
 export type {
@@ -54,6 +54,8 @@ export type {
   SurveyReviewAnswer,
   SurveyLastReviewAnswer,
   SurveyReviewRunning,
+  PlotFileColumnsAnswer,
+  PlotFileColumnSummary,
   SurveyAskAnswer,
 } from "../../../src/wire/survey";
 
@@ -128,4 +130,12 @@ export function startSurvey(projectId: string, input: SurveyNewInput): Promise<S
 /** An expression typed in the designer, checked as Collect checks it (coordinators); nothing is written. */
 export function checkSurveyExpression(projectId: string, input: ExpressionCheckInput): Promise<ExpressionCheckAnswer> {
   return request("POST", `${p(projectId)}/survey/check`, { json: input });
+}
+
+/**
+ * The attributes filled from the plot file and the columns of the project's plot files that fill them, with their values
+ * summed up (docs/plans/2026-12-11-calculated-and-plot-file-attributes.md, stage 2)
+ */
+export function getSurveyPlotFileColumns(projectId: string): Promise<PlotFileColumnsAnswer> {
+  return request("GET", `${p(projectId)}/survey/plot-file-columns`);
 }

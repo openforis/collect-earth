@@ -27,11 +27,12 @@ import type { ConditionRows, NewFormula, NewQuestionType, NewRule, SurveyOperati
 import { isFixed, ROW_NUMBER } from './design.js';
 import { codeUsers } from './codeUses.js';
 import { SurveyEditError } from './errors.js';
-import { conditionExpression, listCodes, reference, ruleCheck, type LogicScope } from './logic.js';
+import { ATTRIBUTE_TAGS, conditionExpression, listCodes, reference, ruleCheck, type LogicScope } from './logic.js';
 import { namesUsed } from './condition.js';
 import { checkExpression, checkSurvey, problemText, schemaOf, type ExpressionKind, type SchemaNode, type SurveyProblem } from './check.js';
 
 export const UI_NS = 'http://www.openforis.org/collect/3.0/ui';
+export const EARTH_NS = 'http://www.openforis.org/collect/3.0/collectearth';
 export const COLLECT_NS = 'http://www.openforis.org/collect/3.0/collect';
 
 /** The kinds of node of a survey's schema */
@@ -344,6 +345,10 @@ export class SurveyEdit {
         return this.setExpressionText(op.id, op.part, op.text);
       case 'setFormulas':
         return this.setFormulas(op.id, op.formulas);
+      case 'addPlotFileAttribute':
+        return void this.addPlotFileAttribute(op);
+      case 'setShowReadOnly':
+        return this.setShowReadOnly(op.id, op.shown);
       case 'addList':
         // Collect refuses a list of no answers (<items/>)
         if (op.items.length === 0) throw new SurveyEditError('A list needs at least one answer.', 'emptyList');
@@ -1092,6 +1097,61 @@ export class SurveyEdit {
     }
   }
 
+  /** The prefix of Collect Earth's namespace (fromcsv, showreadonlyfield), declared on the survey when it is not yet */
+  private earthPrefix(): string {
+    for (const a of this.survey.attrs) {
+      if (a.name.startsWith('xmlns:') && a.raw === EARTH_NS) return a.name.slice(6);
+    }
+    setAttr(this.survey, 'xmlns:collectearth', EARTH_NS);
+    return 'collectearth';
+  }
+
+  /**
+   * An attribute filled from the plot file, after the survey's last one (the coordinator's note too): Collect Earth gives
+   * the i-th of them the i-th column after the plot's keys and coordinates, so it takes the plot file's next column and
+   * the others keep theirs. On the page of the one before it.
+   */
+  addPlotFileAttribute(op: Extract<SurveyOperation, { op: 'addPlotFileAttribute' }>): XmlElement {
+    const plot = this.rootEntity();
+    const labels = this.checkedLabels(op.label);
+    checkName(op.name);
+    if (this.schemaNames().has(op.name)) throw new SurveyEditError(`There is a question ${op.name} already.`, 'nameTaken', { what: 'question', name: op.name });
+    const tags: Record<string, [string, Array<[string, string]>]> = {
+      integer: ['number', [['type', 'integer']]],
+      decimal: ['number', [['type', 'real']]],
+      text: ['text', [['type', 'short']]],
+      choice: ['code', []],
+    };
+    const kind = tags[op.type];
+    if (!kind) throw new SurveyEditError('A value of the plot file is a number, a text or one of a list\'s answers.');
+    const id = this.nextId();
+    const attrs: Array<[string, string]> = [['id', String(id)], ['name', op.name], ...kind[1]];
+    if (op.type === 'choice') {
+      if (!op.list) throw new SurveyEditError('A choice needs its answer list.');
+      this.list(op.list);
+      attrs.push(['list', op.list]);
+    }
+    const earth = this.earthPrefix();
+    const before = childElements(plot).filter((c) => ATTRIBUTE_TAGS.has(c.name) && this.fromPlotFile(c)).pop();
+    const ui = this.uiPrefix();
+    const tab = before && ui ? attrValue(this.doc, before, `${ui}:tab`) : undefined;
+    if (tab && ui) attrs.push([`${ui}:tab`, tab]);
+    attrs.push([`${earth}:fromcsv`, 'true']);
+    const element = newElement(kind[0], attrs, this.labelsOf(labels, 'instance'));
+    const kids = childElements(plot);
+    const next = before ? kids[kids.indexOf(before) + 1] : undefined;
+    insertElement(this.doc, plot, element, next);
+    return element;
+  }
+
+  setShowReadOnly(id: number, shown: boolean): void {
+    const node = this.nodeById(id);
+    if (!this.fromPlotFile(node)) throw new SurveyEditError('Only a value of the plot file is shown read only.');
+    const name = `${this.earthPrefix()}:showreadonlyfield`;
+    if (shown) setAttr(node, name, 'true');
+    else setAttr(node, name, undefined);
+  }
+
   /** An expression typed in the designer, checked as Collect checks it, from the place of a question or table */
   checkText(id: number, kind: ExpressionKind, text: string) {
     return checkExpression(this.schemaNode(this.nodeById(id)), kind, text);
@@ -1503,6 +1563,7 @@ export function operationFor(op: SurveyOperation, from: SurveyEdit, to: SurveyEd
     case 'deleteRule':
     case 'setExpression':
     case 'setFormulas':
+    case 'setShowReadOnly':
     case 'deleteTable': {
       const id = map(op.id);
       return id === null ? null : { ...op, id };

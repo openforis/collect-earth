@@ -61,6 +61,11 @@ expressions" keeps the formulas dialog for what the cases cannot say. Then:
 - **Add from a plot file**: the columns of an uploaded plot file the survey lacks, offered as attributes from the plot
   file, in their order, their type guessed from their values (a number; a text; a list of its values when they are few).
 - **Show it in the form (read only)**, a switch (Collect Earth's `showReadOnlyField`).
+- Done (`GET /survey/plot-file-columns`, `src/survey/plotFileColumns.ts`; `PlotFileAttribute.tsx`). Found on the way: when the
+  coordinator's note is on, the server fills `coordinator_note` and inserts its column; an uploaded file never has it
+  (`note_column_in_file`), so the attributes after it read one column further left in the files. The panel says the
+  note is filled by the server and counts the columns that way. All of a project's plot files have the same columns
+  (`columns_differ`), so a column added is offered from them as one.
 
 ## Stage 3: a clearer outline
 

@@ -407,6 +407,7 @@ describe('cross-tenant isolation', () => {
       { method: 'POST' as const, url: `/v1/projects/${b.projectId}/survey/help`, payload: { task: 'suggest', language: 'en' } },
       { method: 'POST' as const, url: `/v1/projects/${b.projectId}/survey/review`, payload: { language: 'en' } },
       { method: 'GET' as const, url: `/v1/projects/${b.projectId}/survey/review` },
+      { method: 'GET' as const, url: `/v1/projects/${b.projectId}/survey/plot-file-columns` },
       { method: 'POST' as const, url: `/v1/projects/${b.projectId}/survey/ask`, payload: { language: 'en', text: 'x' } },
       { method: 'POST' as const, url: `/v1/projects/${b.projectId}/survey/new`, payload: { template: 'blank', title: 'x', language: 'en' } },
       { method: 'GET' as const, url: `/v1/projects/${b.projectId}/survey/revision` },

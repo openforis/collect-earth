@@ -97,6 +97,18 @@ const FIELD_TYPE: Partial<Record<QuestionType, FieldType>> = {
 
 /** The prefix of a question's parameter name (collect_<prefix><name>, or <prefix><name> in a table's row); undefined for a kind the form cannot save */
 export const parameterPrefix = (q: DesignQuestion): string | undefined => prefixOf(q);
+
+/**
+ * The attributes filled from the plot file, in the order Collect Earth reads its columns after the plot's keys and
+ * coordinates (CollectSurvey.getExtendedDataFields): the plot's, a table's columns after the table; the first takes the
+ * first column after the coordinates, and so on, whatever the columns' names
+ */
+export function plotFileFields(design: SurveyDesign): DesignQuestion[] {
+  const placed = [...design.pages.flatMap((p) => p.items), ...design.calculated, ...design.fromPlotFile, ...design.hidden]
+    .filter((i) => i.place !== undefined)
+    .sort((a, b) => a.place!.index - b.place!.index);
+  return placed.flatMap((n) => (n.kind === 'table' ? n.columns : [n])).filter((q) => q.fromPlotFile && !q.key && prefixOf(q) !== undefined);
+}
 const prefixOf = (q: DesignQuestion) => (q.type === 'range' ? (q.integerRange ? 'integer_range_' : 'real_range_') : PREFIX[q.type]);
 const fieldTypeOf = (q: DesignQuestion) => (q.type === 'range' ? (q.integerRange ? 'integerRange' : 'realRange') : FIELD_TYPE[q.type]);
 
@@ -130,10 +142,7 @@ class Builder {
   build(survey: string): FormModel {
     const keys = this.rootNodes.filter((q) => q.kind === 'question' && q.key).map((q) => this.parameterName(q as DesignQuestion)!);
     // In the order Collect lists them (CollectSurvey.getExtendedDataFields): the plot's, a table's columns after the table
-    const csvFields = this.rootNodes
-      .flatMap((n) => (n.kind === 'table' ? n.columns : [n]))
-      .filter((q) => q.fromPlotFile && !q.key && prefixOf(q) !== undefined)
-      .map((q) => this.parameterName(q)!);
+    const csvFields = plotFileFields(this.design).map((q) => this.parameterName(q)!);
     const tabs: Tab[] = [];
     for (const name of this.design.pageOrder) {
       const items: Item[] = [];

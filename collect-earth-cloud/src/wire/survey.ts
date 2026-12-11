@@ -387,6 +387,13 @@ export type SurveyOperation =
   | { op: 'setExpression'; id: number; part: 'shownWhen' | 'required'; text: string | null }
   /** A calculated value's formulas, the first that holds giving its value (stage 7) */
   | { op: 'setFormulas'; id: number; formulas: NewFormula[] }
+  /**
+   * An attribute filled from the plot file (docs/plans/2026-12-11-…, stage 2): after the survey's last one, so that it
+   * takes the plot file's next column (Collect Earth reads them by their order); a choice takes a list of the column's values
+   */
+  | { op: 'addPlotFileAttribute'; label: Localized; name: string; type: 'integer' | 'decimal' | 'text' | 'choice'; list?: string }
+  /** Whether the form shows an attribute filled from the plot file, read only (Collect Earth's showReadOnlyField) */
+  | { op: 'setShowReadOnly'; id: number; shown: boolean }
   /** A new answer list, its name made from its label when not given */
   | { op: 'addList'; name?: string; label: Localized; items: NewItem[] }
   /** A list no question uses */
@@ -805,4 +812,47 @@ export interface SurveyAskAnswer {
   findings: ReviewFinding[];
   /** The survey was too large to send whole: the assistant saw part of it */
   partial: boolean;
+}
+
+/** A column of a plot file, summed up: its header, how many plots have no value, its values (few) or its range (numbers) */
+export interface PlotFileColumnSummary {
+  /** The column's place in the file, from 0 */
+  column: number;
+  header: string | null;
+  empty: number;
+  distinct: number;
+  /** Each value with its plots when there are at most 200 values (by value); null otherwise */
+  values: Array<{ value: string; count: number }> | null;
+  /** Every value given is a number: the smallest and the largest */
+  range: { min: number; max: number } | null;
+}
+
+/**
+ * GET /v1/projects/:pid/survey/plot-file-columns: the attributes filled from the plot file and the columns that fill
+ * them in each of the project's plot files (docs/plans/2026-12-11-calculated-and-plot-file-attributes.md, stage 2).
+ * Collect Earth reads them by their order: after the plot's keys and its two coordinates (`leading` columns), the first
+ * column fills the first attribute, and so on, whatever the columns are called.
+ */
+export interface PlotFileColumnsAnswer {
+  leading: number;
+  /**
+   * In the order they are filled: the column of each in the files as uploaded, from 0; null for the coordinator's note,
+   * which the server fills itself (its column is added to the rows it serves, the files' next ones moving one right)
+   */
+  attributes: Array<{ name: string; column: number | null }>;
+  files: Array<{
+    id: string;
+    filename: string;
+    plots: number;
+    hasHeader: boolean;
+    /** Its widest row, in columns */
+    columns: number;
+    /**
+     * Each attribute's column in this file; null when the file has no such column (the attribute stays empty), or for
+     * the note the server fills (`byServer`)
+     */
+    attributes: Array<{ name: string; summary: PlotFileColumnSummary | null; sameName: boolean | null; byServer?: true }>;
+    /** Its columns after the last attribute's: none of the survey's attributes takes them */
+    extra: PlotFileColumnSummary[];
+  }>;
 }

@@ -67,6 +67,7 @@ import {
   getProjectAi,
   getSurveyDesign,
   getSurveyOlder,
+  getSurveyPlotFileColumns,
   getSurveyHelp,
   getSurveyReview,
   askSurveyChange,
@@ -168,6 +169,8 @@ import { ExplainButton, HelpContext, ListHelp, SuggestRulesDialog, TranslateDial
 import { ReviewPanel, useSurveyReview } from "./SurveyReview";
 import { OPEN_REVIEW_EVENT, useSurveyReviewWatch } from "./surveyReviewWatch";
 import { CalculatedCases } from "./CalculatedCases";
+import { AddPlotFileDialog, PlotFileColumn, PlotFileColumnsContext } from "./PlotFileAttribute";
+import { columnsToAdd } from "./plotFileView";
 import { closeUnlessDraft, DraftContext, useDraft, useSubmit, type AddResult } from "./surveyDialogs";
 import { NewSurvey } from "./SurveyNew";
 import { SurveyPreview } from "./SurveyPreview";
@@ -435,6 +438,10 @@ export function SurveyDesignCards({ projectId }: { projectId: string }) {
   // The plots of an earlier survey: read apart (every record's answers), again for each revision of the survey
   const older = useLoad(["project", projectId, "getSurveyOlder", answer?.revision ?? null], () =>
     answer?.design ? getSurveyOlder(projectId).catch(() => null) : Promise.resolve(null),
+  );
+  // The plot files' columns for the attributes filled from them (coordinators): again for each revision of the survey
+  const plotColumns = useLoad(["project", projectId, "surveyPlotFileColumns", answer?.revision ?? null], () =>
+    answer?.editable && answer.design ? getSurveyPlotFileColumns(projectId).catch(() => null) : Promise.resolve(null),
   );
   const check = useMemo(() => (answer?.design ? (input: ExpressionCheckInput) => checkSurveyExpression(projectId, input) : null), [answer?.design, projectId]);
   // The AI assistant's help, when it is switched on for the project (never in the dashboard inside Collect Earth)
@@ -894,6 +901,7 @@ export function SurveyDesignCards({ projectId }: { projectId: string }) {
   return (
     <ExpressionCheckContext.Provider value={check}>
     <HelpContext.Provider value={help}>
+    <PlotFileColumnsContext.Provider value={plotColumns.data ?? null}>
     <PendingContext.Provider value={store}>
     <DraftContext.Provider value={drafts}>
     <EditContext.Provider value={edit}>
@@ -1258,6 +1266,7 @@ export function SurveyDesignCards({ projectId }: { projectId: string }) {
     </EditContext.Provider>
     </DraftContext.Provider>
     </PendingContext.Provider>
+    </PlotFileColumnsContext.Provider>
     </HelpContext.Provider>
     </ExpressionCheckContext.Provider>
   );
@@ -1434,6 +1443,10 @@ const Outline = memo(function Outline({ w, selected, onSelect, missing, review }
 }) {
   const { design, language, t } = w;
   const edit = useContext(EditContext);
+  // The plot files' columns no attribute takes: offered under "From the plot file" (stage 2 of docs/plans/2026-12-11-…)
+  const plotColumns = useContext(PlotFileColumnsContext);
+  const toAdd = plotColumns ? columnsToAdd(plotColumns) : null;
+  const [addingFromFile, setAddingFromFile] = useState(false);
   const pages = shownPages(design, true);
   const tabs = pages.filter((p) => !isHiddenTab(p));
   const hiddenTabs = pages.filter(isHiddenTab);
@@ -1601,6 +1614,14 @@ const Outline = memo(function Outline({ w, selected, onSelect, missing, review }
           <OutlineHeading>{t("survey.designer.advanced")}</OutlineHeading>
           <Box sx={{ px: 0.5 }} lang={language}>
             {group("fromPlotFile", t("survey.fromPlotFile.title"), design.fromPlotFile)}
+            {edit && toAdd && (
+              <Box sx={{ pl: 2.5 + 3.75 }}>
+                <Button size="small" startIcon={<Add />} disabled={edit.busy} onClick={() => setAddingFromFile(true)} sx={{ color: "text.secondary" }}>
+                  {t("survey.plotFile.addButton", { count: toAdd.columns.length })}
+                </Button>
+              </Box>
+            )}
+            {edit && addingFromFile && <AddPlotFileDialog w={w} onClose={() => setAddingFromFile(false)} onAdd={(ops) => edit.submit(ops)} />}
             {group("calculated", t("survey.designer.calculated"), design.calculated)}
             {group("hidden", t("survey.hidden.title"), design.hidden)}
             {hiddenTabs.length > 0 && (
@@ -2957,6 +2978,11 @@ function QuestionView({ w, q, inTable, table, siblings, page, panel = false, onL
           {q.formulas && (
             <Group title={t("survey.designer.group.advanced")} tips={["calculated"]}>
               {formulasPart}
+            </Group>
+          )}
+          {q.fromPlotFile && (
+            <Group title={t("survey.plotFile.group")}>
+              <PlotFileColumn w={w} q={q} editable={edit !== null} busy={edit?.busy ?? false} onChange={(ops) => edit?.change(ops)} />
             </Group>
           )}
         </Stack>

@@ -45,7 +45,13 @@ import type {
   SurveyVersionsAnswer,
   TotalTest,
   WordTarget,
+  PlotFileColumnsAnswer,
+  SurveyDesign,
 } from '../wire/survey.js';
+import { fileKeyCount } from '../rounds.js';
+import { plotFileOf } from '../plotFileCache.js';
+import type { PlotFile } from '../plots.js';
+import { plotFileColumns } from '../survey/plotFileColumns.js';
 
 /**
  * The operations with a name given to each new page that has none: one neither survey has (the served one, and the
@@ -82,7 +88,7 @@ function refusalOf(err: SurveyEditError): SurveyChangeRefusal {
 const UNREADABLE = { error: 'unreadable', reason: 'the survey of the project file cannot be read' };
 
 /** The changes whose impact reads no plot */
-const CHEAP_IMPACT = new Set<SurveyOperation['op']>(['setText', 'addLanguage', 'addPage', 'movePage', 'deletePage', 'addQuestion', 'moveQuestion', 'copyQuestion', 'addList', 'addItem', 'moveItem', 'addTable']);
+const CHEAP_IMPACT = new Set<SurveyOperation['op']>(['setText', 'addLanguage', 'addPage', 'movePage', 'deletePage', 'addQuestion', 'moveQuestion', 'copyQuestion', 'addList', 'addItem', 'moveItem', 'addTable', 'addPlotFileAttribute', 'setShowReadOnly']);
 /** The most tries of a change on a plot one impact request makes */
 const MAX_IMPACT_TRIES = 500_000;
 
@@ -263,6 +269,14 @@ function readOperation(raw: unknown): SurveyOperation | null {
       return Number.isInteger(o.id) && (o.part === 'shownWhen' || o.part === 'required') && (o.text === null || isString(o.text, 4000))
         ? { op: 'setExpression', id: o.id as number, part: o.part, text: o.text as string | null }
         : null;
+    case 'addPlotFileAttribute': {
+      const label = readLocalized(o.label);
+      const types = ['integer', 'decimal', 'text', 'choice'];
+      if (!label || typeof o.name !== 'string' || o.name.length === 0 || o.name.length > 63 || !types.includes(o.type as string) || !optionalString(o.list)) return null;
+      return { op: 'addPlotFileAttribute', label, name: o.name, type: o.type as 'integer' | 'decimal' | 'text' | 'choice', ...(o.list !== undefined ? { list: o.list } : {}) };
+    }
+    case 'setShowReadOnly':
+      return Number.isInteger(o.id) && typeof o.shown === 'boolean' ? { op: 'setShowReadOnly', id: o.id as number, shown: o.shown } : null;
     case 'setFormulas': {
       if (!Number.isInteger(o.id)) return null;
       const formulas = readFormulas(o.formulas);
@@ -693,6 +707,30 @@ export async function registerSurveyDesignRoutes(app: FastifyInstance, store: St
       if (err instanceof XmlTreeError) return reply.code(409).send({ error: 'unreadable', reason: 'the survey of the project file cannot be read' });
       throw err;
     }
+  });
+
+  // The attributes filled from the plot file and the columns of the project's plot files that fill them, with their
+  // values summed up (stage 2 of docs/plans/2026-12-11-…): Collect Earth reads the columns by their order
+  app.get('/v1/projects/:pid/survey/plot-file-columns', admin, async (request, reply) => {
+    const projectId = request.membership!.projectId;
+    const served = await store.getCep(projectId);
+    if (!served) return reply.code(404).send({ error: 'no_project_file', reason: 'Upload the project file first.' });
+    let design: SurveyDesign;
+    try {
+      design = surveyDesign(surveyOf(readCep(served)));
+    } catch (err) {
+      if (err instanceof CepError || err instanceof XmlTreeError) return reply.code(409).send({ error: 'unreadable', reason: 'the survey of the project file cannot be read' });
+      throw err;
+    }
+    const round = await store.getRoundInfo(projectId);
+    const keyCount = fileKeyCount(round);
+    const files: Array<{ id: string; filename: string; plotFile: PlotFile }> = [];
+    for (const listed of await store.listCsvFiles(projectId)) {
+      const full = await store.getCsvFile(projectId, listed.id);
+      if (full) files.push({ id: listed.id, filename: listed.filename, plotFile: plotFileOf(full, keyCount) });
+    }
+    const noteColumn = round?.note?.state === 'added' ? (round.note.column ?? null) : null;
+    return reply.header('cache-control', 'no-store').send(plotFileColumns(design, keyCount, files, noteColumn) satisfies PlotFileColumnsAnswer);
   });
 
   app.get('/v1/projects/:pid/survey/versions', admin, async (request) => {
