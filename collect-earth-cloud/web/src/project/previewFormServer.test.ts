@@ -141,7 +141,7 @@ describe("the preview's form server", () => {
   });
 
   it("gives a calculated value the builder says, and names what it does not try", async () => {
-    const constant: DesignQuestion = { ...(tables.pages[0].items[0] as DesignQuestion), formulas: [{ value: "fixed", expression: null, when: null }] };
+    const constant: DesignQuestion = { ...(tables.pages[0].items[0] as DesignQuestion), formulas: [{ value: "fixed", expression: null, when: null, whenRows: null, sameAs: null }] };
     const design: SurveyDesign = { ...tables, pages: [{ ...tables.pages[0], items: [constant, ...tables.pages[0].items.slice(1)] }, ...tables.pages.slice(1)] };
     const { info } = await open(design);
     expect(info(`collect_text_${constant.name}`)?.value).toBe("fixed");
@@ -149,7 +149,7 @@ describe("the preview's form server", () => {
     expect(notTried(logic).map((i) => i.name)).toEqual([]);
     expect(notTried(design).map((i) => i.name)).not.toContain(constant.name);
     // but for what the preview does not know (a lookup in the server's tables, a check of Collect's other kinds)
-    const lookup: DesignQuestion = { ...constant, name: "looked_up", formulas: [{ value: null, expression: "idm:lookup('sampling_design', 'region', 'plot', id)", when: null }], hidden: false };
+    const lookup: DesignQuestion = { ...constant, name: "looked_up", formulas: [{ value: null, expression: "idm:lookup('sampling_design', 'region', 'plot', id)", when: null, whenRows: null, sameAs: null }], hidden: false };
     const compared: DesignQuestion = { ...constant, name: "compared", formulas: null, rules: [{ kind: "advanced", text: "compare lt=10", expression: false, flag: "error", message: {}, when: null }] };
     const unknown: SurveyDesign = { ...tables, pages: [{ ...tables.pages[0], items: [lookup, compared, ...tables.pages[0].items] }, ...tables.pages.slice(1)] };
     expect(notTried(unknown).map((i) => i.name)).toEqual(["looked_up", "compared"]);

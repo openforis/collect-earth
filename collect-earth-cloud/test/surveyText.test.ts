@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { zipCep } from '../src/cep.js';
 import { surveyDesign } from '../src/survey/design.js';
 import { SurveyEdit, SurveyEditError } from '../src/survey/edit.js';
+import { newSurvey } from '../src/survey/templates.js';
 import type { DesignQuestion, SurveyOperation } from '../src/wire/survey.js';
 import { FIXTURE_DATE, realDemoCep } from './fixtures/cep.js';
 import { bearer, createProject, makeContext, type TestContext } from './helpers.js';
@@ -46,7 +47,7 @@ describe('formulas, conditions and rules as text', () => {
         { expression: "'3'" },
       ],
     });
-    expect(find(out, 'calculated_elevation_range').formulas).toEqual([
+    expect(find(out, 'calculated_elevation_range').formulas!.map(({ value, expression, when }) => ({ value, expression, when }))).toEqual([
       { value: '1', expression: null, when: 'elevation < 100' },
       { value: '2', expression: null, when: 'elevation >= 100 and elevation < 200' },
       { value: null, expression: "'3'", when: null },
@@ -58,10 +59,51 @@ describe('formulas, conditions and rules as text', () => {
     const elevationRange = id('calculated_elevation_range');
     expect(refused({ op: 'setFormulas', id: elevationRange, formulas: [{ value: '1', when: 'nothing_here < 3' }] })).toMatch(/There is no question nothing_here/);
     expect(refused({ op: 'setFormulas', id: elevationRange, formulas: [{ value: '999' }] })).toBe('Formula 1: the list has no code 999.');
-    expect(refused({ op: 'setFormulas', id: elevationRange, formulas: [{ value: '1', expression: "'1'" }] })).toBe('Formula 1 gives a value or an expression.');
+    expect(refused({ op: 'setFormulas', id: elevationRange, formulas: [{ value: '1', expression: "'1'" }] })).toBe('Formula 1 gives a value, another answer or an expression.');
     expect(refused({ op: 'setFormulas', id: elevationRange, formulas: [] })).toMatch(/1 to 100 formulas/);
     expect(refused({ op: 'setFormulas', id: id('integer_demo'), formulas: [{ value: '1' }] })).toBe('Only a calculated value has formulas.');
     expect(refused({ op: 'setExpression', id: id('integer_demo'), part: 'shownWhen', text: 'concat(' })).toMatch(/cannot be read/);
+  });
+
+  it("reads each formula's condition as the builder's rows, and an answer it only names", () => {
+    const d = surveyDesign(newSurvey({ template: 'multipurpose', title: 'T', language: 'en', projectId: 'abcdef12', years: { first: 2000, last: 2024 } }).survey);
+    const every = [...d.calculated, ...d.pages.flatMap((p) => p.items.flatMap((i) => (i.kind === 'table' ? i.columns : [])))];
+    const q = (name: string) => every.find((x) => x.name === name)!;
+    // Classes of a number: a range, all of two rows
+    expect(q('calculated_slope').formulas!.find((f) => f.value === 'SLIGHT')!.whenRows).toMatchObject({
+      kind: 'all',
+      parts: [{ question: 'slope', test: 'gte', value: 6 }, { question: 'slope', test: 'lt', value: 16 }],
+    });
+    // Around north: any of two rows; no answer: "is not answered"
+    expect(q('calculated_aspect').formulas!.find((f) => f.value === 'N')!.whenRows).toMatchObject({ kind: 'any', parts: [{ question: 'aspect', test: 'gt' }, { question: 'aspect', test: 'lte' }] });
+    expect(q('calculated_slope').formulas!.find((f) => f.value === 'NA')!.whenRows).toMatchObject({ kind: 'all', parts: [{ question: 'aspect', test: 'notAnswered', value: null }] });
+    // A value for each answer of another question
+    expect(q('to_sub_label').formulas![0]).toMatchObject({ value: 'type I', whenRows: { kind: 'all', parts: [{ question: 'to_sub', test: 'is', value: 'Forest_type1' }] }, sameAs: null });
+    // The same as another answer (the plot's, from the table's row)
+    expect(q('to_lu').formulas![0]).toMatchObject({ expression: 'parent()/lu_t2', sameAs: 'lu_t2', whenRows: { kind: 'all', parts: [{ question: 'change_num', test: 'is', value: 1 }] } });
+    // An expression of its own, and a formula with no condition
+    expect(q('previous_label').formulas![0]).toMatchObject({ sameAs: null, whenRows: null });
+  });
+
+  it('writes cases: conditions from rows, another answer by its name', () => {
+    const mp = newSurvey({ template: 'multipurpose', title: 'T', language: 'en', projectId: 'abcdef12', years: { first: 2000, last: 2024 } }).survey;
+    const every = (s: Buffer) => surveyDesign(s).pages.flatMap((p) => p.items.flatMap((i) => (i.kind === 'table' ? i.columns : [])));
+    const toLu = every(mp).find((c) => c.name === 'to_lu')!;
+    const label = every(mp).find((c) => c.name === 'to_lu_label')!;
+    const s = new SurveyEdit(mp);
+    s.apply({ op: 'setFormulas', id: toLu.id, formulas: [{ sameAs: 'lu_t2', whenRows: { kind: 'all', parts: [{ question: 'change_num', test: 'is', value: 1 }] } }, { sameAs: 'from_lu' }] });
+    s.apply({ op: 'setFormulas', id: label.id, formulas: [{ value: 'Forest', whenRows: { kind: 'all', parts: [{ question: 'to_lu', test: 'is', value: 'F' }] } }, { value: 'Other' }] });
+    const out = s.bytes();
+    const read = (name: string) => every(out).find((c) => c.name === name)!.formulas!;
+    // From the table's row: the plot's answer through parent(), the row's own by its name
+    expect(read('to_lu')).toMatchObject([
+      { expression: 'parent()/lu_t2', when: 'change_num = 1', sameAs: 'lu_t2' },
+      { expression: 'from_lu', when: null, sameAs: 'from_lu' },
+    ]);
+    expect(read('to_lu_label')).toMatchObject([{ value: 'Forest', when: "to_lu = 'F'" }, { value: 'Other', when: null }]);
+    expect(new SurveyEdit(out).problems()).toEqual([]);
+    expect(() => new SurveyEdit(mp).apply({ op: 'setFormulas', id: toLu.id, formulas: [{ sameAs: 'nothing_here' }] })).toThrow(/There is no question nothing_here/);
+    expect(() => new SurveyEdit(mp).apply({ op: 'setFormulas', id: toLu.id, formulas: [{ sameAs: 'lu_t2', expression: 'x' }] })).toThrow(/a value, another answer or an expression/);
   });
 
   it('writes a show-when and a required-when as expressions, and takes them away', () => {

@@ -248,10 +248,17 @@ class DesignReader {
     const formulas: Formula[] = [];
     const used = new Set<string>();
     for (const d of childrenNamed(e, 'default')) {
+      const expression = attrValue(this.doc, d, 'expr') ?? null;
+      const when = attrValue(this.doc, d, 'if') ?? null;
+      // An expression that only names an answer (of its own entity, or the plot's through parent()): that answer's value
+      const named = expression !== null ? /^\s*(parent\(\)\/)?([a-z][a-z0-9_]*)\s*$/.exec(expression) : null;
+      const sameAs = named && this.lookup(scope, plot)(named[2]) && !(named[1] && this.shadowed(scope, plot, named[2])) ? named[2] : null;
       const formula: Formula = {
         value: attrValue(this.doc, d, 'value') ?? null,
-        expression: attrValue(this.doc, d, 'expr') ?? null,
-        when: attrValue(this.doc, d, 'if') ?? null,
+        expression,
+        when,
+        whenRows: this.condition(when ?? undefined, scope, plot),
+        sameAs,
       };
       formulas.push(formula);
       for (const text of [formula.expression, formula.when]) {

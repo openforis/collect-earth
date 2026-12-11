@@ -1,0 +1,88 @@
+# Calculated attributes and attributes from the plot file in the survey designer
+
+11 December 2026. Asked: "the UX is not so simple … specially for the calculated attributes as well as the
+attributes that come from the CSV"; then "go ahead in that order. Also plan of adding the AI assistant to generate
+calculated attributes".
+
+## What was hard (Demo 2, the designer as it was)
+
+**From the plot file.** Listed only at the bottom of the outline, under "Advanced". Their panel: a label, a description,
+a type; nothing about the plot file's column that fills them, the values the plots have, or a plot file without the
+column. Collect Earth reads them in the order of the plot file's columns (`SurveyEdit` refuses to move one for that
+reason) while the designer said "from the plot file's column of the same name". None can be added. Collect Earth can
+show one read only in the form (`showReadOnlyField`); the designer neither shows nor offers it.
+
+**Calculated.** Every formula is a Collect expression typed as it is. Demo 2's are five patterns:
+
+| Pattern | Demo 2 | As written |
+|---|---|---|
+| a value for each answer | "To Sub Label", 18 formulas | `type I` if `to_sub = 'Forest_type1'` |
+| classes of a number | slope, 7 classes; aspect, 9 | `SLIGHT` if `slope>=6 and slope<16`; `N` if `aspect>337.5 or aspect<=22.5` |
+| the same as another answer | "Land Use (recent year)" | `parent()/lu_t2` if `change_num = 1` |
+| texts joined | "Previous label" | `concat(to_lu_label, ": ", to_sub_label)` |
+| a fixed value | `base_year` | `2024` |
+
+None can be added; nothing says what uses one, nor lets it be tried; at the plot level they are apart (under
+"Advanced"), in a table mixed with the questions asked (the Change table: 31 columns, 20 asked).
+
+## Stage 1: calculated attributes as cases in words
+
+A calculated attribute is a list of **cases**, "when [condition] → [result]", the first that holds giving the value,
+and "otherwise" (a formula without condition). That one form says all five patterns above:
+
+- **The condition** is the builder's rows, as for "shown when" (`ConditionRows`: question, test, value; all or any),
+  read from the formula's `if` by `readCondition` as the design reads `relevant` (`Formula.whenRows`), written back by
+  `conditionExpression`. One the rows cannot say (`idm:blank(aspect)`, a function) stays as the expression typed.
+- **The result**: one of the list's answers (chosen by its label), a number, a text, yes or no; **the same as**
+  another answer (an expression that only names one: `Formula.sameAs`); or an expression (`concat(…)`, `format-number(…)`)
+  typed and checked as now.
+- `NewFormula` takes `whenRows` and `sameAs` beside `when`, `value` and `expression`; `SurveyEdit.setFormulas` turns
+  them into Collect's `if` and `expr` (the same writer as relevance), checked as every formula is.
+
+The panel shows the cases as a table in words ("When To Sub is Forest type I → type I"), each edited in place (its
+condition with the builder, its result with the control of its kind), added, removed, moved up or down; "Edit as
+expressions" keeps the formulas dialog for what the cases cannot say. Then:
+
+- **Add a calculated attribute** ("Add an attribute" asks: answered by people, or worked out by the form): its type
+  (a choice of a list, a number, a text, yes/no) and its first cases; at the plot level, or a column of a table. Left
+  off the form unless "Show it in the form (read only)". `addQuestion` takes `calculated` and `formulas`.
+- **Used by**: the conditions, checks and formulas that name it (`questionUsers`, as for questions).
+- **Try it**: a value for each answer it uses, and the result, worked out by the preview's evaluator
+  (`src/survey/evaluate.ts`, Collect's own rules).
+- **A choice's result** is one of its list's answers: a case giving a code the list lacks is said (the server refuses
+  it already).
+
+## Stage 2: attributes from the plot file tied to the plot files
+
+- The panel says the column that fills it ("the 5th column after the plot's id and coordinates") and, from the project's
+  plot files, the values the plots have there (a range, or the values and their plots: `plotColumns`, as the Quality
+  tab's filter reads them). A plot file whose column there has another name, or that has fewer columns, is said.
+- The explanation says it is the order of the columns that counts, not their names.
+- **Add from a plot file**: the columns of an uploaded plot file the survey lacks, offered as attributes from the plot
+  file, in their order, their type guessed from their values (a number; a text; a list of its values when they are few).
+- **Show it in the form (read only)**, a switch (Collect Earth's `showReadOnlyField`).
+
+## Stage 3: a clearer outline
+
+- "Advanced" becomes three sections, each with a line saying what it is: **Plot information** (from the plot file),
+  **Worked out by the form** (calculated), **Filled by Collect Earth** (keys, who and where; read only, folded).
+- In a card or a table, the calculated and hidden columns folded in one row "Worked out by the form (9)", so that what
+  people answer stands out.
+- The outline's marks get a legend.
+
+## Stage 4 (plan): the AI assistant writes a calculated attribute
+
+"Describe what to work out" in the calculated attribute's panel and in "Add a calculated attribute": the coordinator
+writes it in their words ("the elevation in classes of 500 m", "the land use's label in French", "the year of change
+before the base year"). One call to the model (as the designer's other help, `surveyHelp`), sent the survey's outline
+(names, types, lists and their codes, not the plots) and the attribute's place (the plot or its table), answering:
+
+- the attribute (its type, the list for a choice, or a new list with its answers and labels), and
+- its cases, in the same form as stage 1: conditions as rows (`ConditionRows`) where they can, results as values,
+  `sameAs` or expressions;
+
+each case's expression checked as the designer checks it (`checkSurveyExpression`), a case that fails left out and
+said; the cases shown in the editor of stage 1, **tried** on the answers the model also proposes as examples, before
+anything is saved (the coordinator saves, as for every change). Counted as the designer's other help (one of the day's
+follow-ups, the month's tokens); never in local mode. The review (`survey/review`) already reads formulas: a finding
+about one can then propose new cases as a change (`setFormulas`), once stage 1 gives them a form it can write.

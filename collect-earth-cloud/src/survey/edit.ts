@@ -23,11 +23,11 @@ import {
   type XmlDocument,
   type XmlElement,
 } from './xmlTree.js';
-import type { ConditionRows, NewQuestionType, NewRule, SurveyOperation } from '../wire/survey.js';
+import type { ConditionRows, NewFormula, NewQuestionType, NewRule, SurveyOperation } from '../wire/survey.js';
 import { isFixed, ROW_NUMBER } from './design.js';
 import { codeUsers } from './codeUses.js';
 import { SurveyEditError } from './errors.js';
-import { conditionExpression, listCodes, ruleCheck, type LogicScope } from './logic.js';
+import { conditionExpression, listCodes, reference, ruleCheck, type LogicScope } from './logic.js';
 import { namesUsed } from './condition.js';
 import { checkExpression, checkSurvey, problemText, schemaOf, type ExpressionKind, type SchemaNode, type SurveyProblem } from './check.js';
 
@@ -1039,16 +1039,22 @@ export class SurveyEdit {
    * A calculated value's formulas, replacing its own: each a value or an expression, with its condition; the first that
    * holds gives the value (Collect's default values of a calculated attribute)
    */
-  setFormulas(id: number, formulas: ReadonlyArray<{ expression?: string; value?: string; when?: string }>): void {
+  setFormulas(id: number, formulas: ReadonlyArray<NewFormula>): void {
     const node = this.nodeById(id);
     if (attrValue(this.doc, node, 'calculated') !== 'true') throw new SurveyEditError('Only a calculated value has formulas.');
     if (!Array.isArray(formulas) || formulas.length === 0 || formulas.length > 100) throw new SurveyEditError('A calculated value has 1 to 100 formulas.');
     const list = node.name === 'code' ? this.logicScope().list(attrValue(this.doc, node, 'list') ?? '') : undefined;
+    const scope = this.logicScope();
     const elements = formulas.map((f, i) => {
-      const expression = typeof f.expression === 'string' ? f.expression.trim() : '';
+      // Another answer's value: the expression that names it from here (parent() from a table's row)
+      const sameAs = f.sameAs !== undefined && f.sameAs !== null ? reference(scope, node, f.sameAs).text : '';
+      const expression = sameAs !== '' ? sameAs : typeof f.expression === 'string' ? f.expression.trim() : '';
       const value = typeof f.value === 'string' ? f.value.trim() : '';
-      const when = typeof f.when === 'string' ? f.when.trim() : '';
-      if ((expression === '') === (value === '')) throw new SurveyEditError(`Formula ${i + 1} gives a value or an expression.`);
+      // A condition as the builder's rows, written as relevance is
+      const when = f.whenRows !== undefined && f.whenRows !== null ? conditionExpression(scope, node, f.whenRows, false) : typeof f.when === 'string' ? f.when.trim() : '';
+      if ((expression === '') === (value === '') || (sameAs !== '' && typeof f.expression === 'string' && f.expression.trim() !== '')) {
+        throw new SurveyEditError(`Formula ${i + 1} gives a value, another answer or an expression.`);
+      }
       if ([expression, value, when].some((x) => x.length > MAX_EXPRESSION)) throw new SurveyEditError(`A formula has at most ${MAX_EXPRESSION} characters.`);
       const attrs: Array<[string, string]> = [];
       if (expression !== '') attrs.push(['expr', this.checked(node, 'value', expression)]);

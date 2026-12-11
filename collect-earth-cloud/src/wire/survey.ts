@@ -96,6 +96,13 @@ export interface Formula {
   value: string | null;
   expression: string | null;
   when: string | null;
+  /**
+   * Its condition as the designer's rows (docs/plans/2026-12-11-calculated-and-plot-file-attributes.md, "cases"): rows
+   * when they say it exactly, else advanced (the expression as written); null: always (no condition)
+   */
+  whenRows: DesignCondition | null;
+  /** The expression only names another answer: its name (the value is that answer's) */
+  sameAs: string | null;
 }
 
 export interface DesignQuestion {
@@ -657,11 +664,13 @@ export interface SurveyRevisionAnswer {
 
 /** A formula of a calculated value: its value (a code, a number, a text) or expression, when its condition holds */
 export interface NewFormula {
-  /** An expression of Collect's language giving the value; or `value`, a value as it is */
+  /** An expression of Collect's language giving the value; `value`, a value as it is; or `sameAs`, another answer's */
   expression?: string;
   value?: string;
-  /** The condition, written as an expression; none: always */
+  sameAs?: string;
+  /** The condition, written as an expression, or as the designer's rows (`whenRows`); none: always */
   when?: string;
+  whenRows?: ConditionRows;
 }
 
 /** POST /v1/projects/:pid/survey/check: an expression typed in the designer, checked as Collect checks it */
