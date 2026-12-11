@@ -34,8 +34,13 @@ function SummaryWords({ w, s }: { w: Words; s: PlotFileColumnSummary }) {
   const { language } = useApp();
   const n = (x: number) => formatNumber(x, language);
   const parts: string[] = [];
-  if (s.range) parts.push(t("survey.plotFile.range", { min: n(s.range.min), max: n(s.range.max) }));
-  else if (s.values) {
+  // A column with no value at all, or one value only (Demo 2's plot files: 0 everywhere), said as such
+  if (s.distinct === 0) return <>{t("survey.plotFile.allEmpty", { count: n(s.empty) })}</>;
+  if (s.distinct === 1) {
+    const value = s.range ? n(s.range.min) : (s.values?.[0]?.value ?? "");
+    parts.push(t(s.empty > 0 ? "survey.plotFile.oneValueOfSome" : "survey.plotFile.oneValue", { value }));
+  } else if (s.range) parts.push(t("survey.plotFile.range", { min: n(s.range.min), max: n(s.range.max) }));
+  else if (s.values && s.values.length > 0) {
     const shown = s.values.slice(0, VALUES_SHOWN).map((v) => `${v.value} (${n(v.count)})`);
     parts.push(shown.join(", ") + (s.values.length > VALUES_SHOWN ? ` ${t("survey.plotFile.moreValues", { count: n(s.values.length - VALUES_SHOWN) })}` : ""));
   } else parts.push(t("survey.plotFile.manyValues", { count: n(s.distinct) }));
