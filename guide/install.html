@@ -57,7 +57,7 @@
     <ol>
       <li><a href="#new">What is new</a></li>
       <li><a href="#before">Before you install</a></li>
-      <li><a href="#download">Download</a></li>
+      <li><a href="#download">Download</a> (and <a href="#version-1">Collect Earth 1</a>)</li>
       <li><a href="#install">Install</a></li>
       <li><a href="#start">First start</a></li>
       <li><a href="#windows-problems">If it does not install or start on Windows</a></li>
@@ -84,7 +84,7 @@
     <li>An internet connection, all the time you work: the imagery comes from Google Earth Web and the other imagery services.</li>
     <li>A download of 214 to 277 MB, depending on the system. You don't need administrator rights.</li>
   </ul>
-  <div class="note"><strong>If you use Collect Earth 1.</strong> Collect Earth 1 does not update itself to Collect Earth 2: only a computer where you run this installer gets it. If Collect Earth 1 is on this computer, Collect Earth 2 installs in its place and opens your projects and data as they are. Before you install it, export your data (<span class="ui">Data Import/Export</span>, as compressed XML) and keep the file somewhere safe. Before it opens the data of Collect Earth 1 for the first time, Collect Earth 2 also copies your database and settings to the <code>safetyCopies</code> folder of <a href="#later">your data folder</a> and tells you where; nothing deletes that copy. In the middle of a survey, you can stay on <a href="https://www.openforis.org/fileadmin/installer/download.html">Collect Earth 1</a> until it is finished.</div>
+  <div class="note"><strong>If you use Collect Earth 1.</strong> Collect Earth 1 does not update itself to Collect Earth 2: only a computer where you run this installer gets it. If Collect Earth 1 is on this computer, Collect Earth 2 installs in its place and opens your projects and data as they are. Before you install it, export your data (<span class="ui">Data Import/Export</span>, as compressed XML) and keep the file somewhere safe. Before it opens the data of Collect Earth 1 for the first time, Collect Earth 2 also copies your database and settings to the <code>safetyCopies</code> folder of <a href="#later">your data folder</a> and tells you where; nothing deletes that copy. In the middle of a survey, you can stay on <a href="#version-1">Collect Earth 1</a> until it is finished.</div>
 
   <h2 id="download">Download</h2>
   <!-- A new version: put its release tag and version in the three addresses, its date and the sizes. Keep data-download: it counts the
@@ -119,6 +119,27 @@
 <pre class="cmd"><code>sha256sum -c SHA256SUMS --ignore-missing</code></pre>
     <p>With GPG, download <code>SHA256SUMS.asc</code> too: <code>gpg --verify SHA256SUMS.asc SHA256SUMS</code> checks that the list itself comes from Open Foris.</p>
   </details>
+
+  <h3 id="version-1">Collect Earth 1.23.19</h3>
+  <p>The last version of Collect Earth 1, of 29 September 2026. Choose it only to finish a survey you started with Collect Earth 1, or if you still need Google Earth Pro, which Collect Earth 2 no longer uses. It gets no more updates, and has none of what is new in Collect Earth 2. It installs in the same folder as Collect Earth 2, in its place: export your data first.</p>
+  <div class="dl-grid">
+    <div class="dl">
+      <h3>Windows</h3>
+      <p>64-bit · <code>.exe</code> installer · 235&nbsp;MB</p>
+      <a class="btn ghost" href="https://github.com/openforis/collect-earth/releases/download/collect-earth-1.23.19/collect-earth-installer-1.23.19-windows.exe">Download 1.23.19</a>
+    </div>
+    <div class="dl">
+      <h3>macOS</h3>
+      <p><code>.dmg</code> · 239&nbsp;MB</p>
+      <a class="btn ghost" href="https://github.com/openforis/collect-earth/releases/download/collect-earth-1.23.19/collect-earth-installer-1.23.19-osx.dmg">Download 1.23.19</a>
+    </div>
+    <div class="dl">
+      <h3>Linux</h3>
+      <p>64-bit · <code>.run</code> installer · 232&nbsp;MB</p>
+      <a class="btn ghost" href="https://github.com/openforis/collect-earth/releases/download/collect-earth-1.23.19/collect-earth-installer-1.23.19-linux-x64.run">Download 1.23.19</a>
+    </div>
+  </div>
+  <p>Its <code>SHA256SUMS</code> and release notes are on <a href="https://github.com/openforis/collect-earth/releases/tag/collect-earth-1.23.19">its GitHub release</a>; check the download as above.</p>
 
   <h2 id="install">Install</h2>
 
@@ -228,7 +249,7 @@ start "" "C:\OpenForis\CollectEarth\CollectEarth-launcher.exe"</code></pre></li>
       </tbody>
     </table>
   </div>
-  <p><strong>Going back to Collect Earth 1.</strong> Install it again from the <a href="https://www.openforis.org/fileadmin/installer/download.html">Open Foris download page</a>. If it does not open your project as before, import the data you exported before installing Collect Earth 2. The zip in <code>safetyCopies</code>, in your data folder, holds the database and settings as Collect Earth 1 left them; keep it until you are sure all your plots are in their place.</p>
+  <p><strong>Going back to Collect Earth 1.</strong> Install it again with <a href="#version-1">its installer</a>, below the ones of Collect Earth 2. If it does not open your project as before, import the data you exported before installing Collect Earth 2. The zip in <code>safetyCopies</code>, in your data folder, holds the database and settings as Collect Earth 1 left them; keep it until you are sure all your plots are in their place.</p>
   <p><strong>Removing it.</strong> On Windows, open <span class="ui">Settings › Apps › Installed apps</span>, then <span class="ui">Collect Earth › Uninstall</span>, or choose <span class="ui">Uninstall Collect Earth</span> in the Start menu. On macOS and Linux, run the <code>uninstall</code> program in <code>OpenForis/CollectEarth</code> in your home folder.</p>
 
   <h2 id="feedback">Tell us what you find</h2>
