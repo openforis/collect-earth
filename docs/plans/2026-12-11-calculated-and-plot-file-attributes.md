@@ -74,6 +74,11 @@ expressions" keeps the formulas dialog for what the cases cannot say. Then:
 - In a card or a table, the calculated and hidden columns folded in one row "Worked out by the form (9)", so that what
   people answer stands out.
 - The outline's marks get a legend.
+- Done: the sections are **From the plot file**, **Worked out by the form** (with Add, the dialog on "Worked out by
+  the form") and **Not in the form** (Filled by Collect Earth, hidden attributes, hidden cards), each with its line,
+  the first two folding. In a card or table, two or more attributes the form works out and does not show fold into
+  "Worked out by the form (N)" after the others (Demo 2's change table: 8 of its 26 columns); a fold holding the
+  attribute chosen opens. "What the marks mean" under the outline.
 
 ## Stage 4 (plan): the AI assistant writes a calculated attribute
 

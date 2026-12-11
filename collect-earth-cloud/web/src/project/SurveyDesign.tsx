@@ -37,6 +37,7 @@ import DriveFileMoveOutlined from "@mui/icons-material/DriveFileMoveOutlined";
 import Download from "@mui/icons-material/Download";
 import Upload from "@mui/icons-material/Upload";
 import VisibilityOutlined from "@mui/icons-material/VisibilityOutlined";
+import InfoOutlined from "@mui/icons-material/InfoOutlined";
 import SubdirectoryArrowRight from "@mui/icons-material/SubdirectoryArrowRight";
 import CheckCircleOutline from "@mui/icons-material/CheckCircleOutlined";
 import FormatListBulleted from "@mui/icons-material/FormatListBulleted";
@@ -244,7 +245,8 @@ interface Editing {
 }
 
 /** Where a new question goes: on a page or in a table, before another question of it or last */
-type QuestionPlace = { page?: string; table?: number; before?: number };
+/** Where an attribute is added; `calculated`: the dialog starts on "Worked out by the form" */
+type QuestionPlace = { page?: string; table?: number; before?: number; calculated?: true };
 
 /** A change waiting for the coordinator's yes: what it does to the plots collected, what it deletes */
 interface PendingChange {
@@ -1401,14 +1403,63 @@ function Fold({ open, onToggle, label }: { open: boolean; onToggle: () => void; 
   );
 }
 
-/** A heading of the outline, with what is added under it */
-function OutlineHeading({ children, action }: { children: ReactNode; action?: ReactNode }) {
+/** A heading of the outline, with what is added under it; folding what is under it, and a line saying what that is */
+function OutlineHeading({ children, action, fold, caption }: {
+  children: ReactNode;
+  action?: ReactNode;
+  fold?: { open: boolean; onToggle: () => void; label: string };
+  caption?: string;
+}) {
   return (
-    <Box sx={{ display: "flex", alignItems: "center", gap: 1, px: 1, pt: 1.5, pb: 0.5 }}>
-      <Typography variant="overline" component="h3" sx={{ flex: 1, m: 0, lineHeight: 1.6, color: "text.secondary" }}>
-        {children}
-      </Typography>
-      {action}
+    <Box sx={{ px: 1, pt: 1.5, pb: 0.5 }}>
+      <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+        {fold && <Fold open={fold.open} onToggle={fold.onToggle} label={fold.label} />}
+        <Typography
+          variant="overline"
+          component="h3"
+          onClick={fold?.onToggle}
+          sx={{ flex: 1, m: 0, lineHeight: 1.6, color: "text.secondary", cursor: fold ? "pointer" : undefined, userSelect: fold ? "none" : undefined }}
+        >
+          {children}
+        </Typography>
+        {action}
+      </Box>
+      {caption && (
+        <Typography variant="caption" component="p" sx={{ m: 0, lineHeight: 1.4, color: "text.secondary", pl: fold ? 3.5 : 0 }}>
+          {caption}
+        </Typography>
+      )}
+    </Box>
+  );
+}
+
+/** What the outline's marks mean, under it, folded */
+function MarksLegend({ w }: { w: Words }) {
+  const { t } = w;
+  const [open, setOpen] = useState(false);
+  const marks: [ReactNode, MessageKey][] = [
+    [<EmergencyOutlined key="r" />, "survey.designer.mark.required"],
+    [<VisibilityOutlined key="v" />, "survey.designer.mark.relevant"],
+    [<FactCheckOutlined key="c" />, "survey.designer.mark.checks"],
+    [<CalculateOutlined key="f" />, "survey.designer.mark.calculated"],
+    [<VisibilityOffOutlined key="h" />, "survey.designer.mark.hidden"],
+    [<KeyOutlined key="k" />, "survey.key.numbered"],
+  ];
+  return (
+    <Box sx={{ px: 1, pt: 2 }}>
+      <Button size="small" startIcon={<InfoOutlined />} aria-expanded={open} onClick={() => setOpen((o) => !o)} sx={{ color: "text.secondary" }}>
+        {t("survey.outline.legend")}
+      </Button>
+      {open && (
+        <Box component="ul" sx={{ listStyle: "none", m: 0, p: 0, pl: 1 }}>
+          {marks.map(([icon, key]) => (
+            <Box component="li" key={key} sx={{ display: "flex", alignItems: "center", gap: 1, py: 0.25, color: "text.secondary", "& .MuiSvgIcon-root": { fontSize: 16 } }}>
+              {icon}
+              <Typography variant="caption">{t(key)}</Typography>
+            </Box>
+          ))}
+        </Box>
+      )}
     </Box>
   );
 }
@@ -1427,6 +1478,9 @@ function marksOf(w: Words, q: DesignQuestion): ReactNode {
     </>
   );
 }
+
+/** An attribute the form works out and does not show: folded in its card or table, apart from what people answer */
+const isWorkedOut = (q: DesignQuestion) => q.formulas !== null && q.hidden && !q.fixed;
 
 /** Whether a page shows with the tabs: one with attributes people see, or a new one (the others are hidden tabs) */
 const isHiddenTab = (page: { empty?: boolean; deletable?: boolean }) => page.empty === true && page.deletable !== true;
@@ -1474,18 +1528,38 @@ const Outline = memo(function Outline({ w, selected, onSelect, missing, review }
       />
     </DropBox>
   );
-  const group = (key: string, title: string, questions: DesignQuestion[]) =>
-    questions.length > 0 && (
+  /** Folded at first, unless it holds the attribute chosen */
+  const foldedFirst = (questions: readonly DesignQuestion[]) => !questions.some((q) => isNode(q.id));
+  const group = (key: string, title: string, questions: DesignQuestion[], depth = 0, icon?: ReactNode, render = (q: DesignQuestion) => question(q, depth + 1, null, [])) => {
+    if (questions.length === 0) return null;
+    const byDefault = foldedFirst(questions);
+    return (
       <Box key={key}>
         <OutlineRow
           chosen={false}
-          onChoose={() => toggle(key, true)}
+          onChoose={() => toggle(key, byDefault)}
+          depth={depth}
+          icon={icon}
           label={`${title} (${questions.length})`}
-          before={<Fold open={!isFolded(key, true)} onToggle={() => toggle(key, true)} label={title} />}
+          before={<Fold open={!isFolded(key, byDefault)} onToggle={() => toggle(key, byDefault)} label={title} />}
         />
-        {!isFolded(key, true) && questions.map((q) => question(q, 1, null, []))}
+        {!isFolded(key, byDefault) && questions.map(render)}
       </Box>
     );
+  };
+  /**
+   * The attributes of a card or a table, those the form works out and does not show folded in one line after the
+   * others, so that what people answer stands out (stage 3 of docs/plans/2026-12-11-…); dragged as before, among all
+   */
+  const items = <T extends DesignQuestion | DesignTable>(key: string, list: readonly T[], depth: number, render: (item: T) => ReactNode) => {
+    const workedOut = list.filter((i): i is T & DesignQuestion => i.kind !== "table" && isWorkedOut(i as DesignQuestion));
+    if (workedOut.length < 2) return list.map(render);
+    const folded = new Set(workedOut.map((q) => q.id));
+    return [
+      ...list.filter((i) => !folded.has(i.id)).map(render),
+      group(key, t("survey.designer.group.advanced"), workedOut, depth, <CalculateOutlined />, (q) => <Box key={q.id} sx={{ pl: 2.5 }}>{render(q as T & DesignQuestion)}</Box>),
+    ];
+  };
 
   return (
     <Box component="nav" aria-label={t("survey.designer.outline")} sx={{ pb: 2 }}>
@@ -1545,7 +1619,7 @@ const Outline = memo(function Outline({ w, selected, onSelect, missing, review }
               />
               {open && (
                 <>
-                  {page.items.map((item) =>
+                  {items(`w${page.name}`, page.items, 1, (item) =>
                     item.kind === "table" ? (
                       <DropBox key={item.id} dropKey={`n${item.id}`} to={{ place, order, on: item.id }}>
                         <OutlineRow
@@ -1560,7 +1634,7 @@ const Outline = memo(function Outline({ w, selected, onSelect, missing, review }
                         />
                         {/* A column dropped here but on no other column goes last */}
                         <DropBox dropKey={`t${item.id}`} to={{ place: { kind: "table", table: item.id }, order: item.columns.map((c) => c.id) }}>
-                          {item.columns.map((c) => question(c, 2, { kind: "table", table: item.id }, item.columns.map((x) => x.id)))}
+                          {items(`w${item.id}`, item.columns, 2, (c) => question(c, 2, { kind: "table", table: item.id }, item.columns.map((x) => x.id)))}
                           <Box sx={{ pl: 2.5 * 2 + 3.75 }}>
                             <Button size="small" startIcon={<Add />} disabled={edit.busy} onClick={() => edit.addQuestion({ table: item.id })} sx={{ color: "text.secondary" }}>
                               {t("survey.edit.addColumn")}
@@ -1609,21 +1683,48 @@ const Outline = memo(function Outline({ w, selected, onSelect, missing, review }
           />
         ))}
       </Box>
-      {(hiddenTabs.length > 0 || design.fromPlotFile.length + design.calculated.length + design.hidden.length > 0) && (
+      {/* What the form fills by itself, in three sections each saying what it is (stage 3 of docs/plans/2026-12-11-…) */}
+      {(design.fromPlotFile.length > 0 || toAdd) && (
         <>
-          <OutlineHeading>{t("survey.designer.advanced")}</OutlineHeading>
+          <OutlineHeading
+            fold={{ open: !isFolded("fromPlotFile", foldedFirst(design.fromPlotFile)), onToggle: () => toggle("fromPlotFile", foldedFirst(design.fromPlotFile)), label: t("survey.fromPlotFile.title") }}
+            caption={t("survey.outline.fromPlotFile")}
+          >
+            {`${t("survey.fromPlotFile.title")} (${design.fromPlotFile.length})`}
+          </OutlineHeading>
           <Box sx={{ px: 0.5 }} lang={language}>
-            {group("fromPlotFile", t("survey.fromPlotFile.title"), design.fromPlotFile)}
-            {edit && toAdd && (
-              <Box sx={{ pl: 2.5 + 3.75 }}>
+            {!isFolded("fromPlotFile", foldedFirst(design.fromPlotFile)) && design.fromPlotFile.map((q) => question(q, 0, null, []))}
+            {toAdd && (
+              <Box sx={{ pl: 3.75 }}>
                 <Button size="small" startIcon={<Add />} disabled={edit.busy} onClick={() => setAddingFromFile(true)} sx={{ color: "text.secondary" }}>
                   {t("survey.plotFile.addButton", { count: toAdd.columns.length })}
                 </Button>
               </Box>
             )}
-            {edit && addingFromFile && <AddPlotFileDialog w={w} onClose={() => setAddingFromFile(false)} onAdd={(ops) => edit.submit(ops)} />}
-            {group("calculated", t("survey.designer.calculated"), design.calculated)}
-            {group("hidden", t("survey.hidden.title"), design.hidden)}
+            {addingFromFile && <AddPlotFileDialog w={w} onClose={() => setAddingFromFile(false)} onAdd={(ops) => edit.submit(ops)} />}
+          </Box>
+        </>
+      )}
+      <OutlineHeading
+        fold={design.calculated.length > 0 ? { open: !isFolded("calculated", foldedFirst(design.calculated)), onToggle: () => toggle("calculated", foldedFirst(design.calculated)), label: t("survey.designer.group.advanced") } : undefined}
+        caption={t("survey.outline.workedOut")}
+        action={tabs.length > 0 && (
+          <Button size="small" startIcon={<Add />} disabled={edit.busy} onClick={() => edit.addQuestion({ page: tabs[0].name, calculated: true })}>
+            {t("survey.outline.addWorkedOut")}
+          </Button>
+        )}
+      >
+        {`${t("survey.designer.group.advanced")} (${design.calculated.length})`}
+      </OutlineHeading>
+      <Box sx={{ px: 0.5 }} lang={language}>
+        {!isFolded("calculated", foldedFirst(design.calculated)) && design.calculated.map((q) => question(q, 0, null, []))}
+      </Box>
+      {(hiddenTabs.length > 0 || design.hidden.length > 0) && (
+        <>
+          <OutlineHeading caption={t("survey.outline.notInForm")}>{t("survey.outline.notInFormTitle")}</OutlineHeading>
+          <Box sx={{ px: 0.5 }} lang={language}>
+            {group("byCollectEarth", t("survey.outline.byCollectEarth"), design.hidden.filter((q) => q.fixed))}
+            {group("hidden", t("survey.hidden.title"), design.hidden.filter((q) => !q.fixed))}
             {hiddenTabs.length > 0 && (
               <Box>
                 <OutlineRow
@@ -1650,6 +1751,7 @@ const Outline = memo(function Outline({ w, selected, onSelect, missing, review }
           </Box>
         </>
       )}
+      <MarksLegend w={w} />
       {addingPage && (
         <NameDialog
           title={t("survey.edit.addPage")}
@@ -3766,7 +3868,7 @@ function AddQuestionDialog({ w, where, onClose, onAdd }: {
   const [lines, setLines] = useState("");
   const [required, setRequired] = useState(false);
   /** Worked out by the form, not answered (docs/plans/2026-12-11-…, stage 1): its value at first, and shown or not */
-  const [calculated, setCalculated] = useState(false);
+  const [calculated, setCalculated] = useState(where.calculated === true);
   const [firstValue, setFirstValue] = useState("");
   const [shownReadOnly, setShownReadOnly] = useState(false);
   /** "Add and write another": the last question added, said while the next is written */
