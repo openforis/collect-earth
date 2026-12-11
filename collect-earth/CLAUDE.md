@@ -391,7 +391,8 @@ mvn org.sonatype.plugins:nexus-staging-maven-plugin:1.6.14:rc-close \
 
 ### Announcements
 
-Collect Earth reads `https://www.openforis.org/fileadmin/installer/announcements.json` 5 seconds after it starts
+Collect Earth reads `https://www.openforis.org/fileadmin/installer/announcements.json` (`/opt/fileadmin/installer` on the
+web server; nothing in the build uploads it) 5 seconds after it starts
 (`service/notices/AnnouncementService`, `StartupNotices`) and shows each announcement valid today once, as a dialog of
 the pages; the ids shown are kept in `shown_announcements.txt` in the data folder. Every version reads the same file:
 
@@ -401,6 +402,12 @@ the pages; the ids shown are kept in `shown_announcements.txt` in the data folde
   "min_version": "2.0", "max_version": "2.1.99" }
 ```
 
+- The file is kept in the repository too, as `collect-earth-installer/src/main/announcements.json` (outside
+  `src/main/resources`, so no build copies or uploads it). Change it there, commit it, then copy it to the server by
+  hand (`scp` to `/opt/fileadmin/installer`, with the key of `openforis-update-keyfile`). `AnnouncementServiceTest`
+  checks that every announcement of it reads, that its dates and versions can be read, and that one for version 1 is
+  not shown to version 2. Before copying it up, compare it with the published file, in case someone changed that
+  one directly: `curl -s https://www.openforis.org/fileadmin/installer/announcements.json | diff - collect-earth-installer/src/main/announcements.json`.
 - `id` is new for each announcement: it is how an installation knows it showed it.
 - The message is HTML, not Markdown, reduced by `sanitizeNoticeHtml` (the pages' `notices.ts`) to the tags above.
 - `min_version` and `max_version` (optional, both included, compared number by number, so `1.99` is after `1.23.19`

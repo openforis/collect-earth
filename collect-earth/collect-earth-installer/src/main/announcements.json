@@ -1,0 +1,74 @@
+[
+	{
+		"id": "202611271",
+		"title": "Welcome to Collect Earth 2",
+		"message": "<p>Collect Earth now works inside <b>Google Earth Web</b>, in your browser: the list of plots and the form are a panel on the left of the map, and Google Earth Pro is no longer needed.</p><ul><li><b>A tour of the screen</b>: open the menu (the three dots) and choose <b>Help &gt; Show me around</b>.</li><li><b>Used Collect Earth 1?</b> Your projects and the data you collected are still here. <b>Help &gt; What changed from Collect Earth 1</b> shows where everything moved.</li><li><b>Guides</b>: <a href='https://collectearth.org/guide/interpreters.html'>Using Collect Earth</a>, and for team projects <a href='https://collectearth.org/guide/coordinators.html'>Running a cloud project</a>.</li></ul><p>Something not working as it should? Tell us in the <a href='https://openforis.support/'>Open Foris support forum</a>.</p>",
+		"severity": "info",
+		"start_date": "2026-11-27",
+		"end_date": "2027-12-31",
+		"min_version": "2.0"
+	},
+	{
+		"id": "202611272",
+		"title": "Collect Earth 2 is available",
+		"message": "<p><b>Collect Earth 2</b> is out. It works with <b>Google Earth Web</b> in your browser, so it keeps working after Google stops offering Google Earth Pro for download (June 2027).</p><ul><li>Your projects and the data you collected are kept: Collect Earth 2 opens them as they are.</li><li>All the imagery (ESRI Wayback, Planet, Collect Earth Explorer, Earth Map, Street View) opens in one window, a tab for each.</li><li>Teams can join a <b>cloud project</b>: everyone's plots are sent to the coordinator's dashboard as they are saved.</li></ul><h4>How to update</h4><ol><li>Go to <b>Help &gt; Check for updates of Collect Earth</b>.</li><li>Follow the installation instructions.</li></ol><p>Or download it from <a href='https://collectearth.org/guide/install.html'>collectearth.org</a>, which also has a guide to the new screen.</p>",
+		"severity": "warning",
+		"start_date": "2026-11-27",
+		"end_date": "2027-12-31",
+		"max_version": "1.99"
+	},
+	{
+		"id": "202504271",
+		"title": "Bing maps will stop working in July",
+		"message": "<strong>Important:</strong> The <b>Bing Aerial Imagery</b> layer will be removed from Collect Earth on <b>July 1, 2025</b>. <br/>Please update Collect Earth to keep receiving the latest imagery.",
+		"severity": "critical",
+		"start_date": "2025-01-15",
+		"end_date": "2025-12-31",
+		"max_version": "1.99"
+	},
+	{
+		"id": "202504272",
+		"title": "NICFI Planet imagery no longer available",
+		"message": "<h3>Planet NICFI basemaps no longer available</h3><p>The NICFI agreement that allowed Collect&nbsp;Earth to display Planet's monthly basemaps has ended, so Planet imagery can no longer be shown in the application. </p> <h4>How to turn off the Planet viewer</h4> <p> If a Planet window still appears when you open a plot, disable it via <em>Tools &rarr; Properties &rarr; Integrated Services</em>. (The Planet window itself also contains step-by-step instructions.) </p> <h4>Stay up-to-date</h4> <p> Keep Collect&nbsp;Earth updated to continue receiving the latest imagery from other providers. </p>",
+		"severity": "warning",
+		"start_date": "2025-01-15",
+		"end_date": "2029-02-01",
+		"max_version": "1.99"
+	},
+	{
+		"id": "202601021",
+		"title": "Tropical Forest Observatory Planet imagery",
+		"message": "<p>You can now subscribe to Planet's <a href='https://www.planet.com/tropical-forest-observatory/'>Tropical Forest Observatory</a> and use its imagery in Collect Earth. Set it up in the <b>External Services</b> section of the <b>Properties</b> dialog.</p>",
+		"severity": "info",
+		"start_date": "2026-01-01",
+		"end_date": "2039-02-01",
+		"max_version": "1.99"
+	},
+	{
+		"id": "202601022",
+		"title": "ESRI World Imagery Wayback",
+		"message": "<p>Collect Earth can now open the <b>ESRI World Imagery Wayback</b>, with historical imagery, when you click on a plot in Google Earth. Turn it on in the <b>External Services</b> section of the <b>Properties</b> dialog.</p>",
+		"severity": "info",
+		"start_date": "2026-01-01",
+		"end_date": "2039-02-01",
+		"max_version": "1.99"
+	},
+	{
+		"id": "202605101",
+		"title": "Google Earth Engine App: update Collect Earth",
+		"message": "<h3>Update required for the Google Earth Engine App linked to Collect Earth</h3><p>The Google Earth Engine App linked to Collect Earth, which is used to display  Sentinel-2 and Landsat imagery as well as NDVI graphs, has recently experienced performance issues.</p><p> The app has now been updated and is available through a new URL. To use the new Google Earth Engine App, you need to update Collect Earth to the latest version.</p><h4>How to update Collect Earth</h4><ol>  <li>Open Collect Earth.</li> <li>Go to <strong>Help &gt; Check for updates of Collect Earth</strong>.</li> <li>Follow the installation instructions.</li></ol><p> If you have problems installing the update, please follow the instructions in the Open Foris support forum:</p><p> <a href='https://openforis.support/questions/4496/the-google-earth-engine-app-used-by-collect-earth-to-display-ndvi-and-landsatsentinel-imagery-is-not-working-or-very-slow#gsc.tab=0' target='_blank' rel='noopener noreferrer'>    The Google Earth Engine App used by Collect Earth to display NDVI and Landsat/Sentinel imagery is not working or is very slow  </a></p>",
+		"severity": "warning",
+		"start_date": "2026-05-09",
+		"end_date": "2039-02-01",
+		"max_version": "1.99"
+	},
+	{
+		"id": "20260722",
+		"title": "Integration of Collect Earth with Google Earth Pro",
+		"message": "<p>Google Earth has announced that <strong>Google Earth Pro</strong>, the desktop version of Google Earth, will no longer be available for download <strong>after June 2027</strong>. Users will therefore be encouraged to transition to <strong>Google Earth Web</strong>.</p><p>The Collect Earth team is already preparing for this transition. We are working to adapt the integration with Google Earth so that Collect Earth can operate with Google Earth Web as soon as possible.</p><p>Collect Earth will also introduce enhanced cloud storage capabilities to support collaboration among multiple interpreters, together with new tools for data analysis, reporting, and summarization.</p><p>Existing Collect Earth projects and datasets will remain compatible with future versions of the application. Collect Earth will continue to be supported and developed in the coming years, with a renewed integration with Google Earth Web and new workflows supported by artificial intelligence.</p><p>Thank you for your continued support of the <strong>Open Foris Collect Earth</strong> project.</p>",
+		"severity": "critical",
+		"start_date": "2026-07-22",
+		"end_date": "2026-11-26",
+		"max_version": "1.99"
+	}
+]
