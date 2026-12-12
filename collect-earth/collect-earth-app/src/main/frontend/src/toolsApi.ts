@@ -23,6 +23,8 @@ export const deletePlotsCheck = (path: string, signal?: AbortSignal) => apiPost<
 
 export const startDeletePlots = (path: string) => started(apiPost("jobs/deletePlots", { path }));
 
-export const copyFile = (from: string, to: string) => apiPost<{ path: string }>("files/copy", { from, to });
+/** A file the server wrote saved where the user chooses in the save dialog, which the server shows: the path, or null when cancelled */
+export const saveFileAs = (from: string, suggested: string) =>
+  apiPost<{ path?: string; cancelled?: boolean }>("files/copy", { from, suggested }).then((r) => (r.cancelled || !r.path ? null : r.path));
 
 export const runAction = (name: string) => apiPost<void>("actions/" + name);

@@ -227,10 +227,13 @@ describe('backupEntries', () => {
     for (let i = 1; i <= 1203; i++) await row(`${i},1`, 'ana', i === 7 ? 2 : i === 8 ? 9 : 1, `<plot><id><value>${i}</value></id></plot>`);
     await row('9999,1', 'ana', 1, null);
     await row('9998,1', 'ana', 1, '<plot/>', true);
+    // Stored before the server refused them: Collect would resolve its entities, so it is not handed on
+    await row('9997,1', 'ana', 1, '<!DOCTYPE plot [<!ENTITY x SYSTEM "file:///etc/hostname">]><plot>&x;</plot>');
     const records = [
       ...Array.from({ length: 1203 }, (_, i) => ({ recordKey: `${i + 1},1`, operator: 'ana' })),
       { recordKey: '9998,1', operator: 'ana' },
       { recordKey: '9999,1', operator: 'ana' },
+      { recordKey: '9997,1', operator: 'ana' },
       { recordKey: 'gone', operator: 'ana' },
     ];
     const reads: number[] = [];
@@ -248,12 +251,12 @@ describe('backupEntries', () => {
       names.push(e.name);
       texts.set(e.name, Buffer.from(e.data).toString('utf8'));
     }
-    expect(reads).toEqual([500, 500, 206]);
+    expect(reads).toEqual([500, 500, 207]);
     expect(names[0]).toBe('idml.xml');
     expect(names.slice(1, 9)).toEqual(['1/1.xml', '1/2.xml', '1/3.xml', '1/4.xml', '1/5.xml', '1/6.xml', '2/7.xml', '1/8.xml']);
     expect(names.length).toBe(1 + 1203);
     expect(texts.get('1/1203.xml')).toBe('<plot><id><value>1203</value></id></plot>');
-    expect(outcome).toEqual({ written: 1203, missing: 2, deleted: 1 });
+    expect(outcome).toEqual({ written: 1203, missing: 3, deleted: 1 });
   });
 });
 

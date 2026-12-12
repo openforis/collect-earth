@@ -17,6 +17,7 @@ import javax.servlet.http.HttpServletRequest;
 import org.apache.commons.io.FilenameUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.openforis.collect.earth.app.CollectEarthUtils;
+import org.openforis.collect.earth.app.service.data.DestinationFile;
 import org.openforis.collect.earth.app.service.NativeFileChooser;
 import org.openforis.collect.earth.app.service.NativeFileChooser.BusyException;
 import org.openforis.collect.earth.app.service.NativeFileChooser.Mode;
@@ -86,7 +87,8 @@ public class FilesController {
 
 	public static class CopyRequest {
 		public String from;
-		public String to;
+		/** The name the save dialog suggests */
+		public String suggested;
 	}
 
 	@PostMapping("/api/files/choose")
@@ -133,8 +135,11 @@ public class FilesController {
 	}
 
 	/**
-	 * Saves a file the server wrote in the temporary folder (the missing plots) where the user chose, as the Save as
-	 * button of the Swing dialog did. Only from the temporary folder: the pages are not handed a way to copy any file.
+	 * Saves a file the server wrote in the temporary folder (the missing plots) where the user chooses in the save
+	 * dialog, which the server shows itself, as the Save as button of the Swing dialog did. Only from the temporary
+	 * folder, only a file of the kinds the exports write, and only where the user said, with the same extension: a page
+	 * (a project's own form among them) is handed no way to write a file of its choosing where it likes, such as a .bat
+	 * it uploaded into the folder Windows runs at login. Answers {@code {path}}, or {@code {cancelled: true}}.
 	 */
 	@PostMapping("/api/files/copy")
 	public Map<String, Object> copy(@RequestBody CopyRequest request) throws IOException {
@@ -146,10 +151,22 @@ public class FilesController {
 		if (!from.getCanonicalFile().toPath().startsWith(temp.toPath())) {
 			throw new ApiException(HttpStatus.FORBIDDEN, "files.notTemporary", Messages.getString("FilesController.notTemporary"));
 		}
-		if (StringUtils.isBlank(request.to)) {
-			throw new ApiException("files.noDestination", Messages.getString("DataPage.export.noPath"));
+		String extension = FilenameUtils.getExtension(from.getName()).toLowerCase(Locale.ROOT);
+		if (!EXPORTED.contains(extension)) {
+			throw new ApiException(HttpStatus.FORBIDDEN, "files.notExport", Messages.getString("FilesController.notExport"));
 		}
-		File to = new File(request.to.trim());
+		String chosen;
+		try {
+			chosen = chooser.choose(Mode.SAVE, Collections.singletonList(extension), StringUtils.trimToNull(FilenameUtils.getName(StringUtils.trimToEmpty(request.suggested))));
+		} catch (NoDisplayException e) {
+			throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "files.noDisplay", Messages.getString("FilesController.noDisplay"));
+		} catch (BusyException e) {
+			throw new ApiException(HttpStatus.CONFLICT, "files.busy", Messages.getString("FilesController.busy"));
+		}
+		if (StringUtils.isBlank(chosen)) {
+			return Collections.singletonMap("cancelled", true);
+		}
+		File to = DestinationFile.of(chosen, extension);
 		org.apache.commons.io.FileUtils.copyFile(from, to);
 		return done(to);
 	}

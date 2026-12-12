@@ -66,7 +66,9 @@ npm run smoke:pg:sampling -- 55481
   `project_members`). The API is versioned under `/v1`; the Java client depends on that contract.
 - **Sync**: `POST .../records:batch` (`routes/records.ts`), gzip bodies accepted. Conflict
   resolution is last-write-wins per `(projectId, recordKey, operator)` (`src/lww.ts`); deletes
-  are soft tombstones. The envelope mirrors the Java `CloudRecordSerializer.RecordEnvelope`.
+  are soft tombstones. A record whose XML declares a DOCTYPE is refused, and one stored before is never handed on (a
+  correction, a backup): Collect and Collect Earth read records with a parser that resolves external entities
+  (`src/recordXml.ts`). The envelope mirrors the Java `CloudRecordSerializer.RecordEnvelope`.
 - **Migrations**: `migrations/NNN_*.sql`, idempotent, applied in order by `src/store/migrate.ts`
   under an advisory lock; a file is skipped when its sha256 is unchanged, so editing an applied
   migration makes it run again. Add new schema as a new numbered file.

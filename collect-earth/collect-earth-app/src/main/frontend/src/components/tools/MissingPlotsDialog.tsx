@@ -14,9 +14,8 @@ import { chooseFiles } from "../../dataApi";
 import { useT } from "../../i18n";
 import { serverText, type Texts } from "../../serverTexts";
 import { formatText } from "../../settings";
-import { chooseFile } from "../../settingsApi";
 import { missingResultOf, type MissingPlotsResult } from "../../tools";
-import { copyFile, startMissingPlots } from "../../toolsApi";
+import { saveFileAs, startMissingPlots } from "../../toolsApi";
 import { JobPanel } from "../data/JobPanel";
 
 interface Props { open: boolean; texts: Texts | null; onClose: () => void }
@@ -49,8 +48,8 @@ export function MissingPlotsDialog({ open, texts, onClose }: Props) {
     navigator.clipboard.writeText(result.text).then(() => setNotice(s("ToolsPage.missing.copied")), fail);
   const save = (result: MissingPlotsResult) => {
     if (!result.csv) return;
-    chooseFile("SAVE", ["csv"], "missing_plots.csv")
-      .then((to) => (to ? copyFile(result.csv as string, to).then((r) => setNotice(formatText(s("ToolsPage.missing.saved"), r.path))) : undefined))
+    saveFileAs(result.csv, "missing_plots.csv")
+      .then((path) => { if (path) setNotice(formatText(s("ToolsPage.missing.saved"), path)); })
       .catch(fail);
   };
 

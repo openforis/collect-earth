@@ -34,7 +34,11 @@
 	</bean>
 	<!-- End of override collect-code beans -->
 
-	<bean class="org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping" />
+	<!-- /save-data-expanded/ is not /save-data-expanded: web.xml's filters (OwnPagesOnlyFilter) match the path as
+	     written, and Spring 5's default would hand the one with a slash added to the same handler, past the filter -->
+	<bean class="org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping">
+		<property name="useTrailingSlashMatch" value="false" />
+	</bean>
 	<!-- The converters the adapter has by default, then JSON for the controllers of /api (server.api) -->
 	<bean class="org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerAdapter">
 		<property name="messageConverters">

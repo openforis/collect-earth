@@ -602,6 +602,20 @@ below the version Collect (`collect-core`, `collect-rdb`) or another library ask
 
 ## Web Server Details
 
+**What guards the local server** (any web page the user opens, and a project's own balloon, can send it requests):
+- `OwnPagesOnlyFilter` (Host, Origin, `Sec-Fetch-Site`) is mapped in `web.xml` by prefix only (`/save-data-expanded/*`,
+  which matches `/save-data-expanded` too), and the handler mapping of `applicationContext.fmt` has
+  `useTrailingSlashMatch` false: a handler reached by another path than the filter's (`/x/`) is a way past it.
+  `WebXmlTest` and `TrailingSlashTest` hold both.
+- No answer goes to any origin (`Access-Control-Allow-Origin: *`) but the Planet page's two endpoints, a local file
+  guarded by a token (`GoogleEarthHeaderFilter`).
+- A page never names where a file is written with what it likes: `/api/files/copy` shows the save dialog itself, and an
+  export is written with its own extension (`DestinationFile`), so no script (a balloon's, from a project file someone
+  sent) can put a `.bat` in the folder Windows runs at login.
+- Collect's record reader (`DataUnmarshaller`, the data import) resolves external entities: records from someone else
+  (a data export to import, a cloud record to correct) go through `UntrustedXml` first, and one that declares a
+  DOCTYPE is not read. The cloud server takes none in and hands none on (`recordXml.ts`).
+
 - **Port**: 8028 (configurable via properties)
 - **Server**: Embedded Jetty 10.0.26
 - **Context Path**: `/`

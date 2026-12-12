@@ -1,6 +1,7 @@
 package org.openforis.collect.earth.app.server;
 
 import java.io.IOException;
+import java.util.Set;
 
 import javax.servlet.Filter;
 import javax.servlet.FilterChain;
@@ -11,12 +12,21 @@ import javax.servlet.ServletResponse;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
+/**
+ * The headers Google Earth Web's page needs to show the plots map in a frame, and the cross-origin answers of the
+ * Planet imagery page.
+ * <p>
+ * The Planet page (resources/collectPlanetHtml.fmt) is a file the browser opens (its origin is "null") and asks this
+ * server for its tiles: those two endpoints, which a random token guards (PlacemarkPlanetImagery), answer any origin.
+ * No other does: a "*" on every answer let any site read what this server answers (the plots, their data), the
+ * Origin of its request being none Jetty's cross-origin filter allows. Those it allows (this computer's pages, Google
+ * Earth Web) get their answer from that filter.
+ */
 public class GoogleEarthHeaderFilter implements Filter{
 
-	Logger logger = LoggerFactory.getLogger(GoogleEarthHeaderFilter.class );
+	/** The endpoints of the Planet page, a local file */
+	static final Set<String> ANY_ORIGIN = Set.of("/planetTileUrl", "/planetAvailableImagery"); //$NON-NLS-1$ //$NON-NLS-2$
 
 	@Override
 	public void init(FilterConfig filterConfig) throws ServletException {
@@ -33,13 +43,15 @@ public class GoogleEarthHeaderFilter implements Filter{
 				((HttpServletResponse) response).setHeader("Cross-Origin-Embedder-Policy", "credentialless");
 			}
 
+			HttpServletRequest http = (HttpServletRequest) request;
+			if (ANY_ORIGIN.contains(http.getServletPath() + (http.getPathInfo() == null ? "" : http.getPathInfo()))) { //$NON-NLS-1$
+				// Before the answer is written: set after it, a header is lost once the answer is sent
+				((HttpServletResponse) response).setHeader("Access-Control-Allow-Origin", "*"); //$NON-NLS-1$ //$NON-NLS-2$
+				((HttpServletResponse) response).setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS"); //$NON-NLS-1$ //$NON-NLS-2$
+				((HttpServletResponse) response).setHeader("Access-Control-Allow-Headers", "Origin, Content-Type"); //$NON-NLS-1$ //$NON-NLS-2$
+			}
+
 	        chain.doFilter(request, response);
-
-	       ((HttpServletResponse) response).setHeader("Access-Control-Allow-Origin" , "*");
-	       ((HttpServletResponse) response).setHeader("Access-Control-Allow-Methods" , "GET, POST, PATCH, PUT, DELETE, OPTIONS");
-	       ((HttpServletResponse) response).setHeader("Access-Control-Allow-Headers" , "Origin, Content-Type, X-Auth-Token");
-
-	       logger.debug( "Added Acces control origin to " + ( ( HttpServletRequest)request).getRequestURI() );
 	}
 
 	@Override

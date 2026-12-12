@@ -106,24 +106,63 @@ public class FilesControllerTest {
 		assertEquals(List.of("plots.KML"), opened);
 	}
 
+	/** The save dialog of the copy: answers where the test says the user chose */
+	private String savedTo;
+
+	private FilesController copier() {
+		return new FilesController((mode, extensions, suggested) -> {
+			askedMode = mode.name();
+			askedExtensions = extensions;
+			askedSuggested = suggested;
+			return savedTo;
+		}, f -> opened.add(f.getName()), f -> revealed.add(f.getName()));
+	}
+
 	@Test
-	public void aTemporaryFileIsCopiedWhereTheUserSaid() throws Exception {
+	public void aTemporaryFileIsCopiedWhereTheUserSaidInTheSaveDialogOfTheServer() throws Exception {
+		mvc = TemplateWiring.mockMvc(copier(), new ApiExceptionHandler());
 		File temp = File.createTempFile("missingPlots", ".csv");
 		temp.deleteOnExit();
 		Files.write(temp.toPath(), "id\n7".getBytes(StandardCharsets.UTF_8));
 		File to = new File(folder, "plotsWithMissingInfo.csv");
+		savedTo = to.getPath();
+		// A destination the page names is not read: the dialog says where (a balloon's script is answered by the user)
 		mvc.perform(post("/api/files/copy").contentType(MediaType.APPLICATION_JSON)
-				.content("{\"from\":" + quoted(temp.getPath()) + ",\"to\":" + quoted(to.getPath()) + "}"))
+				.content("{\"from\":" + quoted(temp.getPath()) + ",\"suggested\":\"../../missing_plots.csv\",\"to\":" + quoted(new File(folder, "x.bat").getPath()) + "}"))
 				.andExpect(status().isOk()).andExpect(jsonPath("$.path").value(to.getAbsolutePath()));
+		assertEquals("SAVE", askedMode);
+		assertEquals(List.of("csv"), askedExtensions);
+		assertEquals("missing_plots.csv", askedSuggested);
 		assertEquals("id\n7", new String(Files.readAllBytes(to.toPath()), StandardCharsets.UTF_8));
+		assertTrue(!new File(folder, "x.bat").exists());
+		// A name typed with another extension keeps the file's own
+		savedTo = new File(folder, "startup.bat").getPath();
+		mvc.perform(post("/api/files/copy").contentType(MediaType.APPLICATION_JSON).content("{\"from\":" + quoted(temp.getPath()) + "}"))
+				.andExpect(status().isOk()).andExpect(jsonPath("$.path").value(new File(folder, "startup.bat.csv").getAbsolutePath()));
+		assertTrue(!new File(folder, "startup.bat").exists());
+		// Cancelled: nothing copied
+		savedTo = null;
+		mvc.perform(post("/api/files/copy").contentType(MediaType.APPLICATION_JSON).content("{\"from\":" + quoted(temp.getPath()) + "}"))
+				.andExpect(status().isOk()).andExpect(jsonPath("$.cancelled").value(true));
+	}
+
+	@Test
+	public void onlyATemporaryFileOfTheKindsTheExportsWriteIsCopied() throws Exception {
+		mvc = TemplateWiring.mockMvc(copier(), new ApiExceptionHandler());
+		savedTo = new File(folder, "anywhere.csv").getPath();
 		// A file of the user's own folders is not for the pages to copy around (the test's temporary folder is under the
 		// temporary folder too, so the module's pom stands for a file of the user's)
 		File elsewhere = new File("pom.xml");
 		assertTrue(elsewhere.isFile());
-		mvc.perform(post("/api/files/copy").contentType(MediaType.APPLICATION_JSON)
-				.content("{\"from\":" + quoted(elsewhere.getPath()) + ",\"to\":" + quoted(to.getPath()) + "}"))
+		mvc.perform(post("/api/files/copy").contentType(MediaType.APPLICATION_JSON).content("{\"from\":" + quoted(elsewhere.getPath()) + "}"))
 				.andExpect(status().isForbidden()).andExpect(jsonPath("$.error").value("files.notTemporary"));
-		mvc.perform(post("/api/files/copy").contentType(MediaType.APPLICATION_JSON).content("{\"from\":\"/nowhere/x.csv\",\"to\":\"y\"}"))
+		// What a page uploaded (a .bat dropped by a balloon's script) is in the temporary folder, but not an export
+		File uploaded = File.createTempFile("dropped", ".bat");
+		uploaded.deleteOnExit();
+		mvc.perform(post("/api/files/copy").contentType(MediaType.APPLICATION_JSON).content("{\"from\":" + quoted(uploaded.getPath()) + "}"))
+				.andExpect(status().isForbidden()).andExpect(jsonPath("$.error").value("files.notExport"));
+		assertEquals(null, askedMode);
+		mvc.perform(post("/api/files/copy").contentType(MediaType.APPLICATION_JSON).content("{\"from\":\"/nowhere/x.csv\"}"))
 				.andExpect(status().isNotFound());
 	}
 

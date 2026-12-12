@@ -70,34 +70,36 @@
 		</init-param>
 	</filter>
 
-	<!-- First: googleEarthHeaderFilter answers "*" for a missing Origin. ownPagesOnlyFilter and apiHeaderFilter must stay
-	     before cross-origin too: they refuse the preflights of other sites' pages, which is what keeps them off /api/* -->
+	<!-- First, as googleEarthHeaderFilter answers "*" to the Planet page's two endpoints. ownPagesOnlyFilter and
+	     apiHeaderFilter must stay before cross-origin too: they refuse the preflights of other sites' pages, which is
+	     what keeps them off /api/* -->
 	<filter-mapping>
 		<filter-name>ownPagesOnlyFilter</filter-name>
+		<!-- /x/* and not /x: it matches /x itself too, and /x/ and /x/... , which a handler could also be reached by -->
 		<url-pattern>/googleEarthWeb/*</url-pattern>
 		<url-pattern>/imagery/*</url-pattern>
 		<url-pattern>/api/*</url-pattern>
-		<url-pattern>/balloon</url-pattern>
-		<url-pattern>/plotsGeoJson</url-pattern>
-		<url-pattern>/plotsIndex</url-pattern>
-		<url-pattern>/plotDetail</url-pattern>
-		<url-pattern>/plotStatuses</url-pattern>
-		<url-pattern>/mapConfig</url-pattern>
+		<url-pattern>/balloon/*</url-pattern>
+		<url-pattern>/plotsGeoJson/*</url-pattern>
+		<url-pattern>/plotsIndex/*</url-pattern>
+		<url-pattern>/plotDetail/*</url-pattern>
+		<url-pattern>/plotStatuses/*</url-pattern>
+		<url-pattern>/mapConfig/*</url-pattern>
 		<url-pattern>/surveyForm/*</url-pattern>
-		<url-pattern>/openAuxiliaryWindows</url-pattern>
+		<url-pattern>/openAuxiliaryWindows/*</url-pattern>
 		<!-- applicationContext.xml, with the database password, is there; the rest is the balloon's, loaded by /balloon -->
 		<url-pattern>/generated/*</url-pattern>
 		<!-- The plot's data, which the web form and a project's balloon (/balloon) read and save -->
-		<url-pattern>/placemark-info-expanded</url-pattern>
-		<url-pattern>/save-data-expanded</url-pattern>
-		<url-pattern>/create-entity</url-pattern>
-		<url-pattern>/delete-entity</url-pattern>
-		<url-pattern>/plot-activity</url-pattern>
+		<url-pattern>/placemark-info-expanded/*</url-pattern>
+		<url-pattern>/save-data-expanded/*</url-pattern>
+		<url-pattern>/create-entity/*</url-pattern>
+		<url-pattern>/delete-entity/*</url-pattern>
+		<url-pattern>/plot-activity/*</url-pattern>
 		<!-- The same for a correction of the cloud project, which is sent on as the user's work -->
-		<url-pattern>/correction-info-expanded</url-pattern>
-		<url-pattern>/correction-save-expanded</url-pattern>
-		<url-pattern>/correction-create-entity</url-pattern>
-		<url-pattern>/correction-delete-entity</url-pattern>
+		<url-pattern>/correction-info-expanded/*</url-pattern>
+		<url-pattern>/correction-save-expanded/*</url-pattern>
+		<url-pattern>/correction-create-entity/*</url-pattern>
+		<url-pattern>/correction-delete-entity/*</url-pattern>
 	</filter-mapping>
 	<filter-mapping>
 		<filter-name>apiHeaderFilter</filter-name>
