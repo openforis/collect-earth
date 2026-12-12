@@ -6,7 +6,7 @@ import { unzipSync } from 'fflate';
 import { afterEach, describe, expect, it } from 'vitest';
 import { AiError, type AiClient, type AiRequest } from '../../src/ai/client.js';
 import { createFakeClient } from '../../src/ai/fake.js';
-import { DESCRIBE_SCHEMA, helpStructure, ruleOfModel, SUGGEST_SCHEMA, WRITE_CALCULATED_SCHEMA } from '../../src/ai/surveyHelp.js';
+import { DESCRIBE_SCHEMA, examplesOfModel, helpStructure, ruleOfModel, SUGGEST_SCHEMA, WRITE_CALCULATED_SCHEMA, writeCalculatedSystem } from '../../src/ai/surveyHelp.js';
 import { zipCep } from '../../src/cep.js';
 import { LOCAL_OFF_ROUTES } from '../../src/local.js';
 import { surveyDesign } from '../../src/survey/design.js';
@@ -27,6 +27,39 @@ describe('what the model is sent and what is kept of its answer', () => {
     // The fields Collect Earth fills in are not sent
     expect(s.questions.some((q) => q.name === 'operator' || q.name === 'location')).toBe(false);
     expect(s.lists.find((l) => l.name === 'demo_codelist')?.codes[0]).toEqual({ code: 'A', label: expect.any(String) });
+  });
+
+  it("sends a calculated value's cases only for the calculated attribute's help, and tells it how to read a table", () => {
+    const design = surveyDesign(basic);
+    const slope = (s: ReturnType<typeof helpStructure>) => s.questions.find((q) => q.name === 'calculated_slope_class')!;
+    expect(slope(helpStructure(design, 'en')).formulas).toBeUndefined();
+    const sent = slope(helpStructure(design, 'en', { withFormulas: true })).formulas!;
+    expect(sent.length).toBe(design.calculated.find((q) => q.name === 'calculated_slope_class')!.formulas!.length);
+    expect(sent[0]).toMatch(/^when .+: /);
+    // On Demo 2 every value of the plot over the change table was refused: the old prompt forbade naming another place
+    const system = writeCalculatedSystem('en', 'en');
+    expect(system).toContain('count(change[...])');
+    expect(system).toContain('parent()/table[idm:position($context) - 1]/column');
+    expect(system).not.toContain('of the same table as the calculated attribute. Never');
+  });
+
+  it("reads the model's examples: the plot's answers and the rows of a table it reads, typed by their question", () => {
+    const own = new Map([['lu_t2', 'choice'], ['base_year', 'choice']] as const);
+    const tables = new Map([['change', new Map([['change_yr', 'choice'], ['from_lu_actual', 'choice'], ['change_num', 'integer']] as const)]]);
+    const rows = [
+      { example: 1, row: 0, question: 'lu_t2', answer: 'F' },
+      { example: 1, row: 1, question: 'change_yr', answer: '2020' },
+      { example: 1, row: 1, question: 'from_lu_actual', answer: 'C' },
+      { example: 1, row: 2, question: 'change_yr', answer: '2018' },
+      { example: 1, row: 2, question: 'change_num', answer: '2' },
+      { example: 1, row: 1, question: 'made_up', answer: 'x' },
+      { example: 2, row: 0, question: 'lu_t2', answer: 'G' },
+      { example: 3, row: 1, question: 'change_num', answer: 'many' },
+    ];
+    expect(examplesOfModel(rows, own, tables)).toEqual([
+      { lu_t2: 'F', change: [{ change_yr: '2020', from_lu_actual: 'C' }, { change_yr: '2018', change_num: 2 }] },
+      { lu_t2: 'G' },
+    ]);
   });
 
   it("reads the model's rule as the builder's, or not at all", () => {

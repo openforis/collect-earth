@@ -97,20 +97,37 @@ export function allItems(items: readonly DesignListItem[], depth = 0): Array<{ i
 /** What trying the cases gives: the case that holds first and its value (null: none holds), or that it cannot be tried */
 export type Tried = { index: number | null; value: Scalar | null } | { unsupported: true };
 
+/** Answers to try a calculated attribute's cases on: by question name, and a table's rows by the table's name */
+export type TryRow = Record<string, Scalar | null>;
+export type TryAnswers = Record<string, Scalar | null | TryRow[]>;
+
 /**
- * The cases tried on answers given for the attribute's inputs (`answers`, by name; null: not answered), with Collect's
- * own rules (src/survey/evaluate.ts, the form preview's): the answers of its table's row on a row, the others on the plot
+ * The case that holds first, and its value, worked out with Collect's rules on the answers given: those of the plot,
+ * the rows of tables (a list of rows by the table's name, read by the plot's cases or by a row's: "change[1]/to_lu",
+ * "parent()/change[idm:position($context) - 1]/from_lu_actual"), and, for a column of `table`, the answers of its own
+ * row, which comes after the rows given for that table
  */
-export function tryCases(q: DesignQuestion, rowNames: ReadonlySet<string> | null, answers: Readonly<Record<string, Scalar | null>>): Tried {
+export function tryCases(q: DesignQuestion, table: { name: string; columns: ReadonlySet<string> } | null, answers: Readonly<TryAnswers>): Tried {
   const plot: EvalEntity = { kind: "entity", name: "plot", parent: null, index: 0, children: new Map() };
-  const row: EvalEntity | null = rowNames ? { kind: "entity", name: "row", parent: plot, index: 0, children: new Map() } : null;
-  if (row) plot.children.set("row", [row]);
+  const set = (at: EvalEntity, name: string, value: Scalar | null) => at.children.set(name, [{ kind: "attribute", name, parent: at, index: 0, value } satisfies EvalAttribute]);
   for (const [name, value] of Object.entries(answers)) {
-    const at = row && rowNames!.has(name) ? row : plot;
-    const node: EvalAttribute = { kind: "attribute", name, parent: at, index: 0, value };
-    at.children.set(name, [node]);
+    if (!Array.isArray(value)) continue;
+    plot.children.set(name, value.map((row, index) => {
+      const e: EvalEntity = { kind: "entity", name, parent: plot, index, children: new Map() };
+      for (const [n, v] of Object.entries(row)) set(e, n, v);
+      return e;
+    }));
   }
-  const context = row ?? plot;
+  let context = plot;
+  if (table) {
+    const before = plot.children.get(table.name) ?? [];
+    context = { kind: "entity", name: table.name, parent: plot, index: before.length, children: new Map() };
+    plot.children.set(table.name, [...before, context]);
+  }
+  for (const [name, value] of Object.entries(answers)) {
+    if (Array.isArray(value)) continue;
+    set(table && table.columns.has(name) ? context : plot, name, value);
+  }
   try {
     const formulas = q.formulas ?? [];
     for (let i = 0; i < formulas.length; i++) {

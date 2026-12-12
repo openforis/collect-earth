@@ -10,6 +10,8 @@ import { languageName, type AiLanguage } from './prompts.js';
 
 /** At most so many rules suggested, questions and codes per list sent */
 export const MAX_SUGGESTIONS = 8;
+/** A calculated value's cases sent to the model, at most (Demo 2's to_sub_label has 18) */
+const MAX_FORMULAS_SENT = 30;
 const MAX_QUESTIONS = 400;
 const MAX_CODES = 60;
 const MAX_WHY = 300;
@@ -40,6 +42,11 @@ export interface HelpQuestion {
   rules?: string[];
   /** A value the form calculates: never asked */
   calculated?: true;
+  /**
+   * Its cases as written, when asked for (`withFormulas`, the calculated attribute's help): what the survey's own
+   * calculated values give, so the model builds on them (Demo 2's land use before a change is from_lu_actual)
+   */
+  formulas?: string[];
   /** A value of the plot file: never asked, but conditions can use it */
   fromPlotFile?: true;
 }
@@ -61,7 +68,7 @@ export const conditionText = (c: { kind: string; text?: string; parts?: Array<{ 
 };
 
 /** The survey as the model is sent it: no plot, no answer, no person */
-export function helpStructure(design: SurveyDesign, language: string): HelpStructure {
+export function helpStructure(design: SurveyDesign, language: string, options: { withFormulas?: boolean } = {}): HelpStructure {
   const questions: HelpQuestion[] = [];
   const add = (q: SurveyDesign['pages'][number]['items'][number], place: string) => {
     if (q.kind !== 'question' || q.fixed || questions.length >= MAX_QUESTIONS) return;
@@ -86,6 +93,9 @@ export function helpStructure(design: SurveyDesign, language: string): HelpStruc
       });
     }
     if (q.formulas) out.calculated = true;
+    if (q.formulas && options.withFormulas) {
+      out.formulas = q.formulas.slice(0, MAX_FORMULAS_SENT).map((f) => `${f.when ? `when ${f.when}` : 'otherwise'}: ${f.expression ?? JSON.stringify(f.value)}`.slice(0, 240));
+    }
     if (q.fromPlotFile) out.fromPlotFile = true;
     questions.push(out);
   };
@@ -578,7 +588,7 @@ export function ruleOfModel(raw: unknown, surveyLanguage: string): NewRule | nul
 // A calculated attribute written from the coordinator's words (stage 4 of
 // docs/plans/2026-12-11-calculated-and-plot-file-attributes.md)
 
-export const MAX_CASES = 20;
+export const MAX_CASES = 40;
 export const MAX_NEW_ITEMS = 30;
 export const MAX_EXAMPLES = 4;
 const MAX_EXPRESSION = 600;
@@ -610,7 +620,7 @@ export const WRITE_CALCULATED_SCHEMA = {
     },
     tryWith: {
       type: 'array',
-      items: { type: 'object', properties: { example: { type: 'integer' }, question: STRING, answer: STRING }, required: ['example', 'question', 'answer'] },
+      items: { type: 'object', properties: { example: { type: 'integer' }, row: { type: 'integer' }, question: STRING, answer: STRING }, required: ['example', 'row', 'question', 'answer'] },
     },
   },
   required: ['possible', 'why', 'label', 'valueType', 'list', 'newList', 'cases', 'tryWith'],
@@ -621,13 +631,18 @@ export function writeCalculatedSystem(lang: AiLanguage, surveyLanguage: string):
     ...designCommon(lang, surveyLanguage),
     'A calculated attribute is a value the form works out by itself from other answers; nobody answers it. It is a list of cases tried from the first: the first whose condition holds gives the value; a case without a condition holds always, so it comes last ("otherwise"). When no case holds, the value stays empty.',
     CONDITION_WORDS.replace('the question the condition is for', 'the calculated attribute'),
-    `Write at most 12 cases (for the classes of a number over a wide range, wider classes rather than more). Each case has a condition and one result. "condition": the condition as JSON text, {"kind":"all"|"any","parts":[{"question":<name>,"test":<test>,"value":<value>}]}; or "" when "conditionExpression" says it (an expression of Collect's language, only when the rows cannot say it), or when both are "" (the last case, "otherwise"). "result" and "value":`,
+    `Write as many cases as it takes, at most 30 (for the classes of a number over a wide range, wider classes rather than more). Each case has a condition and one result. "condition": the condition as JSON text, {"kind":"all"|"any","parts":[{"question":<name>,"test":<test>,"value":<value>}]}, naming only questions of the same place as the calculated attribute; or "" when "conditionExpression" says it (an expression of Collect's language, for what the rows cannot say: another place, a function, a count), or when both are "" (the last case, "otherwise"). "result" and "value":`,
     '- "value": the value as it is: for a choice one of its list\'s codes, for yes/no true or false, a number, or a text;',
-    '- "sameAs": "value" is the name of another question whose answer it copies;',
-    '- "expression": "value" is an expression of Collect\'s language (XPath 1.0) giving the value, naming questions by their name: arithmetic (+, -, *, div, mod), floor(), ceiling(), round(), number(), concat(), substring(), string-length(), normalize-space(), translate(), idm:blank(name), idm:not-blank(name), math:pow(x, y). Only when neither a value nor sameAs says it.',
-    'A question named in a case is one of the plot, or of the same table as the calculated attribute. Never the calculated attribute itself.',
+    '- "sameAs": "value" is the name of another question of the same place whose answer it copies;',
+    '- "expression": "value" is an expression of Collect\'s language (XPath 1.0) giving the value: arithmetic (+, -, *, div, mod), floor(), ceiling(), round(), number(), concat(), substring(), string-length(), normalize-space(), translate(), count(), idm:blank(x), idm:not-blank(x), math:pow(x, y). Only when neither a value nor sameAs says it.',
+    'Naming questions in expressions (a condition expression or a result expression); never the calculated attribute itself:',
+    '- From the plot: a question of the plot by its name; the rows of a table by the table\'s name ("change"), one row by its position ("change[1]", "change[last()]"), the rows where a condition on their columns holds ("change[lu_change_type = \'lu_change\']"), a column of those rows ("change[1]/change_yr", "change[number(change_yr) > 2015][last()]/from_lu_actual"), how many rows ("count(change[...])"), whether there is one ("count(change[...]) > 0").',
+    '- From a row of a table: the columns of that row by their name; a question of the plot as "parent()/name"; a column of the row before as "parent()/table[idm:position($context) - 1]/column". Never "..": write parent().',
+    '- The order of a table\'s rows: as the coordinator says, or as the survey\'s own formulas ("formulas" in the structure) show it (a first row that takes the plot\'s present answer is the most recent).',
+    '- A code list of years has text codes: compare them as numbers with number() ("number(change_yr) >= 2016"); a number of years between two years is the later minus the earlier.',
+    '- The survey\'s calculated values ("calculated", with their "formulas") can be used like any answer: build on them (a label already worked out, the value actually in force) rather than writing their cases again.',
     'Prefer few cases that are easy to read: classes of a number are cases "gte" the lower bound and "lt" the upper bound, with no gap and no overlap between them.',
-    `"tryWith": up to ${MAX_EXAMPLES} examples that show the cases at work, the edges of the classes among them: one row per answer, "example" its number (1, 2…), "question" a question the cases use (by name), "answer" its answer as text (a choice's by its code, a yes/no true or false).`,
+    `"tryWith": up to ${MAX_EXAMPLES} examples that show the cases at work, the edges of the classes among them: one row per answer, "example" its number (1, 2…), "row" 0 for an answer of the plot or of the calculated attribute's own row, n for the n-th row of a table the cases read (in the table's order), "question" a question the cases use (by name), "answer" its answer as text (a choice's by its code, a yes/no true or false).`,
     'When the description cannot be worked out from the survey\'s answers (a question the survey does not have, something read on the imagery, a computation the form cannot make), answer possible false, no case, and say in "why" what could be done instead. Otherwise possible true, and "why" says in one or two sentences what the cases do.',
   ].join('\n');
 }
@@ -716,30 +731,45 @@ export function calculatedOfModel(raw: unknown, listNames: ReadonlySet<string>):
   return newItems.length > 0 ? { label, type, newItems } : null;
 }
 
+/** An example to try the cases on: answers by question name, and the rows of a table by the table's name */
+export type CalculatedExample = Record<string, string | number | boolean | Array<Record<string, string | number | boolean>>>;
+
 /**
- * The model's examples (rows of {example, question, answer}) as answers by question name, at most MAX_EXAMPLES: only the
- * questions the cases use (`types`, by name), a number's as a number and a yes/no's as true or false
+ * The model's examples (rows of {example, row, question, answer}), at most MAX_EXAMPLES: row 0 an answer of the plot or
+ * the attribute's own row (`own`, by name), row n the n-th row of a table the cases read (`tables`, its columns by name),
+ * a number's answer as a number and a yes/no's as true or false; any other answer left out
  */
-export function examplesOfModel(raw: unknown, types: ReadonlyMap<string, QuestionType>): Array<Record<string, string | number | boolean>> {
-  const byExample = new Map<number, Record<string, string | number | boolean>>();
-  for (const r of Array.isArray(raw) ? raw.slice(0, 50) : []) {
-    const x = (r ?? {}) as { example?: unknown; question?: unknown; answer?: unknown };
-    const type = typeof x.question === 'string' ? types.get(x.question) : undefined;
-    if (!type || !Number.isInteger(x.example)) continue;
+export function examplesOfModel(raw: unknown, own: ReadonlyMap<string, QuestionType>, tables: ReadonlyMap<string, ReadonlyMap<string, QuestionType>>): CalculatedExample[] {
+  const byExample = new Map<number, CalculatedExample>();
+  const typed = (type: QuestionType, text: string): string | number | boolean | null => {
+    if (type === 'integer' || type === 'decimal') return text !== '' && Number.isFinite(Number(text)) ? Number(text) : null;
+    if (type === 'yesNo') return text === 'true' ? true : text === 'false' ? false : null;
+    return text === '' ? null : text;
+  };
+  for (const r of Array.isArray(raw) ? raw.slice(0, 200) : []) {
+    const x = (r ?? {}) as { example?: unknown; row?: unknown; question?: unknown; answer?: unknown };
+    if (!Number.isInteger(x.example) || typeof x.question !== 'string') continue;
+    const row = Number.isInteger(x.row) ? (x.row as number) : 0;
     const text = typeof x.answer === 'string' || typeof x.answer === 'boolean' || finite(x.answer) ? plain(String(x.answer), 200) : '';
-    let value: string | number | boolean = text;
-    if (type === 'integer' || type === 'decimal') {
-      if (!Number.isFinite(Number(text)) || text === '') continue;
-      value = Number(text);
-    } else if (type === 'yesNo') {
-      if (text !== 'true' && text !== 'false') continue;
-      value = text === 'true';
-    } else if (text === '') continue;
     const example = byExample.get(x.example as number) ?? {};
-    example[x.question as string] = value;
+    if (row <= 0) {
+      const type = own.get(x.question);
+      const value = type ? typed(type, text) : null;
+      if (value === null) continue;
+      example[x.question] = value;
+    } else {
+      if (row > 20) continue;
+      const found = [...tables].find(([, columns]) => columns.has(x.question as string));
+      const value = found ? typed(found[1].get(x.question)!, text) : null;
+      if (!found || value === null) continue;
+      const rows = (Array.isArray(example[found[0]]) ? example[found[0]] : []) as Array<Record<string, string | number | boolean>>;
+      while (rows.length < row) rows.push({});
+      rows[row - 1][x.question] = value;
+      example[found[0]] = rows;
+    }
     byExample.set(x.example as number, example);
   }
-  return [...byExample.entries()].sort((p, q) => p[0] - q[0]).slice(0, MAX_EXAMPLES).map(([, e]) => e);
+  return [...byExample.entries()].sort((p, q) => p[0] - q[0]).map(([, e]) => e).filter((e) => Object.keys(e).length > 0).slice(0, MAX_EXAMPLES);
 }
 
 /**

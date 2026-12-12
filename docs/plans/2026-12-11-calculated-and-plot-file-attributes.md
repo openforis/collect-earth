@@ -103,3 +103,12 @@ it once saved, so the dialog shows its cases with the words of stage 1 and tries
 model's examples and on the coordinator's answers (`web/src/project/CalculatedAssistant.tsx`). "Describe what to work
 out" is in the attribute's panel (Replace the cases) and in "Add an attribute" when "Worked out by the form" is chosen
 (Add it). The review proposing cases (`setFormulas`) is not done.
+
+Tried on Demo 2 (12 December 2026) with eleven requests about the land use and its changes: five in the change table
+were answered (two badly: "the land use before the change" taken from `from_lu`, which only a change of land use has,
+not `from_lu_actual`), two refused for the old limit of 12 cases, and all six at the plot refused, the prompt saying a
+case names only questions of its own place. Collect's checks accept a plot's value over a table's rows
+(`count(change[lu_change_type = 'lu_change'])`, `change[number(change_yr) > 2015][last()]/from_lu_actual`), so the
+prompt now says how to name them from the plot and from a row (and `number()` for the year codes), the model is sent the
+survey's own formulas (`helpStructure(…, { withFormulas: true })`), up to 30 cases, and Try it and the model's examples
+take a table's rows.

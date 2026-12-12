@@ -674,8 +674,8 @@ export interface CalculatedProposal {
   operations: SurveyOperation[];
   /** The assistant's cases left out, by their place in its answer (from 1), each with why */
   dropped: Array<{ case: number; reason: string }>;
-  /** Answers to try the cases on, by question name (a choice's by its code) */
-  examples: Array<Record<string, string | number | boolean>>;
+  /** Answers to try the cases on, by question name (a choice's by its code), and the rows of a table the cases read by the table's name */
+  examples: Array<Record<string, string | number | boolean | Array<Record<string, string | number | boolean>>>>;
 }
 
 /** When a question should be shown, as the assistant proposes it, checked as a coordinator's */

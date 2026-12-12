@@ -64,9 +64,23 @@ describe("a calculated attribute's cases should", () => {
     // No aspect: the case "Aspect is not answered" (after the slope's classes, which hold first when the slope is given)
     expect(tryCases(slope, null, { slope: null, aspect: null })).toMatchObject({ value: "NA" });
     // A column of a table: the row's answers on the row, the plot's through parent()
-    const rowNames = new Set(columns.map((c) => c.name));
+    const rowNames = { name: "change", columns: new Set(columns.map((c) => c.name)) };
     expect(tryCases(column("to_lu"), rowNames, { change_num: 1, lu_t2: "F", from_lu: "G" })).toEqual({ index: 0, value: "F" });
     expect(tryCases(column("to_sub_label"), rowNames, { to_sub: "Forest_type1" })).toEqual({ index: 0, value: "type I" });
     expect(tryCases(column("to_sub_label"), rowNames, { to_sub: "nothing" })).toEqual({ index: null, value: null });
+  });
+
+  it("try them on a table's rows: a value of the plot reading them, a column reading the row before its own", () => {
+    // The land use in 2015 (stage 4 tried on Demo 2): the present one when no change came after 2015, else the land use
+    // before the earliest change after 2015 (the rows go from the most recent change back)
+    const slope = design.calculated.find((q) => q.name === "calculated_slope")!;
+    const lu2015 = { ...slope, formulas: [f({ expression: "lu_t2", when: "count(change[number(change_yr) > 2015]) = 0" }), f({ expression: "change[number(change_yr) > 2015][last()]/from_lu_actual" })] };
+    const rows = [{ change_yr: "2020", from_lu_actual: "C" }, { change_yr: "2018", from_lu_actual: "G" }, { change_yr: "2012", from_lu_actual: "O" }];
+    expect(tryCases(lu2015, null, { lu_t2: "F", change: rows })).toEqual({ index: 1, value: "G" });
+    expect(tryCases(lu2015, null, { lu_t2: "F", change: rows.slice(2) })).toEqual({ index: 0, value: "F" });
+    expect(tryCases(lu2015, null, { lu_t2: "F", change: [] })).toEqual({ index: 0, value: "F" });
+    // to_lu of a row: the row before's land use before its change
+    const table = { name: "change", columns: new Set(columns.map((c) => c.name)) };
+    expect(tryCases(column("to_lu"), table, { change_num: 2, lu_t2: "F", change: [{ from_lu_actual: "C" }] })).toEqual({ index: 1, value: "C" });
   });
 });

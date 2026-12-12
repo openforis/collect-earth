@@ -26,6 +26,21 @@ import { useDraft, useSubmit, type AddResult } from "./surveyDialogs";
 import type { MessageKey } from "../i18n";
 
 type Scalar = string | number | boolean;
+type Example = CalculatedProposal["examples"][number];
+
+/** An example in words: its answers, and a table's rows ("Change: row 1 (Year of change: 2020; …), row 2 (…)") */
+function exampleWords(w: Words, e: Example, newList: DesignList | null): string {
+  const tables = new Map(w.design.pages.flatMap((p) => p.items).filter((i): i is DesignTable => i.kind === "table").map((t) => [t.name, t]));
+  return Object.entries(e)
+    .map(([name, value]) => {
+      if (!Array.isArray(value)) return answerWords(w, name, value, newList);
+      const table = tables.get(name);
+      const label = (table && textIn(table.label, w.language, w.design.languages)) || name;
+      const rows = value.map((row, i) => `${w.t("survey.cases.tryRow", { n: i + 1 })} (${Object.entries(row).map(([n, v]) => answerWords(w, n, v, newList)).join("; ")})`);
+      return `${label}: ${rows.length > 0 ? rows.join(", ") : w.t("survey.assist.noRow")}`;
+    })
+    .join("; ");
+}
 
 /** An answer of an example in words: a list's by its label, yes or no, a number or a text */
 function answerWords(w: Words, name: string, value: Scalar, newList: DesignList | null): string {
@@ -47,11 +62,11 @@ function ProposalView({ w, p, table, isNew }: { w: Words; p: CalculatedProposal;
   const q = p.question;
   const cases = q.formulas ?? [];
   const never = useMemo(() => unreachable(cases), [cases]);
-  const rowNames = useMemo(() => (table ? new Set(table.columns.map((c) => c.name)) : null), [table]);
+  const own = useMemo(() => (table ? { name: table.name, columns: new Set(table.columns.map((c) => c.name)) } : null), [table]);
   const listLabel = (l: DesignList) => textIn(l.label, w.language, w.design.languages) || l.name;
   const existingList = q.list && !p.list ? w.lists.get(q.list) : undefined;
-  const tried = (answers: Record<string, Scalar>): ReactNode => {
-    const out = tryCases(q, rowNames, answers);
+  const tried = (answers: Example): ReactNode => {
+    const out = tryCases(q, own, answers);
     if ("unsupported" in out) return t("survey.cases.tryUnsupported");
     if (out.index === null) return t("survey.cases.tryNothing");
     return (
@@ -104,7 +119,7 @@ function ProposalView({ w, p, table, isNew }: { w: Words; p: CalculatedProposal;
             {p.examples.map((e, i) => (
               <Box component="li" key={i}>
                 <Typography variant="body2">
-                  {Object.entries(e).map(([name, value]) => answerWords(w, name, value, p.list)).join("; ")} → {tried(e)}
+                  {exampleWords(w, e, p.list)} → {tried(e)}
                 </Typography>
               </Box>
             ))}

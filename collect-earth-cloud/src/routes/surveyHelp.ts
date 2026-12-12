@@ -94,6 +94,7 @@ import type {
   SurveyDesign,
   SurveyEffect,
   NewFormula,
+  QuestionType,
   SurveyHelpAnswer,
   SurveyOperation,
   SurveyProblem,
@@ -105,6 +106,21 @@ import { NOT_ENABLED, SESSION_REQUIRED, sendOneCallRefusal, UNAVAILABLE } from '
  * tokens before the answer (and asked again with more, it ran past the help's 90 s: "classes of 500 m" on Demo 2)
  */
 const WRITE_CALCULATED_TIMEOUT_MS = 120_000;
+
+/**
+ * The model's examples for a calculated attribute as it would be: its row's answers (its own table's and the plot's)
+ * and the rows of the tables its cases read, only the answers its cases use
+ */
+function examplesOf(design: SurveyDesign, q: DesignQuestion, raw: unknown) {
+  const tables = design.pages.flatMap((p) => p.items).filter((i): i is DesignTable => i.kind === 'table');
+  const ownTable = tables.find((t) => t.columns.some((c) => c.id === q.id));
+  const plot = [...design.pages.flatMap((p) => p.items).filter((i): i is DesignQuestion => i.kind === 'question'), ...design.fromPlotFile, ...design.calculated, ...design.hidden];
+  const uses = new Set(q.uses);
+  const own = new Map<string, QuestionType>();
+  for (const x of [...plot, ...(ownTable?.columns ?? [])]) if (uses.has(x.name)) own.set(x.name, x.type);
+  const read = new Map(tables.filter((t) => uses.has(t.name)).map((t) => [t.name, new Map(t.columns.filter((c) => uses.has(c.name)).map((c) => [c.name, c.type]))]));
+  return examplesOfModel(raw, own, read);
+}
 
 const bad = (reason: string) => ({ error: 'bad_request', reason });
 const isString = (v: unknown, max: number): v is string => typeof v === 'string' && v.trim() !== '' && v.length <= max;
@@ -188,7 +204,7 @@ export async function registerSurveyHelpRoutes(app: FastifyInstance, store: Stor
     const byId = new Map(questions.map((q) => [q.id, q]));
     const byName = new Map(questions.map((q) => [q.name, q]));
     const surveyLanguage = typeof body.surveyLanguage === 'string' && design.languages.includes(body.surveyLanguage) ? body.surveyLanguage : design.languages[0];
-    const structure = () => helpStructure(design, surveyLanguage);
+    const structure = (withFormulas = false) => helpStructure(design, surveyLanguage, { withFormulas });
     await runs.failStale(projectId);
     const call = (system: string, turn: string, schema: object, maxOutputTokens: number, timeoutMs?: number) =>
       runs.surveyHelp(projectId, userId, { system, turn, schema, maxOutputTokens, ...(timeoutMs ? { timeoutMs } : {}) }, settings);
@@ -326,7 +342,7 @@ export async function registerSurveyHelpRoutes(app: FastifyInstance, store: Stor
               cases: existing.formulas!.map((f) => `${f.when ? `when ${f.when}` : 'otherwise'} -> ${f.expression ?? JSON.stringify(f.value)}`),
             }
           : { kind: 'new', place: table ? table.name : 'plot' };
-        const out = await call(writeCalculatedSystem(language, surveyLanguage), writeCalculatedTurn(structure(), target, plain(body.text, MAX_REQUEST)), WRITE_CALCULATED_SCHEMA, 16384, WRITE_CALCULATED_TIMEOUT_MS);
+        const out = await call(writeCalculatedSystem(language, surveyLanguage), writeCalculatedTurn(structure(true), target, plain(body.text, MAX_REQUEST)), WRITE_CALCULATED_SCHEMA, 16384, WRITE_CALCULATED_TIMEOUT_MS);
         if (!out.ok) return sendOneCallRefusal(reply, out, settings);
         const json = out.json as { possible?: unknown; why?: unknown; cases?: unknown; tryWith?: unknown };
         const why = plain(json.why, MAX_WHY_TEXT);
@@ -399,7 +415,7 @@ export async function registerSurveyHelpRoutes(app: FastifyInstance, store: Stor
             list: newList ? (after.lists.find((l) => l.name === newList) ?? null) : null,
             operations: operations(kept),
             dropped,
-            examples: examplesOfModel(json.tryWith, new Map(questionsOf(after).filter((x) => question.uses.includes(x.name)).map((x) => [x.name, x.type]))),
+            examples: examplesOf(after, question, json.tryWith),
           },
         });
       }
