@@ -10,6 +10,7 @@ import org.apache.commons.lang3.StringUtils;
 import org.openforis.collect.earth.app.EarthConstants;
 import org.openforis.collect.earth.app.service.LocalPropertiesService.EarthProperty;
 import org.openforis.collect.earth.app.view.Messages;
+import org.openforis.collect.earth.core.utils.UntrustedXml;
 import org.openforis.collect.io.data.CSVDataExportProcess;
 import org.openforis.collect.io.data.CSVDataImportProcess;
 import org.openforis.collect.io.data.DataExportStatus;
@@ -192,6 +193,13 @@ public class DataImportExportService {
 	}
 
 	public XMLDataImportProcess getImportSummary(File zipWithXml, boolean importNonFinishedPlots) throws Exception {
+		// A data export from someone else: Collect's reader of its records resolves what a DOCTYPE declares (fetching any
+		// address, reading files of this computer), so a record that declares one is not read, nor the file
+		String unsafe = UntrustedXml.entryDeclaringDoctype(zipWithXml);
+		if (unsafe != null) {
+			logger.warn("Import refused: {} of {} declares a DOCTYPE", unsafe, zipWithXml.getName()); //$NON-NLS-1$
+			throw new IOException(String.format(Messages.getString("DataPage.import.doctype"), unsafe)); //$NON-NLS-1$
+		}
 		final XMLDataImportProcess dataImportProcess = applicationContext.getBean(XMLDataImportProcess.class);
 		dataImportProcess.init();
 		dataImportProcess.setFile(zipWithXml);

@@ -296,7 +296,7 @@ public class ExportService {
 	public Job export(ExportRequest request) throws InvalidExportException {
 		Attribute attribute = check(request, true);
 		Date since = modifiedSince(request);
-		File file = new File(request.path.trim());
+		File file = DestinationFile.of(request.path, request.format.getExtension());
 		return context -> {
 			long records = 0;
 			// the records still in memory are exported too, and the time is taken before reading any

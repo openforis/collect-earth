@@ -42,12 +42,16 @@ public class WebXmlTest {
 				patterns.computeIfAbsent(name, n -> new ArrayList<>()).add(urls.item(j).getTextContent().trim());
 			}
 		}
-		for (String pattern : new String[] { "/api/*", "/googleEarthWeb/*", "/imagery/*", "/balloon", "/plotsGeoJson",
-				"/plotsIndex", "/plotDetail", "/plotStatuses", "/surveyForm/*", "/openAuxiliaryWindows", "/generated/*",
+		for (String pattern : new String[] { "/api/*", "/googleEarthWeb/*", "/imagery/*", "/balloon/*", "/plotsGeoJson/*",
+				"/plotsIndex/*", "/plotDetail/*", "/plotStatuses/*", "/mapConfig/*", "/surveyForm/*", "/openAuxiliaryWindows/*", "/generated/*",
 				// the plot's data, which Google Earth Pro's balloons had a looser guard for until 2.0
-				"/placemark-info-expanded", "/save-data-expanded", "/create-entity", "/delete-entity", "/plot-activity",
-				"/correction-info-expanded", "/correction-save-expanded", "/correction-create-entity", "/correction-delete-entity" }) {
+				"/placemark-info-expanded/*", "/save-data-expanded/*", "/create-entity/*", "/delete-entity/*", "/plot-activity/*",
+				"/correction-info-expanded/*", "/correction-save-expanded/*", "/correction-create-entity/*", "/correction-delete-entity/*" }) {
 			assertTrue(patterns.get(OWN_PAGES).contains(pattern), pattern);
+		}
+		// Each by its prefix, which matches the path with a slash after it too (/save-data-expanded/), not exactly
+		for (String pattern : patterns.get(OWN_PAGES)) {
+			assertTrue(pattern.endsWith("/*"), pattern);
 		}
 		// before googleEarthHeaderFilter, which answers "*" for a missing Origin, and before cross-origin
 		assertTrue(order.indexOf(OWN_PAGES) < order.indexOf("googleEarthHeaderFilter"));

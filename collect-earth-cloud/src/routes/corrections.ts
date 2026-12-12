@@ -9,6 +9,7 @@
 //                                    differ, the reviewer's comment, and whether the person answered it themselves
 // - GET  /my-corrections.csv         those plots as a plot file (their rows from the project's plot files)
 // - PUT  /corrections/:plot          a correction (the record's XML and summary), only by whom it is assigned to
+import { declaresDoctype } from '../recordXml.js';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { audit } from '../activity.js';
 import { assignmentCounts, correctionDifferences, correctionPlacemarkId, correctionsVersion, ownAssignments, shareEvenly } from '../corrections.js';
@@ -174,7 +175,8 @@ export async function registerCorrectionRoutes(app: FastifyInstance, store: Stor
             assessment,
             submitted: r.activelySaved,
             modifiedOn: r.modifiedOn,
-            xml: xmls.get(`${r.recordKey}\u0000${r.operator}`) ?? null,
+            // One stored before the server refused them: never handed to Collect Earth, which would resolve its entities
+            xml: safeXml(xmls.get(`${r.recordKey}\u0000${r.operator}`)),
             summary: r.summary,
             // The first assessment first (the latest of them), then the checks, the submitted before the drafts
             order: (assessment === 'main' ? 0 : assessment === 'check' ? 2 : 4) + (r.activelySaved ? 0 : 1),
@@ -260,7 +262,7 @@ export async function registerCorrectionRoutes(app: FastifyInstance, store: Stor
     if (plot.length === 0 || plot.length > MAX_NAME) return reply.code(400).send(bad(`the plot must be 1-${MAX_NAME} characters`));
     const body = (request.body ?? {}) as { recordKey?: unknown; xml?: unknown; summary?: unknown; baseOperator?: unknown };
     if (typeof body.recordKey !== 'string' || body.recordKey.length === 0 || body.recordKey.length > MAX_NAME) return reply.code(400).send(bad('recordKey must be the corrected record\'s key'));
-    if (typeof body.xml !== 'string' || body.xml.length === 0 || body.xml.length > MAX_CORRECTION_XML) return reply.code(400).send(bad('xml must be the corrected record'));
+    if (typeof body.xml !== 'string' || body.xml.length === 0 || body.xml.length > MAX_CORRECTION_XML || declaresDoctype(body.xml)) return reply.code(400).send(bad('xml must be the corrected record'));
     // As records:batch reads one: a question left blank comes as null (Collect Earth's JSON), which is a blank
     if (typeof body.summary !== 'object' || body.summary === null || Array.isArray(body.summary)) {
       return reply.code(400).send(bad('summary must be the record\'s answers by key'));
@@ -281,3 +283,6 @@ export async function registerCorrectionRoutes(app: FastifyInstance, store: Stor
     return reply.send({ plot, correctedAt: at } satisfies CorrectionSavedAnswer);
   });
 }
+
+/** A stored record's XML to hand on, or null when it declares a DOCTYPE */
+const safeXml = (xml: string | null | undefined): string | null => (xml && !declaresDoctype(xml) ? xml : null);

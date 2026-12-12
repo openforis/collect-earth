@@ -4,6 +4,7 @@
 // spike): `idml.xml` (the survey), then one `<step>/<n>.xml` per record, nothing else.
 // Or the same records as OpenForis Collect's own backup (.collect-backup, Collect's SurveyBackupJob):
 // `info.properties`, `idml.xml`, the survey's files (`files/<type>/<name>`), then `data/<step>/<n>.xml`.
+import { declaresDoctype } from './recordXml.js';
 import type { RecordRound } from './rounds.js';
 import type { Store } from './store/store.js';
 import type { RecordState } from './types.js';
@@ -194,6 +195,10 @@ export async function* backupEntries(
     for (let i = 0; i < page.length; i++) {
       const r = page[i];
       if (r.correction) {
+        if (declaresDoctype(r.correction.xml)) {
+          outcome.missing += 1;
+          continue;
+        }
         // a correction is a submitted record of the first step, as Collect Earth sends its records
         outcome.written += 1;
         yield { name: `${folder}1/${start + i + 1}.xml`, data: Buffer.from(r.correction.xml, 'utf8') };
@@ -205,7 +210,9 @@ export async function* backupEntries(
         continue;
       }
       const xml = stored?.xml;
-      if (!stored || typeof xml !== 'string' || xml.length === 0) {
+      // One that declares a DOCTYPE, stored before the server refused them, is no record to hand on: Collect and
+      // Collect Earth would resolve its entities
+      if (!stored || typeof xml !== 'string' || xml.length === 0 || declaresDoctype(xml)) {
         outcome.missing += 1;
         continue;
       }

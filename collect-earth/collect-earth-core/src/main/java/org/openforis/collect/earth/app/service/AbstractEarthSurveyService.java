@@ -738,6 +738,11 @@ public abstract class AbstractEarthSurveyService implements DisposableBean {
 
 	/** A record's XML (a cloud record's, a correction's draft) read into a record of the survey loaded, stored nowhere; null when it cannot be read */
 	public CollectRecord parseDetachedRecord(String xml) {
+		// Someone else's XML (a cloud record being corrected): Collect's reader would resolve what a DOCTYPE declares
+		if (org.openforis.collect.earth.core.utils.UntrustedXml.declaresDoctype(xml)) {
+			logger.warn("A record declaring a DOCTYPE was not read"); //$NON-NLS-1$
+			return null;
+		}
 		try {
 			org.openforis.collect.persistence.xml.DataUnmarshaller.ParseRecordResult parsed = new org.openforis.collect.persistence.xml.DataUnmarshaller(getCollectSurvey())
 					.parse(new java.io.StringReader(xml));

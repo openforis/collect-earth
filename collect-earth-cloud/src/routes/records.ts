@@ -1,3 +1,4 @@
+import { declaresDoctype } from '../recordXml.js';
 import { telemetry } from '../telemetry.js';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { RecordUpload, Store } from '../store/store.js';
@@ -347,6 +348,10 @@ function normalizeEnvelope(raw: unknown): RecordEnvelope | null {
     return null;
   }
   if (typeof o.surveyUri !== 'string') {
+    return null;
+  }
+  // A record no Collect Earth writes, which those reading it would resolve the entities of
+  if (typeof o.xml === 'string' && declaresDoctype(o.xml)) {
     return null;
   }
   const deleted = o.deleted === true;

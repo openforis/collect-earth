@@ -9,6 +9,7 @@ import java.util.Map;
 import java.util.function.Supplier;
 
 import org.apache.commons.lang3.StringUtils;
+import org.openforis.collect.earth.app.service.data.DestinationFile;
 import org.openforis.collect.earth.app.service.EarthSurveyService;
 import org.openforis.collect.earth.app.service.ExportType;
 import org.openforis.collect.earth.app.service.IPCCGeneratorService;
@@ -100,7 +101,7 @@ public class AnalysisService {
 		if (StringUtils.isBlank(answers.path)) {
 			throw new InvalidToolRequestException("export.path", Messages.getString("DataPage.export.noPath"));
 		}
-		File zip = new File(answers.path.trim());
+		File zip = DestinationFile.of(answers.path, "zip");
 		return context -> {
 			// only once the job runs: a request refused, or refused as a second IPCC job, must not change what a running export reads
 			form.apply(answers);
