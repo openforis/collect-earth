@@ -689,12 +689,19 @@ export function caseOfModel(raw: unknown): NewFormula | string {
   return out;
 }
 
+/**
+ * A label of the model with its comparisons kept: plain() takes < and > away (no markup), which made ">= 5000 m" of
+ * Demo 2's elevation classes "= 5000 m"; ≥ and ≤ for those, the full-width signs for one alone
+ */
+const labelOfModel = (v: unknown) =>
+  plain(typeof v === 'string' ? v.replace(/>=/g, '≥').replace(/<=/g, '≤').replace(/>/g, '\uFF1E').replace(/</g, '\uFF1C') : v, MAX_ITEM_LABEL);
+
 /** The model's new attribute: its label, type, and list (one of the survey's, or new items); null when it is not one */
 export function calculatedOfModel(raw: unknown, listNames: ReadonlySet<string>):
   | { label: string; type: CalculatedType; list?: string; newItems?: Array<{ code: string; label: string }> }
   | null {
   const a = (raw ?? {}) as Record<string, unknown>;
-  const label = plain(a.label, MAX_ITEM_LABEL);
+  const label = labelOfModel(a.label);
   if (!label || !(CALCULATED_TYPES as readonly string[]).includes(a.valueType as string)) return null;
   const type = a.valueType as CalculatedType;
   if (type !== 'choice') return { label, type };
@@ -703,7 +710,7 @@ export function calculatedOfModel(raw: unknown, listNames: ReadonlySet<string>):
   for (const raw of Array.isArray(a.newList) ? a.newList.slice(0, MAX_NEW_ITEMS) : []) {
     const i = (raw ?? {}) as { code?: unknown; label?: unknown };
     const code = typeof i.code === 'string' ? i.code.trim() : '';
-    const itemLabel = plain(i.label, MAX_ITEM_LABEL);
+    const itemLabel = labelOfModel(i.label);
     if (CODE.test(code) && itemLabel && !newItems.some((x) => x.code === code)) newItems.push({ code, label: itemLabel });
   }
   return newItems.length > 0 ? { label, type, newItems } : null;

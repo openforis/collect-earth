@@ -372,7 +372,7 @@ describe('POST /survey/help', () => {
         label: 'Integer class',
         valueType: 'choice',
         list: '',
-        newList: [{ code: 'LOW', label: 'Low' }, { code: 'HIGH', label: 'High' }, { code: 'bad code!', label: 'Bad' }],
+        newList: [{ code: 'LOW', label: '< 100' }, { code: 'HIGH', label: '>= 100' }, { code: 'bad code!', label: 'Bad' }],
         cases: [
           // A number written as text, as Gemini writes it in a condition given as JSON text: read as the number
           { condition: JSON.stringify({ kind: 'all', parts: [{ question: 'integer_demo', test: 'lt', value: '100' }] }), conditionExpression: '', result: 'value', value: 'LOW' },
@@ -403,7 +403,7 @@ describe('POST /survey/help', () => {
       [[{ question: 'integer_demo', test: 'lt', value: 100 }], 'LOW'],
       [[{ question: 'integer_demo', test: 'gte', value: 100 }], 'HIGH'],
     ]);
-    expect(p.list!.items.map((i) => i.code)).toEqual(['LOW', 'HIGH']);
+    expect(p.list!.items.map((i) => [i.code, i.label.en])).toEqual([['LOW', '\uFF1C 100'], ['HIGH', '≥ 100']]);
     expect(p.dropped.map((d) => d.case)).toEqual([2, 3, 4]);
     expect(p.dropped[2].reason).toBe('Its condition cannot be read.');
     expect(p.examples).toEqual([{ integer_demo: 50 }]);
