@@ -7,7 +7,7 @@
 
 import { isBlankAnswer } from '../quality.js';
 import { QUALIFIER_SEPARATOR, SUMMARY_VALUES_SEPARATOR } from '../surveyOutline.js';
-import type { ConditionPart, ConditionRows, DesignCondition, NewRule, SurveyEffect, SurveyImpactAnswer, SurveyOperation } from '../wire/survey.js';
+import type { ConditionPart, ConditionRows, DesignCondition, ImportedItem, NewRule, SurveyEffect, SurveyImpactAnswer, SurveyOperation } from '../wire/survey.js';
 import { readCondition } from './condition.js';
 import { ATTRIBUTE_TAGS, questionType } from './logic.js';
 import { attrValue, childElements, descendants, readXml, textValue, type XmlDocument, type XmlElement } from './xmlTree.js';
@@ -339,24 +339,18 @@ export function surveyImpact(
       }
       if (found.size > 0) effects.push({ kind: 'tableDeleted', table: before.name(table), answered: found.size });
     } else if (op.op === 'deleteItem') {
-      const found = new Set<string>();
-      for (const node of before.byId.values()) {
-        if (node.name === 'code' && attrValue(before.doc, node, 'list') === op.list) {
-          const pattern = before.keyPattern(node);
-          for (const r of records) {
-            if (Object.entries(r.summary).some(([k, v]) => pattern.test(k) && codesOf(v).includes(op.code))) found.add(r.recordKey);
-          }
+      itemDeleted(before, records, op.list, op.code, effects);
+    } else if (op.op === 'setListItems') {
+      // The codes the file has not: deleted
+      const inFile = new Set<string>();
+      const walk = (items: readonly ImportedItem[]) => {
+        for (const i of items) {
+          inFile.add(i.code);
+          walk(i.items);
         }
-        // A table with a row per answer of the list: the row's answers
-        if (node.name === 'entity' && node !== before.plot) {
-          const key = childElements(node).find((c) => c.name === 'code' && attrValue(before.doc, c, 'key') === 'true' && attrValue(before.doc, c, 'list') === op.list);
-          if (key) {
-            const rows = new RegExp(`^collect_entity_${escape(before.name(node))}\\[${escape(op.code)}\\]\\.`);
-            for (const r of records) if (Object.entries(r.summary).some(([k, v]) => rows.test(k) && !isBlankAnswer(v))) found.add(r.recordKey);
-          }
-        }
-      }
-      if (found.size > 0) effects.push({ kind: 'itemDeleted', list: op.list, code: op.code, chosen: found.size });
+      };
+      walk(op.items);
+      for (const code of before.codesOfList(op.list)) if (!inFile.has(code)) itemDeleted(before, records, op.list, code, effects);
     } else if (op.op === 'setRequired' && op.required !== false) {
       const node = next.byId.get(op.id);
       const was = before.byId.get(op.id);
@@ -500,4 +494,26 @@ export function restoreImpact(current: Uint8Array, restored: Uint8Array, records
     }
   }
   return { plots, effects };
+}
+
+/** The plots that chose an answer of a list (or a row of a table with a row per answer) that is deleted */
+function itemDeleted(before: Survey, records: readonly ImpactRecord[], list: string, code: string, effects: SurveyEffect[]): void {
+  const found = new Set<string>();
+  for (const node of before.byId.values()) {
+    if (node.name === 'code' && attrValue(before.doc, node, 'list') === list) {
+      const pattern = before.keyPattern(node);
+      for (const r of records) {
+        if (Object.entries(r.summary).some(([k, v]) => pattern.test(k) && codesOf(v).includes(code))) found.add(r.recordKey);
+      }
+    }
+    // A table with a row per answer of the list: the row's answers
+    if (node.name === 'entity' && node !== before.plot) {
+      const key = childElements(node).find((c) => c.name === 'code' && attrValue(before.doc, c, 'key') === 'true' && attrValue(before.doc, c, 'list') === list);
+      if (key) {
+        const rows = new RegExp(`^collect_entity_${escape(before.name(node))}\\[${escape(code)}\\]\\.`);
+        for (const r of records) if (Object.entries(r.summary).some(([k, v]) => rows.test(k) && !isBlankAnswer(v))) found.add(r.recordKey);
+      }
+    }
+  }
+  if (found.size > 0) effects.push({ kind: 'itemDeleted', list, code, chosen: found.size });
 }

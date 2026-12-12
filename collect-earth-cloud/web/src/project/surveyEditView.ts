@@ -496,6 +496,14 @@ export function rebaseChange(ops: readonly SurveyOperation[], before: SurveyDesi
         if (!lists.has(op.name)) return null;
         out.push(op);
         break;
+      case "setListItems": {
+        // A file's answers replace the list's: not over answers someone else changed meanwhile
+        const then = before.lists.find((l) => l.name === op.list);
+        const now = after.lists.find((l) => l.name === op.list);
+        if (!then || !now || JSON.stringify(then.items) !== JSON.stringify(now.items)) return null;
+        out.push(op);
+        break;
+      }
       case "deletePage":
         if (!after.emptyPages.some((p) => p.name === op.name && p.deletable)) return null;
         out.push(op);
@@ -561,6 +569,10 @@ export function languagesUsed(ops: readonly SurveyOperation[]): Set<string> {
         break;
       case "addItem":
         add(op.item.label);
+        break;
+      case "setListItems":
+        op.labelLanguages.forEach((l) => out.add(l));
+        op.helpLanguages.forEach((l) => out.add(l));
         break;
       case "addRule":
       case "setRule":
@@ -646,7 +658,7 @@ export function namesEmptied(pending: ReadonlyMap<string, PendingText>, design: 
 const MAIN_OPS: readonly SurveyOperation["op"][] = [
   "addQuestion", "addTable", "copyQuestion", "deleteQuestion", "deleteTable", "renameQuestion", "setType", "addPage", "deletePage",
   "addList", "deleteList", "moveQuestion", "movePage", "setShownWhen", "setRequired", "setExpression", "addRule", "setRule", "deleteRule",
-  "setFormulas", "addItem", "deleteItem", "moveItem",
+  "setFormulas", "setListItems", "addItem", "deleteItem", "moveItem",
 ];
 
 /**
@@ -708,6 +720,8 @@ export function changeWords(t: Translate, design: SurveyDesign, language: string
       return t("survey.undo.deleted", { what: list(main.name) });
     case "deleteItem":
       return t("survey.undo.deleted", { what: item(main.list, main.code) });
+    case "setListItems":
+      return t("survey.undo.listFile", { what: list(main.list) });
     case "moveQuestion":
       return t("survey.undo.moved", { what: node(main.id) });
     case "movePage":

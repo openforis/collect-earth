@@ -23,7 +23,7 @@ import {
   type XmlDocument,
   type XmlElement,
 } from './xmlTree.js';
-import type { ConditionRows, NewFormula, NewQuestionType, NewRule, SurveyOperation } from '../wire/survey.js';
+import type { ConditionRows, ImportedItem, NewFormula, NewQuestionType, NewRule, SurveyOperation } from '../wire/survey.js';
 import { isFixed, ROW_NUMBER } from './design.js';
 import { codeUsers } from './codeUses.js';
 import { SurveyEditError } from './errors.js';
@@ -53,9 +53,9 @@ const EXPRESSION_ATTRS = ['relevant', 'requiredIf', 'expr', 'if', 'lt', 'lte', '
 /** A language as Collect writes it: ISO 639 (en), with a country when needed (pt_BR) */
 const LANGUAGE_CODE = /^[a-z]{2,3}(_[A-Z]{2})?$/;
 /** The operations that leave the schema's nodes as they are (their place, names and kinds) */
-const SCHEMA_KEPT = new Set<SurveyOperation['op']>(['setText', 'addLanguage', 'addPage', 'movePage', 'deletePage', 'setRequired', 'setShownWhen', 'addRule', 'setRule', 'deleteRule', 'setExpression', 'setFormulas', 'addList', 'deleteList', 'addItem', 'moveItem', 'deleteItem']);
+const SCHEMA_KEPT = new Set<SurveyOperation['op']>(['setText', 'addLanguage', 'addPage', 'movePage', 'deletePage', 'setRequired', 'setShownWhen', 'addRule', 'setRule', 'deleteRule', 'setExpression', 'setFormulas', 'addList', 'deleteList', 'addItem', 'moveItem', 'deleteItem', 'setListItems']);
 /** The operations that leave who uses each code as it is (no condition, rule, formula or question changed) */
-const USERS_KEPT = new Set<SurveyOperation['op']>(['setText', 'addLanguage', 'addPage', 'movePage', 'deletePage', 'addList', 'addItem', 'moveItem', 'deleteItem']);
+const USERS_KEPT = new Set<SurveyOperation['op']>(['setText', 'addLanguage', 'addPage', 'movePage', 'deletePage', 'addList', 'addItem', 'moveItem', 'deleteItem', 'setListItems']);
 
 /** The longest text the designer writes */
 export const MAX_TEXT = 4000;
@@ -379,6 +379,8 @@ export class SurveyEdit {
       }
       case 'deleteItem':
         return this.deleteItem(op.list, op.code);
+      case 'setListItems':
+        return this.setListItems(op);
     }
   }
 
@@ -1190,6 +1192,88 @@ export class SurveyEdit {
     if (users && users.size > 0) throw new SurveyEditError(`The answer ${code} is used by ${[...users].join(', ')}: change that first.`, 'inUse', { name: code, users: [...users].join(', ') });
     removeElement(item);
     this.codeIndex(list).delete(code);
+  }
+
+  /**
+   * A list's answers replaced by a code list file's, in its order (Collect's code list import, overwriting): see the
+   * operation. The answers kept keep their element (their id); the list's levels follow the file's.
+   */
+  setListItems(op: Extract<SurveyOperation, { op: 'setListItems' }>): void {
+    const list = this.list(op.list);
+    if (attrValue(this.doc, list, 'lookup') !== undefined) throw new SurveyEditError(`The answers of ${op.list} come from a table of the server: they are not in the survey.`);
+    if (op.items.length === 0) throw new SurveyEditError('A list needs at least one answer.', 'emptyList');
+    const languages = this.languages();
+    for (const language of [...op.labelLanguages, ...op.helpLanguages]) {
+      if (!languages.includes(language)) throw new SurveyEditError(`The survey has no language ${language}: add it first.`, 'noLanguage', { language });
+    }
+    // Every code once in the whole list, as the designer keeps a list (the survey's check counts a code twice as a
+    // problem, under two parents too)
+    const seen = new Set<string>();
+    const repeated = new Set<string>();
+    let depth = 0;
+    const walk = (items: readonly ImportedItem[], level: number) => {
+      if (items.length > 0) depth = Math.max(depth, level);
+      for (const item of items) {
+        if (!/^[A-Za-z0-9_.-]+$/.test(item.code)) throw new SurveyEditError(`The code ${item.code} has characters a code cannot have.`);
+        if (seen.has(item.code)) repeated.add(item.code);
+        seen.add(item.code);
+        walk(item.items, level + 1);
+      }
+    };
+    walk(op.items, 1);
+    if (repeated.size > 0) {
+      const codes = [...repeated].slice(0, 10).join(', ');
+      throw new SurveyEditError(`The codes ${codes} are in the file more than once: a code is the list's only one of that code.`, 'nameTaken', { what: 'answer', name: codes });
+    }
+    // The answers the file has not are deleted: not while the survey's logic names one
+    const itemsBefore = firstChild(list, 'items');
+    const kept = this.codeIndex(list);
+    this.usersOfCodes ??= codeUsers(this.doc, this.schema());
+    const used: string[] = [];
+    for (const code of kept.keys()) {
+      if (seen.has(code)) continue;
+      const users = this.usersOfCodes.get(op.list)?.get(code);
+      if (users && users.size > 0) used.push(`${code} (${[...users].join(', ')})`);
+    }
+    if (used.length > 0) {
+      const names = used.slice(0, 10).join('; ');
+      throw new SurveyEditError(`The file has not the answers ${names}, which the survey's logic uses: change that first, or keep them in the file.`, 'inUse', { name: names, users: '' });
+    }
+    // Taken out, then put back in the file's order: the answers kept are the same elements
+    for (const item of kept.values()) {
+      for (const child of childrenNamed(item, 'item')) removeElement(child);
+    }
+    let items = itemsBefore;
+    if (!items) {
+      items = newElement('items');
+      this.insertInOrder(list, items, LIST_ORDER);
+    }
+    for (const leftover of childrenNamed(items, 'item')) removeElement(leftover);
+    const place = (fileItem: ImportedItem, parent: XmlElement) => {
+      let item = kept.get(fileItem.code);
+      if (!item) {
+        item = newElement('item', [['id', String(this.nextId())]], [newElement('code', [], [fileItem.code])]);
+      }
+      for (const language of op.labelLanguages) this.setLocalized(item, 'label', language, fileItem.label[language]?.trim() || undefined, undefined, ITEM_ORDER);
+      for (const language of op.helpLanguages) this.setLocalized(item, 'description', language, fileItem.help[language]?.trim() || undefined, undefined, ITEM_ORDER);
+      if (fileItem.qualifiable !== undefined) setAttr(item, 'qualifiable', fileItem.qualifiable ? 'true' : undefined);
+      insertElement(this.doc, parent, item);
+      for (const child of fileItem.items) place(child, item);
+    };
+    for (const fileItem of op.items) place(fileItem, items);
+    this.codes.delete(list);
+    this.usersOfCodes = undefined;
+    // The levels: as deep as the answers go, named as the file names them
+    this.ensureLevels(list, depth);
+    const hierarchy = firstChild(list, 'hierarchy');
+    if (hierarchy && op.levels && op.levels.length >= depth && depth > 1) {
+      const names = op.levels.slice(0, depth);
+      if (names.every((n) => /^[a-z]\w*$/.test(n)) && new Set(names).size === names.length) {
+        childrenNamed(hierarchy, 'level').forEach((level, i) => {
+          if (i < names.length) setAttr(level, 'name', names[i]);
+        });
+      }
+    }
   }
 
   /** A name made from a label, unused in the schema */

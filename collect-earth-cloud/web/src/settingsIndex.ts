@@ -66,7 +66,7 @@ export const SETTING_PLACES: readonly SettingPlace[] = [
   // ---- Setup ----
   { id: "setup-start", tab: "setup", view: "overview", title: "overview.checklistTitle", words: ["summary.title"], notLocal: true },
   { id: "survey-design-title", tab: "setup", view: "survey", title: "survey.title", words: ["survey.explain.short", "survey.edit.start", "survey.preview.open"], notLocal: true },
-  { id: "survey-lists", tab: "setup", view: "survey", title: "survey.lists.title", notLocal: true },
+  { id: "survey-lists", tab: "setup", view: "survey", title: "survey.lists.title", words: ["survey.list.download", "survey.list.upload"], notLocal: true },
   { id: "survey-versions", tab: "setup", view: "survey", title: "survey.versions.title", words: ["survey.versions.explain"], notLocal: true },
   { id: "project-file", tab: "setup", view: "survey", title: "file.title", words: ["file.explain.short"], notLocal: true },
   { id: "project-round", tab: "setup", view: "survey", title: "file.round.title", notLocal: true },

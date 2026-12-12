@@ -219,6 +219,8 @@ export interface DesignList {
   external: boolean;
   /** The questions that use it */
   usedBy: string[];
+  /** The names of its levels (Collect's hierarchy), when it has any: a code list file's columns are named after them */
+  levels?: string[];
 }
 
 export interface SurveyDesign {
@@ -319,6 +321,16 @@ export interface NewItem {
   label: Localized;
 }
 
+/** An answer of a code list file (Collect's code list format), with the answers under it */
+export interface ImportedItem {
+  code: string;
+  label: Localized;
+  help: Localized;
+  /** Asks for a text with the code; undefined: the file says nothing of it (the answer keeps what it had) */
+  qualifiable?: boolean;
+  items: ImportedItem[];
+}
+
 /** A change of the survey designer: its words (stage 2), its pages, questions and lists (stage 3), its logic (stage 4) */
 export type SurveyOperation =
   /** A text in a language; "" takes it away (the form shows another language's) */
@@ -412,7 +424,15 @@ export type SurveyOperation =
   /** A table nothing outside it uses, with its columns */
   | { op: 'deleteTable'; id: number }
   | { op: 'moveItem'; list: string; code: string; before?: string }
-  | { op: 'deleteItem'; list: string; code: string };
+  | { op: 'deleteItem'; list: string; code: string }
+  /**
+   * A list's answers replaced by those of a code list file, in its order (Collect's code list import): an answer of
+   * the same code keeps its place in the survey (its id), one the file has not is deleted (refused while a condition,
+   * rule or formula names it). Its labels and descriptions in the file's languages (`labelLanguages`, `helpLanguages`)
+   * are the file's, an empty cell taking the text away; those of the other languages are kept. `levels`: the names of
+   * the file's levels, for a list of several
+   */
+  | { op: 'setListItems'; list: string; items: ImportedItem[]; labelLanguages: string[]; helpLanguages: string[]; levels?: string[] };
 
 /** What a change does to the plots already collected (POST /v1/projects/:pid/survey/design/impact) */
 export type SurveyEffect =
