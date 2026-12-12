@@ -621,7 +621,7 @@ export function writeCalculatedSystem(lang: AiLanguage, surveyLanguage: string):
     ...designCommon(lang, surveyLanguage),
     'A calculated attribute is a value the form works out by itself from other answers; nobody answers it. It is a list of cases tried from the first: the first whose condition holds gives the value; a case without a condition holds always, so it comes last ("otherwise"). When no case holds, the value stays empty.',
     CONDITION_WORDS.replace('the question the condition is for', 'the calculated attribute'),
-    `Each case (at most ${MAX_CASES}) has a condition and one result. "condition": the condition as JSON text, {"kind":"all"|"any","parts":[{"question":<name>,"test":<test>,"value":<value>}]}; or "" when "conditionExpression" says it (an expression of Collect's language, only when the rows cannot say it), or when both are "" (the last case, "otherwise"). "result" and "value":`,
+    `Write at most 12 cases (for the classes of a number over a wide range, wider classes rather than more). Each case has a condition and one result. "condition": the condition as JSON text, {"kind":"all"|"any","parts":[{"question":<name>,"test":<test>,"value":<value>}]}; or "" when "conditionExpression" says it (an expression of Collect's language, only when the rows cannot say it), or when both are "" (the last case, "otherwise"). "result" and "value":`,
     '- "value": the value as it is: for a choice one of its list\'s codes, for yes/no true or false, a number, or a text;',
     '- "sameAs": "value" is the name of another question whose answer it copies;',
     '- "expression": "value" is an expression of Collect\'s language (XPath 1.0) giving the value, naming questions by their name: arithmetic (+, -, *, div, mod), floor(), ceiling(), round(), number(), concat(), substring(), string-length(), normalize-space(), translate(), idm:blank(name), idm:not-blank(name), math:pow(x, y). Only when neither a value nor sameAs says it.',
@@ -733,4 +733,22 @@ export function examplesOfModel(raw: unknown, types: ReadonlyMap<string, Questio
     byExample.set(x.example as number, example);
   }
   return [...byExample.entries()].sort((p, q) => p[0] - q[0]).slice(0, MAX_EXAMPLES).map(([, e]) => e);
+}
+
+/**
+ * A condition's values read by their question's type: a number or a yes/no the model wrote as text ("2000", "true")
+ * as the number or the boolean the checks take (Gemini, given a condition as JSON text, writes them so)
+ */
+export function typedRows(rows: ConditionRows, typeOf: (name: string) => QuestionType | undefined): ConditionRows {
+  return {
+    kind: rows.kind,
+    parts: rows.parts.map((p) => {
+      if (typeof p.value !== 'string') return p;
+      const type = typeOf(p.question);
+      const text = p.value.trim();
+      if ((type === 'integer' || type === 'decimal') && text !== '' && Number.isFinite(Number(text))) return { ...p, value: Number(text) };
+      if (type === 'yesNo' && (text === 'true' || text === 'false')) return { ...p, value: text === 'true' };
+      return p;
+    }),
+  };
 }

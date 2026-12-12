@@ -374,7 +374,8 @@ describe('POST /survey/help', () => {
         list: '',
         newList: [{ code: 'LOW', label: 'Low' }, { code: 'HIGH', label: 'High' }, { code: 'bad code!', label: 'Bad' }],
         cases: [
-          { condition: JSON.stringify({ kind: 'all', parts: [{ question: 'integer_demo', test: 'lt', value: 100 }] }), conditionExpression: '', result: 'value', value: 'LOW' },
+          // A number written as text, as Gemini writes it in a condition given as JSON text: read as the number
+          { condition: JSON.stringify({ kind: 'all', parts: [{ question: 'integer_demo', test: 'lt', value: '100' }] }), conditionExpression: '', result: 'value', value: 'LOW' },
           { condition: JSON.stringify({ kind: 'all', parts: [{ question: 'made_up', test: 'answered' }] }), conditionExpression: '', result: 'value', value: 'LOW' },
           { condition: JSON.stringify({ kind: 'all', parts: [{ question: 'integer_demo', test: 'gte', value: 100 }] }), conditionExpression: '', result: 'value', value: 'NOPE' },
           { condition: '{"kind":', conditionExpression: '', result: 'value', value: 'HIGH' },

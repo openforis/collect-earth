@@ -70,6 +70,7 @@ import {
   WRITE_CALCULATED_SCHEMA,
   writeCalculatedSystem,
   writeCalculatedTurn,
+  typedRows,
   type CalculatedTarget,
 } from '../ai/surveyHelp.js';
 import { CepError, readCep, type CepFiles } from '../cep.js';
@@ -98,6 +99,12 @@ import type {
   SurveyProblem,
 } from '../wire/survey.js';
 import { NOT_ENABLED, SESSION_REQUIRED, sendOneCallRefusal, UNAVAILABLE } from './ai.js';
+
+/**
+ * The calculated attribute's call: more room than the other help's, since its thinking can take the 8,192 output
+ * tokens before the answer (and asked again with more, it ran past the help's 90 s: "classes of 500 m" on Demo 2)
+ */
+const WRITE_CALCULATED_TIMEOUT_MS = 120_000;
 
 const bad = (reason: string) => ({ error: 'bad_request', reason });
 const isString = (v: unknown, max: number): v is string => typeof v === 'string' && v.trim() !== '' && v.length <= max;
@@ -183,8 +190,8 @@ export async function registerSurveyHelpRoutes(app: FastifyInstance, store: Stor
     const surveyLanguage = typeof body.surveyLanguage === 'string' && design.languages.includes(body.surveyLanguage) ? body.surveyLanguage : design.languages[0];
     const structure = () => helpStructure(design, surveyLanguage);
     await runs.failStale(projectId);
-    const call = (system: string, turn: string, schema: object, maxOutputTokens: number) =>
-      runs.surveyHelp(projectId, userId, { system, turn, schema, maxOutputTokens }, settings);
+    const call = (system: string, turn: string, schema: object, maxOutputTokens: number, timeoutMs?: number) =>
+      runs.surveyHelp(projectId, userId, { system, turn, schema, maxOutputTokens, ...(timeoutMs ? { timeoutMs } : {}) }, settings);
     const records = async () => (await store.listRecordSummaries(projectId)) as ImpactRecord[];
     const send = (answer: SurveyHelpAnswer) => reply.header('cache-control', 'no-store').send(answer);
     // What the form shows and a coordinator can give a show-when: tables, and questions nobody fills by themselves
@@ -319,7 +326,7 @@ export async function registerSurveyHelpRoutes(app: FastifyInstance, store: Stor
               cases: existing.formulas!.map((f) => `${f.when ? `when ${f.when}` : 'otherwise'} -> ${f.expression ?? JSON.stringify(f.value)}`),
             }
           : { kind: 'new', place: table ? table.name : 'plot' };
-        const out = await call(writeCalculatedSystem(language, surveyLanguage), writeCalculatedTurn(structure(), target, plain(body.text, MAX_REQUEST)), WRITE_CALCULATED_SCHEMA, 8192);
+        const out = await call(writeCalculatedSystem(language, surveyLanguage), writeCalculatedTurn(structure(), target, plain(body.text, MAX_REQUEST)), WRITE_CALCULATED_SCHEMA, 16384, WRITE_CALCULATED_TIMEOUT_MS);
         if (!out.ok) return sendOneCallRefusal(reply, out, settings);
         const json = out.json as { possible?: unknown; why?: unknown; cases?: unknown; tryWith?: unknown };
         const why = plain(json.why, MAX_WHY_TEXT);
@@ -371,11 +378,14 @@ export async function registerSurveyHelpRoutes(app: FastifyInstance, store: Stor
         const dropped: Array<{ case: number; reason: string }> = [];
         (Array.isArray(json.cases) ? json.cases.slice(0, MAX_CASES) : []).forEach((raw, i) => {
           const c = caseOfModel(raw);
+          if (typeof c !== 'string' && c.whenRows) c.whenRows = typedRows(c.whenRows, (n) => byName.get(n)?.type);
           const result = typeof c === 'string' ? c : check([c]);
           if (typeof result === 'string') dropped.push({ case: i + 1, reason: result });
           else kept.push(c as NewFormula);
         });
-        if (kept.length === 0) return none(dropped.length > 0 ? 'No case the assistant wrote passed the checks.' : 'The assistant wrote no case.');
+        if (kept.length === 0) {
+          return none(dropped.length > 0 ? `No case the assistant wrote passed the checks (${dropped.slice(0, 3).map((d) => `case ${d.case}: ${d.reason}`).join(' ')})` : 'The assistant wrote no case.');
+        }
         const all = check(kept);
         if (typeof all === 'string') return none(all);
         const after = surveyDesign(all.bytes());
