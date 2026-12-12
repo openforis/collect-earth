@@ -34,3 +34,9 @@ test("validateSceneRequest accepts a known sensor with a numeric timeStart", () 
 test("validateSceneRequest coerces a numeric string timeStart", () => {
   assert.deepEqual(validateSceneRequest({ sensor: "landsat", timeStart: "1609459200000" }), { sensor: "landsat", timeStart: 1609459200000 });
 });
+
+test("validateSceneRequest keeps only a non-default bands and refuses an unknown one", () => {
+  assert.deepEqual(validateSceneRequest({ sensor: "landsat", timeStart: 1, bands: "false-colour" }), { sensor: "landsat", timeStart: 1 });
+  assert.deepEqual(validateSceneRequest({ sensor: "hls", timeStart: 1, bands: "true-colour" }), { sensor: "hls", timeStart: 1, bands: "true-colour" });
+  assertBadRequest(() => validateSceneRequest({ sensor: "landsat", timeStart: 1, bands: "vv" }), /bands/);
+});

@@ -244,13 +244,29 @@ describe("LayersPanel", () => {
     fireEvent.click(screen.getByRole("button", { name: "set scene" }));
     fireEvent.click(compareCheckbox());
     expect(leftTab().textContent).toBe("Left: Landsat 8 2023-11-14");
-    expect(rightTab().textContent).toBe("Right: Scene (click a chart point)");
+    expect(rightTab().textContent).toBe("Right: No scene yet");
     expect(radio(/Scene/).disabled).toBe(true);
     expect(swapButton().disabled).toBe(true);
+    // Difference points at the Scene row's instruction rather than repeating it.
+    const difference = screen.getByRole("checkbox", { name: /Difference/ }) as HTMLInputElement;
+    expect(document.getElementById(difference.getAttribute("aria-describedby")!)!.textContent).toBe("Scene (click a chart point)");
+    expect(screen.queryByText("No scene selected.")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "set scene" }));
     expect(rightTab().textContent).toBe("Right: Landsat 8 2023-11-14");
     expect(radio(/Scene: Landsat 8/).checked).toBe(true);
     expect(swapButton().disabled).toBe(false);
+  });
+
+  it("the chosen scene row has the scenes' band selector, remembered for every scene", () => {
+    setup();
+    expect(screen.queryByRole("combobox", { name: "Scene bands" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "set scene" }));
+    const select = bands("Scene");
+    expect(Array.from(select.options).map((o) => o.value)).toEqual(["false-colour", "true-colour"]);
+    expect(select.title).toBe("False colour (forest shows orange, bare soil green)");
+    fireEvent.change(select, { target: { value: "true-colour" } });
+    expect(bands("Scene").value).toBe("true-colour");
+    expect(localStorage.getItem("explorer.sceneBands")).toBe("true-colour");
   });
 
   it("Basemap only leaves no slider; on the right its tab names it, Difference says why it is off, and Swap puts it on the left", () => {
@@ -436,14 +452,18 @@ describe("LayersPanel", () => {
   });
 
   describe("band selector", () => {
-    it("offers the catalogue's band choices on every imagery row, starting at the entry's bands", () => {
+    it("shows only on the chosen row, with the catalogue's choices from the entry's bands and what they show as its tooltip", () => {
       setup(JSON.stringify({ v: 1, layers: [{ type: "sentinel2", bands: "true-colour" }, { type: "landsat" }] }));
       expect(Array.from(bands("Sentinel-2").options).map((o) => [o.value, o.textContent])).toEqual([
         ["false-colour", "False colour"],
         ["true-colour", "True colour"],
       ]);
       expect(bands("Sentinel-2").value).toBe("true-colour");
+      expect(bands("Sentinel-2").title).toBe("True colour (as the eye sees it)");
+      expect(screen.queryByRole("combobox", { name: "Landsat bands" })).toBeNull();
+      fireEvent.click(radio(/^Landsat/));
       expect(bands("Landsat").value).toBe("false-colour");
+      expect(screen.queryByRole("combobox", { name: "Sentinel-2 bands" })).toBeNull();
     });
 
     it("a Sentinel-1 row is named Sentinel-1 <year>, offers its radar bands as VV and VH, and its slider starts in 2015", () => {
@@ -455,16 +475,19 @@ describe("LayersPanel", () => {
         ["vh", "VH"],
       ]);
       expect(bands("Sentinel-1").value).toBe("vh");
+      expect(bands("Sentinel-1").title).toBe("VH radar (bright on forest and dense vegetation)");
       const s1Slider = screen.getByRole("slider", { name: "Sentinel-1 year" }) as HTMLInputElement;
       expect([s1Slider.min, s1Slider.max]).toEqual(["2015", "2025"]);
     });
 
     it("changing it keeps the active layer and leaves the other rows' bands alone", () => {
       setup(JSON.stringify({ v: 1, layers: [{ type: "landsat", label: "A" }, { type: "landsat", label: "B" }] }));
+      fireEvent.click(radio(/^B [0-9]{4}$/));
       fireEvent.change(bands("B"), { target: { value: "true-colour" } });
       expect(bands("B").value).toBe("true-colour");
+      expect(activeLayer()).toBe("1");
+      fireEvent.click(radio(/^A [0-9]{4}$/));
       expect(bands("A").value).toBe("false-colour");
-      expect(activeLayer()).toBe("0");
     });
   });
 

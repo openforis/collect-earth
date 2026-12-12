@@ -174,6 +174,8 @@ export const indexLabel = (params: ChartEntry["params"], custom = t("config.cust
 
 /** The allowed values of a layer type's choice parameter `name`, from the catalogue. */
 export const layerChoices = (type: string, name: string) => catalogue.layers[type].params[name].values as string[];
+/** The band combinations of a scene (the server's SCENE_BANDS in ee/scene.js), the first the default. */
+export const SCENE_BANDS = ["false-colour", "true-colour"];
 
 /** The years an entry's slider offers: its `years`, else its type's first year (`from`, else `min`) to the plot's end year. */
 export function yearRange(entry: LayerEntry, end: string): [number, number] {

@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { LAST_12_MONTHS, usePlot, type LayerId, type PlotState, type Side, type Year } from "../state/PlotContext";
-import { layerChoices, noYears, yearRange, type LayerEntry } from "../lib/config";
+import { layerChoices, noYears, SCENE_BANDS, yearRange, type LayerEntry } from "../lib/config";
 import { differenceBlocked } from "./LayerSources";
 import { t } from "../lib/i18n";
+import { ct } from "../configure/texts";
 import { usePref } from "../lib/prefs";
 
 const COMMIT_DELAY_MS = 400;
@@ -31,12 +32,14 @@ interface RadioProps {
   active: LayerId;
   disabled?: boolean;
   onSelect: (id: LayerId) => void;
+  /** The label's element id, for a control it describes. */
+  labelId?: string;
 }
 
 /** One row of the layer radio group. Module-level so it keeps its identity across renders. */
-function Radio({ id, label, active, disabled, onSelect }: RadioProps) {
+function Radio({ id, label, active, disabled, onSelect, labelId }: RadioProps) {
   return (
-    <label className="layer-row">
+    <label className="layer-row" id={labelId}>
       <input type="radio" name="layer" checked={active === id} disabled={disabled} onChange={() => onSelect(id)} />
       {label}
     </label>
@@ -60,6 +63,24 @@ function labelOf(entry: LayerEntry, year: Year | undefined) {
 
 /** "false-colour" -> "False colour", "vv" -> "VV" (a radar polarisation). */
 const bandsText = (v: string) => (v.length === 2 ? v.toUpperCase() : t(`bands.${v}` as "bands.false-colour"));
+
+/** What a band combination shows, as the editor says it; none for radar false colour (the editor's text is optical). */
+const bandsHint = (v: string, radar: boolean) => (radar && v === "false-colour" ? undefined : ct(`choice.${v}` as "choice.vv"));
+
+/** The band selector of the chosen row; the scenes' (`i` "scene") are shared by every scene. */
+function BandSelect({ i, name, choices, radar = false }: { i: number | "scene"; name: string; choices: string[]; radar?: boolean }) {
+  const p = usePlot();
+  const value = p.bandsOf(i);
+  return (
+    <select aria-label={t("layers.bandsAria", { name })} title={bandsHint(value, radar)} value={value} onChange={(e) => p.setBands(i, e.target.value)}>
+      {choices.map((v) => (
+        <option key={v} value={v}>
+          {bandsText(v)}
+        </option>
+      ))}
+    </select>
+  );
+}
 
 /**
  * A year that follows its slider at once but is handed to `commit` only once it has been stable for COMMIT_DELAY_MS
@@ -117,14 +138,14 @@ function YearSlider({ entry, year, label, onChange }: { entry: LayerEntry; year:
         onChange={(e) => onChange(Number(e.target.value) > max ? LAST_12_MONTHS : Number(e.target.value))}
         style={{ "--stops": lastStop - min } as React.CSSProperties}
       />
-      <span>{lastStop > max ? t("layers.last12Short") : max}</span>
+      <span>{lastStop > max ? t("layers.last12") : max}</span>
     </div>
   );
 }
 
 /**
- * An imagery entry's radio row for the open side with its band selector, and its year slider while it is that side's
- * layer; each row owns its pending year, keyed by side so that year never crosses tabs.
+ * An imagery entry's radio row for the open side, and its band selector and year slider while it is that side's
+ * layer (one selector in sight, on the row it changes); each row owns its pending year, keyed by side so that year never crosses tabs.
  */
 function LayerRow({ i, entry }: { i: number; entry: LayerEntry }) {
   const p = usePlot();
@@ -137,13 +158,7 @@ function LayerRow({ i, entry }: { i: number; entry: LayerEntry }) {
     <>
       <div className="layer-line">
         <Radio id={i} label={labelOf(entry, draftYear)} active={shown.layer} onSelect={p.setLayer} />
-        <select aria-label={t("layers.bandsAria", { name: nameOf(entry) })} value={p.bandsOf(i)} onChange={(e) => p.setBands(i, e.target.value)}>
-          {layerChoices(entry.type, "bands").map((v) => (
-            <option key={v} value={v}>
-              {bandsText(v)}
-            </option>
-          ))}
-        </select>
+        {shown.layer === i && <BandSelect i={i} name={nameOf(entry)} choices={layerChoices(entry.type, "bands")} radar={entry.type === "sentinel1"} />}
       </div>
       {shown.layer === i && <YearSlider entry={entry} year={draftYear} label={t("layers.yearAria", { name: nameOf(entry) })} onChange={setDraftYear} />}
     </>
@@ -153,7 +168,8 @@ function LayerRow({ i, entry }: { i: number; entry: LayerEntry }) {
 /** A side's image in words: its entry's row label at its year, its scene's label, or the prompt to click a chart point. */
 function imageOf(p: PlotState, side: Side) {
   const { layer, yearOf, scene } = sideOf(p, side);
-  if (layer === "scene") return scene ? scene.label : t("layers.sceneNone");
+  // The Scene row below says how to choose one.
+  if (layer === "scene") return scene ? scene.label : t("layers.sceneEmpty");
   if (layer === "base") return t("layers.base");
   return labelOf(p.layers[layer], yearOf(layer));
 }
@@ -188,6 +204,8 @@ export default function LayersPanel() {
   const [open, setOpen] = usePref(narrow ? "explorer.layers.narrow" : "explorer.layers", !narrow);
   const shown = sideOf(p, p.side);
   const blocked = differenceBlocked(p);
+  // A missing scene is already said by the tab and the Scene row: the checkbox points at that row instead of a note.
+  const noScene = blocked === t("err.noScene");
 
   return (
     <div className={open ? "layers-panel" : "layers-panel layers-collapsed"}>
@@ -208,13 +226,17 @@ export default function LayersPanel() {
         {p.layers.map((entry, i) => (
           <LayerRow key={`${p.side}${i}`} i={i} entry={entry} />
         ))}
-        <Radio
-          id="scene"
-          label={shown.scene ? t("layers.scene", { label: shown.scene.label }) : t("layers.sceneNone")}
-          active={shown.layer}
-          disabled={!shown.scene}
-          onSelect={p.setLayer}
-        />
+        <div className="layer-line">
+          <Radio
+            id="scene"
+            labelId="scene-row"
+            label={shown.scene ? t("layers.scene", { label: shown.scene.label }) : t("layers.sceneNone")}
+            active={shown.layer}
+            disabled={!shown.scene}
+            onSelect={p.setLayer}
+          />
+          {shown.layer === "scene" && shown.scene && <BandSelect i="scene" name={t("layers.sceneName")} choices={SCENE_BANDS} />}
+        </div>
         <Radio id="base" label={t("layers.base")} active={shown.layer} onSelect={p.setLayer} />
         {p.compare && (
           <>
@@ -223,12 +245,12 @@ export default function LayersPanel() {
                 type="checkbox"
                 checked={p.difference && !blocked}
                 disabled={!!blocked}
-                aria-describedby={blocked ? "difference-note" : undefined}
+                aria-describedby={blocked ? (noScene ? "scene-row" : "difference-note") : undefined}
                 onChange={(e) => p.setDifference(e.target.checked)}
               />
               {t("layers.difference")}
             </label>
-            {blocked && (
+            {blocked && !noScene && (
               <p className="layer-note" id="difference-note">
                 {blocked}
               </p>

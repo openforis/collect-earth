@@ -188,7 +188,7 @@ function registerRoutes(app, { cache = defaultCache, rateLimit = defaultRateLimi
   app.post("/api/series/forest-loss", route("series/forest-loss", TTL.alerts, null, (p, g) => forestLoss(g), null, noDates));
   app.post(
     "/api/tiles/scene",
-    route("tiles/scene", TTL.tiles, TILE_SOURCES["tiles/scene"].extrasOf, (p, g, x) => sceneTiles(g, p.start, p.end, x.sensor, x.timeStart), null, noDates)
+    route("tiles/scene", TTL.tiles, TILE_SOURCES["tiles/scene"].extrasOf, (p, g, x) => sceneTiles(g, p.start, p.end, x.sensor, x.timeStart, x.bands), null, noDates)
   );
   // NDVI(right) - NDVI(left). The plot's dates stay in the key: a last-12-months Sentinel-2 side depends on `end`.
   app.post(
