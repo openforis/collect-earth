@@ -1,6 +1,6 @@
 import { useApi, type ApiOptions } from "../hooks/useApi";
 import { postApi, type PlotBody, type TileResponse } from "../lib/api";
-import { nonDefault, noYears, type LayerEntry } from "../lib/config";
+import { nonDefault, noYears, SCENE_BANDS, type LayerEntry } from "../lib/config";
 import { t } from "../lib/i18n";
 import { usePlot, type LayerId, type PlotState, type Scene, type Side, type Year } from "../state/PlotContext";
 
@@ -38,7 +38,7 @@ type Sides = Pick<PlotState, "layers" | "yearOf" | "rightYearOf" | "bandsOf" | "
 
 /**
  * The tile request of one side: its layer (an entry, with that side's year and the row's bands, or that side's
- * scene); undefined for the basemap, for the scene layer while that side has no scene, and for an entry with no
+ * scene with the scenes' bands); undefined for the basemap, for the scene layer while that side has no scene, and for an entry with no
  * year in the plot's period (`noYears`).
  */
 export function tileSide(p: Sides, side: Side): TileSide | undefined {
@@ -46,7 +46,9 @@ export function tileSide(p: Sides, side: Side): TileSide | undefined {
   if (layer === "base") return undefined;
   if (layer === "scene") {
     const scene = side === "left" ? p.scene : p.compareScene;
-    return scene && { path: "tiles/scene", sensor: scene.sensor, timeStart: scene.timeStart };
+    const bands = p.bandsOf("scene");
+    // The default bands are not sent, so the request (and the server's key) stays as it was.
+    return scene && { path: "tiles/scene", sensor: scene.sensor, timeStart: scene.timeStart, ...(bands !== SCENE_BANDS[0] && { bands }) };
   }
   if (noYears(p.layers[layer], p.end)) return undefined;
   // The row's band selector overrides the entry's bands.

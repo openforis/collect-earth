@@ -45,14 +45,17 @@ const WelcomeHelp = lazy(() => import("./components/WelcomeHelp"));
 const GUIDE_KEY = "explorer.guide";
 const GUIDE_SESSIONS = 3;
 
-/** One line of the map status box: `none` for a side without imagery, else loading / error (with Retry when retryable) / the layer label. */
-function TileStatus({ side, tiles, none }: { side?: string; tiles: ApiState<TileResponse>; none?: string }) {
+/**
+ * One line of the map status box: `none` for a side without imagery, else loading / error (with Retry when retryable) /
+ * `label` (a scene's, as the Layers panel names it), else the layer label.
+ */
+function TileStatus({ side, tiles, none, label }: { side?: string; tiles: ApiState<TileResponse>; none?: string; label?: string }) {
   const text =
     tiles.status === "loading"
       ? t("tile.loading")
       : tiles.status === "error"
         ? t("tile.failed", { error: errorText(tiles.error) })
-        : tiles.data && tileLabel(tiles.data.label);
+        : tiles.data && (label ?? tileLabel(tiles.data.label));
   return (
     // A new element for a failure: screen readers announce an alert inserted with its text, not a role added later.
     <div key={tiles.status === "error" ? "error" : "status"} role={tiles.status === "error" ? "alert" : undefined}>
@@ -121,8 +124,8 @@ function Viewer() {
             <TileStatus tiles={change} />
           ) : (
             <>
-              <TileStatus side={compare ? t("map.left") : undefined} tiles={tiles} none={none("left")} />
-              {compare && <TileStatus side={t("map.right")} tiles={right} none={none("right")} />}
+              <TileStatus side={compare ? t("map.left") : undefined} tiles={tiles} none={none("left")} label={p.activeLayer === "scene" ? p.scene?.label : undefined} />
+              {compare && <TileStatus side={t("map.right")} tiles={right} none={none("right")} label={p.compareLayer === "scene" ? p.compareScene?.label : undefined} />}
             </>
           )}
         </div>

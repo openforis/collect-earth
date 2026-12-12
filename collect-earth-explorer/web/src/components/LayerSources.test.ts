@@ -16,7 +16,7 @@ const state = (left: LayerId, right: LayerId, rightYears: Record<number, Year | 
   layers,
   yearOf: (i: number) => rows[i as keyof typeof rows],
   rightYearOf: (i: number) => rightYears[i],
-  bandsOf: (i: number) => (i === 1 ? "true-colour" : "false-colour"),
+  bandsOf: (i: number | "scene") => (i === 1 ? "true-colour" : "false-colour"),
   activeLayer: left,
   compareLayer: right,
   scene,
@@ -36,6 +36,12 @@ describe("tileSide", () => {
     expect(tileSide(state("scene", "scene", rows, LANDSAT, S2), "right")).toEqual({ path: "tiles/scene", sensor: "sentinel2", timeStart: S2.timeStart });
     expect(tileSide(state("scene", "scene", rows, LANDSAT), "left")).toMatchObject({ timeStart: LANDSAT.timeStart });
     expect(tileSide(state("scene", "scene", rows, LANDSAT), "right")).toBeUndefined();
+  });
+
+  it("a scene sends the scenes' bands only when not the default", () => {
+    const trueScenes = { ...state("scene", 1, rows, LANDSAT), bandsOf: (i: number | "scene") => (i === "scene" ? "true-colour" : "false-colour") };
+    expect(tileSide(trueScenes, "left")).toEqual({ path: "tiles/scene", sensor: "landsat", timeStart: LANDSAT.timeStart, bands: "true-colour" });
+    expect(tileSide(state("scene", 1, rows, LANDSAT), "left")).toEqual({ path: "tiles/scene", sensor: "landsat", timeStart: LANDSAT.timeStart });
   });
 
   it("the basemap: no request on either side", () => {

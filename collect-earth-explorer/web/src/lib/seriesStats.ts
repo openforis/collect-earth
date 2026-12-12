@@ -5,7 +5,8 @@ import type { Point } from "./csv";
 /** A date (epoch ms) as its UTC day, YYYY-MM-DD. */
 export const isoDay = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 /** The point's own sensor when the API names it (Landsat's LANDSAT_8 as LANDSAT 8, HLS S30). */
-export const sensorName = (p: Point) => (typeof p.sensor === "string" ? p.sensor.replace("_", " ") : undefined);
+// "LANDSAT_8" -> "Landsat 8", the way the map and the rest of the page write the sensor.
+export const sensorName = (p: Point) => (typeof p.sensor === "string" ? p.sensor.replace("_", " ").replace(/^LANDSAT/, "Landsat") : undefined);
 /** The web's label of a point's scene (not the API's tile label): its sensor, else `name`, and its day. */
 export const sceneLabel = (name: string, p: Point) => `${sensorName(p) ?? name} ${isoDay(p.date)}`;
 

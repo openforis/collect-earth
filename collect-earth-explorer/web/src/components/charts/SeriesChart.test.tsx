@@ -487,7 +487,7 @@ describe("SeriesChart keyboard scene choice", () => {
     const points: Point[] = [...POINTS, { date: T1 + 86400000, value: 0.5, sensor: "LANDSAT_8" }];
     render(<SeriesChart points={points} name="NDVI" onClickPoint={onClickPoint} selected={T0} />);
     const select = screen.getByLabelText("Scene to show on the map") as HTMLSelectElement;
-    expect([...select.options].map((o) => o.text)).toEqual(["–", "2021-01-18 · LANDSAT 8 · 0.500", "2021-01-17 · 0.600", "2021-01-01 · 0.400"]);
+    expect([...select.options].map((o) => o.text)).toEqual(["–", "2021-01-18 · Landsat 8 · 0.500", "2021-01-17 · 0.600", "2021-01-01 · 0.400"]);
     expect(select.value).toBe("0");
     fireEvent.change(select, { target: { value: "1" } });
     expect(onClickPoint).toHaveBeenCalledWith(points[1]);

@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { PlotParams, Polygon } from "../lib/urlParams";
-import { yearRange, type ChartEntry, type LayerEntry, type resolveConfig } from "../lib/config";
-import { writePref } from "../lib/prefs";
+import { SCENE_BANDS, yearRange, type ChartEntry, type LayerEntry, type resolveConfig } from "../lib/config";
+import { usePref, writePref } from "../lib/prefs";
 import type { Status } from "../hooks/useApi";
 import type { Summary } from "../lib/seriesStats";
 import { storedView, viewKey, yearBefore, type View } from "./view";
@@ -28,9 +28,9 @@ export interface PlotState extends PlotParams {
   activeLayer: LayerId;
   /** The left side's year of Landsat or Sentinel-2 entry `i`; undefined for a Sentinel-2 entry with a fixed window. */
   yearOf: (i: number) => Year | undefined;
-  /** The band combination of entry `i`, on both sides. */
-  bandsOf: (i: number) => string;
-  setBands: (i: number, b: string) => void;
+  /** The band combination of entry `i`, or of the scenes, on both sides. */
+  bandsOf: (i: number | "scene") => string;
+  setBands: (i: number | "scene", b: string) => void;
   /** The left side's scene. */
   scene?: Scene;
   /** The side a choice (layer, year, chart point) goes to: the open tab while comparing, else the left. */
@@ -104,6 +104,8 @@ export function PlotProvider({
   const [activeLayer, setActiveLayer] = useState<LayerId>(view.active);
   const [years, setYears] = useState(view.years);
   const [bands, setBandsState] = useState(view.bands);
+  // The scenes' bands are not an entry's, so they are remembered apart (for every configuration).
+  const [sceneBands, setSceneBands] = usePref("explorer.sceneBands", SCENE_BANDS[0]);
   const [scene, setSceneState] = useState<Scene>();
   const [compare, setCompareState] = useState(view.compare);
   const [compareLayer, setCompareLayer] = useState<LayerId>(view.compareLayer);
@@ -217,8 +219,14 @@ export function PlotProvider({
   const yearOf = useCallback((i: number) => years[i], [years]);
   const rightYearOf = useCallback((i: number) => rightYears[i], [rightYears]);
   const setYear = useCallback((s: Side, i: number, y: Year) => (s === "left" ? setYears : setRightYears)((ys) => ({ ...ys, [i]: y })), []);
-  const bandsOf = useCallback((i: number) => bands[i], [bands]);
-  const setBands = useCallback((i: number, b: string) => setBandsState((bs) => ({ ...bs, [i]: b })), []);
+  const bandsOf = useCallback(
+    (i: number | "scene") => (i !== "scene" ? bands[i] : SCENE_BANDS.includes(sceneBands) ? sceneBands : SCENE_BANDS[0]),
+    [bands, sceneBands],
+  );
+  const setBands = useCallback(
+    (i: number | "scene", b: string) => (i === "scene" ? setSceneBands(b) : setBandsState((bs) => ({ ...bs, [i]: b }))),
+    [setSceneBands],
+  );
   const setPlot = useCallback((p?: Polygon) => {
     setDrawn(p);
     setSceneState(undefined);

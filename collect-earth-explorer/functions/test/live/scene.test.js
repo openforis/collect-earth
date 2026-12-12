@@ -44,6 +44,9 @@ test("sentinel2 series has dated, in-range NDVI points and its first scene is se
   assert.equal(r.sensor, "sentinel2");
   assert.equal(r.label, `Sentinel-2 ${isoDate(clicked.date)}`);
   await assertTileIsImage(r.tileUrl);
+  const rgb = await sceneTiles(g, "2022-01-01", "2022-07-01", "sentinel2", clicked.date, "true-colour");
+  assert.notEqual(rgb.tileUrl, r.tileUrl);
+  await assertTileIsImage(rgb.tileUrl);
 });
 
 test("sentinel2 series clamps a pre-2015 start instead of failing", live, async () => {
@@ -76,6 +79,7 @@ test("landsat scene from a series point is served as tiles labelled with its dat
   assert.equal(r.sensor, "landsat");
   assert.equal(r.label, `Landsat ${isoDate(clicked.date)}`);
   await assertTileIsImage(r.tileUrl);
+  await assertTileIsImage((await sceneTiles(g, "2021-01-01", "2021-07-01", "landsat", clicked.date, "true-colour")).tileUrl);
 });
 
 test("landsat scene from a 2016 CCDC observed point resolves even when the series windows would exclude its sensor", { ...live, timeout: 300000 }, async () => {

@@ -40,6 +40,7 @@ test("hls series merges L30 and S30 points with sensor and cloud, and its scenes
     const r = await sceneTiles(g, "2022-01-01", "2023-01-01", "hls", clicked.date);
     assert.equal(r.label, `HLS ${isoDate(clicked.date)}`);
     await assertTileIsImage(r.tileUrl);
+    await assertTileIsImage((await sceneTiles(g, "2022-01-01", "2023-01-01", "hls", clicked.date, "true-colour")).tileUrl);
   }
 });
 

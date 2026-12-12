@@ -31,8 +31,11 @@ describe("in a Spanish browser", () => {
     expect(screen.getByRole("radio", { name: "Sentinel-2, últimos 12 meses" })).toBeTruthy();
     expect(screen.getByRole("radio", { name: "Escena (clic en un punto del gráfico)" })).toBeTruthy();
     expect(screen.getByRole("slider", { name: "Año de Sentinel-2" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("radio", { name: /^Landsat/ }));
     const bands = screen.getByRole("combobox", { name: "Bandas de Landsat" });
     expect([...bands.querySelectorAll("option")].map((o) => o.textContent)).toEqual(["Falso color", "Color real"]);
+    expect(bands.getAttribute("title")).toBe("Falso color (el bosque se ve naranja, el suelo desnudo verde)");
+    fireEvent.click(screen.getByRole("radio", { name: "Sentinel-2, últimos 12 meses" }));
     fireEvent.click(screen.getByRole("checkbox", { name: "Comparar dos imágenes" }));
     const sides = screen.getByRole("group", { name: "Lado a cambiar" });
     expect([...sides.querySelectorAll("button")].map((b) => b.textContent)).toEqual([

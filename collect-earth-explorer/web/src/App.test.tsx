@@ -494,14 +494,14 @@ describe("App", () => {
     window.history.replaceState({}, "", PLOT_URL);
     render(<App />);
     fireEvent.click(await screen.findByRole("button", { name: "point 1600000000000" }));
-    expect(await screen.findByText("Sentinel-2 scene 1600000000000")).toBeTruthy();
+    expect(await screen.findByText("Sentinel-2 1600000000000")).toBeTruthy();
     fireEvent.click(screen.getByRole("checkbox", { name: "Compare two images" }));
     // The scene layer on the right with no scene of its own until the next click.
-    expect(screen.getByRole("button", { name: /^Right:/ }).textContent).toBe("Right: Scene (click a chart point)");
+    expect(screen.getByRole("button", { name: /^Right:/ }).textContent).toBe("Right: No scene yet");
     expect((screen.getByRole("checkbox", { name: /Difference/ }) as HTMLInputElement).disabled).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: "point 1700000000000" }));
-    expect(await screen.findByText("Right: Sentinel-2 scene 1700000000000")).toBeTruthy();
-    expect(screen.getByText("Left: Sentinel-2 scene 1600000000000")).toBeTruthy();
+    expect(await screen.findAllByText("Right: Sentinel-2 1700000000000")).toBeTruthy();
+    expect(screen.getAllByText("Left: Sentinel-2 1600000000000")).toBeTruthy();
     expect(callsTo(fetchMock, "/api/tiles/scene").map((c) => bodyOf(c).timeStart)).toEqual([1600000000000, 1700000000000]);
     const compareMap = screen.getByTestId("compare-map");
     expect(compareMap.getAttribute("data-left")).toBe(sceneTile(1600000000000).tileUrl);
@@ -509,14 +509,14 @@ describe("App", () => {
     expect((screen.getByRole("checkbox", { name: /Difference/ }) as HTMLInputElement).disabled).toBe(false);
 
     fireEvent.click(screen.getByRole("button", { name: "Swap sides" }));
-    expect(await screen.findByText("Left: Sentinel-2 scene 1700000000000")).toBeTruthy();
-    expect(await screen.findByText("Right: Sentinel-2 scene 1600000000000")).toBeTruthy();
+    expect(await screen.findAllByText("Left: Sentinel-2 1700000000000")).toBeTruthy();
+    expect(await screen.findAllByText("Right: Sentinel-2 1600000000000")).toBeTruthy();
 
     // With the Left tab open a click sets the left.
     fireEvent.click(screen.getByRole("button", { name: /^Left:/ }));
     fireEvent.click(screen.getByRole("button", { name: "point 1600000000000" }));
-    expect(await screen.findByText("Left: Sentinel-2 scene 1600000000000")).toBeTruthy();
-    expect(screen.getByText("Right: Sentinel-2 scene 1600000000000")).toBeTruthy();
+    expect(await screen.findAllByText("Left: Sentinel-2 1600000000000")).toBeTruthy();
+    expect(screen.getAllByText("Right: Sentinel-2 1600000000000")).toBeTruthy();
   });
 
   it("the scene on the right without a scene of its own shows no imagery, requests nothing and says so in the status box", async () => {

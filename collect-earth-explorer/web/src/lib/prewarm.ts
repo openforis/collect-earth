@@ -14,7 +14,7 @@ function viewRequests(layers: LayerEntry[], view: View, p: PlotBody) {
     layers,
     yearOf: (i: number) => view.years[i],
     rightYearOf: (i: number) => (view.rightYears ?? view.years)[i],
-    bandsOf: (i: number) => view.bands[i],
+    bandsOf: (i: number | "scene") => view.bands[i as number], // never "scene": a scene is not stored
     activeLayer: view.active,
     compareLayer: view.compareLayer,
     scene: undefined,

@@ -141,7 +141,7 @@ describe("series cards", () => {
     expect(JSON.parse(screen.getByTestId("scene").textContent!)).toEqual({
       sensor: "landsat",
       timeStart: T0,
-      label: "LANDSAT 8 2021-01-01",
+      label: "Landsat 8 2021-01-01",
     });
   });
 
@@ -258,7 +258,7 @@ describe("series cards", () => {
     expect(compare()).toBe("0@2019 | 0@2021");
     // Two scenes: the first is the selected scene on the left, the second is the right-hand one.
     fireEvent.contextMenu(landsat);
-    expect(screen.getByTestId("compare-scenes").textContent).toBe("scene:LANDSAT 8 2021-01-01 | scene:LANDSAT 8 2021-01-02");
+    expect(screen.getByTestId("compare-scenes").textContent).toBe("scene:Landsat 8 2021-01-01 | scene:Landsat 8 2021-01-02");
     // The chart rings both: the left scene's point and the right one's.
     expect(landsat.getAttribute("data-selected")).toBe(String(T0));
     expect(landsat.getAttribute("data-compared")).toBe(String(T0 + 86400000));

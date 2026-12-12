@@ -187,7 +187,7 @@ describe("trendVerdict", () => {
 
 describe("sceneLabel", () => {
   it("names the point's own sensor when it has one, else the given name, then the UTC day", () => {
-    expect(sceneLabel("Landsat", { date: Date.UTC(2020, 4, 1, 10), value: 0, sensor: "LANDSAT_8" })).toBe("LANDSAT 8 2020-05-01");
+    expect(sceneLabel("Landsat", { date: Date.UTC(2020, 4, 1, 10), value: 0, sensor: "LANDSAT_8" })).toBe("Landsat 8 2020-05-01");
     expect(sceneLabel("Landsat", { date: Date.UTC(2020, 4, 1), value: 0 })).toBe("Landsat 2020-05-01");
     expect(sceneLabel("HLS", { date: Date.UTC(2020, 4, 1), value: 0, sensor: "HLS S30" })).toBe("HLS S30 2020-05-01");
   });
