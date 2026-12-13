@@ -112,3 +112,9 @@ case names only questions of its own place. Collect's checks accept a plot's val
 prompt now says how to name them from the plot and from a row (and `number()` for the year codes), the model is sent the
 survey's own formulas (`helpStructure(…, { withFormulas: true })`), up to 30 cases, and Try it and the model's examples
 take a table's rows.
+
+Again on 13 December, deployed: ten of the eleven answered, and tried on a plot with three changes (2020, 2018, 2012) all
+were right but one: the subdivision in 2015 took the earliest change's whatever its year, and its own examples, none
+with a change before 2015, hid it. The model is now asked for examples that would show a mistake (each condition both
+ways, a row on each side of a year named), and, when a request needs another calculated value first (the land use in
+2020 for the transition 2020 to 2024), to say which one to add.
