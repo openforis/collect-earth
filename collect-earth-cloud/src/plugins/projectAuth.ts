@@ -180,20 +180,17 @@ type MembershipResolution = RequestMembership | 'invalid' | 'no_access';
 async function resolveMembership(store: Store, token: string, pid: string): Promise<MembershipResolution> {
   // A token is either a project token or a user session token — never both (each is 24 random bytes the server
   // drew), so the order changes nothing but the cost: the session first, as nearly every request is signed in.
-  const session = await store.resolveSession(token);
+  // The session and its role in the project read together (one round trip to the database)
+  const session = await store.resolveSessionInProject(token, pid);
   if (!session) {
     const projectToken = await store.resolveToken(token);
     if (!projectToken) return 'invalid';
     return projectToken.projectId === pid ? projectToken : 'no_access';
   }
-  if (!isUuid(pid)) {
+  if (!isUuid(pid) || session.role === null) {
     return 'no_access';
   }
-  const membership = await store.getMembership(pid, session.userId);
-  if (!membership) {
-    return 'no_access';
-  }
-  return { ...membership, userId: session.userId, username: session.username };
+  return { projectId: pid, role: session.role, userId: session.userId, username: session.username };
 }
 
 /** admin satisfies any requirement; otherwise the role must match exactly. */

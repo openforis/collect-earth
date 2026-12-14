@@ -1069,6 +1069,12 @@ export class InMemoryStore implements Store {
     return token;
   }
 
+  async resolveSessionInProject(token: string, projectId: string, now = Date.now()): Promise<{ userId: string; username: string; role: Role | null } | null> {
+    const session = await this.resolveSession(token, now);
+    if (!session) return null;
+    return { ...session, role: (await this.getMembership(projectId, session.userId))?.role ?? null };
+  }
+
   async resolveSession(token: string, now = Date.now()): Promise<{ userId: string; username: string } | null> {
     const hash = hashToken(token);
     const userId = this.sessions.get(hash);
