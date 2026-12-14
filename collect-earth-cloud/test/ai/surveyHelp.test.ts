@@ -41,6 +41,9 @@ describe('what the model is sent and what is kept of its answer', () => {
     expect(system).toContain('count(change[...])');
     expect(system).toContain('parent()/table[idm:position($context) - 1]/column');
     expect(system).not.toContain('of the same table as the calculated attribute. Never');
+    // A code's label: one case per code while they are few (read and changed in words); a lookup text only beyond
+    expect(system).toContain('20 or fewer');
+    expect(system).toContain("substring-before(substring-after('|F:Forest|C:Cropland|G:Grassland|', concat('|', lu_t2, ':')), '|')");
   });
 
   it("reads the model's examples: the plot's answers and the rows of a table it reads, typed by their question", () => {

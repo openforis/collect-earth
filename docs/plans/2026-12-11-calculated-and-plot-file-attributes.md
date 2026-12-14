@@ -118,3 +118,9 @@ were right but one: the subdivision in 2015 took the earliest change's whatever 
 with a change before 2015, hid it. The model is now asked for examples that would show a mistake (each condition both
 ways, a row on each side of a year named), and, when a request needs another calculated value first (the land use in
 2020 for the transition 2020 to 2024), to say which one to add.
+
+A code's label (14 December 2026): one case per code while they are 20 or fewer, which the coordinator reads and
+changes in words, or a calculated value that already gives it; beyond, as a fallback, a lookup text read with
+substring-before and substring-after ('|F:Forest|C:Cropland|…|'), which makes the transition between two land uses two
+cases instead of 36 (tried on the local copy of Demo 2 with the land use in 2020: the checks take it, the preview gives
+the right text). Its labels are copied into the expression and do not follow a change of the list.
