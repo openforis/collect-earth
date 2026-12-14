@@ -27,7 +27,7 @@
 // Nothing is deleted at the end. Plot locations are not written to the logs or the reports.
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { strFromU8, unzipSync } from 'fflate';
@@ -81,6 +81,8 @@ const writeState = (s: State) => writeFileSync(STATE, JSON.stringify(s, null, 1)
 interface Sample { ms: number; status: number }
 const samples = new Map<string, Sample[]>();
 const errors: string[] = [];
+/** The failed requests by endpoint and status, all of them */
+const errorCounts = new Map<string, number>();
 const authTimes: number[] = [];
 async function authSlot() {
   for (;;) {
@@ -123,7 +125,13 @@ async function call(label: string, method: string, path: string, token: string |
   if (!samples.has(key)) samples.set(key, []);
   samples.get(key)!.push({ ms: performance.now() - started, status });
   // No body in the errors: a plot file or a record holds plot locations
-  if (status === 0 || status >= 400) if (errors.length < 300) errors.push(`${new Date().toISOString()} ${label} ${status} ${status === 0 ? text.slice(0, 120) : (safeReason(text))}`);
+  if (status === 0 || status >= 400) {
+    const line = `${new Date().toISOString()} ${label} ${status} ${status === 0 ? text.slice(0, 120) : safeReason(text)}`;
+    if (errors.length < 300) errors.push(line);
+    errorCounts.set(`${label} ${status}`, (errorCounts.get(`${label} ${status}`) ?? 0) + 1);
+    // As they happen, so a long run can be looked at while it goes
+    appendFileSync(join(OUT, `errors-${MAPATHON ?? 'setup'}.log`), line + '\n');
+  }
   return { status, text, retryAfter, headers: resHeaders, json: () => { try { return JSON.parse(text); } catch { return {}; } } };
 }
 /** An error answer's reason, without anything else it carries */
@@ -423,7 +431,7 @@ async function runMapathon(m: Mapathon) {
     submitted: operators.reduce((n, o) => n + Object.values(o.done).filter((d) => d.submitted).length, 0),
     drafts: operators.reduce((n, o) => n + o.drafts, 0),
     people: operators.map((o) => ({ username: o.account.username, plots: Object.keys(o.done).length, submitted: Object.values(o.done).filter((d) => d.submitted).length })),
-    endpoints: timings(), errors: errors.slice(0, 100),
+    endpoints: timings(), errorCounts: Object.fromEntries(errorCounts), errors: errors.slice(0, 100),
   }, null, 1));
   log('done');
 }
