@@ -248,6 +248,11 @@ export interface Store {
    * SESSION_IDLE_MS (src/auth.ts), when it is deleted. A use is written down at most once per SESSION_TOUCH_MS.
    */
   resolveSession(token: string, now?: number): Promise<{ userId: string; username: string } | null>;
+  /**
+   * resolveSession with the account's role in the project (null when it is no member), read together: every request
+   * of a project's routes asks both (one round trip to the database, not two).
+   */
+  resolveSessionInProject(token: string, projectId: string, now?: number): Promise<{ userId: string; username: string; role: Role | null } | null>;
   deleteSession(token: string): Promise<void>;
   /** Revokes every session of a user (password reset). */
   deleteUserSessions(userId: string): Promise<void>;

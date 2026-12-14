@@ -270,6 +270,46 @@ export class PostgresStore implements Store {
     return `BEGIN; SELECT set_config('app.current_project', ${pg.escapeLiteral(projectId)}, true)${timeout}`;
   }
 
+  /**
+   * One statement scoped to a project (RLS) in one round trip to the database: the project's setting and the statement
+   * sent together as one simple query, which PostgreSQL runs as one transaction (the setting, local to it, holds for
+   * the statement; a failure rolls both back). withProject's BEGIN, setting and COMMIT are three round trips, which on a
+   * database across a network (Cloud SQL) cost more than a short statement itself (stress run, Dec 2026).
+   *
+   * A simple query has no parameters: each $n is replaced by its value written as a literal, and only values the server
+   * makes itself are taken (a uuid, a number, a boolean, a date, null): never text from a request.
+   */
+  private async oneTrip(projectId: string, sql: string, values: readonly (string | number | boolean | Date | null)[]): Promise<pg.QueryResult> {
+    if (!isUuid(projectId)) throw new Error('oneTrip: the project must be a uuid');
+    const literal = (v: string | number | boolean | Date | null): string => {
+      if (v === null) return 'NULL';
+      if (typeof v === 'boolean') return v ? 'TRUE' : 'FALSE';
+      if (typeof v === 'number') {
+        if (!Number.isFinite(v)) throw new Error('oneTrip: a number must be finite');
+        return String(v);
+      }
+      if (v instanceof Date) {
+        if (Number.isNaN(v.getTime())) throw new Error('oneTrip: an invalid date');
+        return `${pg.escapeLiteral(v.toISOString())}::timestamptz`;
+      }
+      if (!isUuid(v)) throw new Error('oneTrip: only a uuid is taken as text');
+      return pg.escapeLiteral(v);
+    };
+    // Highest first, so that $1 does not replace the start of $10
+    let text = sql;
+    for (let i = values.length; i >= 1; i--) text = text.split(`$${i}`).join(literal(values[i - 1]));
+    const timeout = this.statementTimeout !== null ? `, set_config('statement_timeout', ${pg.escapeLiteral(this.statementTimeout)}, true)` : '';
+    // A connection as every transaction takes one (its wait counted, a pool without a free one answered busy)
+    const client = await this.connect();
+    try {
+      const results = (await client.query(`SELECT set_config('app.current_project', ${pg.escapeLiteral(projectId)}, true)${timeout}; ${text}`)) as unknown as pg.QueryResult | pg.QueryResult[];
+      // pg answers a query of several statements with each one's result
+      return Array.isArray(results) ? results[results.length - 1] : results;
+    } finally {
+      client.release();
+    }
+  }
+
   /** Runs fn inside a transaction scoped to a project for RLS enforcement. */
   private async withProject<T>(projectId: string, fn: (client: pg.PoolClient) => Promise<T>): Promise<T> {
     const client = await this.connect();
@@ -518,22 +558,30 @@ export class PostgresStore implements Store {
             ORDER BY 1) AS locks`,
         [projectId, keys, operators],
       );
-      const existing = await client.query(
-        `SELECT project_id, record_key, operator, modified_on, received_at, actively_saved, step, xml, summary,
-                deleted, deleted_on, active_seconds
-           FROM records
-          WHERE project_id = $1 AND (record_key, operator) IN (SELECT * FROM unnest($2::text[], $3::text[]))
-            FOR UPDATE`,
+      // The rows stored (locked) and which records were submitted before (their events), in one statement: each record
+      // stored with whether it was, then each record submitted before that has no row (present false)
+      const found = await client.query(
+        `WITH stored AS (
+           SELECT project_id, record_key, operator, modified_on, received_at, actively_saved, step, xml, summary,
+                  deleted, deleted_on, active_seconds
+             FROM records
+            WHERE project_id = $1 AND (record_key, operator) IN (SELECT * FROM unnest($2::text[], $3::text[]))
+              FOR UPDATE
+         ), submitted AS (
+           SELECT DISTINCT record_key, operator FROM record_events
+            WHERE project_id = $1 AND (record_key, operator) IN (SELECT * FROM unnest($2::text[], $3::text[]))
+              AND change IN ('submitted', 'resubmitted')
+         )
+         SELECT s.*, TRUE AS present, EXISTS (SELECT 1 FROM submitted b WHERE b.record_key = s.record_key AND b.operator = s.operator) AS submitted_before
+           FROM stored s
+         UNION ALL
+         SELECT NULL, b.record_key, b.operator, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, FALSE, TRUE
+           FROM submitted b
+          WHERE NOT EXISTS (SELECT 1 FROM stored s WHERE s.record_key = b.record_key AND s.operator = b.operator)`,
         [projectId, keys, operators],
       );
-      const submitted = await client.query(
-        `SELECT DISTINCT record_key, operator FROM record_events
-          WHERE project_id = $1 AND (record_key, operator) IN (SELECT * FROM unnest($2::text[], $3::text[]))
-            AND change IN ('submitted', 'resubmitted')`,
-        [projectId, keys, operators],
-      );
-      const rows = new Map<string, RecordRow>(existing.rows.map((r) => [id(r.record_key as string, r.operator as string), mapRecord(r)]));
-      const submittedBefore = new Set<string>(submitted.rows.map((r) => id(r.record_key as string, r.operator as string)));
+      const rows = new Map<string, RecordRow>(found.rows.filter((r) => r.present).map((r) => [id(r.record_key as string, r.operator as string), mapRecord(r)]));
+      const submittedBefore = new Set<string>(found.rows.filter((r) => r.submitted_before).map((r) => id(r.record_key as string, r.operator as string)));
       const changed = new Map<string, RecordRow>();
       const events: RecordEventInput[] = [];
       const stored = items.map((item) => {
@@ -550,10 +598,33 @@ export class PostgresStore implements Store {
         }
         return true;
       });
-      if (changed.size > 0) {
-        const list = [...changed.values()];
-        await client.query(
-          `INSERT INTO records (project_id, record_key, operator, modified_on, received_at, actively_saved, step,
+      // The records and their events in one statement (a data-modifying WITH): one round trip, not two
+      const list = [...changed.values()];
+      const recordArrays = [
+        list.map((r) => r.recordKey),
+        list.map((r) => r.operator),
+        list.map((r) => new Date(r.modifiedOn)),
+        list.map((r) => new Date(r.receivedAt)),
+        list.map((r) => r.activelySaved),
+        list.map((r) => r.step),
+        list.map((r) => r.xml),
+        list.map((r) => JSON.stringify(r.summary)),
+        list.map((r) => r.deleted),
+        list.map((r) => (r.deletedOn === null ? null : new Date(r.deletedOn))),
+        list.map((r) => r.activeSeconds ?? null),
+      ];
+      const eventArrays = [
+        events.map((e) => e.recordKey),
+        events.map((e) => e.operator),
+        events.map((e) => new Date(e.modifiedOn)),
+        events.map((e) => new Date(e.receivedAt)),
+        events.map((e) => e.activelySaved),
+        events.map((e) => e.step),
+        events.map((e) => e.deleted),
+        events.map((e) => e.change),
+        events.map((e) => (e.summary === null ? null : JSON.stringify(e.summary))),
+      ];
+      const insertRecords = `INSERT INTO records (project_id, record_key, operator, modified_on, received_at, actively_saved, step,
                                 xml, summary, deleted, deleted_on, active_seconds)
            SELECT $1, * FROM unnest($2::text[], $3::text[], $4::timestamptz[], $5::timestamptz[], $6::boolean[], $7::int[],
                                     $8::text[], $9::jsonb[], $10::boolean[], $11::timestamptz[], $12::int[])
@@ -566,42 +637,17 @@ export class PostgresStore implements Store {
              xml = EXCLUDED.xml,
              summary = EXCLUDED.summary,
              deleted = EXCLUDED.deleted,
-             deleted_on = EXCLUDED.deleted_on`,
-          [
-            projectId,
-            list.map((r) => r.recordKey),
-            list.map((r) => r.operator),
-            list.map((r) => new Date(r.modifiedOn)),
-            list.map((r) => new Date(r.receivedAt)),
-            list.map((r) => r.activelySaved),
-            list.map((r) => r.step),
-            list.map((r) => r.xml),
-            list.map((r) => JSON.stringify(r.summary)),
-            list.map((r) => r.deleted),
-            list.map((r) => (r.deletedOn === null ? null : new Date(r.deletedOn))),
-            list.map((r) => r.activeSeconds ?? null),
-          ],
-        );
-      }
-      if (events.length > 0) {
-        await client.query(
-          `INSERT INTO record_events (project_id, record_key, operator, modified_on, received_at, actively_saved, step,
+             deleted_on = EXCLUDED.deleted_on`;
+      const insertEvents = (n: number) => `INSERT INTO record_events (project_id, record_key, operator, modified_on, received_at, actively_saved, step,
                                       deleted, change, summary)
-           SELECT $1, * FROM unnest($2::text[], $3::text[], $4::timestamptz[], $5::timestamptz[], $6::boolean[], $7::int[],
-                                    $8::boolean[], $9::text[], $10::jsonb[])`,
-          [
-            projectId,
-            events.map((e) => e.recordKey),
-            events.map((e) => e.operator),
-            events.map((e) => new Date(e.modifiedOn)),
-            events.map((e) => new Date(e.receivedAt)),
-            events.map((e) => e.activelySaved),
-            events.map((e) => e.step),
-            events.map((e) => e.deleted),
-            events.map((e) => e.change),
-            events.map((e) => (e.summary === null ? null : JSON.stringify(e.summary))),
-          ],
-        );
+           SELECT $1, * FROM unnest($${n}::text[], $${n + 1}::text[], $${n + 2}::timestamptz[], $${n + 3}::timestamptz[], $${n + 4}::boolean[],
+                                    $${n + 5}::int[], $${n + 6}::boolean[], $${n + 7}::text[], $${n + 8}::jsonb[])`;
+      if (list.length > 0 && events.length > 0) {
+        await client.query(`WITH written AS (${insertRecords}) ${insertEvents(13)}`, [projectId, ...recordArrays, ...eventArrays]);
+      } else if (list.length > 0) {
+        await client.query(insertRecords, [projectId, ...recordArrays]);
+      } else if (events.length > 0) {
+        await client.query(insertEvents(2), [projectId, ...eventArrays]);
       }
       return stored;
     });
@@ -1139,6 +1185,16 @@ export class PostgresStore implements Store {
   }
 
   async resolveSession(token: string, now = Date.now()): Promise<{ userId: string; username: string } | null> {
+    const found = await this.sessionWithRole(token, null, now);
+    return found && { userId: found.userId, username: found.username };
+  }
+
+  async resolveSessionInProject(token: string, projectId: string, now = Date.now()): Promise<{ userId: string; username: string; role: Role | null } | null> {
+    return this.sessionWithRole(token, isUuid(projectId) ? projectId : null, now);
+  }
+
+  /** The session's account, and with a project its role there (project_members, which has no RLS), in one statement */
+  private async sessionWithRole(token: string, projectId: string | null, now: number): Promise<{ userId: string; username: string; role: Role | null } | null> {
     const hash = hashToken(token);
     const at = new Date(now);
     // A disabled account's sessions are deleted; the join also refuses one made meanwhile. Unused for longer than
@@ -1157,8 +1213,10 @@ export class PostgresStore implements Store {
          UPDATE users SET last_active_at = $2
           WHERE id IN (SELECT user_id FROM hit WHERE used < $2::timestamptz - make_interval(secs => $4))
        )
-       SELECT user_id, username FROM hit`,
-      [hash, at, SESSION_IDLE_MS / 1000, SESSION_TOUCH_MS / 1000],
+       SELECT user_id, username,
+              (SELECT m.role FROM project_members m WHERE m.project_id = $5::uuid AND m.user_id = hit.user_id) AS role
+         FROM hit`,
+      [hash, at, SESSION_IDLE_MS / 1000, SESSION_TOUCH_MS / 1000, projectId],
     );
     if (res.rowCount === 0) {
       await this.pool.query(
@@ -1167,7 +1225,7 @@ export class PostgresStore implements Store {
       );
       return null;
     }
-    return { userId: res.rows[0].user_id, username: res.rows[0].username };
+    return { userId: res.rows[0].user_id, username: res.rows[0].username, role: (res.rows[0].role as Role | null) ?? null };
   }
 
   async deleteSession(token: string): Promise<void> {
@@ -2835,21 +2893,20 @@ export class PostgresStore implements Store {
   }
 
   async claimSamplingDraw(projectId: string, q: { now: number; markDue: boolean; minIntervalMs: number }): Promise<boolean> {
-    return this.withProject(projectId, async (client) => {
-      // One statement: mark the draw due (with markDue, each mark's time kept) and claim it when
-      // the last automatic draw is old enough; without markDue a row is written only for a claim.
-      const claim = `((due_since IS NOT NULL OR $3) AND (last_auto_draw_at IS NULL OR last_auto_draw_at <= $4))`;
-      const res = await client.query(
-        `UPDATE sampling_rules SET
-           due_since = COALESCE(due_since, CASE WHEN $3 THEN $2::timestamptz END),
-           last_marked_at = CASE WHEN $3 THEN GREATEST(COALESCE(last_marked_at, $2::timestamptz), $2::timestamptz) ELSE last_marked_at END,
-           last_auto_draw_at = CASE WHEN ${claim} THEN $2 ELSE last_auto_draw_at END
-         WHERE project_id = $1 AND active AND ($3 OR ${claim})
-         RETURNING last_auto_draw_at = $2 AS claimed`,
-        [projectId, new Date(q.now), q.markDue, new Date(q.now - q.minIntervalMs)],
-      );
-      return res.rows[0]?.claimed === true;
-    });
+    // One statement in one round trip (every first submission asks): mark the draw due (with markDue, each mark's time
+    // kept) and claim it when the last automatic draw is old enough; without markDue a row is written only for a claim.
+    const claim = `((due_since IS NOT NULL OR $3) AND (last_auto_draw_at IS NULL OR last_auto_draw_at <= $4))`;
+    const res = await this.oneTrip(
+      projectId,
+      `UPDATE sampling_rules SET
+         due_since = COALESCE(due_since, CASE WHEN $3 THEN $2 END),
+         last_marked_at = CASE WHEN $3 THEN GREATEST(COALESCE(last_marked_at, $2), $2) ELSE last_marked_at END,
+         last_auto_draw_at = CASE WHEN ${claim} THEN $2 ELSE last_auto_draw_at END
+       WHERE project_id = $1 AND active AND ($3 OR ${claim})
+       RETURNING last_auto_draw_at = $2 AS claimed`,
+      [projectId, new Date(q.now), q.markDue, new Date(q.now - q.minIntervalMs)],
+    );
+    return res.rows[0]?.claimed === true;
   }
 
   async addSampledCopies(
@@ -3064,29 +3121,28 @@ export class PostgresStore implements Store {
   }
 
   async syncIntake(projectId: string): Promise<SyncIntake> {
-    return this.withProject(projectId, async (client) => {
-      // One statement: the status, the training sets' plot ids only (listTrainingSets gathers each set's people too) and
-      // the round info as stored
-      const res = await client.query(
-        `SELECT (SELECT status FROM projects WHERE id = $1) AS status,
+    // One statement in one round trip (every sync reads it): the status, the training sets' plot ids only
+    // (listTrainingSets gathers each set's people too) and the round info as stored
+    const res = await this.oneTrip(
+      projectId,
+      `SELECT (SELECT status FROM projects WHERE id = $1) AS status,
                 COALESCE((SELECT array_agg(k) FROM training_sets s, unnest(s.plot_keys) AS k
                            WHERE s.project_id = $1 AND s.finished_at IS NULL), '{}') AS open,
                 COALESCE((SELECT array_agg(k) FROM (
                             SELECT unnest(s.plot_keys) AS k FROM training_sets s WHERE s.project_id = $1 AND s.finished_at IS NOT NULL
                             UNION ALL SELECT plot_key FROM training_retired_plots WHERE project_id = $1) AS c), '{}') AS closed,
                 (SELECT round_info FROM project_ceps WHERE project_id = $1) AS round_info`,
-        [projectId],
-      );
-      const row = res.rows[0];
-      const open = row.open as string[];
-      const closed = row.closed as string[];
-      let roundInfo: RoundInfo | null = null;
-      if (open.length + closed.length > 0) {
-        // Not stored yet (a project file kept before it was): getRoundInfo's reading and keeping of it
-        roundInfo = (row.round_info as RoundInfo | null) ?? (await this.roundInfoWith(client, projectId));
-      }
-      return { status: (row.status as ProjectStatus | null) ?? null, open, closed, roundInfo };
-    });
+      [projectId],
+    );
+    const row = res.rows[0];
+    const open = row.open as string[];
+    const closed = row.closed as string[];
+    let roundInfo: RoundInfo | null = null;
+    if (open.length + closed.length > 0) {
+      // Not stored yet (a project file kept before it was): getRoundInfo's reading and keeping of it
+      roundInfo = (row.round_info as RoundInfo | null) ?? (await this.withProject(projectId, (client) => this.roundInfoWith(client, projectId)));
+    }
+    return { status: (row.status as ProjectStatus | null) ?? null, open, closed, roundInfo };
   }
 
   async listRetiredTrainingPlots(projectId: string): Promise<string[]> {

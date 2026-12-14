@@ -26,7 +26,13 @@ vi.mock('pg', async () => {
     }
     async connect() {
       const client = Object.assign(new EventEmitter(), {
-        async query(sql: string, params?: unknown[]) {
+        async query(sql: string, params?: unknown[]): Promise<unknown> {
+          // A project's setting and one statement in one message (oneTrip): each its result, as pg answers it
+          const together = /^SELECT set_config\('app\.current_project', '[^']*', true\)[^;]*; ([\s\S]*)$/.exec(sql);
+          if (together) {
+            queries.push({ sql: sql.slice(0, sql.indexOf('; ')), params });
+            return [{ rows: [{}], rowCount: 1 }, await client.query(together[1].trim())];
+          }
           queries.push({ sql, params });
           hooks.onQuery?.(client, sql);
           if (failing.times > 0 && failing.match && sql.includes(failing.match)) {
@@ -254,21 +260,19 @@ describe('PostgresStore pool', () => {
     const store = new PostgresStore('postgres://x');
     intake.row = { status: 'draft', open: [], closed: [], round_info: null };
     expect(await store.syncIntake(PROJECT)).toEqual({ status: 'draft', open: [], closed: [], roundInfo: null });
-    // the transaction's start (BEGIN and the project in one message), the statement, COMMIT: nothing else
-    expect(queries.map((q) => q.sql.trim().slice(0, 30))).toEqual([
-      "BEGIN; SELECT set_config('app.",
-      'SELECT (SELECT status FROM pro',
-      'COMMIT',
-    ]);
+    // the project's setting and the statement in one message (one round trip, PostgreSQL's one transaction): nothing else
+    expect(queries.map((q) => q.sql.trim().slice(0, 30))).toEqual(["SELECT set_config('app.current", 'SELECT (SELECT status FROM pro']);
     expect(projectSetBy(queries[0])).toBe(PROJECT);
-    expect(queries[1].params).toEqual([PROJECT]);
+    // the project written into it as a literal (a simple query has no parameters); no BEGIN or COMMIT round trips
+    expect(queries[1].sql).toContain(`WHERE id = '${PROJECT}'`);
+    expect(queries.some((q) => q.sql.startsWith('BEGIN') || q.sql === 'COMMIT')).toBe(false);
     // With trainings: the round info as stored
     queries.length = 0;
     const info = { keyColumns: ['id'], roundIndex: null };
     intake.row = { status: 'active', open: ['a'], closed: ['b', 'c'], round_info: info };
     expect(await store.syncIntake(PROJECT)).toEqual({ status: 'active', open: ['a'], closed: ['b', 'c'], roundInfo: info });
-    expect(queries).toHaveLength(3);
-    // ...or read as getRoundInfo reads it when it was never stored (a project file kept before it was), in the same transaction
+    expect(queries).toHaveLength(2);
+    // ...or read as getRoundInfo reads it when it was never stored (a project file kept before it was), in a transaction
     queries.length = 0;
     intake.row = { status: 'active', open: ['a'], closed: [], round_info: null };
     expect((await store.syncIntake(PROJECT)).roundInfo).toBeNull();
@@ -299,6 +303,55 @@ describe('PostgresStore pool', () => {
     queries.length = 0;
     expect(await store.putRecordWithEvent(PROJECT, 'k', 'maria', () => null)).toBe(false);
     expect(queries.some((q) => q.sql.includes('INSERT INTO'))).toBe(false);
+  });
+
+  it('putRecordsWithEvents: the lock, one locked read (rows and whether submitted before), one statement writing records and events', async () => {
+    const store = new PostgresStore('postgres://x');
+    const row = { projectId: PROJECT, recordKey: 'k', operator: 'maria', modifiedOn: 1, receivedAt: 2, activelySaved: true, step: 1, xml: null, summary: {}, deleted: false, deletedOn: null };
+    const seen: unknown[] = [];
+    const stored = await store.putRecordsWithEvents(PROJECT, [
+      { recordKey: 'k', operator: 'maria', apply: (existing, before) => (seen.push([existing, before]), { row, event: { ...row, change: 'submitted' as const, summary: {} } }) },
+    ]);
+    expect(stored).toEqual([true]);
+    expect(seen).toEqual([[null, false]]);
+    const firsts = queries.map((q) => q.sql.trim().split(/\s+/).slice(0, 3).join(' '));
+    expect(firsts).toEqual(["BEGIN; SELECT set_config('app.current_project',", 'SELECT pg_advisory_xact_lock(h) FROM', 'WITH stored AS', 'WITH written AS', 'COMMIT']);
+    expect(queries[2].sql).toContain('FOR UPDATE');
+    expect(queries[2].sql).toContain('AS submitted_before');
+    expect(queries[3].sql).toMatch(/INSERT INTO records[\s\S]*INSERT INTO record_events/);
+    // 1 + 11 record arrays + 9 event arrays
+    expect(queries[3].params).toHaveLength(21);
+    // Nothing changed: no write at all
+    queries.length = 0;
+    expect(await store.putRecordsWithEvents(PROJECT, [{ recordKey: 'k', operator: 'maria', apply: () => null }])).toEqual([false]);
+    expect(queries.some((q) => q.sql.includes('INSERT INTO'))).toBe(false);
+  });
+
+  it('claims a check-sampling draw in one message: the project and server-made values written as literals', async () => {
+    const store = new PostgresStore('postgres://x');
+    await store.claimSamplingDraw(PROJECT, { now: Date.UTC(2026, 11, 14), markDue: true, minIntervalMs: 600_000 });
+    expect(queries.map((q) => q.sql.slice(0, 13))).toEqual(["SELECT set_co", 'UPDATE sampli']);
+    expect(projectSetBy(queries[0])).toBe(PROJECT);
+    expect(queries[1].sql).not.toMatch(/\$\d/);
+    expect(queries[1].sql).toContain(`project_id = '${PROJECT}'`);
+    expect(queries[1].sql).toContain("'2026-12-14T00:00:00.000Z'::timestamptz");
+    expect(queries[1].sql).toContain('TRUE');
+    // Only a uuid is taken as a project: anything else is refused before the database is asked
+    queries.length = 0;
+    await expect(store.claimSamplingDraw("x'; DROP TABLE records; --", { now: 1, markDue: true, minIntervalMs: 1 })).rejects.toThrow(/uuid/);
+    expect(queries).toHaveLength(0);
+  });
+
+  it('reads a session and its role in the project in one statement', async () => {
+    const store = new PostgresStore('postgres://x');
+    expect(await store.resolveSessionInProject('token', PROJECT)).toBeNull();
+    const read = queries.find((q) => q.sql.includes('WITH hit AS'))!;
+    expect(read.sql).toContain('FROM project_members m WHERE m.project_id = $5::uuid');
+    expect(read.params?.[4]).toBe(PROJECT);
+    // Not a project id: no role asked (null), never a cast error
+    queries.length = 0;
+    await store.resolveSessionInProject('token', 'not-a-uuid');
+    expect(queries.find((q) => q.sql.includes('WITH hit AS'))!.params?.[4]).toBeNull();
   });
 
   it('refuses a cursor that is no cursor before querying, as the memory store does', async () => {
