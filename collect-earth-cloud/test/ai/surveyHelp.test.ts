@@ -6,7 +6,7 @@ import { unzipSync } from 'fflate';
 import { afterEach, describe, expect, it } from 'vitest';
 import { AiError, type AiClient, type AiRequest } from '../../src/ai/client.js';
 import { createFakeClient } from '../../src/ai/fake.js';
-import { DESCRIBE_SCHEMA, examplesOfModel, helpStructure, ruleOfModel, SUGGEST_SCHEMA, WRITE_CALCULATED_SCHEMA, writeCalculatedSystem } from '../../src/ai/surveyHelp.js';
+import { calculatedOfModel, DESCRIBE_SCHEMA, examplesOfModel, helpStructure, writeCalculatedTurn, ruleOfModel, SUGGEST_SCHEMA, WRITE_CALCULATED_SCHEMA, writeCalculatedSystem } from '../../src/ai/surveyHelp.js';
 import { zipCep } from '../../src/cep.js';
 import { LOCAL_OFF_ROUTES } from '../../src/local.js';
 import { surveyDesign } from '../../src/survey/design.js';
@@ -49,6 +49,16 @@ describe('what the model is sent and what is kept of its answer', () => {
     expect(system).toContain('count(change[number(change_yr) > 2020]) = 0 or change[number(change_yr) > 2020][last()]/from_lu_actual = lu_t2');
     expect(system).not.toContain('the land use in 2020 before the transition from 2020 to 2024), say which one to add first');
     expect(system).toContain("substring-before(substring-after('|F:Forest|C:Cropland|G:Grassland|', concat('|', lu_t2, ':')), '|')");
+  });
+
+  it('takes a new list of up to 40 answers: the 36 IPCC conversions fit', () => {
+    const lu = ['F', 'C', 'G', 'S', 'W', 'O'];
+    const conversions = lu.flatMap((a) => lu.map((b) => ({ code: a + b, label: a === b ? `${a} remaining ${a}` : `${a} converted to ${b}` })));
+    const read = calculatedOfModel({ label: 'IPCC conversion 2024', valueType: 'choice', list: '', newList: conversions }, new Set());
+    expect(read?.newItems).toHaveLength(36);
+    const more = Array.from({ length: 45 }, (_, i) => ({ code: `C${i}`, label: `Class ${i}` }));
+    expect(calculatedOfModel({ label: 'Many', valueType: 'choice', list: '', newList: more }, new Set())?.newItems).toHaveLength(40);
+    expect(writeCalculatedTurn({ languages: ['en'], questions: [], lists: [] }, { kind: 'new', place: 'plot' }, 'x')).toContain('at most 40 answers');
   });
 
   it("reads the model's examples: the plot's answers and the rows of a table it reads, typed by their question", () => {

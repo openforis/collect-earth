@@ -589,7 +589,8 @@ export function ruleOfModel(raw: unknown, surveyLanguage: string): NewRule | nul
 // docs/plans/2026-12-11-calculated-and-plot-file-attributes.md)
 
 export const MAX_CASES = 40;
-export const MAX_NEW_ITEMS = 30;
+/** The answers of a new list the assistant writes, at most: the 36 conversions of the IPCC land representation fit */
+export const MAX_NEW_ITEMS = 40;
 export const MAX_EXAMPLES = 4;
 const MAX_EXPRESSION = 600;
 /** The types a value worked out by the form can have (the designer's CALCULATED_TYPES) */
@@ -662,7 +663,7 @@ export function writeCalculatedTurn(structure: HelpStructure, target: Calculated
           target.cases.length > 0 ? `Its cases now, replaced by yours: ${JSON.stringify(target.cases)}` : 'It has no case yet.',
         ]
       : [
-          `A new calculated attribute, at ${target.place === 'plot' ? 'the plot' : `the table ${JSON.stringify(target.place)} (one per row)`}. Give its "label" (short, in the survey language) and "valueType"; for a choice the name of one of the survey's lists ("list", and "newList" []), or "list" "" and the answers of a new list ("newList": codes of letters, digits and _, labels in the survey language). For another type, "list" "" and "newList" [].`,
+          `A new calculated attribute, at ${target.place === 'plot' ? 'the plot' : `the table ${JSON.stringify(target.place)} (one per row)`}. Give its "label" (short, in the survey language) and "valueType"; for a choice the name of one of the survey's lists ("list", and "newList" []), or "list" "" and the answers of a new list ("newList": at most ${MAX_NEW_ITEMS} answers, codes of letters, digits and _, labels in the survey language). For another type, "list" "" and "newList" [].`,
         ];
   return [
     'The structure of the survey:',
