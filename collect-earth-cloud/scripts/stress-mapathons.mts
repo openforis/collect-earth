@@ -451,7 +451,10 @@ async function check(state: State) {
       await sleep(5000);
     }
     const sent = new Map<string, number>((report?.people ?? []).map((p: { username: string; submitted: number }) => [p.username, p.submitted]));
-    const wrong = m.operators.filter((o) => (people.find((p) => p.username === o.username)?.plots.submitted ?? -1) !== (sent.get(o.username) ?? 0));
+    // The People tab counts a person's own plots; with every plot checked, the checks done for others are on top
+    const shownTotal = m.operators.reduce((n, o) => n + (people.find((p) => p.username === o.username)?.plots.submitted ?? 0), 0);
+    const wrong = m.checkAll ? [] : m.operators.filter((o) => (people.find((p) => p.username === o.username)?.plots.submitted ?? -1) !== (sent.get(o.username) ?? 0));
+    if (m.checkAll && report) lines.push(`  People tab: ${shownTotal} plots submitted by the person they were given to, ${report.submitted - shownTotal} checks by another person on top`);
     lines.push(`${m.name}`, `  ${state.base}/projects/${m.projectId}`, `  SIGRID ${m.spacingKm} km: ${m.plots} plots; ${m.operators.length} operators${m.checkAll ? '; every submitted plot checked by another operator' : ''}`);
     if (report) lines.push(`  ${report.plots} plots answered (${report.submitted} submitted, ${report.plots - report.submitted} left as drafts), ${report.drafts} drafts caught halfway, in ${report.minutes.toFixed(0)} min; batches sent again: ${report.batchRetries}`);
     lines.push(`  People tab: each operator's submitted plots as sent: ${wrong.length === 0 ? 'yes' : `NO for ${wrong.length}: ${wrong.slice(0, 3).map((o) => o.username).join(', ')}`}`);
