@@ -47,6 +47,9 @@ const PLOTS = Number(env.PLOTS ?? 10_000);
 const [PACE_LO, PACE_HI] = (env.PACE_S ?? '2-5').split('-').map(Number);
 const [FIRST_YEAR, LAST_YEAR] = (env.YEARS ?? '2000-2025').split('-').map(Number);
 const AUTH_PER_MINUTE = Number(env.AUTH_PER_MINUTE ?? 20);
+/** Seconds between two pages a coordinator opens (15-30); COORD_ANALYSIS=0 leaves the analysis page out */
+const [COORD_LO, COORD_HI] = (env.COORD_S ?? '15-30').split('-').map(Number);
+const COORD_ANALYSIS = env.COORD_ANALYSIS !== '0';
 /** The share of the plots a sync catches halfway, sent as a draft before the plot is finished (0.25) */
 const DRAFT_SHARE = Number(env.DRAFT_SHARE ?? 0.25);
 const MAPATHON = env.MAPATHON; // set in a mapathon's own process
@@ -394,7 +397,7 @@ async function runMapathon(m: Mapathon) {
       ['dashboard: map', `/v1/projects/${m.projectId}/map/plots`],
       ['dashboard: review queue', `/v1/projects/${m.projectId}/quality/queue`],
       ['dashboard: plot file', `/v1/projects/${m.projectId}/csv-files/${m.fileId}/distribution`],
-      ['dashboard: analysis', `/v1/projects/${m.projectId}/analysis`],
+      ...(COORD_ANALYSIS ? [['dashboard: analysis', `/v1/projects/${m.projectId}/analysis`] as [string, string]] : []),
     ];
     let token = coordinatorToken;
     let samplingAt = 0;
@@ -412,7 +415,7 @@ async function runMapathon(m: Mapathon) {
           checksPending = -1;
         } else checksPending = pending;
       }
-      await sleep(between(15_000, 30_000));
+      await sleep(between(COORD_LO, COORD_HI) * 1000);
     }
   }
   const coordinating = coordinate();
