@@ -1580,8 +1580,9 @@ export function slugName(text: string, fallback: string): string {
   if (name === '') name = fallback;
   if (/^[0-9]/.test(name)) name = `${fallback}_${name}`;
   name = name.slice(0, 40).replace(/_+$/, '');
-  // "tree_cover_2020" would read as a repeated value's index: "tree_cover2020"
-  return name.replace(/_(\d+)$/, '$1');
+  // "tree_cover_2020" would read as a repeated value's index: "tree_cover2020"; every group of digits at the end joins
+  // the word before it ("Land use transition 2020-2024" is land_use_transition20202024, not ..._20202024, refused too)
+  return name.replace(/(?:_\d+)+$/, (end) => end.replace(/_/g, ''));
 }
 
 /** A name not taken: the name, else with _b, _c... after it (letters, as digits at the end are refused) */

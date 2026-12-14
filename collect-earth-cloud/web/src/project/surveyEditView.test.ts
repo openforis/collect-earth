@@ -73,6 +73,7 @@ describe("the questions changed (stage 3)", () => {
   it("makes names and codes as the server does", () => {
     expect(slugName("Tree cover (%)", "question")).toBe("tree_cover");
     expect(slugName("Land use 2020", "question")).toBe("land_use2020");
+    expect(slugName("Land use transition 2020-2024", "question")).toBe("land_use_transition20202024");
     expect(uniqueName("water", new Set(["water", "water_b"]))).toBe("water_c");
     expect(itemsFromLines("Forest\n\n  Crop land \nForest", "en")).toEqual({
       items: [

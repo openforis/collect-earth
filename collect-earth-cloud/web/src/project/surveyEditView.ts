@@ -291,7 +291,8 @@ export function slugName(text: string, fallback: string): string {
   if (name === "") name = fallback;
   if (/^[0-9]/.test(name)) name = `${fallback}_${name}`;
   name = name.slice(0, 40).replace(/_+$/, "");
-  return name.replace(/_(\d+)$/, "$1");
+  // Every group of digits at the end joins the word before it: a name cannot end in _ and digits (the server's slugName)
+  return name.replace(/(?:_\d+)+$/, (end) => end.replace(/_/g, ""));
 }
 
 /** A name not taken: the name, else with _b, _c... after it (the server's uniqueName) */

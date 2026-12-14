@@ -32,6 +32,9 @@ describe('names made from labels', () => {
     expect(slugName('Tree cover (%)', 'question')).toBe('tree_cover');
     expect(slugName('Año de cambio', 'question')).toBe('ano_de_cambio');
     expect(slugName('Land use 2020', 'question')).toBe('land_use2020');
+    // Two groups of digits at the end: both join the word (the assistant's "Land use transition 2020-2024" was refused)
+    expect(slugName('Land use transition 2020-2024', 'question')).toBe('land_use_transition20202024');
+    expect(slugName('2020 2024', 'question')).toBe('question20202024');
     expect(slugName('2nd visit', 'question')).toBe('question_2nd_visit');
     expect(slugName('¿?', 'list')).toBe('list');
     expect(slugName('x'.repeat(80), 'q')).toHaveLength(40);
