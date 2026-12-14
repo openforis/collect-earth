@@ -603,6 +603,7 @@ public class CloudService {
 		// One account per server: every project on it is collected with it from now on
 		properties.saveCloudToken(server, username.trim(), token);
 		properties.saveOperator(username.trim());
+		personSignedIn();
 		return username.trim();
 	}
 
@@ -613,8 +614,9 @@ public class CloudService {
 	 * Signs in to a cloud server with an account's user name and password, with no invitation: someone who collects in
 	 * the office installs Collect Earth at home, signs in, and opens their project from the list ({@link #myProjects()},
 	 * which the answer is). The server's address may come without its "https://"; none means {@link #DEFAULT_SERVER}.
-	 * Only the sign-in is kept (one account per server): no project changes, and the operator's name stays until a
-	 * project is opened.
+	 * Only the sign-in is kept (one account per server): no project changes. When the project open is a cloud project of
+	 * that server, the operator is the account from now on: its records are saved, queued and sent as the account's
+	 * (docs/plans/2026-12-14-several-people-one-computer.md); another project's name changes when it is opened.
 	 */
 	public List<Map<String, Object>> signIn(String server, String username, String password, String code) throws InvalidCloudRequestException {
 		String url = serverAddress(server);
@@ -634,6 +636,10 @@ public class CloudService {
 			}
 		}, credentials);
 		properties.saveCloudToken(url, name, token);
+		if (isOpenServer(url)) {
+			properties.saveOperator(name);
+			personSignedIn();
+		}
 		return myProjects();
 	}
 
@@ -692,6 +698,8 @@ public class CloudService {
 			syncState.put("lastError", StringUtils.trimToNull(status.getLastError()));
 			syncState.put("online", sync.isOnline());
 			syncState.put("needsSignIn", !signedIn);
+			// The records other people saved on this computer, waiting for their own sign-in (by account)
+			syncState.put("waitingForOthers", sync.waitingForOthers());
 			// The person's plots are being brought from the cloud project (the first start on this computer, or newer
 			// saves of their other one): until they are here, plots done elsewhere show as not done
 			syncState.put("fetching", ownRecords != null && ownRecords.isFetching());
@@ -715,14 +723,67 @@ public class CloudService {
 
 	/**
 	 * Signs out of a server: its token is forgotten (here and in the system's keyring), the sync of its projects pauses
-	 * while their records keep queueing, and the pages ask for the sign-in again. @return the new state
+	 * while their records keep queueing, and the pages ask for the sign-in again. In a cloud project of that server the
+	 * name goes too: nothing is saved as the account signed out of, and the next person signs in as themselves (a
+	 * computer several people collect on, docs/plans/2026-12-14-several-people-one-computer.md). The account's session on
+	 * the server is left as it is. @return the new state
 	 */
 	public Map<String, Object> signOut(String server) throws InvalidCloudRequestException {
 		if (StringUtils.isBlank(server)) {
 			throw new InvalidCloudRequestException("cloud.urlRequired", Messages.getString("DatabaseServerPanel.cloudUrlRequired"));
 		}
+		boolean open = isOpenServer(server);
 		properties.saveCloudToken(server, null, "");
+		if (open) {
+			properties.saveOperator("");
+		}
 		return state();
+	}
+
+	/**
+	 * Someone signed in to the server of the project open: their plots replace the ones of whoever was signed in before
+	 * at once, not at the next check in five minutes (a computer several people collect on)
+	 */
+	private void personSignedIn() {
+		if (myPlots != null) {
+			myPlots.checkSoon();
+		}
+	}
+
+	/** Whether the project open is a cloud project of that server */
+	private boolean isOpenServer(String server) {
+		return properties.isCloudSyncEnabled()
+				&& LocalPropertiesService.normalizeServer(server).equals(LocalPropertiesService.normalizeServer(properties.getCloudSyncUrl()));
+	}
+
+	/**
+	 * What signing out of a server would leave: the account signed in, its records not sent yet (of every project of the
+	 * server, which wait here for its next sign-in), and whether they can be sent now (those of the project open, when
+	 * it is one of the server's: {@link #sendBeforeSignOut}).
+	 */
+	public Map<String, Object> beforeSignOut(String server) {
+		String url = LocalPropertiesService.normalizeServer(server);
+		String account = properties.getCloudAccount(url);
+		int unsent = account == null ? 0 : sync.unsentByAccount(url).getOrDefault(account, 0);
+		Map<String, Object> answer = new LinkedHashMap<>();
+		answer.put("account", account);
+		answer.put("unsent", unsent);
+		answer.put("canSendNow", unsent > 0 && isOpenServer(url));
+		return answer;
+	}
+
+	/**
+	 * The records of the project open sent now, before its account signs out (each tried once, for at most
+	 * {@link SurveyUpdateService#SEND_TIMEOUT_MS}): @return {@link #beforeSignOut} after it, what is still not sent
+	 */
+	public Map<String, Object> sendBeforeSignOut(String server) {
+		if (isOpenServer(server)) {
+			if (surveyService != null) {
+				surveyService.flushAll();
+			}
+			sync.sendNow(SurveyUpdateService.SEND_TIMEOUT_MS);
+		}
+		return beforeSignOut(server);
 	}
 
 	/** Where a record of the open project is: local (a local project, or not queued), pending, sent or failed. */

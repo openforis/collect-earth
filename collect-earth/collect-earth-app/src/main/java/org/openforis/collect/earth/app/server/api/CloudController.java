@@ -205,6 +205,18 @@ public class CloudController {
 	}
 
 	/** Where a record of the open project is (local, pending, sent, failed), by its key as the form has it */
+	/** What signing out of a server leaves: the account, its records not sent yet, whether they can be sent now */
+	@GetMapping("/api/cloud/beforeSignOut")
+	public Map<String, Object> beforeSignOut(@RequestParam("server") String server) {
+		return cloud.beforeSignOut(server);
+	}
+
+	/** The records of the project open sent now, before its account signs out: what is still not sent after */
+	@PostMapping("/api/cloud/sendBeforeSignOut")
+	public Map<String, Object> sendBeforeSignOut(@RequestBody SignOutRequest request) {
+		return cloud.sendBeforeSignOut(request.server);
+	}
+
 	@GetMapping("/api/cloud/recordSync")
 	public Map<String, Object> recordSync(@RequestParam("key") String key) {
 		return cloud.recordSync(key);

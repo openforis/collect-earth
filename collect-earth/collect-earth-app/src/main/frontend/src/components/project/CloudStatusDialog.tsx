@@ -18,10 +18,14 @@ import { cloudStatus, cloudSyncNow } from "../../projectApi";
 import { serverText, type Texts } from "../../serverTexts";
 
 /** `cloud`: the project's state (cloud.ts), for the names of the cloud project and its server */
-interface Props { open: boolean; texts: Texts | null; language: string; cloud: CloudState | null; onClose: () => void }
+interface Props {
+  open: boolean; texts: Texts | null; language: string; cloud: CloudState | null; onClose: () => void;
+  /** Switch person: the next one signs in with their own account (none: not offered) */
+  onSwitch?: () => void;
+}
 
 /** Cloud sync status (CloudSyncStatusDialog): the queue's counts, refreshed every few seconds while open; Sync now. */
-export function CloudStatusDialog({ open, texts, language, cloud, onClose }: Props) {
+export function CloudStatusDialog({ open, texts, language, cloud, onClose, onSwitch }: Props) {
   const t = useT();
   const s = (key: string) => serverText(texts, key);
   const [status, setStatus] = useState<CloudStatus | null>(null);
@@ -67,6 +71,10 @@ export function CloudStatusDialog({ open, texts, language, cloud, onClose }: Pro
       <DialogContent>
         {error && <Alert severity="error" sx={{ mb: 1 }}>{error}</Alert>}
         {status && !status.enabled && <Alert severity="info" sx={{ mb: 1 }}>{s("CloudSyncStatusDialog.notEnabled")}</Alert>}
+        {/* What other people saved on this computer: it waits for their own sign-in (docs/plans/2026-12-14-several-people-one-computer.md) */}
+        {Object.entries(cloud?.sync?.waitingForOthers ?? {}).map(([account, count]) => (
+          <Alert key={account} severity="info" sx={{ mb: 1 }} data-testid="waiting-for-others">{t("signOut.waitingFor", { count, account })}</Alert>
+        ))}
         <Table size="small">
           <TableBody>
             {rows.map(([name, value]) => (
@@ -79,6 +87,7 @@ export function CloudStatusDialog({ open, texts, language, cloud, onClose }: Pro
         </Table>
       </DialogContent>
       <DialogActions>
+        {onSwitch && <Button onClick={onSwitch} sx={{ mr: "auto" }}>{s("CollectEarthMenu.switchPerson")}</Button>}
         <Button onClick={() => refresh()}>{s("CloudSyncStatusDialog.refreshButton")}</Button>
         {status?.enabled && <Button variant="outlined" onClick={syncNow}>{s("CloudSyncStatusDialog.syncNowButton")}</Button>}
         <Button variant="contained" onClick={onClose}>{s("CloudSyncStatusDialog.closeButton")}</Button>

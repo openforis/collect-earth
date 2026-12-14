@@ -132,7 +132,9 @@ public final class SettingsModel {
 				// Its choices are the versions of the survey loaded, given with the settings (SettingsController); a survey
 				// with one version or none does not show it. The records and the form of a version differ: restart
 				Setting.choice(EarthProperty.MODEL_VERSION_NAME, "SettingsPage.surveyVersion").tooltip("SettingsPage.surveyVersion.tooltip")
-						.restart());
+						.restart(),
+				// A computer several people collect on: who is collecting is asked at each start (AppInfoController's askWho)
+				Setting.bool(EarthProperty.ASK_WHO_AT_START, "SettingsPage.askWho").tooltip("SettingsPage.askWho.tooltip").defaultValue("false"));
 	}
 
 	private static Section plot() {

@@ -59,6 +59,15 @@ export const cloudState = (signal?: AbortSignal) => apiGet<CloudState>("cloud/st
 /** Forgets the account of this server; answers the state after it */
 export const cloudSignOut = (server: string) => apiPost<CloudState>("cloud/signOut", { server });
 
+/** What signing out of a server leaves: the account, its plots not sent yet, and whether they can be sent now (the project open is on it) */
+export interface BeforeSignOut { account: string | null; unsent: number; canSendNow: boolean }
+export const cloudBeforeSignOut = (server: string, signal?: AbortSignal) =>
+  apiGet<BeforeSignOut>("cloud/beforeSignOut?server=" + encodeURIComponent(server), signal);
+/** Sends now the plots of the project open, before its account signs out: what is still not sent after */
+export const cloudSendBeforeSignOut = (server: string) => apiPost<BeforeSignOut>("cloud/sendBeforeSignOut", { server });
+/** Who is collecting was answered at this start (Settings' "ask who is collecting at each start") */
+export const whoConfirmed = () => apiPost<void>("app/who-confirmed", {});
+
 /** Where the record of these keys (comma-separated, as the plot's id) is: on this computer only, waiting, sent, failed */
 export const recordSync = (key: string, signal?: AbortSignal) =>
   apiGet<{ state: RecordSync }>("cloud/recordSync?key=" + encodeURIComponent(key), signal).then((r) => r.state);

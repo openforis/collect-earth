@@ -32,7 +32,8 @@ export async function fetchPlotDetail(id: string): Promise<PlotDetail> {
 
 /** The plots' statuses saved since `since`, with a repeat survey's period status of each ("" when not answered). */
 /** toCorrect: in a cloud project, how many plots the person has left to correct (CorrectionService) */
-export async function fetchStatuses(since: number | null): Promise<{ now: number; statuses: Record<string, PlotStatus>; plots?: string; periods?: Record<string, string>; toCorrect?: number }> {
+/** savedBy: who saved each plot of the answer when it is someone else ("" when it is the person collecting now, `operator`) */
+export async function fetchStatuses(since: number | null): Promise<{ now: number; statuses: Record<string, PlotStatus>; plots?: string; periods?: Record<string, string>; toCorrect?: number; savedBy?: Record<string, string>; operator?: string }> {
   const r = await fetch(earthBase() + "plotStatuses" + (since ? "?since=" + since : ""));
   return r.json();
 }

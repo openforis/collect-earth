@@ -1,5 +1,6 @@
 import type { SvgIconComponent } from "@mui/icons-material";
 import AddLocationAltOutlinedIcon from "@mui/icons-material/AddLocationAltOutlined";
+import SwitchAccountOutlinedIcon from "@mui/icons-material/SwitchAccountOutlined";
 import PivotTableChartOutlinedIcon from "@mui/icons-material/PivotTableChartOutlined";
 import BugReportOutlinedIcon from "@mui/icons-material/BugReportOutlined";
 import CallSplitOutlinedIcon from "@mui/icons-material/CallSplitOutlined";
@@ -40,6 +41,8 @@ export const MENU_ICONS: Record<string, SvgIconComponent> = {
   tips: LightbulbOutlinedIcon,
   importCep: FileOpenOutlinedIcon,
   projects: SwapHorizOutlinedIcon,
+  // Another person collects on this computer from now on
+  switchPerson: SwitchAccountOutlinedIcon,
   cloudSignIn: LoginOutlinedIcon,
   joinCloud: GroupAddOutlinedIcon,
   cloudStatus: CloudSyncOutlinedIcon,

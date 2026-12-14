@@ -7,6 +7,7 @@ import java.util.Collections;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -209,6 +210,27 @@ public class CloudSyncService implements ApplicationListener<ContextRefreshedEve
 		return projectChanged() ? localPropertiesService.getCloudToken(startedServer) : localPropertiesService.getCloudSyncToken();
 	}
 
+	/** The server of the project the sync started for */
+	private String server() {
+		return projectChanged() ? startedServer : LocalPropertiesService.normalizeServer(localPropertiesService.getCloudSyncUrl());
+	}
+
+	/**
+	 * The other accounts that signed in to the server on this computer: their records not sent wait for their own sign-in,
+	 * as the server stores what a sign-in sends under its username (docs/plans/2026-12-14-several-people-one-computer.md).
+	 * None while nobody is signed in (nothing is sent then).
+	 */
+	List<String> others() {
+		String server = server();
+		String account = localPropertiesService.getCloudAccount(server);
+		if (account == null) {
+			return Collections.emptyList();
+		}
+		List<String> others = new ArrayList<>(localPropertiesService.getKnownCloudAccounts(server));
+		others.remove(account);
+		return others;
+	}
+
 	/** A sync in a few seconds, once for the records saved meanwhile: the form shows them sent soon after the save. */
 	private void pushSoon() {
 		ScheduledExecutorService local = executor;
@@ -271,7 +293,7 @@ public class CloudSyncService implements ApplicationListener<ContextRefreshedEve
 		Date now = new Date();
 		Round round = new Round();
 		List<QueueItem> due = new ArrayList<>();
-		for (QueueItem item : queueDao.takeDue(BATCH_SIZE + skip.size(), dueBy, surveyUri(), cloudProjectId())) {
+		for (QueueItem item : queueDao.takeDue(BATCH_SIZE + skip.size(), dueBy, surveyUri(), cloudProjectId(), others())) {
 			if (due.size() < BATCH_SIZE && !skip.contains(item.getRecordKey())) {
 				due.add(item);
 			}
@@ -560,7 +582,44 @@ public class CloudSyncService implements ApplicationListener<ContextRefreshedEve
 		if (!started.get() || earthSurveyService.getCollectSurvey() == null) {
 			return new QueueStatus(0, 0, 0, null, null);
 		}
-		return queueDao.getStatus(surveyUri(), cloudProjectId());
+		return queueDao.getStatus(surveyUri(), cloudProjectId(), others());
+	}
+
+	/**
+	 * The records not sent of the projects of a server, by the account that saved them, of the accounts that signed in
+	 * there on this computer: what signing out leaves for each one (a name that is no account is the person's own).
+	 */
+	public Map<String, Integer> unsentByAccount(String server) {
+		String url = LocalPropertiesService.normalizeServer(server);
+		List<String> projectIds = new ArrayList<>();
+		for (LocalPropertiesService.CloudBinding binding : localPropertiesService.getCloudBindings()) {
+			if (url.equals(LocalPropertiesService.normalizeServer(binding.server)) && StringUtils.isNotBlank(binding.projectId)) {
+				projectIds.add(binding.projectId);
+			}
+		}
+		List<String> known = localPropertiesService.getKnownCloudAccounts(url);
+		String account = localPropertiesService.getCloudAccount(url);
+		Map<String, Integer> byAccount = new LinkedHashMap<>();
+		queueDao.countUnsentByOperator(projectIds).forEach((operator, count) -> {
+			String whose = known.contains(operator) ? operator : StringUtils.defaultString(account, operator);
+			byAccount.merge(whose, count, Integer::sum);
+		});
+		return byAccount;
+	}
+
+	/** The records of the project open that wait for another account's sign-in, by account (none when nobody is signed in) */
+	public Map<String, Integer> waitingForOthers() {
+		Map<String, Integer> waiting = new LinkedHashMap<>();
+		if (!started.get() || earthSurveyService.getCollectSurvey() == null) {
+			return waiting;
+		}
+		List<String> others = others();
+		queueDao.countUnsentByOperator(Collections.singletonList(cloudProjectId())).forEach((operator, count) -> {
+			if (others.contains(operator)) {
+				waiting.put(operator, count);
+			}
+		});
+		return waiting;
 	}
 
 	/** Whether the last attempt reached the server: null when there was none since the start. */
@@ -601,6 +660,15 @@ public class CloudSyncService implements ApplicationListener<ContextRefreshedEve
 			return "failed";
 		}
 		return "local";
+	}
+
+	/** Whether a record of the project open waits for another account's sign-in: another person saved it here */
+	public boolean waitsForOther(String recordKey) {
+		if (earthSurveyService.getCollectSurvey() == null) {
+			return false;
+		}
+		String operator = queueDao.getRecordOperator(recordKey, surveyUri(), cloudProjectId());
+		return operator != null && others().contains(operator);
 	}
 
 	/** Told when the server refused a save for a newer one it keeps (never blocks: it only schedules) */

@@ -29,7 +29,7 @@ import { Logo } from "@shared/Logo";
 import type { AppInfo } from "../appInfo";
 import { actionOf, errorText, operatorRequired, quitServer, type AppAction } from "../appBar";
 import { droppedKind, droppedRefusal } from "../project";
-import { cloudLogin, setErrorsShown as setErrorsShown_, uploadFile } from "../projectApi";
+import { cloudLogin, setErrorsShown as setErrorsShown_, uploadFile, whoConfirmed } from "../projectApi";
 import { saveSettings } from "../settingsApi";
 import { useT } from "../i18n";
 import { CLOUD_DASHBOARD_NOTE, appMenus, type MenuItem as AppMenuItem } from "../menus";
@@ -48,6 +48,7 @@ import { MissingPlotsDialog } from "./tools/MissingPlotsDialog";
 import { NoticeDialog } from "./notices/NoticeDialog";
 import { CloudLoginDialog } from "./project/CloudLoginDialog";
 import { CloudStatusDialog } from "./project/CloudStatusDialog";
+import { SignOutDialog } from "./project/SignOutDialog";
 import { ImportCepDialog } from "./project/ImportCepDialog";
 import { ProjectsDialog } from "./project/ProjectsDialog";
 import { JoinCloudDialog } from "./project/JoinCloudDialog";
@@ -109,6 +110,10 @@ export function AppBar({ info, texts, reload, onSettings, tips, onIntro }: Props
   // Cloud mode with nobody logged in: the question, then the login (CollectEarthWindow.promptCloudLogin)
   const [cloudPrompt, setCloudPrompt] = useState<"ask" | "login" | "done">("ask");
   useEffect(() => { if (info.cloudLoginNeeded) setCloudPrompt("ask"); }, [info.cloudLoginNeeded]);
+  // Switch person in a cloud project: the account signs out (asked about its plots not sent), then the next one signs in
+  const [switching, setSwitching] = useState(false);
+  // Who is collecting, asked at this start (Settings' "ask who is collecting at each start"): answered here at once
+  const [whoAnswered, setWhoAnswered] = useState(false);
   // A file dropped on the page, once the server has it: a project to import, a KML to load, a plots file to use
   const [dropped, setDropped] = useState<{ kind: "cep" | "kml" | "plots"; path: string } | null>(null);
   const [restarting, setRestarting] = useState(false);
@@ -142,7 +147,15 @@ export function AppBar({ info, texts, reload, onSettings, tips, onIntro }: Props
     dataFolder: quick("openDataFolder"), myDashboard: quick("openDashboard"),
     missingPlots: () => setDialog("missingPlots"), divideCsv: () => setDialog("divideCsv"), deletePlots: () => setDialog("deletePlots"),
     sendToCloud: () => setDialog("sendToCloud"),
-    importCep: () => { setDropped(null); setDialog("importCep"); }, projects: () => setDialog("projects"), cloudSignIn: () => setDialog("cloudSignIn"), joinCloud: () => setDialog("joinCloud"), cloudStatus: () => setDialog("cloudStatus"), language: () => setDialog("language"),
+    importCep: () => { setDropped(null); setDialog("importCep"); }, projects: () => setDialog("projects"),
+    // Another person collects from now on (docs/plans/2026-12-14-several-people-one-computer.md): in a cloud project the
+    // account signs out and the next one signs in; in a local one the name is changed
+    switchPerson: () => {
+      setDialog(null);
+      if (!info.cloud) setOperatorOpen(true);
+      else if (info.cloudLoginNeeded) setCloudPrompt("login");
+      else setSwitching(true);
+    }, cloudSignIn: () => setDialog("cloudSignIn"), joinCloud: () => setDialog("joinCloud"), cloudStatus: () => setDialog("cloudStatus"), language: () => setDialog("language"),
     surveyGuide: quick("openSurveyGuide"), manual: quick("openManual"), support: quick("openSupport"), updates: quick("runUpdater"),
     log: () => setDialog("log"), disclaimer: () => setDialog("disclaimer"), about: () => setDialog("about"),
     showAround: () => onIntro("showAround"), whatChanged: () => onIntro("whatChanged"), tips: () => onIntro("tips"),
@@ -257,7 +270,20 @@ export function AppBar({ info, texts, reload, onSettings, tips, onIntro }: Props
       <JoinCloudDialog open={dialog === "joinCloud"} texts={texts} onClose={close} onSignIn={() => setDialog("cloudSignIn")} />
       <SendToCloudDialog open={dialog === "sendToCloud"} texts={texts} operator={operator} onClose={close} />
       <CloudStatusDialog open={dialog === "cloudStatus"} texts={texts} language={info.language} cloud={cloudNow}
-        onClose={() => { close(); refreshCloud(); }} />
+        onClose={() => { close(); refreshCloud(); }} onSwitch={actions.switchPerson} />
+      <SignOutDialog open={switching} switching server={cloud.project.server ?? ""} serverName={server}
+        onClose={() => setSwitching(false)}
+        onSignedOut={() => { setSwitching(false); setSavedOperator(""); setCloudPrompt("login"); reload(); refreshCloud(); }} />
+      {/* A computer several people collect on: is the person named the one collecting? Asked once per start */}
+      <Dialog open={info.askWho === true && !whoAnswered && dialog === null && !switching && !forced && !quitOpen && !info.cloudLoginNeeded}
+        maxWidth="xs" data-testid="ask-who">
+        <DialogTitle>{t("askWho.title")}</DialogTitle>
+        <DialogContent><DialogContentText>{t(info.cloud ? "askWho.cloud" : "askWho.local", { name: (info.cloud ? cloud.project.account : null) ?? operator ?? "" })}</DialogContentText></DialogContent>
+        <DialogActions>
+          <Button onClick={() => { setWhoAnswered(true); whoConfirmed().catch(() => undefined); actions.switchPerson(); }}>{t("askWho.other")}</Button>
+          <Button variant="contained" autoFocus onClick={() => { setWhoAnswered(true); whoConfirmed().catch(() => undefined); }}>{t("askWho.yes", { name: (info.cloud ? cloud.project.account : null) ?? operator ?? "" })}</Button>
+        </DialogActions>
+      </Dialog>
       <LanguageDialog open={dialog === "language"} texts={texts} languages={info.languages} current={info.language} onClose={close} />
       <AboutDialog open={dialog === "about"} texts={texts} info={info} onClose={close} />
       <TextDialog open={dialog === "disclaimer"} texts={texts} name="disclaimer" onClose={close} />

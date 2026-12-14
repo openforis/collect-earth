@@ -45,6 +45,11 @@ export interface UiState {
   query: string;
   /** Whether the project is a repeat survey: its plots have a period status, which the list can filter by */
   repeat: boolean;
+  /**
+   * Who saved each plot when it is someone other than the person collecting now, by id: on a computer several people
+   * collect on (docs/plans/2026-12-14-several-people-one-computer.md); a plot of theirs or of nobody has none
+   */
+  savedBy: Record<string, string>;
   /** What the collector said of each plot against the earlier period, by id (a plot not answered has none) */
   periods: Record<string, PeriodAnswer>;
   /** The plots the list shows by that answer (a repeat survey's only) */
@@ -86,6 +91,8 @@ export class MapController {
   /** "generated" (the form built from the survey) or "balloon" (the CEP's HTML) */
   private webForm = "generated";
   private lastStatusPoll: number | null = null;
+  /** The person collecting as the last poll said: another one, and every plot is asked for again (whose is each) */
+  private statusOperator: string | null = null;
   /** Whether the statuses are polled: started by the first load that succeeds, and only once. */
   private statusPolling = false;
   /** The plot file of the plots loaded (see fetchPlots), and whether they are being loaded again */
@@ -101,7 +108,7 @@ export class MapController {
   constructor() {
     this.state = {
       order: [], labels: byId(), statuses: byId(), statusesVersion: 0, loaded: false, training: null, corrections: false, toCorrect: 0, activeId: null, selected: 0, formUrl: null,
-      filter: this.prefs.filter ?? "all", query: "", repeat: false, periods: byId(), periodFilter: this.prefs.periodFilter ?? "all", language: "en",
+      filter: this.prefs.filter ?? "all", query: "", repeat: false, periods: byId(), savedBy: byId(), periodFilter: this.prefs.periodFilter ?? "all", language: "en",
       imagery: { sources: [], visible: null }, submitted: null, unsubmitted: null,
     };
   }
@@ -213,12 +220,21 @@ export class MapController {
       // Another plot file (the settings applied, a plot file dropped, the cloud project's assigned file): the list
       // loads it, as nothing reloads this page in Google Earth Web's panel
       if (data.plots !== undefined && data.plots !== version && !this.loadingPlots) void this.loadPlots();
+      if (data.operator !== undefined && this.statusOperator !== null && data.operator !== this.statusOperator && this.lastStatusPoll !== null) {
+        // Another person collects now (Switch person): the next poll asks for every plot, whose they are
+        this.statusOperator = data.operator;
+        this.lastStatusPoll = null;
+        void this.refreshStatuses();
+        return;
+      }
+      if (data.operator !== undefined) this.statusOperator = data.operator;
       this.lastStatusPoll = data.now;
       const updates = byId<PlotStatus>();
       for (const [id, status] of Object.entries(data.statuses)) {
         if (id in this.plots) updates[id] = normalizeStatus(status);
       }
       if ((data.toCorrect ?? 0) !== this.state.toCorrect) this.set({ toCorrect: data.toCorrect ?? 0 });
+      if (data.savedBy) this.applySavedBy(data.savedBy);
       if (data.periods) this.applyPeriods(data.periods);
       else if (this.state.repeat) this.set({ repeat: false, periods: byId() });
       this.applyStatuses(updates);
@@ -230,6 +246,19 @@ export class MapController {
     if (!changed.length) return;
     for (const id of changed) this.state.statuses[id] = updates[id];
     this.set({ statusesVersion: this.state.statusesVersion + 1 });
+  }
+
+  /** Who saved the plots of the poll, when someone else ("" for the person collecting now, or nobody) */
+  private applySavedBy(received: Record<string, string>): void {
+    const savedBy = Object.assign(byId<string>(), this.state.savedBy);
+    let changed = false;
+    for (const [id, name] of Object.entries(received)) {
+      if (!(id in this.plots) || (savedBy[id] ?? "") === name) continue;
+      if (name) savedBy[id] = name;
+      else delete savedBy[id];
+      changed = true;
+    }
+    if (changed) this.set({ savedBy });
   }
 
   /** A repeat survey's period statuses of the plots saved since the last poll ("" for a plot not answered). */

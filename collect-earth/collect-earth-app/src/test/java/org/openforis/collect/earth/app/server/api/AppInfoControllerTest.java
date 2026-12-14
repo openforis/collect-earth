@@ -10,6 +10,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -271,5 +272,23 @@ public class AppInfoControllerTest {
 		mvc.perform(get("/api/app")).andExpect(status().isOk()).andExpect(jsonPath("$.surveyGuide").value(true));
 		when(properties.getValue(org.openforis.collect.earth.app.service.LocalPropertiesService.EarthProperty.SURVEY_GUIDE_URL)).thenReturn("guide.pdf");
 		mvc.perform(get("/api/app")).andExpect(status().isOk()).andExpect(jsonPath("$.surveyGuide").value(false));
+	}
+
+	/** A computer several people collect on: who is collecting is asked once at each start, when someone is named */
+	@Test
+	public void asksWhoIsCollectingOnceAStartWhenSet() throws Exception {
+		when(properties.getOperator()).thenReturn("alfonso");
+		mvc.perform(get("/api/app")).andExpect(jsonPath("$.askWho").value(false));
+		when(properties.isAskWhoAtStart()).thenReturn(true);
+		mvc.perform(get("/api/app")).andExpect(jsonPath("$.askWho").value(true));
+		mvc.perform(post("/api/app/who-confirmed")).andExpect(status().isOk());
+		mvc.perform(get("/api/app")).andExpect(jsonPath("$.askWho").value(false));
+	}
+
+	@Test
+	public void nobodyNamedIsAskedForTheNameNotWhetherItIsThem() throws Exception {
+		when(properties.isAskWhoAtStart()).thenReturn(true);
+		when(properties.getOperator()).thenReturn("");
+		mvc.perform(get("/api/app")).andExpect(jsonPath("$.askWho").value(false));
 	}
 }

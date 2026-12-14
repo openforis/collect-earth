@@ -1,11 +1,6 @@
 import { useEffect, useState } from "react";
 import Alert from "@mui/material/Alert";
 import Button from "@mui/material/Button";
-import Dialog from "@mui/material/Dialog";
-import DialogActions from "@mui/material/DialogActions";
-import DialogContent from "@mui/material/DialogContent";
-import DialogContentText from "@mui/material/DialogContentText";
-import DialogTitle from "@mui/material/DialogTitle";
 import LinearProgress from "@mui/material/LinearProgress";
 import Paper from "@mui/material/Paper";
 import Stack from "@mui/material/Stack";
@@ -15,11 +10,12 @@ import { errorText } from "../../appBar";
 import type { CloudAccount } from "../../cloud";
 import { useT } from "../../i18n";
 import { APP_INFO_CHANGED } from "../../notices";
-import { cloudSignOut, cloudState } from "../../projectApi";
+import { cloudState } from "../../projectApi";
+import { SignOutDialog } from "../project/SignOutDialog";
 
 /**
- * The cloud servers this computer is signed in to (GET /api/cloud/state), one account each, with Sign out, asked first:
- * the plots of the cloud projects on that server wait on this computer until the next sign-in.
+ * The cloud servers this computer is signed in to (GET /api/cloud/state), one account each, with Sign out, asked first
+ * (SignOutDialog): the account's plots not sent yet can be sent now, or wait on this computer for its next sign-in.
  */
 export function CloudAccountsCard() {
   const t = useT();
@@ -28,7 +24,6 @@ export function CloudAccountsCard() {
   // The account asked about: kept while the question fades out, so its title does not change meanwhile
   const [asked, setAsked] = useState<CloudAccount | null>(null);
   const [asking, setAsking] = useState(false);
-  const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -36,14 +31,11 @@ export function CloudAccountsCard() {
     return () => controller.abort();
   }, [t]);
 
-  const signOut = (account: CloudAccount) => {
-    setBusy(true);
-    setError(null);
-    cloudSignOut(account.server).then((s) => {
-      setAccounts(s.accounts);
-      // The app bar reads again who is signed in, and the project chip its state
-      window.dispatchEvent(new Event(APP_INFO_CHANGED));
-    }, (e) => setError(errorText(e, t("appBar.unreachable")))).finally(() => { setBusy(false); setAsking(false); });
+  const signedOut = (state: { accounts: CloudAccount[] }) => {
+    setAccounts(state.accounts);
+    setAsking(false);
+    // The app bar reads again who is signed in, and the project chip its state
+    window.dispatchEvent(new Event(APP_INFO_CHANGED));
   };
   const serverOf = (a: CloudAccount) => a.serverName || a.server;
 
@@ -58,20 +50,14 @@ export function CloudAccountsCard() {
           <Typography variant="body2" sx={{ flex: "1 1 200px", minWidth: 0, wordBreak: "break-word" }} title={a.server}>
             {t("cloud.accounts.signedIn", { server: serverOf(a), username: a.username })}
           </Typography>
-          <Button variant="outlined" size="small" startIcon={<LogoutOutlinedIcon />} disabled={busy}
+          <Button variant="outlined" size="small" startIcon={<LogoutOutlinedIcon />}
             onClick={() => { setAsked(a); setAsking(true); }}>
             {t("cloud.accounts.signOut")}
           </Button>
         </Paper>
       ))}
-      <Dialog open={asking} onClose={busy ? undefined : () => setAsking(false)} maxWidth="xs" data-testid="cloud-sign-out">
-        <DialogTitle>{t("cloud.accounts.confirmTitle", { server: asked ? serverOf(asked) : "" })}</DialogTitle>
-        <DialogContent><DialogContentText>{t("cloud.accounts.confirm")}</DialogContentText></DialogContent>
-        <DialogActions>
-          <Button onClick={() => setAsking(false)} disabled={busy} autoFocus>{t("appBar.cancel")}</Button>
-          <Button color="error" variant="contained" disabled={busy} onClick={() => { if (asked) signOut(asked); }}>{t("cloud.accounts.signOut")}</Button>
-        </DialogActions>
-      </Dialog>
+      <SignOutDialog open={asking} server={asked?.server ?? ""} serverName={asked ? serverOf(asked) : ""}
+        onClose={() => setAsking(false)} onSignedOut={signedOut} />
     </Stack>
   );
 }

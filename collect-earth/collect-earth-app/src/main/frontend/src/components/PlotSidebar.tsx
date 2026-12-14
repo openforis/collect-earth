@@ -157,7 +157,7 @@ export function PlotSidebar({ controller, state, onHide }: { controller: MapCont
       </Stack>
 
       <Divider />
-      <PlotList ids={visible} labels={labels} statuses={statuses} activeId={activeId} onSelect={controller.selectPlot} />
+      <PlotList ids={visible} labels={labels} statuses={statuses} savedBy={state.savedBy} activeId={activeId} onSelect={controller.selectPlot} />
       {loaded && order.length > 0 && visible.length === 0 && (
         <Stack spacing={1} sx={{ p: 2, alignItems: "center" }}>
           <Typography color="text.secondary" align="center" data-testid="list-empty">{t("noMatch")}</Typography>
@@ -192,8 +192,11 @@ function Count({ n }: { n: number }) {
 }
 
 /** Virtualized list: only the rows in view are rendered, so large grids stay fast. */
-function PlotList({ ids, labels, statuses, activeId, onSelect }: {
-  ids: string[]; labels: Record<string, string>; statuses: Record<string, PlotStatus>; activeId: string | null;
+function PlotList({ ids, labels, statuses, savedBy, activeId, onSelect }: {
+  ids: string[]; labels: Record<string, string>; statuses: Record<string, PlotStatus>;
+  /** Who saved a plot, when someone other than the person collecting now */
+  savedBy: Record<string, string>;
+  activeId: string | null;
   onSelect: (id: string) => void;
 }) {
   const t = useT();
@@ -246,7 +249,13 @@ function PlotList({ ids, labels, statuses, activeId, onSelect }: {
               }}>
               <StatusDot status={status} />
               <Typography noWrap sx={{ flex: 1, fontWeight: active ? 600 : 400, fontVariantNumeric: "tabular-nums" }} title={label}>{label}</Typography>
-              <Typography variant="caption" color="text.secondary" data-testid="plot-status">{t(`status.${status}`)}</Typography>
+              {savedBy[id] ? (
+                <Typography variant="caption" color="warning.dark" data-testid="plot-status" title={t("savedBy.tip", { name: savedBy[id] })} noWrap sx={{ maxWidth: "50%" }}>
+                  {t("savedBy.status", { status: t(`status.${status}`), name: savedBy[id] })}
+                </Typography>
+              ) : (
+                <Typography variant="caption" color="text.secondary" data-testid="plot-status">{t(`status.${status}`)}</Typography>
+              )}
             </ListItemButton>
           );
         })}

@@ -239,6 +239,21 @@ public class MyPlotsService implements ApplicationListener<ContextRefreshedEvent
 	}
 
 	/** Asks the server now ("Refresh now", the checks): never throws */
+	/** A check on a thread of its own, now (another person signed in): not on the caller's, which the server would hold */
+	public void checkSoon() {
+		Thread thread = new Thread(() -> {
+			try {
+				if (!olderServer) {
+					check();
+				}
+			} catch (RuntimeException e) {
+				logger.warn("The person's plots could not be checked: {}", e.getMessage()); //$NON-NLS-1$
+			}
+		}, "CollectEarth-my-plots-now"); //$NON-NLS-1$
+		thread.setDaemon(true);
+		thread.start();
+	}
+
 	public synchronized Outcome check() {
 		try {
 			if (!properties.isCloudSyncEnabled() || StringUtils.isBlank(properties.getCloudSyncToken())) {
@@ -328,7 +343,11 @@ public class MyPlotsService implements ApplicationListener<ContextRefreshedEvent
 			state.setProperty("keyColumns", String.valueOf(info.getKeyColumns())); //$NON-NLS-1$
 			state.setProperty("leftOut", String.join("\n", info.getLeftOut())); //$NON-NLS-1$ //$NON-NLS-2$
 			state.setProperty("unreadable", String.valueOf(info.getUnreadable())); //$NON-NLS-1$
-			if (info.getVersion().equals(state.getProperty("version")) && new File(folder, SERVER_COPY).isFile()) { //$NON-NLS-1$
+			// The copy is of the account signed in: another person's (a computer several people collect on) is replaced
+			// whatever its version (docs/plans/2026-12-14-several-people-one-computer.md)
+			String account = StringUtils.defaultString(properties.getCloudAccount(destination.getBaseUrl()));
+			if (info.getVersion().equals(state.getProperty("version")) && account.equals(state.getProperty("account", account)) //$NON-NLS-1$ //$NON-NLS-2$
+					&& new File(folder, SERVER_COPY).isFile()) {
 				writeState(folder, state);
 				return Outcome.UNCHANGED;
 			}
@@ -349,6 +368,7 @@ public class MyPlotsService implements ApplicationListener<ContextRefreshedEvent
 				Files.deleteIfExists(file.getFile().toPath());
 			}
 			state.setProperty("version", info.getVersion()); //$NON-NLS-1$
+			state.setProperty("account", StringUtils.defaultString(properties.getCloudAccount(destination.getBaseUrl()))); //$NON-NLS-1$
 			state.setProperty("updatedAt", String.valueOf(System.currentTimeMillis())); //$NON-NLS-1$
 			writeState(folder, state);
 			logger.info("The person's plots were downloaded: {} plots", info.getPlots()); //$NON-NLS-1$
@@ -565,8 +585,9 @@ public class MyPlotsService implements ApplicationListener<ContextRefreshedEvent
 				state = sync.recordState(asNumbers);
 			}
 		}
-		// A conflict is never sent again (the server keeps a newer save): it would keep the plot here for good
-		return "pending".equals(state) || "failed".equals(state) && !sync.inConflict(matched); //$NON-NLS-1$ //$NON-NLS-2$
+		// A conflict is never sent again (the server keeps a newer save): it would keep the plot here for good. Nor one
+		// another person saved on this computer: it waits for their sign-in, and is not the person's to finish
+		return ("pending".equals(state) || "failed".equals(state) && !sync.inConflict(matched)) && !sync.waitsForOther(matched); //$NON-NLS-1$ //$NON-NLS-2$
 	}
 
 	/** A key with each of its whole numbers written as Collect writes a number key: no leading zeros ("007,1" is "7,1") */

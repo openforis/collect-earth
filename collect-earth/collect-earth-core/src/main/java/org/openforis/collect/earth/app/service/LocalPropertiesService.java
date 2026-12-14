@@ -55,7 +55,7 @@ public class LocalPropertiesService extends Observable {
 	public enum EarthProperty {
 		ACTIVE_PROJECT_DEFINITION("active_project_definition"), INTRO_SEEN("intro_seen"), INTRO_TIPS(
 				"intro_tips"), INTRO_EARLIER_USER("intro_earlier_user"), ALTERNATIVE_BALLOON_FOR_BROWSER(
-				"alternative_balloon_for_browser"), AUTOMATIC_BACKUP("automatic_backup"), BALLOON_TEMPLATE_KEY(
+				"alternative_balloon_for_browser"), ASK_WHO_AT_START("ask_who_at_start"), AUTOMATIC_BACKUP("automatic_backup"), BALLOON_TEMPLATE_KEY(
 				"balloon"), BALLOON_TEMPLATE_KEY_WEB("balloon_web"), BALLOON_TEMPLATE_KEY_CHECKSUM("balloon_checksum"), BROWSER_TO_USE("use_browser"), CHROME_BINARY_PATH(
 				"chrome_exe_path"), CRS_KEY("coordinates_reference_system"), CSV_KEY_CHECKSUM(
 				"csv_checksum"), DB_DRIVER("db_driver"), DB_HOST(
@@ -859,10 +859,15 @@ public class LocalPropertiesService extends Observable {
 		}
 	}
 
-	/** What {@link #CLOUD_PROJECTS} holds: the bindings, and the account signed in on each server (server to username). */
+	/**
+	 * What {@link #CLOUD_PROJECTS} holds: the bindings, the account signed in on each server (server to username), and the
+	 * accounts that ever signed in to each server on this computer ({@code known}): a computer several people collect on
+	 * keeps each one's records not sent for their own sign-in (CloudSyncService, docs/plans/2026-12-14-several-people-one-computer.md).
+	 */
 	private static class CloudSettings {
 		List<CloudBinding> projects = new ArrayList<>();
 		Map<String, String> accounts = new LinkedHashMap<>();
+		Map<String, List<String>> known = new LinkedHashMap<>();
 	}
 
 	/** The cloud projects and accounts, as JSON; absent until the single cloud project of before was moved there. */
@@ -898,6 +903,9 @@ public class LocalPropertiesService extends Observable {
 		}
 		if (settings.accounts == null) {
 			settings.accounts = new LinkedHashMap<>();
+		}
+		if (settings.known == null) {
+			settings.known = new LinkedHashMap<>();
 		}
 		return settings;
 	}
@@ -1004,6 +1012,12 @@ public class LocalPropertiesService extends Observable {
 		} else {
 			String account = username != null ? username : settings.accounts.getOrDefault(url, getOperator());
 			settings.accounts.put(url, account);
+			if (StringUtils.isNotBlank(account)) {
+				List<String> known = settings.known.computeIfAbsent(url, k -> new ArrayList<>());
+				if (!known.contains(account)) {
+					known.add(account);
+				}
+			}
 			if (username != null) {
 				for (CloudBinding binding : settings.projects) {
 					if (url.equals(binding.server)) {
@@ -1014,6 +1028,36 @@ public class LocalPropertiesService extends Observable {
 			properties.setProperty(key, stored(key, token));
 		}
 		saveCloudSettings(settings);
+	}
+
+	/** The username signed in to a server, or null when nobody is. */
+	public String getCloudAccount(String server) {
+		String url = normalizeServer(server);
+		if (url.isEmpty() || StringUtils.isBlank(getCloudToken(url))) {
+			return null;
+		}
+		return StringUtils.trimToNull(cloudSettings().accounts.get(url));
+	}
+
+	/**
+	 * The accounts that signed in to a server on this computer, the one signed in now among them: whose records the queue
+	 * keeps apart, each sent only with its own sign-in.
+	 */
+	public List<String> getKnownCloudAccounts(String server) {
+		String url = normalizeServer(server);
+		CloudSettings settings = cloudSettings();
+		List<String> known = new ArrayList<>(settings.known.getOrDefault(url, new ArrayList<>()));
+		String now = settings.accounts.get(url);
+		if (StringUtils.isNotBlank(now) && !known.contains(now)) {
+			known.add(now);
+		}
+		// The accounts of the bindings of before (each project's username): signed in here once too
+		for (CloudBinding binding : settings.projects) {
+			if (url.equals(normalizeServer(binding.server)) && StringUtils.isNotBlank(binding.username) && !known.contains(binding.username)) {
+				known.add(binding.username);
+			}
+		}
+		return known;
 	}
 
 	/** The servers signed in to, with the username of each. */
@@ -1118,6 +1162,14 @@ public class LocalPropertiesService extends Observable {
 
 	public void removeModelVersionName() {
 		setValue(EarthProperty.MODEL_VERSION_NAME, "");
+	}
+
+	/**
+	 * Whether Collect Earth asks who is collecting each time it starts: on a computer several people collect on, so that
+	 * nobody collects under the name, or the cloud account, of the one before (docs/plans/2026-12-14-several-people-one-computer.md)
+	 */
+	public boolean isAskWhoAtStart() {
+		return Boolean.parseBoolean(getValue(EarthProperty.ASK_WHO_AT_START));
 	}
 
 	public void saveOperator(String operatorName) {

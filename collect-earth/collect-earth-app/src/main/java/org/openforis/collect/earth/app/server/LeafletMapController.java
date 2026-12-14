@@ -24,7 +24,9 @@ import org.openforis.collect.earth.app.service.LocalPropertiesService;
 import org.openforis.collect.earth.app.service.LocalPropertiesService.EarthProperty;
 import org.openforis.collect.earth.app.service.PlotFileIndex;
 import org.openforis.collect.earth.app.service.PlotGeoJsonBuilder;
+import org.apache.commons.lang3.StringUtils;
 import org.openforis.collect.earth.app.service.cloud.CorrectionService;
+import org.openforis.collect.earth.app.service.cloud.RecordsHereByName;
 import org.openforis.collect.earth.app.service.cloud.TrainingPlotFiles;
 import org.openforis.collect.earth.core.utils.CsvReaderUtils;
 import org.openforis.collect.earth.sampler.model.SimplePlacemarkObject;
@@ -167,7 +169,7 @@ public class LeafletMapController {
 	private CorrectionService corrections;
 
 	/** A record's status and period as last loaded, good while its modified date stays the same */
-	private record LoadedStatus(long modified, String status, String period) {
+	private record LoadedStatus(long modified, String status, String period, String operator) {
 	}
 
 	/**
@@ -413,6 +415,10 @@ public class LeafletMapController {
 			// for the list and the map to show only the plots said changed, for instance
 			boolean repeat = earthSurveyService.hasPeriodStatus();
 			Map<String, String> periods = new LinkedHashMap<>();
+			// Who saved each plot when it is someone else ("" when it is the person collecting now): on a computer several
+			// people collect on, the list says whose a plot is (docs/plans/2026-12-14-several-people-one-computer.md)
+			Map<String, String> savedBy = new LinkedHashMap<>();
+			String operatorNow = StringUtils.trimToEmpty(localPropertiesService.getOperator());
 			// Each status loads a whole record. A survey database holds records of many more plots than the
 			// plot file on the map ( 17,968 for 15 plots ): loading all of them took minutes, and the polls
 			// piled up until the browser had no connection left to load the page with
@@ -445,10 +451,12 @@ public class LeafletMapController {
 							CollectRecord record = earthSurveyService.loadRecordOf(summary);
 							String period = repeat ? AbstractEarthSurveyService.getPeriodStatus(record) : null;
 							loaded = new LoadedStatus(modified == null ? 0 : modified.getTime(),
-									statusName(AbstractEarthSurveyService.getPlotStatus(record)), period == null ? "" : period);
+									statusName(AbstractEarthSurveyService.getPlotStatus(record)), period == null ? "" : period,
+									RecordsHereByName.operatorOf(record));
 							loadedStatuses.put(summary.getId(), loaded);
 						}
 						statuses.put(String.join(",", keys), loaded.status());
+						savedBy.put(String.join(",", keys), loaded.operator().isEmpty() || loaded.operator().equalsIgnoreCase(operatorNow) ? "" : loaded.operator());
 						if (repeat) {
 							periods.put(String.join(",", keys), loaded.period());
 						}
@@ -461,6 +469,9 @@ public class LeafletMapController {
 			result.put("now", now);
 			result.put("statuses", statuses);
 			result.put("plots", version);
+			result.put("savedBy", savedBy);
+			// Who collects now: another one (Switch person), and the list asks for every plot again, whose is each
+			result.put("operator", operatorNow);
 			if (corrections != null && localPropertiesService.isCloudSyncEnabled()) {
 				// the list offers them while the person is on their own plots
 				result.put("toCorrect", corrections.toCorrect());

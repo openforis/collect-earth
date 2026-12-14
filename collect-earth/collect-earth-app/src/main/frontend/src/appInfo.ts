@@ -27,6 +27,11 @@ export interface AppInfo {
   languages: { code: string; label: string }[];
   /** Collect Earth acts as a client of another instance: the entries that act on the data go */
   client: boolean;
+  /**
+   * Who is collecting is to be asked (a computer several people collect on: Settings' "ask who is collecting at each
+   * start"), once per start; absent from an older Collect Earth
+   */
+  askWho?: boolean;
   /** The introduction to the interface: what it has shown here (intro.ts) */
   intro?: IntroInfo;
 }

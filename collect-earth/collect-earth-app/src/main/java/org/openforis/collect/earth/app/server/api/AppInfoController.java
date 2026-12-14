@@ -21,6 +21,7 @@ import org.openforis.collect.earth.app.view.Messages;
 import org.openforis.collect.model.CollectSurvey;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
@@ -43,6 +44,11 @@ public class AppInfoController {
 	private final Supplier<String> buildDate;
 	private volatile String build;
 	private final File manual;
+	/**
+	 * Who is collecting was answered since Collect Earth started ({@link #whoConfirmed}): with Settings' "ask who is
+	 * collecting at each start", the pages ask once per start
+	 */
+	private volatile boolean whoAnswered;
 
 	@Autowired
 	public AppInfoController(LocalPropertiesService properties, EarthSurveyService surveys) {
@@ -88,6 +94,10 @@ public class AppInfoController {
 		// In cloud mode the operator is the user logged in (CollectEarthWindow.promptCloudLogin): none means not logged in.
 		// No token either: the server stopped taking it (CloudSyncService.signedOut), so the login is asked for again
 		app.put("cloudLoginNeeded", cloud && (StringUtils.isBlank(operator) || StringUtils.isBlank(properties.getCloudSyncToken())));
+		// A computer several people collect on: who is collecting, asked once at each start when someone is named (nobody
+		// named is asked anyway: the name, or the cloud sign-in)
+		boolean named = cloud ? !Boolean.TRUE.equals(app.get("cloudLoginNeeded")) : StringUtils.isNotBlank(operator);
+		app.put("askWho", properties.isAskWhoAtStart() && !whoAnswered && named);
 		app.put("errorsShown", Boolean.TRUE.equals(properties.isExceptionShown()));
 		// The survey's guide: an address the project file carries (from 2.0), or the file inside an older one
 		File guide = surveyGuide.get();
@@ -221,6 +231,12 @@ public class AppInfoController {
 			version = installedVersion.get();
 		}
 		return version;
+	}
+
+	/** Who is collecting was answered at this start: the person named goes on, or switched ({@code askWho} not asked again) */
+	@PostMapping("/api/app/who-confirmed")
+	public void whoConfirmed() {
+		whoAnswered = true;
 	}
 
 	@PutMapping("/api/app/operator")

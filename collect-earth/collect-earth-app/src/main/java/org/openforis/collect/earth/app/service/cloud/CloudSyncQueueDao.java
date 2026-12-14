@@ -7,7 +7,10 @@ import java.sql.Statement;
 import java.sql.Timestamp;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
+import java.util.Collections;
 import java.util.Date;
+import java.util.LinkedHashMap;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -38,6 +41,12 @@ import org.springframework.stereotype.Component;
  * computer can be cloud projects, and two of them could share a survey): only the
  * items of the project open are taken, counted and marked, the others wait until
  * their project is opened again.
+ * <p>
+ * Every item also names who saved it ({@code operator}: in a cloud project the account signed in). On a computer several
+ * people collect on, the items of the other accounts signed in here ({@code others}) are neither taken nor counted as the
+ * person's: they wait for their own account's sign-in, as the server would store them under the account that sends them
+ * (docs/plans/2026-12-14-several-people-one-computer.md). A name that is no account (typed before the accounts) is
+ * nobody else's, and goes as before.
  *
  * @author Alfonso Sanchez-Paus Diaz
  */
@@ -264,11 +273,33 @@ public class CloudSyncQueueDao {
 	 * backoff): never another project's, which another server or survey would take for someone else's or drop.
 	 */
 	public synchronized List<QueueItem> takeDue(int limit, Date now, String surveyUri, String cloudProjectId) {
+		return takeDue(limit, now, surveyUri, cloudProjectId, Collections.emptyList());
+	}
+
+	/** {@link #takeDue(int, Date, String, String)} but the items of {@code others}, which wait for their own sign-in */
+	public synchronized List<QueueItem> takeDue(int limit, Date now, String surveyUri, String cloudProjectId, Collection<String> others) {
+		List<Object> args = new ArrayList<>(Arrays.asList(WATERMARK_KEY, surveyUri, StringUtils.trimToEmpty(cloudProjectId), toTimestamp(now)));
+		String notOthers = notOthers(others, args);
 		return jdbc().query(
 				"SELECT record_key, survey_uri, cloud_project_id, operator, local_modified_on, attempts, deleted FROM " + TABLE //$NON-NLS-1$
 						+ " WHERE record_key <> ?" + SCOPE + " AND sync_status IN ('" + STATUS_PENDING + "','" + STATUS_FAILED + "')" //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$ //$NON-NLS-4$
-						+ " AND (next_attempt_on IS NULL OR next_attempt_on <= ?) ORDER BY local_modified_on LIMIT " + limit, //$NON-NLS-1$
-				ITEM_MAPPER, WATERMARK_KEY, surveyUri, StringUtils.trimToEmpty(cloudProjectId), toTimestamp(now));
+						+ " AND (next_attempt_on IS NULL OR next_attempt_on <= ?)" + notOthers + " ORDER BY local_modified_on LIMIT " + limit, //$NON-NLS-1$ //$NON-NLS-2$
+				ITEM_MAPPER, args.toArray());
+	}
+
+	/** The condition leaving out the items saved by {@code others} (none: no condition), its values added to {@code args} */
+	private static String notOthers(Collection<String> others, List<Object> args) {
+		List<String> names = new ArrayList<>();
+		for (String other : others == null ? Collections.<String>emptyList() : others) {
+			if (StringUtils.isNotBlank(other) && !names.contains(other)) {
+				names.add(other);
+			}
+		}
+		if (names.isEmpty()) {
+			return ""; //$NON-NLS-1$
+		}
+		args.addAll(names);
+		return " AND (operator IS NULL OR operator NOT IN (" + String.join(",", Collections.nCopies(names.size(), "?")) + "))"; //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$ //$NON-NLS-4$
 	}
 
 	public synchronized void markSynced(QueueItem item, Date syncedOn) {
@@ -329,19 +360,26 @@ public class CloudSyncQueueDao {
 
 	/** The state of the survey and cloud project's items. */
 	public synchronized QueueStatus getStatus(String surveyUri, String cloudProjectId) {
+		return getStatus(surveyUri, cloudProjectId, Collections.emptyList());
+	}
+
+	/** {@link #getStatus(String, String)} of the person's items: not those of {@code others}, which wait for them */
+	public synchronized QueueStatus getStatus(String surveyUri, String cloudProjectId, Collection<String> others) {
 		String project = StringUtils.trimToEmpty(cloudProjectId);
 		final Map<String, Integer> counts = new HashMap<>();
-		jdbc().query("SELECT sync_status, COUNT(*) FROM " + TABLE + " WHERE record_key <> ?" + SCOPE + " GROUP BY sync_status", //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+		List<Object> args = new ArrayList<>(Arrays.asList(WATERMARK_KEY, surveyUri, project));
+		String notOthers = notOthers(others, args);
+		jdbc().query("SELECT sync_status, COUNT(*) FROM " + TABLE + " WHERE record_key <> ?" + SCOPE + notOthers + " GROUP BY sync_status", //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
 				rs -> {
 					counts.put(rs.getString(1), rs.getInt(2));
-				}, WATERMARK_KEY, surveyUri, project);
+				}, args.toArray());
 		List<Timestamp> lastSynced = jdbc().query(
-				"SELECT MAX(synced_on) FROM " + TABLE + " WHERE record_key <> ?" + SCOPE + " AND sync_status = '" + STATUS_SYNCED + "'", //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$ //$NON-NLS-4$
-				(rs, i) -> rs.getTimestamp(1), WATERMARK_KEY, surveyUri, project);
+				"SELECT MAX(synced_on) FROM " + TABLE + " WHERE record_key <> ?" + SCOPE + notOthers + " AND sync_status = '" + STATUS_SYNCED + "'", //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$ //$NON-NLS-4$
+				(rs, i) -> rs.getTimestamp(1), args.toArray());
 		List<String> lastErrors = jdbc().query(
-				"SELECT last_error FROM " + TABLE + " WHERE record_key <> ?" + SCOPE + " AND last_error IS NOT NULL" //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+				"SELECT last_error FROM " + TABLE + " WHERE record_key <> ?" + SCOPE + notOthers + " AND last_error IS NOT NULL" //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
 						+ " ORDER BY next_attempt_on DESC LIMIT 1", //$NON-NLS-1$
-				(rs, i) -> rs.getString(1), WATERMARK_KEY, surveyUri, project);
+				(rs, i) -> rs.getString(1), args.toArray());
 		return new QueueStatus(
 				counts.getOrDefault(STATUS_PENDING, 0),
 				counts.getOrDefault(STATUS_FAILED, 0) + counts.getOrDefault(STATUS_CONFLICT, 0),
@@ -357,6 +395,13 @@ public class CloudSyncQueueDao {
 		return statuses.isEmpty() ? null : statuses.get(0);
 	}
 
+	/** Who saved a record of the survey and cloud project as the queue has it, or null when it is not in the queue */
+	public synchronized String getRecordOperator(String recordKey, String surveyUri, String cloudProjectId) {
+		List<String> operators = jdbc().query("SELECT operator FROM " + TABLE + " WHERE record_key = ?" + SCOPE, //$NON-NLS-1$ //$NON-NLS-2$
+				(rs, i) -> rs.getString(1), recordKey, surveyUri, StringUtils.trimToEmpty(cloudProjectId));
+		return operators.isEmpty() ? null : operators.get(0);
+	}
+
 	/** How many records of a cloud project, of any survey, are still to be sent: pending, failed or in conflict. */
 	public synchronized int countUnsent(String cloudProjectId) {
 		Integer count = jdbc().queryForObject("SELECT COUNT(*) FROM " + TABLE + " WHERE record_key <> ? AND cloud_project_id = ?" //$NON-NLS-1$ //$NON-NLS-2$
@@ -370,10 +415,40 @@ public class CloudSyncQueueDao {
 	 * Not those in conflict, which the server keeps a newer save of and which are not sent again unless saved again.
 	 */
 	public synchronized int countToSend(String surveyUri, String cloudProjectId) {
+		return countToSend(surveyUri, cloudProjectId, Collections.emptyList());
+	}
+
+	/** {@link #countToSend(String, String)} but the items of {@code others}, which wait for their own sign-in */
+	public synchronized int countToSend(String surveyUri, String cloudProjectId, Collection<String> others) {
+		List<Object> args = new ArrayList<>(Arrays.asList(WATERMARK_KEY, surveyUri, StringUtils.trimToEmpty(cloudProjectId)));
+		String notOthers = notOthers(others, args);
 		Integer count = jdbc().queryForObject("SELECT COUNT(*) FROM " + TABLE + " WHERE record_key <> ?" + SCOPE //$NON-NLS-1$ //$NON-NLS-2$
-				+ " AND sync_status IN ('" + STATUS_PENDING + "','" + STATUS_FAILED + "')", //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
-				Integer.class, WATERMARK_KEY, surveyUri, StringUtils.trimToEmpty(cloudProjectId));
+				+ " AND sync_status IN ('" + STATUS_PENDING + "','" + STATUS_FAILED + "')" + notOthers, //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+				Integer.class, args.toArray());
 		return count == null ? 0 : count;
+	}
+
+	/**
+	 * The records of the cloud projects not sent yet (pending, failed or in conflict) by who saved them: on a computer
+	 * several people collect on, what each one leaves for their own sign-in. A record of no name is under "".
+	 */
+	public synchronized Map<String, Integer> countUnsentByOperator(Collection<String> cloudProjectIds) {
+		Map<String, Integer> counts = new LinkedHashMap<>();
+		if (cloudProjectIds == null || cloudProjectIds.isEmpty()) {
+			return counts;
+		}
+		List<Object> args = new ArrayList<>();
+		args.add(WATERMARK_KEY);
+		for (String id : cloudProjectIds) {
+			args.add(StringUtils.trimToEmpty(id));
+		}
+		jdbc().query("SELECT operator, COUNT(*) FROM " + TABLE + " WHERE record_key <> ? AND cloud_project_id IN (" //$NON-NLS-1$ //$NON-NLS-2$
+				+ String.join(",", Collections.nCopies(cloudProjectIds.size(), "?")) + ")" //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+				+ " AND sync_status IN ('" + STATUS_PENDING + "','" + STATUS_FAILED + "','" + STATUS_CONFLICT + "') GROUP BY operator", //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$ //$NON-NLS-4$
+				rs -> {
+					counts.merge(StringUtils.trimToEmpty(rs.getString(1)), rs.getInt(2), Integer::sum);
+				}, args.toArray());
+		return counts;
 	}
 
 	/** {@link #countToSend(String, String)} of every survey of a cloud project */

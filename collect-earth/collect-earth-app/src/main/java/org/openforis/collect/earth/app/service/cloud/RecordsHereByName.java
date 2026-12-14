@@ -55,8 +55,8 @@ public class RecordsHereByName implements CloudService.RecordsByName {
 	}
 
 	/** The name the plot was saved under, "" when none */
-	static String operatorOf(CollectRecord record) {
-		List<Node<? extends NodeDefinition>> nodes = record.getRootEntity() == null ? null
+	public static String operatorOf(CollectRecord record) {
+		List<Node<? extends NodeDefinition>> nodes = record == null || record.getRootEntity() == null ? null
 				: record.getRootEntity().getChildren(EarthConstants.OPERATOR_ATTRIBUTE_NAME);
 		if (nodes == null || nodes.isEmpty() || !(nodes.get(0) instanceof TextAttribute)) {
 			return ""; //$NON-NLS-1$

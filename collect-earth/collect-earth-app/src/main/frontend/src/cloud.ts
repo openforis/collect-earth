@@ -35,6 +35,8 @@ export interface CloudSync {
   needsSignIn: boolean;
   /** The person's plots are being brought from the cloud project (the first start here, or newer saves of their other computer); absent from an older Collect Earth */
   fetching?: boolean;
+  /** The plots other people saved on this computer, waiting for their own sign-in, by account; absent from an older Collect Earth */
+  waitingForOthers?: Record<string, number>;
 }
 export interface CloudState {
   project: CloudProject; sync: CloudSync | null; accounts: CloudAccount[];

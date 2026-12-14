@@ -269,7 +269,7 @@ public class EarthProjectsService {
 	}
 
 	private static final Set<String> MACHINE_SETTINGS = Set.of("server_bind_address", "host", "port", "local_port", //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$ //$NON-NLS-4$
-			"operation_mode", "operator", "loaded_projects", "automatic_backup"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$ //$NON-NLS-4$
+			"operation_mode", "operator", "loaded_projects", "automatic_backup", "ask_who_at_start"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$ //$NON-NLS-4$ //$NON-NLS-5$
 
 	/**
 	 * Whether a setting is this computer's and never taken from a project file: a shared one could otherwise open the

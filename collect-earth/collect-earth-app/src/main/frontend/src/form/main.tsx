@@ -6,6 +6,12 @@ import "@fontsource/poppins/600.css";
 import "@fontsource/poppins/700.css";
 import "../favicon";
 import { StrictMode } from "react";
+import Button from "@mui/material/Button";
+import Dialog from "@mui/material/Dialog";
+import DialogActions from "@mui/material/DialogActions";
+import DialogContent from "@mui/material/DialogContent";
+import DialogContentText from "@mui/material/DialogContentText";
+import DialogTitle from "@mui/material/DialogTitle";
 import { createRoot } from "react-dom/client";
 import CssBaseline from "@mui/material/CssBaseline";
 import GlobalStyles from "@mui/material/GlobalStyles";
@@ -17,12 +23,14 @@ import { type FormServer, FormStore } from "@shared/form/store";
 import { earthBase } from "../api";
 import { useRecordSync } from "../cloud";
 import { uiScaleStyles } from "../uiScale";
+import { translator as pagesTranslator } from "../i18n";
+import { guardedServer, type PlotOwner, PlotOwnership } from "./ownership";
 
 // Its errors go to Collect Earth, and from there to Sentry: from now on
 const rootOptions = startErrorReports("form");
 
 // The form (collect-earth-cloud/web/src/shared/form) loads and saves through Collect Earth's server
-const server: FormServer = {
+const direct: FormServer = {
   fetch: (path, init) => fetch(earthBase() + path, init),
   sendBeacon: (path, body) => navigator.sendBeacon(earthBase() + path, body),
 };
@@ -31,7 +39,43 @@ const server: FormServer = {
 const params = new URLSearchParams(window.location.search);
 const language = params.get("lang") ?? "en";
 document.documentElement.lang = language;
-const store = new FormStore(server, params.get("id") ?? "", params.get("training") === "1", params.get("correction") === "1");
+const placemarkId = params.get("id") ?? "";
+const pagesT = pagesTranslator(language);
+
+/** Asked before the first change of a plot another person saved on this computer: yes makes it the person's */
+function askTakeOver(name: string): Promise<boolean> {
+  return new Promise((resolve) => {
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    const root = createRoot(host);
+    const answer = (yes: boolean) => { root.unmount(); host.remove(); resolve(yes); };
+    root.render(
+      <ThemeProvider theme={formTheme}>
+        <Dialog open maxWidth="xs" data-testid="take-over">
+          <DialogTitle>{pagesT("savedBy.title", { name })}</DialogTitle>
+          <DialogContent><DialogContentText>{pagesT("savedBy.text", { name })}</DialogContentText></DialogContent>
+          <DialogActions>
+            <Button onClick={() => answer(false)}>{pagesT("savedBy.keep")}</Button>
+            <Button variant="contained" onClick={() => answer(true)}>{pagesT("savedBy.take")}</Button>
+          </DialogActions>
+        </Dialog>
+      </ThemeProvider>,
+    );
+  });
+}
+
+// A plot another person saved here: its first change waits for a yes (not a correction's, nor a training plot's, which
+// save apart); a no loads the plot again as it is
+const ownership = new PlotOwnership(
+  () => params.get("correction") === "1" || params.get("training") === "1" || !placemarkId
+    ? Promise.resolve(null)
+    : fetch(earthBase() + "api/plot-owner?id=" + encodeURIComponent(placemarkId), { headers: { Accept: "application/json", "X-Collect-Earth": "1" } })
+      .then((r) => (r.ok ? (r.json() as Promise<PlotOwner>) : null)),
+  askTakeOver,
+  () => window.location.reload(),
+);
+const server = guardedServer(direct, ownership, pagesT("savedBy.notSaved"));
+const store = new FormStore(server, placemarkId, params.get("training") === "1", params.get("correction") === "1");
 window.addEventListener("pagehide", store.saveOnLeave);
 // the plots map tells the form the answers of the plot submitted before
 window.addEventListener("message", store.receive);
