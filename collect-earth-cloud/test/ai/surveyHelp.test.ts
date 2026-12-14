@@ -43,6 +43,11 @@ describe('what the model is sent and what is kept of its answer', () => {
     expect(system).not.toContain('of the same table as the calculated attribute. Never');
     // A code's label: one case per code while they are few (read and changed in words); a lookup text only beyond
     expect(system).toContain('20 or fewer');
+    // The land use of an earlier year is written inside the attribute: on Demo 2 the transition 2020 to 2024 was refused
+    // as needing "Land use in 2020" first
+    expect(system).toContain('never a reason to ask for another attribute first');
+    expect(system).toContain('count(change[number(change_yr) > 2020]) = 0 or change[number(change_yr) > 2020][last()]/from_lu_actual = lu_t2');
+    expect(system).not.toContain('the land use in 2020 before the transition from 2020 to 2024), say which one to add first');
     expect(system).toContain("substring-before(substring-after('|F:Forest|C:Cropland|G:Grassland|', concat('|', lu_t2, ':')), '|')");
   });
 

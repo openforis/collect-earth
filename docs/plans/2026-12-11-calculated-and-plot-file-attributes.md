@@ -124,3 +124,10 @@ changes in words, or a calculated value that already gives it; beyond, as a fall
 substring-before and substring-after ('|F:Forest|C:Cropland|…|'), which makes the transition between two land uses two
 cases instead of 36 (tried on the local copy of Demo 2 with the land use in 2020: the checks take it, the preview gives
 the right text). Its labels are copied into the expression and do not follow a change of the list.
+
+A value of an earlier year inside the attribute (14 December 2026): asked for the transition from 2020 to 2024, the model
+said it needed "Land use in 2020" first. The prompt now says such a value is written inside the cases, as many times as
+needed, with the land use in a year and the transition as the example: two cases, "Stable X" when nothing changed after
+2020 or the land use before the earliest change after it is today's, else "X to Y" (Collect's checks take it on Demo
+2's survey, and the preview gives the right text on five plots, a disturbance among them). Asking for another
+calculated value first is left for what cannot be written as one expression.
