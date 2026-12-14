@@ -6,6 +6,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.0.4] - 2026-12-14
+A maintenance release of Collect Earth 2: several people can collect on one computer, and security fixes of the local server.
+
+### Added
+- Several people collecting on one computer: each person's plots are sent with their own sign-in, Switch person (Project menu, sync status, Settings) says what is left unsent, Settings > Project can ask who is collecting at every start, and the plot list says who saved a plot when it is someone else
+- Collect Earth Cloud: the survey designer's calculated attributes, written as cases in words and tried before saving, also by the AI assistant from a description; attributes from the plot file tied to the plot files; code lists downloaded as Excel and replaced from a file
+- Collect Earth Cloud: find a setting of a project by searching for it; "Review the survey" beside "Edit the survey"
+- Collect Earth Explorer: scenes in true or false colour, and a tidier Layers panel
+
+### Changed
+- Collect Earth Cloud: a sync takes about half the round trips to the database; the survey designer's outline is clearer
+
+### Security
+- Collect Earth's local server: a page can no longer choose where a file is written, its guard of its own pages can no longer be skipped by a trailing slash, and records are read without resolving XML entities
+
 ## [2.0.3] - 2026-12-10
 A maintenance release of Collect Earth 2, and the one that moves Collect Earth 1 to 2: an installation of version 1 is offered the installer of 2.0.3, which sets up Java 21 and the new Collect Earth. Installations of version 2 get its updater, as before.
 
