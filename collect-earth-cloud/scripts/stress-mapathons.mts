@@ -47,6 +47,8 @@ const PLOTS = Number(env.PLOTS ?? 10_000);
 const [PACE_LO, PACE_HI] = (env.PACE_S ?? '2-5').split('-').map(Number);
 const [FIRST_YEAR, LAST_YEAR] = (env.YEARS ?? '2000-2025').split('-').map(Number);
 const AUTH_PER_MINUTE = Number(env.AUTH_PER_MINUTE ?? 20);
+/** The share of the plots a sync catches halfway, sent as a draft before the plot is finished (0.25) */
+const DRAFT_SHARE = Number(env.DRAFT_SHARE ?? 0.25);
 const MAPATHON = env.MAPATHON; // set in a mapathon's own process
 /** FILL=0: the plot file's columns are left as SIGRID gives them (a server without the Explorer's grid key) */
 const FILL = env.FILL !== '0';
@@ -355,7 +357,7 @@ async function runMapathon(m: Mapathon) {
         xml, summary, deleted: false, payloadVersion: 1, activeSeconds: Math.round((Date.now() - started) / 1000) + Math.floor(between(30, 240)),
       });
       // A sync catching the plot halfway: a draft first
-      if (Math.random() < 0.25) {
+      if (Math.random() < DRAFT_SHARE) {
         o.drafts++;
         pending.push(send(o, [envelope({ ...answered.draft, collect_text_operator: o.account.username }, answered.xml.replace('<value>true</value>', '<value>false</value>'), false, Date.now() - 1000)]));
       }
