@@ -3,7 +3,7 @@ import { LAST_12_MONTHS, usePlot, type LayerId, type PlotState, type Side, type 
 import { layerChoices, noYears, SCENE_BANDS, yearRange, type LayerEntry } from "../lib/config";
 import { differenceBlocked } from "./LayerSources";
 import { t } from "../lib/i18n";
-import { ct } from "../configure/texts";
+import { ct, type CKey } from "../configure/texts";
 import { usePref } from "../lib/prefs";
 
 const COMMIT_DELAY_MS = 400;
@@ -32,15 +32,15 @@ interface RadioProps {
   active: LayerId;
   disabled?: boolean;
   onSelect: (id: LayerId) => void;
-  /** The label's element id, for a control it describes. */
-  labelId?: string;
+  /** The id of a note describing the row. */
+  describedBy?: string;
 }
 
 /** One row of the layer radio group. Module-level so it keeps its identity across renders. */
-function Radio({ id, label, active, disabled, onSelect, labelId }: RadioProps) {
+function Radio({ id, label, active, disabled, onSelect, describedBy }: RadioProps) {
   return (
-    <label className="layer-row" id={labelId}>
-      <input type="radio" name="layer" checked={active === id} disabled={disabled} onChange={() => onSelect(id)} />
+    <label className="layer-row">
+      <input type="radio" name="layer" checked={active === id} disabled={disabled} aria-describedby={describedBy} onChange={() => onSelect(id)} />
       {label}
     </label>
   );
@@ -64,8 +64,8 @@ function labelOf(entry: LayerEntry, year: Year | undefined) {
 /** "false-colour" -> "False colour", "vv" -> "VV" (a radar polarisation). */
 const bandsText = (v: string) => (v.length === 2 ? v.toUpperCase() : t(`bands.${v}` as "bands.false-colour"));
 
-/** What a band combination shows, as the editor says it; none for radar false colour (the editor's text is optical). */
-const bandsHint = (v: string, radar: boolean) => (radar && v === "false-colour" ? undefined : ct(`choice.${v}` as "choice.vv"));
+/** What a band combination shows, as the editor says it (radar false colour has its own text). */
+const bandsHint = (v: string, radar: boolean) => ct((radar && v === "false-colour" ? "choice.sentinel1.false-colour" : `choice.${v}`) as CKey);
 
 /** The band selector of the chosen row; the scenes' (`i` "scene") are shared by every scene. */
 function BandSelect({ i, name, choices, radar = false }: { i: number | "scene"; name: string; choices: string[]; radar?: boolean }) {
@@ -174,12 +174,16 @@ function imageOf(p: PlotState, side: Side) {
   return labelOf(p.layers[layer], yearOf(layer));
 }
 
+/** `text` with each ISO day kept on one line (a browser may break after its hyphens). */
+const keepDates = (text: string) =>
+  text.split(/(\d{4}-\d{2}-\d{2})/).map((part, i) => (i % 2 ? <span key={i} className="nowrap">{part}</span> : part));
+
 /** While comparing: the Left and Right tabs, each naming its side's image, choose the side the list below changes. */
 function SideTabs() {
   const p = usePlot();
   const tab = (side: Side) => (
     <button className="side-tab" aria-pressed={p.side === side} onClick={() => p.setSide(side)}>
-      <span className="side-tag">{t(side === "left" ? "map.left" : "map.right")}</span> {imageOf(p, side)}
+      <span className="side-tag">{t(side === "left" ? "map.left" : "map.right")}</span> {keepDates(imageOf(p, side))}
     </button>
   );
   return (
@@ -204,7 +208,7 @@ export default function LayersPanel() {
   const [open, setOpen] = usePref(narrow ? "explorer.layers.narrow" : "explorer.layers", !narrow);
   const shown = sideOf(p, p.side);
   const blocked = differenceBlocked(p);
-  // A missing scene is already said by the tab and the Scene row: the checkbox points at that row instead of a note.
+  // A missing scene is already said by the tab and the Scene row's hint: the checkbox points at that hint instead of a note.
   const noScene = blocked === t("err.noScene");
 
   return (
@@ -229,14 +233,20 @@ export default function LayersPanel() {
         <div className="layer-line">
           <Radio
             id="scene"
-            labelId="scene-row"
-            label={shown.scene ? t("layers.scene", { label: shown.scene.label }) : t("layers.sceneNone")}
+            describedBy={shown.scene ? undefined : "scene-hint"}
+            label={shown.scene ? t("layers.scene", { label: shown.scene.label }) : t("layers.sceneName")}
             active={shown.layer}
             disabled={!shown.scene}
             onSelect={p.setLayer}
           />
           {shown.layer === "scene" && shown.scene && <BandSelect i="scene" name={t("layers.sceneName")} choices={SCENE_BANDS} />}
         </div>
+        {/* Without a scene the row is greyed out: say plainly how to get one, in the note's readable colour. */}
+        {!shown.scene && (
+          <p className="layer-note" id="scene-hint">
+            {t("layers.sceneHint")}
+          </p>
+        )}
         <Radio id="base" label={t("layers.base")} active={shown.layer} onSelect={p.setLayer} />
         {p.compare && (
           <>
@@ -245,7 +255,7 @@ export default function LayersPanel() {
                 type="checkbox"
                 checked={p.difference && !blocked}
                 disabled={!!blocked}
-                aria-describedby={blocked ? (noScene ? "scene-row" : "difference-note") : undefined}
+                aria-describedby={blocked ? (noScene ? "scene-hint" : "difference-note") : undefined}
                 onChange={(e) => p.setDifference(e.target.checked)}
               />
               {t("layers.difference")}

@@ -29,7 +29,7 @@ describe("in a Spanish browser", () => {
     );
     expect(screen.getByRole("button", { name: "Capas" }).getAttribute("aria-expanded")).toBe("true");
     expect(screen.getByRole("radio", { name: "Sentinel-2, últimos 12 meses" })).toBeTruthy();
-    expect(screen.getByRole("radio", { name: "Escena (clic en un punto del gráfico)" })).toBeTruthy();
+    expect(screen.getByRole("radio", { name: "Escena", description: "Haga clic en un punto de un gráfico para ver aquí su imagen." })).toBeTruthy();
     expect(screen.getByRole("slider", { name: "Año de Sentinel-2" })).toBeTruthy();
     fireEvent.click(screen.getByRole("radio", { name: /^Landsat/ }));
     const bands = screen.getByRole("combobox", { name: "Bandas de Landsat" });
