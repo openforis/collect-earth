@@ -44,6 +44,9 @@ describe('what the model is sent and what is kept of its answer', () => {
     // A code's label: one case per code while they are few (read and changed in words); a lookup text only beyond
     expect(system).toContain('20 or fewer');
     expect(system).toContain('each row of a table it gives has every column the cases read of that table');
+    // The IPCC template's yearly conversions: the most recent change of category in the 20 years, the years included
+    expect(system).toContain('the most recent change of land use category from Y-20 to Y (both years included)');
+    expect(system).toContain('change[from_lu_actual != to_lu and number(change_yr) >= 2004 and number(change_yr) <= 2024][1]/from_lu_actual');
     // The land use of an earlier year is written inside the attribute: on Demo 2 the transition 2020 to 2024 was refused
     // as needing "Land use in 2020" first
     expect(system).toContain('never a reason to ask for another attribute first');

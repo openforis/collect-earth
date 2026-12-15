@@ -131,3 +131,11 @@ needed, with the land use in a year and the transition as the example: two cases
 2020 or the land use before the earliest change after it is today's, else "X to Y" (Collect's checks take it on Demo
 2's survey, and the preview gives the right text on five plots, a disturbance among them). Asking for another
 calculated value first is left for what cannot be written as one expression.
+
+The IPCC conversion of a year (15 December 2026): as the IPCC template's yearly conversions (`ipcc_<year>_subcategory`),
+the land use before the most recent change of land use category from Y-20 to Y (both years included), then the land use
+in Y; the land use twice when there was none. A change of category is a row whose land use before differs from the one
+after (`from_lu_actual != to_lu`), so neither a disturbance nor a change of subdivision within the land use counts (the
+model, filtering by the change's type, made a subdivision change "FF" where the template has "GF"). The prompt says so,
+with 2024 written out; tried against the template's rules on eight plots for 2024, 2020 and 2015, the same 24 times, and
+Collect's checks take it on Demo 2's survey. A rule the coordinator describes is followed instead.
