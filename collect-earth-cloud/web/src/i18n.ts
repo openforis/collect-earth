@@ -1754,6 +1754,7 @@ const en = {
   "projectPlots.intro": "The {count} plots of the sampling design's {files} files, as one set: divide them between people once, move someone’s unfinished plots, or take plots to assess yourself. Each person gets theirs in Collect Earth as one list, which keeps itself up to date.",
   "projectPlots.summary": "{count} plots in the {files} files of the sampling design, as one set. Divide them between people once, move someone’s unfinished plots, or take plots to assess yourself.",
   "projectPlots.summaryOneFile": "{count} plots in the sampling design. Divide them between people once, move someone’s unfinished plots, or take plots to assess yourself.",
+  "projectPlots.notGiven": "Plots of the sampling design not given to anyone: {count}. Nobody will collect them until you give them out with the button below. The plots people already have stay theirs, with what they collected.",
   "projectPlots.open": "Divide the project’s plots",
   "projectPlots.notOneSet": "These files of the sampling design break the rules of one set of plots (a plot in two files, or other columns): {files}. Replace them with files of plots of their own and the same columns, and the project’s plots can be divided.",
   "projectPlots.columnsDiffer": "Its columns differ from the other files’: its plots do not reach Collect Earth.",

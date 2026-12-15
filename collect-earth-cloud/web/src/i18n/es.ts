@@ -1751,6 +1751,7 @@ export const es: Catalogue = {
   "projectPlots.intro": "Las {count} parcelas de los {files} archivos del diseño de muestreo, como un solo conjunto: divídalas entre las personas una vez, pase las parcelas sin terminar de alguien, o tome parcelas para evaluarlas usted. Cada persona recibe las suyas en Collect Earth como una sola lista, que se mantiene al día sola.",
   "projectPlots.summary": "{count} parcelas en los {files} archivos del diseño de muestreo, como un solo conjunto. Divídalas entre las personas una vez, pase las parcelas sin terminar de alguien, o tome parcelas para evaluarlas usted.",
   "projectPlots.summaryOneFile": "{count} parcelas en el diseño de muestreo. Divídalas entre las personas una vez, pase las parcelas sin terminar de alguien, o tome parcelas para evaluarlas usted.",
+  "projectPlots.notGiven": "Parcelas del diseño de muestreo no dadas a nadie: {count}. Nadie las recolectará hasta que las reparta con el botón de abajo. Las parcelas que las personas ya tienen siguen siendo suyas, con lo que recolectaron.",
   "projectPlots.open": "Dividir las parcelas del proyecto",
   "projectPlots.notOneSet": "Estos archivos del diseño de muestreo rompen las reglas de un solo conjunto de parcelas (una parcela en dos archivos, u otras columnas): {files}. Reemplácelos por archivos con parcelas propias y las mismas columnas, y podrá dividir las parcelas del proyecto.",
   "projectPlots.columnsDiffer": "Sus columnas difieren de las de los demás archivos: sus parcelas no llegan a Collect Earth.",

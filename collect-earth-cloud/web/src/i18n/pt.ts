@@ -1751,6 +1751,7 @@ export const pt: Catalogue = {
   "projectPlots.intro": "As {count} parcelas dos {files} arquivos do desenho amostral, como um só conjunto: divida-as entre as pessoas uma vez, passe as parcelas não terminadas de alguém, ou pegue parcelas para avaliar você mesmo. Cada pessoa recebe as suas no Collect Earth como uma só lista, que se mantém atualizada sozinha.",
   "projectPlots.summary": "{count} parcelas nos {files} arquivos do desenho amostral, como um só conjunto. Divida-as entre as pessoas uma vez, passe as parcelas não terminadas de alguém, ou pegue parcelas para avaliar você mesmo.",
   "projectPlots.summaryOneFile": "{count} parcelas no desenho amostral. Divida-as entre as pessoas uma vez, passe as parcelas não terminadas de alguém, ou pegue parcelas para avaliar você mesmo.",
+  "projectPlots.notGiven": "Parcelas do desenho amostral não dadas a ninguém: {count}. Ninguém vai coletá-las até você distribuí-las com o botão abaixo. As parcelas que as pessoas já têm continuam com elas, com o que coletaram.",
   "projectPlots.open": "Dividir as parcelas do projeto",
   "projectPlots.notOneSet": "Estes arquivos do desenho amostral quebram as regras de um só conjunto de parcelas (uma parcela em dois arquivos, ou outras colunas): {files}. Substitua-os por arquivos com parcelas próprias e as mesmas colunas, e as parcelas do projeto poderão ser divididas.",
   "projectPlots.columnsDiffer": "Suas colunas diferem das dos outros arquivos: suas parcelas não chegam ao Collect Earth.",

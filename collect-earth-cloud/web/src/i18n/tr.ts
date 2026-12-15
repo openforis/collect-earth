@@ -1751,6 +1751,7 @@ export const tr: Catalogue = {
   "projectPlots.intro": "Örnekleme tasarımının {files} dosyasındaki {count} parsel tek bir küme olarak: bunları kişiler arasında bir kez bölün, birinin bitmemiş parsellerini taşıyın ya da kendiniz değerlendirmek için parsel alın. Her kişi kendi parsellerini Collect Earth’te kendiliğinden güncel kalan tek bir liste olarak alır.",
   "projectPlots.summary": "Örnekleme tasarımının {files} dosyasında tek bir küme olarak {count} parsel. Bunları kişiler arasında bir kez bölün, birinin bitmemiş parsellerini taşıyın ya da kendiniz değerlendirmek için parsel alın.",
   "projectPlots.summaryOneFile": "Örnekleme tasarımında {count} parsel. Bunları kişiler arasında bir kez bölün, birinin bitmemiş parsellerini taşıyın ya da kendiniz değerlendirmek için parsel alın.",
+  "projectPlots.notGiven": "Örnekleme tasarımında kimseye verilmemiş parseller: {count}. Aşağıdaki düğmeyle dağıtana kadar kimse onları toplamayacak. Kişilerin elindeki parseller, topladıklarıyla birlikte onlarda kalır.",
   "projectPlots.open": "Projenin parsellerini böl",
   "projectPlots.notOneSet": "Örnekleme tasarımının bu dosyaları tek parsel kümesi kurallarını bozuyor (iki dosyada aynı parsel ya da başka sütunlar): {files}. Bunları kendi parselleri olan ve aynı sütunlara sahip dosyalarla değiştirin; projenin parselleri bölünebilir.",
   "projectPlots.columnsDiffer": "Sütunları diğer dosyalarınkinden farklı: parselleri Collect Earth’e ulaşmaz.",

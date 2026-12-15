@@ -33,6 +33,7 @@ import {
   ApiError,
   downloadStandaloneCep,
   listAssignments,
+  getDistribution,
   listCsvFiles,
   listMembers,
   replaceImpactOf,
@@ -79,8 +80,9 @@ function dividedOf(files: ListedCsvFile[]): Divided {
 }
 
 async function loadPlots(projectId: string) {
-  const [files, members, assignments] = await Promise.all([listCsvFiles(projectId), listMembers(projectId), listAssignments(projectId)]);
-  return { files, members, assignments, divided: dividedOf(files) };
+  // Who holds the project's plots, and how many nobody holds (not where plots are not divided: the local mode)
+  const [files, members, assignments, held] = await Promise.all([listCsvFiles(projectId), listMembers(projectId), listAssignments(projectId), getDistribution(projectId, null).catch(() => null)]);
+  return { files, members, assignments, divided: dividedOf(files), held };
 }
 
 
@@ -403,6 +405,12 @@ export function PlotsTab({ projectId, onGo }: { projectId: string; onGo: (tab: P
           {broken.length > 0 && (
             <Alert severity="warning" sx={{ mb: 2 }}>
               {t("projectPlots.notOneSet", { files: broken.map((f) => f.filename).join(", ") })}
+            </Alert>
+          )}
+          {/* The sampling design changed after its plots were given out: the new plots are nobody's until they are given out */}
+          {data.held && data.held.unassigned > 0 && data.held.people.some((p) => p.plots > 0) && (
+            <Alert severity="warning" role="alert" sx={{ mb: 2 }}>
+              {t("projectPlots.notGiven", { count: formatNumber(data.held.unassigned, language) })}
             </Alert>
           )}
           <Button variant="contained" startIcon={<CallSplit />} {...linkProps(pathFor({ name: "plotFile", projectId, fileId: PROJECT_PLOTS }))}>
