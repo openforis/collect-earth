@@ -14,7 +14,7 @@ import Toolbar from "@mui/material/Toolbar";
 import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import MenuBookOutlinedIcon from "@mui/icons-material/MenuBookOutlined";
-import MoreVertIcon from "@mui/icons-material/MoreVert";
+import MenuIcon from "@mui/icons-material/Menu";
 import CloudDoneOutlinedIcon from "@mui/icons-material/CloudDoneOutlined";
 import CloudOffOutlinedIcon from "@mui/icons-material/CloudOffOutlined";
 import CloudOutlinedIcon from "@mui/icons-material/CloudOutlined";
@@ -193,12 +193,18 @@ export function AppBar({ info, texts, reload, onSettings, tips, onIntro }: Props
       {/* No media query (the gutters of Toolbar have one): in Google Earth Web's panel the frame is the whole window while a
           dialog is open (panelDialogs.ts), and the bar behind it would move */}
       <Toolbar variant="dense" disableGutters sx={{ gap: 1, px: 1 }}>
-        <IconButton edge="start" aria-label={t("appBar.menu")} id="app-menu-button-all"
+        {/* A filled button that says "Menu": an icon alone (three lines, then three dots) was hard to find, as people told */}
+        <Button variant="contained" size="small" startIcon={<MenuIcon />} id="app-menu-button-all" sx={{ flexShrink: 0 }}
           aria-controls={open ? DRAWER_ID : undefined} aria-expanded={open} onClick={() => setOpen(true)}>
-          {/* The three dots of today's apps: clearer than the three lines, as people told */}
-          <MoreVertIcon />
-        </IconButton>
-        <Logo sx={{ height: 40, flexShrink: 0 }} />
+          {t("appBar.menu")}
+        </Button>
+        {/* In a narrow panel the logo is what goes, whole, before your name is cut or Quit leaves the bar: this box shrinks
+            first, and a logo that no longer fits beside its 1px neighbour wraps to a second line, which is not shown */}
+        <Box sx={{ display: "flex", flexWrap: "wrap", height: 40, overflow: "hidden", minWidth: 0, flexShrink: 1000 }}>
+          {/* as tall as the line, or the second line would start at the top and show */}
+          <Box sx={{ width: "1px", height: 40 }} />
+          <Logo sx={{ height: 40, flexShrink: 0 }} />
+        </Box>
         {/* Where the project keeps its data, always in sight: this computer, or the cloud project and its sending */}
         {info.project && <ProjectChipView chip={chip} onStatus={() => setDialog("cloudStatus")} onSignIn={() => setCloudPrompt("login")} />}
         <Box sx={{ flex: 1 }} />
