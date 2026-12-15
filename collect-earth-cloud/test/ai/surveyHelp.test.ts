@@ -43,6 +43,7 @@ describe('what the model is sent and what is kept of its answer', () => {
     expect(system).not.toContain('of the same table as the calculated attribute. Never');
     // A code's label: one case per code while they are few (read and changed in words); a lookup text only beyond
     expect(system).toContain('20 or fewer');
+    expect(system).toContain('each row of a table it gives has every column the cases read of that table');
     // The land use of an earlier year is written inside the attribute: on Demo 2 the transition 2020 to 2024 was refused
     // as needing "Land use in 2020" first
     expect(system).toContain('never a reason to ask for another attribute first');
@@ -68,14 +69,20 @@ describe('what the model is sent and what is kept of its answer', () => {
       { example: 1, row: 0, question: 'lu_t2', answer: 'F' },
       { example: 1, row: 1, question: 'change_yr', answer: '2020' },
       { example: 1, row: 1, question: 'from_lu_actual', answer: 'C' },
+      { example: 1, row: 1, question: 'change_num', answer: '1' },
       { example: 1, row: 2, question: 'change_yr', answer: '2018' },
+      { example: 1, row: 2, question: 'from_lu_actual', answer: 'G' },
       { example: 1, row: 2, question: 'change_num', answer: '2' },
       { example: 1, row: 1, question: 'made_up', answer: 'x' },
       { example: 2, row: 0, question: 'lu_t2', answer: 'G' },
       { example: 3, row: 1, question: 'change_num', answer: 'many' },
+      // A change with no land use before it (on Demo 2 it gave "C", no code of the list): the example is left out
+      { example: 4, row: 0, question: 'lu_t2', answer: 'C' },
+      { example: 4, row: 1, question: 'change_yr', answer: '2020' },
+      { example: 4, row: 1, question: 'change_num', answer: '1' },
     ];
     expect(examplesOfModel(rows, own, tables)).toEqual([
-      { lu_t2: 'F', change: [{ change_yr: '2020', from_lu_actual: 'C' }, { change_yr: '2018', change_num: 2 }] },
+      { lu_t2: 'F', change: [{ change_yr: '2020', from_lu_actual: 'C', change_num: 1 }, { change_yr: '2018', from_lu_actual: 'G', change_num: 2 }] },
       { lu_t2: 'G' },
     ]);
   });
