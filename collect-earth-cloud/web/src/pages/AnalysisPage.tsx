@@ -46,7 +46,7 @@ import AutoAwesome from "@mui/icons-material/AutoAwesome";
 import ListItemText from "@mui/material/ListItemText";
 import { decodeView, drillColumns, drillCountSql, encodeView, questionOf, topValuesSql, valuesSql, withOnly, type Filter, type Measure, type Question } from "../analysisQuestion";
 import { chartStyle, seriesOfPaths, takesOut, TREES } from "../analysisColors";
-import { answeredSql, templateFields, templatesOf, unansweredTemplates, viewOfProposal, viewTitle, type Template } from "../analysisSuggest";
+import { answeredSql, modeOfProposal, resolveMatches, templateFields, templatesOf, unansweredTemplates, viewOfProposal, viewTitle, type Template } from "../analysisSuggest";
 import { startErrorText } from "../aiView";
 import { cubeOf, defaultView, fitToCube, numberRangeQueries, parseSavedViews, rangesOfRow, tableChoices, translateView, withSavedView, type Cube, type NumberRanges, type SavedView, type ViewConfig } from "../analysisView";
 import type { AnalysisEngine, Step, Viewer } from "../analysisEngine";
@@ -189,7 +189,7 @@ function aiTemplates(proposals: { table: string; views: ProposedView[] } | null,
   if (!proposals || !s || proposals.table !== s.cube.table) return [];
   return proposals.views.flatMap((p, i) => {
     const question = viewOfProposal(p, s.cube, s.measures, t);
-    return question ? [{ id: `${i}`, label: p.title, why: p.why, question }] : [];
+    return question ? [{ id: `${i}`, label: p.title, why: p.why, question, show: p.show }] : [];
   });
 }
 
@@ -274,6 +274,10 @@ export function Pivot({ projectId, projectName, role, data, language, standalone
   const proposalsRef = useRef(proposals);
   proposalsRef.current = proposals;
   const [asking, setAsking] = useState(false);
+  /** What the coordinator types for the AI assistant to show. */
+  const [wish, setWish] = useState("");
+  /** Words of the request found in no value (a place): the view opened lacks their filter, said until another view is chosen. */
+  const [unmatchedWords, setUnmatchedWords] = useState<string | null>(null);
   /** The chosen view, for the title the chart is given after a change (the state is a render late). */
   const selectedRef = useRef<ViewKey>("tpl:default");
   selectedRef.current = selected;
@@ -619,6 +623,7 @@ export function Pivot({ projectId, projectName, role, data, language, standalone
   };
   const chooseView = (key: ViewKey | typeof ASK_AI) => {
     if (key === ASK_AI) return void askAi();
+    setUnmatchedWords(null);
     setTrail([]);
     setSelected(key);
     selectedRef.current = key;
@@ -633,9 +638,8 @@ export function Pivot({ projectId, projectName, role, data, language, standalone
       return;
     }
     if (kind === "ai") {
-      if (same) void restyle((s, current) => templateConfig(name, s, current, aiTemplates(proposalsRef.current, s, t)));
-      else void show(table, (next, _b, current) => templateConfig(name, next, current, aiTemplates(proposalsRef.current, next, t)));
-      return;
+      if (same) return restyle((s, current) => templateConfig(name, s, current, aiTemplates(proposalsRef.current, s, t)));
+      return show(table, (next, _b, current) => templateConfig(name, next, current, aiTemplates(proposalsRef.current, next, t)));
     }
     const view = (kind === "team" ? (team.data ?? []).find((v) => v.name === name && v.table === table) : mine.find((v) => v.name === name && v.table === table)) as
       | { table: string; language: string; config: ViewConfig }
@@ -644,14 +648,38 @@ export function Pivot({ projectId, projectName, role, data, language, standalone
     // A view saved in another language is read with that language's words: downloaded first
     void loadLanguage(view.language).then(() => (same ? restyle((s) => savedConfig(view, s)) : show(view.table, (next) => savedConfig(view, next))));
   };
-  /** Asks the AI assistant for views of the table shown; they join the list's suggestions. */
-  const askAi = async () => {
+  /**
+   * Asks the AI assistant for views of the table shown; they join the list's suggestions. With `request` (what the
+   * coordinator typed), the first of them is opened at once, on the map or as change flows when it asks.
+   */
+  const askAi = async (request?: string) => {
     setAsking(true);
     try {
-      const views = await proposeAnalysisViews(projectId, table, language);
-      setProposals({ table, views });
-      const usable = aiTemplates({ table, views }, shownRef.current, t).length;
-      setNotice(usable ? t("analysis.ai.got", { count: usable }) : t("analysis.ai.none"));
+      const answer = await proposeAnalysisViews(projectId, table, language, request);
+      // Words naming a place (a province) are found here among the column's values: the model never sees them
+      const s = shownRef.current;
+      const values: Record<string, string[]> = {};
+      for (const id of new Set(answer.flatMap((v) => v.filters.filter((f) => f.op === "matches").map((f) => f.column)))) {
+        const c = s?.cube.columns.find((x) => x.id === id);
+        if (c) values[id] = (await loadValues(c.name, [])).map((r) => String(r.value));
+      }
+      // A view whose place was found in no value would be titled by a place its numbers are not kept to: left out,
+      // but the request's first answer, which is opened without that filter and says so
+      const resolved = (s ? answer.map((v) => resolveMatches([v], s.cube, values)) : []).filter((r, i) => (!!request && i === 0) || r.unmatched.length === 0);
+      const next = { table, views: resolved.map((r) => r.views[0]) };
+      setProposals(next);
+      proposalsRef.current = next;
+      const usable = aiTemplates(next, s, t);
+      if (!request) return void setNotice(usable.length ? t("analysis.ai.got", { count: usable.length }) : t("analysis.ai.none"));
+      const first = usable[0];
+      if (!first) return void setNotice(t("analysis.ai.noView"));
+      // the map, mounted again once the view is applied, is coloured by the view's first field
+      setMode("pivot");
+      await chooseView(`ai:${first.id}`);
+      setMode(modeOfProposal(first.show, { map: canMap, flows: canFlow }));
+      // Not a passing notice: the view's title may still name the place its numbers are not kept to
+      const unmatched = first.id === "0" ? resolved[0].unmatched : [];
+      setUnmatchedWords(unmatched.length ? unmatched.map((u) => t("analysis.ai.noMatch", u)).join(" ") : null);
     } catch (e) {
       setNotice(startErrorText(t, e, language) ?? t("analysis.ai.failed"));
     } finally {
@@ -948,6 +976,35 @@ export function Pivot({ projectId, projectName, role, data, language, standalone
           <ToolAction label={t(fullScreen ? "analysis.fullScreenExit" : "analysis.fullScreen")} onClick={() => setFullScreen((f) => !f)} icon={fullScreen ? <FullscreenExit /> : <Fullscreen />} />
         </Tooltip>
       </Box>
+      {canAskAi && (
+        <Box
+          component="form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (wish.trim()) void askAi(wish.trim());
+          }}
+          sx={{ display: "flex", gap: 1, alignItems: "flex-start", flexWrap: "wrap" }}
+        >
+          <TextField
+            size="small"
+            label={t("analysis.ai.wish")}
+            placeholder={t("analysis.ai.wishExample")}
+            value={wish}
+            onChange={(e) => setWish(e.target.value)}
+            helperText={t("analysis.ai.wishPrivacy")}
+            slotProps={{ htmlInput: { maxLength: 500 }, inputLabel: { shrink: true } }}
+            sx={{ flex: "1 1 320px", maxWidth: 720 }}
+          />
+          <Button type="submit" variant="outlined" startIcon={asking ? <CircularProgress size={16} /> : <AutoAwesome />} disabled={!ready || asking || !wish.trim()} sx={{ mt: 0.25 }}>
+            {t(asking ? "analysis.ai.showing" : "analysis.ai.show")}
+          </Button>
+        </Box>
+      )}
+      {unmatchedWords && (
+        <Alert severity="warning" onClose={() => setUnmatchedWords(null)}>
+          {unmatchedWords}
+        </Alert>
+      )}
       {shown && question && narrow && (
         <Box>
           <Button size="small" variant="outlined" onClick={() => setViewOpen((o) => !o)} aria-expanded={viewOpen} aria-controls="analysis-view-controls" endIcon={viewOpen ? <ExpandLess /> : <ExpandMore />}>

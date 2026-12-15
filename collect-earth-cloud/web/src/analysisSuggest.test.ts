@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { AnalysisColumn, AnalysisAnswer, AnalysisModel, ProposedView } from "./api";
 import { applyQuestion, measuresOf } from "./analysisQuestion";
-import { answeredSql, mainQuestion, surveyRoles, templateFields, templatesOf, unansweredTemplates, viewOfProposal, viewTitle, type Template } from "./analysisSuggest";
+import { answeredSql, mainQuestion, matchingValues, modeOfProposal, resolveMatches, surveyRoles, templateFields, templatesOf, unansweredTemplates, viewOfProposal, viewTitle, type Template } from "./analysisSuggest";
 import { cubeOf } from "./analysisView";
 import { translator } from "./i18n";
 
@@ -196,6 +196,8 @@ describe("the AI assistant's proposals", () => {
       measures: ["plotsPct"],
       extra: [],
       filters: [
+        // each plot once, as the ready-made views count
+        ["Plot's answer", "==", "Yes"],
         ["Any change?", "==", "Yes"],
         ["Land use", "not in", ["Other land"]],
         ["Any Disturbance?", "!=", "No answer"],
@@ -214,6 +216,46 @@ describe("the AI assistant's proposals", () => {
     expect(viewOfProposal(proposal({ chart: "lines" }), cube, measures, t)?.chart).toBe("Y Bar");
     expect(viewOfProposal(proposal({ rows: ["_saved_week"], chart: "lines" }), cube, measures, t)?.chart).toBe("Y Line");
     expect(viewOfProposal(proposal({ measures: ["nothing"] }), cube, measures, t)?.measures).toEqual(["plots"]);
+    // a view about the work (a week, a collector) counts every assessment, as the ready-made ones do
+    expect(viewOfProposal(proposal({ rows: ["_saved_week"] }), cube, measures, t)?.filters).toEqual([]);
+  });
+
+  it("find the words of a filter on a text column among its values: equal first (case and accents aside), else containing them", () => {
+    const provinces = ["Madrid", "MADRID SUR", "Ávila", "Ciudad Real", "Valladolid"];
+    expect(matchingValues("madrid", provinces)).toEqual(["Madrid"]);
+    expect(matchingValues(" avila ", provinces)).toEqual(["Ávila"]);
+    expect(matchingValues("real", provinces)).toEqual(["Ciudad Real"]);
+    expect(matchingValues("lad", provinces)).toEqual(["Valladolid"]);
+    expect(matchingValues("Madr", provinces)).toEqual(["Madrid", "MADRID SUR"]);
+    expect(matchingValues("Toledo", provinces)).toEqual([]);
+    expect(matchingValues("  ", provinces)).toEqual([]);
+  });
+
+  it("turn those words into the values they name; words naming none are left out and said, the view kept", () => {
+    const views = [
+      proposal({ filters: [{ column: "province", op: "matches", text: "madrid" }, { column: "change2", op: "yes" }] }),
+      proposal({ title: "z", filters: [{ column: "province", op: "matches", text: "Toledo" }] }),
+      proposal({ title: "w", filters: [{ column: "province", op: "matches", text: "Toledo" }] }),
+    ];
+    const out = resolveMatches(views, cube, { province: ["Madrid", "Ávila"] });
+    expect(out.views.map((v) => v.filters)).toEqual([[{ column: "province", op: "is", codes: ["Madrid"] }, { column: "change2", op: "yes" }], [], []]);
+    expect(out.unmatched).toEqual([{ field: "Province", text: "Toledo" }]);
+    expect(t("analysis.ai.noMatch", out.unmatched[0])).toBe('No "Province" matches "Toledo": the view is shown without that filter.');
+    // and the view filters the plots of that place
+    expect(viewOfProposal(out.views[0], cube, measures, t)?.filters).toEqual([
+      ["Plot's answer", "==", "Yes"],
+      ["Province", "in", ["Madrid"]],
+      ["Any change?", "==", "Yes"],
+    ]);
+  });
+
+  it("open on the map or as change flows when they ask and the page can, else as the pivot", () => {
+    const all = { map: true, flows: true };
+    expect(modeOfProposal("map", all)).toBe("map");
+    expect(modeOfProposal("flows", all)).toBe("flows");
+    expect(modeOfProposal(undefined, all)).toBe("pivot");
+    expect(modeOfProposal("map", { map: false, flows: true })).toBe("pivot");
+    expect(modeOfProposal("flows", { map: true, flows: false })).toBe("pivot");
   });
 });
 
