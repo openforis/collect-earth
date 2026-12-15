@@ -179,42 +179,31 @@ exit and starts without it. The updaters do not create the launcher again (`java
 gets the flags from an installer only.
 
 Each bundled Java has an update manifest of its own (`collectEarthUpdateJRE11.xml`, `collectEarthUpdateJRE21.xml`),
-and one release moves the installations from one to the next - 1.20.0 from Java 8 to 11. From 11 to 21 it is
-**2.0.3**: its build publishes the Java 11 manifest too (`autoupdate.previous-manifest.upload` `true`), and that
-manifest sends the 1.x installations to the **full installers** of 2.0.3, not to its updaters (the Mac one as a
-zipped `.app`, `collect-earth-installer-<version>-osx.zip`, which the autoupdater unpacks and runs). The same file
-goes up as `collectEarthUpdate.xml` for the installations from before 1.20 (Java 8). The 2.x installations keep
-getting the updaters, through `collectEarthUpdateJRE21.xml`.
+and one release moves the installations from one to the next - 1.20.0 from Java 8 to 11. From 11 to 21 it was
+**2.0.3 and 2.0.4**: their builds published the Java 11 manifest too, which sends the 1.x installations to the **full
+installers** of 2.0.4, not to its updaters (the Mac one as a zipped `.app`,
+`collect-earth-installer-<version>-osx.zip`, which the autoupdater unpacks and runs). The same file went up as
+`collectEarthUpdate.xml` for the installations from before 1.20 (Java 8). From 2.0.5 the Java 11 manifest is no longer
+published (`autoupdate.previous-manifest.upload` `false`) and stays at 2.0.4, and `CollectEarthUpdater.xml` no longer
+includes `java.xml`: the 2.x installations, which get the updaters through `collectEarthUpdateJRE21.xml`, have Java 21.
 
-The other updaters carry only the libraries and resources that differ from the baseline
-(`collect-earth-installer/src/main/updater-baseline.txt`, applied by `utils/updater_payload.py`): the files of that
-release that every release since shipped too, unchanged. Every installation on the manifest has them, whichever
-release installed it, as the updaters never delete files. A full updater is ~110 MB, mostly libraries that rarely
-change.
-
-**After the release offered to version 1** (`V` is its version), in the repository (not the release checkout):
-
-```bash
-# the release checkout of collect-earth-app holds the libraries and resources it shipped
-C=collect-earth-app/target/checkout/collect-earth
-python utils/updater_payload.py record --libs $C/collect-earth-app/target/earth-libs \
-  --resources $C/collect-earth-app/resources --baseline collect-earth-installer/src/main/updater-baseline.txt \
-  --version $V
-```
-
-then, in `collect-earth-installer`, set `autoupdate.previous-manifest.upload` to `false` in the pom and take `java.xml`
-(with the launcher variables) out of `CollectEarthUpdater.xml`, and commit the three. `java.xml` also replaces the old
-JRE, so nothing else of the move is left. The build stops if only some of this is done: an updater still published to
-the Java 11 manifest must carry everything, the JRE too.
+The updaters carry only the libraries and resources that differ from the baseline
+(`collect-earth-installer/src/main/updater-baseline.txt`, applied by `utils/updater_payload.py`): the files of 2.0.0,
+the first release on Java 21, that every release since shipped too, unchanged. Every installation on the manifest has
+them, whichever release installed it, as the updaters never delete files. A full updater is ~110 MB, mostly libraries
+that rarely change. The baseline was recorded on 2026-12-15 for 2.0.0 and pruned for 2.0.1 to 2.0.4, with each
+release's libraries resolved from Maven at its tag (`mvn -P assembly -pl collect-earth-app
+dependency:copy-dependencies@copy-dependencies`, identical to what 2.0.4 shipped) and its resources from git.
 Without the baseline the updaters stay complete, which is safe but large. For the next Java move (3.0), delete the
-baseline, as that release has to be complete, and record it again after.
+baseline, as that release has to be complete, and record it again after: `record` takes the release's
+`earth-libs` and `resources` as `prune` does below.
 
-**After releasing each of the next ones** (2.0.1, 2.1.0...), prune the baseline the same way and commit it:
+**After releasing each of the next ones** (2.0.5, 2.1.0...), prune the baseline and commit it, with `C` the release's build checkout (`ce-build/collect-earth`):
 
 ```bash
 python utils/updater_payload.py prune --libs $C/collect-earth-app/target/earth-libs \
   --resources $C/collect-earth-app/resources --baseline collect-earth-installer/src/main/updater-baseline.txt \
-  --version 2.0.1
+  --version 2.0.5
 ```
 
 It drops the files that release did not ship, or shipped changed, and adds none. Left out, a library dropped by one

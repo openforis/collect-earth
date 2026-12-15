@@ -10,16 +10,7 @@
     <requireInstallationByRootUser>0</requireInstallationByRootUser>
     <requestedExecutionLevel>asInvoker</requestedExecutionLevel>
     <componentList>
-    	<!-- ONLY UNTIL THE RELEASE OFFERED TO VERSION 1 (2.0.0 is not), which moves the 1.x installations from Java 11 to 21 (see autoupdater-xml-file-name
-    	     in pom.xml). Take java.xml out again, with the launcher variables, once it is released: the installations on
-    	     2.0+ have Java 21, and their updaters need no JRE. java.xml also replaces the old JRE, so nothing of it is
-    	     left behind to remove. 1.20.0 did the same for the move from 8 to 11, undone in e02b243f.
-    	     The launcher runs ${installdir}/java/bin/java whatever its version, so it is kept (java_create_launcher is 0
-    	     below) and only the folder is replaced. -->
-    	<include>
-			<file>java.xml</file>
-		</include>
-		<!-- The Node.js runtime of the local dashboard, in every updater (unlike java.xml): it is small next to the JRE,
+		<!-- The Node.js runtime of the local dashboard, in every updater: it is small next to the JRE,
 		     and it is how a new node.version, or the first one, reaches the installations. It replaces ${installdir}/node
 		     as a whole. -->
 		<include>
@@ -90,22 +81,6 @@
     
     <initializationActionList>
 
-		<!-- For java.xml: the launcher is not created again, and its name is the process waited for -->
-        <setInstallerVariable>
-            <name>java_launcher_jar</name>
-            <progressText>Creating Launcher</progressText>
-            <value>CollectEarth.jar</value>
-        </setInstallerVariable>
-        <setInstallerVariable>
-            <name>java_create_launcher</name>
-            <progressText>Creating Launcher setting</progressText>
-            <value>0</value>
-        </setInstallerVariable>
-        <setInstallerVariable>
-            <name>java_launcher_binary_name</name>
-            <progressText>Set launcher name</progressText>
-            <value>CollectEarth-launcher.${platform_exec_suffix}</value>
-        </setInstallerVariable>
 
 		<if>
           <!-- The updater in osx comes as a ZIP that gets decompressed, so we need to go up an extra level -->
@@ -202,19 +177,10 @@
         </showInfo>
     </postInstallationActionList>
      -->
-    <!-- The installation stopped after java.xml set the old JRE aside: it goes back, in place of whatever of the
-         new one was copied, or the installation would be left with no Java (there is no rollback) -->
+    <!-- The installation stopped after node.xml set the old Node.js aside: it goes back, in place of whatever of the
+         new one was copied (there is no rollback). Since 2.0.5 the updaters carry no JRE: the 2.x installations have
+         Java 21, and the 1.x ones are offered the installer of 2.0.4 (collectEarthUpdateJRE11.xml). -->
     <installationAbortedActionList>
-        <actionGroup>
-            <actionList>
-                <deleteFile path="${installdir}/java" abortOnError="0" showMessageOnError="0" />
-                <renameFile origin="${installdir}/java.old" destination="${installdir}/java" abortOnError="0" />
-            </actionList>
-            <ruleList>
-                <fileExists path="${installdir}/java.old" />
-            </ruleList>
-        </actionGroup>
-        <!-- The same for the Node.js that node.xml set aside -->
         <actionGroup>
             <actionList>
                 <deleteFile path="${installdir}/node" abortOnError="0" showMessageOnError="0" />
