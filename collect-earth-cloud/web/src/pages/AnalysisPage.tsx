@@ -17,6 +17,8 @@ import Typography from "@mui/material/Typography";
 import ArrowBack from "@mui/icons-material/ArrowBack";
 import Calculate from "@mui/icons-material/Calculate";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { wheelHint } from "../project/leaflet";
+import { wheelZoomOnlyWithCtrl } from "../shared/wheelZoom";
 import { ApiError, getAnalysis, getProject, getProjectAi, proposeAnalysisViews, type AnalysisAnswer, type ProposedView } from "../api";
 import { useApp } from "../appContext";
 import { AppShell } from "../components/AppShell";
@@ -260,6 +262,12 @@ export function Pivot({ projectId, projectName, role, data, language, standalone
   const [showMap, setShowMap] = useState(false);
   /** The views a click went down from (the breadcrumbs), each with what was clicked. */
   const [trail, setTrail] = useState<{ question: Question; label: string }[]>([]);
+  // The wheel over a chart zooms it only with Ctrl held (scrolling the page over one zoomed it); the table still scrolls
+  useEffect(() => {
+    const element = host.current;
+    if (!element) return;
+    return wheelZoomOnlyWithCtrl(element, wheelHint, { hintOn: stage.current ?? element, over: (e) => e.localName.startsWith("perspective-viewer-charts-") });
+  }, []);
   const tables = useMemo(() => tableChoices(data.model, language, t), [data, language, t]);
   /** What the project's records are (plots, answers, checks, reference plots): counted once the tables are loaded */
   const [summary, setSummary] = useState<CountedSummary | null>(null);

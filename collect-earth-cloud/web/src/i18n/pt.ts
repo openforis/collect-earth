@@ -4699,6 +4699,8 @@ export const pt: Catalogue = {
   "map.noFiles": "Este projeto ainda não tem arquivos de parcelas: adicione um e as suas parcelas aparecerão neste mapa.",
   "map.label": "Mapa das parcelas",
   "map.cluster": "{n} parcelas agrupadas aqui: aproxime o mapa para vê-las",
+  "zoom.wheelHint": "Mantenha Ctrl pressionada e role para aplicar zoom",
+  "zoom.wheelHintMac": "Mantenha ⌘ pressionada e role para aplicar zoom",
   "map.listShow": "Mostrar as parcelas numa lista",
   "map.listHide": "Esconder a lista de parcelas",
   "map.listLabel": "As parcelas mostradas no mapa",

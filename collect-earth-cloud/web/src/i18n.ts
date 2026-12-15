@@ -4702,6 +4702,8 @@ const en = {
   "map.noFiles": "This project has no plot files yet: add one and its plots show on this map.",
   "map.label": "Map of the plots",
   "map.cluster": "{n} plots grouped here: zoom in to see them",
+  "zoom.wheelHint": "Hold Ctrl and scroll to zoom",
+  "zoom.wheelHintMac": "Hold ⌘ and scroll to zoom",
   "map.listShow": "Show the plots as a list",
   "map.listHide": "Hide the list of plots",
   "map.listLabel": "The plots shown on the map",

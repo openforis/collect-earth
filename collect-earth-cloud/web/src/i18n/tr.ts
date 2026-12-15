@@ -4560,6 +4560,8 @@ export const tr: Catalogue = {
   "map.noFiles": "Bu projede henüz parsel dosyası yok: bir dosya ekleyin, parselleri bu haritada görünür.",
   "map.label": "Parsellerin haritası",
   "map.cluster": "Burada gruplanmış {n} parsel: görmek için yakınlaştırın",
+  "zoom.wheelHint": "Yakınlaştırmak için Ctrl tuşunu basılı tutup kaydırın",
+  "zoom.wheelHintMac": "Yakınlaştırmak için ⌘ tuşunu basılı tutup kaydırın",
   "map.listShow": "Parselleri liste olarak göster",
   "map.listHide": "Parsel listesini gizle",
   "map.listLabel": "Haritada gösterilen parseller",

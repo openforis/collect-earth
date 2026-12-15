@@ -11,11 +11,16 @@ import TableHead from "@mui/material/TableHead";
 import TableRow from "@mui/material/TableRow";
 import Typography from "@mui/material/Typography";
 import L from "leaflet";
+import { isMac, leafletWheelZoomOnlyWithCtrl } from "@shared/wheelZoom";
 import "leaflet/dist/leaflet.css";
 import { useEffect, useRef } from "react";
 import { formatText, type SampleFileCheck } from "../../settings";
 import { serverText } from "../../serverTexts";
+import { translator } from "../../i18n";
 import { SettingField, type SettingFieldProps } from "./SettingField";
+
+// The wheel zooms the map only with Ctrl held: scrolling the settings over the map zoomed it, which people did not expect
+leafletWheelZoomOnlyWithCtrl(L, () => translator(document.documentElement.lang || "en")(isMac() ? "zoom.wheelHintMac" : "zoom.wheelHint"));
 
 interface Props extends SettingFieldProps {
   /** What the server found in the file at the path, null while none was checked */
