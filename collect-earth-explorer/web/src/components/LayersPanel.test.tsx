@@ -249,7 +249,7 @@ describe("LayersPanel", () => {
     expect(swapButton().disabled).toBe(true);
     // Difference points at the Scene row's instruction rather than repeating it.
     const difference = screen.getByRole("checkbox", { name: /Difference/ }) as HTMLInputElement;
-    expect(document.getElementById(difference.getAttribute("aria-describedby")!)!.textContent).toBe("Scene (click a chart point)");
+    expect(document.getElementById(difference.getAttribute("aria-describedby")!)!.textContent).toBe("Click a point on a chart to show its image here.");
     expect(screen.queryByText("No scene selected.")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "set scene" }));
     expect(rightTab().textContent).toBe("Right: Landsat 8 2023-11-14");
@@ -356,24 +356,24 @@ describe("LayersPanel", () => {
 
     it("lists the entries in the document's order, then the scene and the basemap", () => {
       setup(doc([{ type: "landsat" }, { type: "sentinel2" }]));
-      expect(radioNames()).toEqual(["Landsat 2024", "Sentinel-2, last 12 months", "Scene (click a chart point)", "Basemap only"]);
+      expect(radioNames()).toEqual(["Landsat 2024", "Sentinel-2, last 12 months", "Scene", "Basemap only"]);
       expect(radio(/Landsat 2024/).checked).toBe(true);
       fireEvent.click(compareCheckbox());
       // The active Landsat entry on the right too, at the year before its own.
       expect(rightTab().textContent).toBe("Right: Landsat 2023");
-      expect(radioNames()).toEqual(["Landsat 2023", "Sentinel-2, last 12 months", "Scene (click a chart point)", "Basemap only"]);
+      expect(radioNames()).toEqual(["Landsat 2023", "Sentinel-2, last 12 months", "Scene", "Basemap only"]);
     });
 
     it("uses an entry's label, keeping the year after a Landsat label", () => {
       setup(doc([{ type: "sentinel2", label: "Recent imagery" }, { type: "landsat", label: "Landsat yearly" }]));
-      expect(radioNames()).toEqual(["Recent imagery", "Landsat yearly 2024", "Scene (click a chart point)", "Basemap only"]);
+      expect(radioNames()).toEqual(["Recent imagery", "Landsat yearly 2024", "Scene", "Basemap only"]);
       fireEvent.click(radio(/Landsat yearly/));
       expect(screen.getByRole("slider", { name: "Landsat yearly year" })).toBeTruthy();
     });
 
     it("labels an unlabelled Sentinel-2 entry with its dates when it has them", () => {
       setup(doc([{ type: "sentinel2", start: "2022-01-01", end: "2022-07-01" }, { type: "sentinel2" }]));
-      expect(radioNames()).toEqual(["Sentinel-2 2022-01-01 to 2022-07-01", "Sentinel-2, last 12 months", "Scene (click a chart point)", "Basemap only"]);
+      expect(radioNames()).toEqual(["Sentinel-2 2022-01-01 to 2022-07-01", "Sentinel-2, last 12 months", "Scene", "Basemap only"]);
     });
 
     it("gives each Landsat entry its own year, the slider on the chosen one", () => {
@@ -383,7 +383,7 @@ describe("LayersPanel", () => {
       fireEvent.click(radio(/B 2000/));
       expect([only().getAttribute("aria-label"), only().value]).toEqual(["B year", "2000"]);
       fireEvent.change(only(), { target: { value: "2005" } });
-      expect(radioNames()).toEqual(["A 2024", "B 2005", "Scene (click a chart point)", "Basemap only"]);
+      expect(radioNames()).toEqual(["A 2024", "B 2005", "Scene", "Basemap only"]);
       act(() => vi.advanceTimersByTime(400));
       expect(committedYear()).toBe(2005);
       fireEvent.click(radio(/A 2024/));
@@ -476,6 +476,8 @@ describe("LayersPanel", () => {
       ]);
       expect(bands("Sentinel-1").value).toBe("vh");
       expect(bands("Sentinel-1").title).toBe("VH radar (bright on forest and dense vegetation)");
+      fireEvent.change(bands("Sentinel-1"), { target: { value: "false-colour" } });
+      expect(bands("Sentinel-1").title).toMatch(/^False colour radar \(VV red/);
       const s1Slider = screen.getByRole("slider", { name: "Sentinel-1 year" }) as HTMLInputElement;
       expect([s1Slider.min, s1Slider.max]).toEqual(["2015", "2025"]);
     });

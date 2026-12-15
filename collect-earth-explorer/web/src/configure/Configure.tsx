@@ -394,7 +394,7 @@ function ParamField({ type, name, value, error, fresh, onChange }: {
         <Field id={id} label={label} error={text} fresh={fresh}>
           {(a11y) => (
             <select {...a11y} value={current} onChange={(e) => onChange(e.target.value === spec.default ? undefined : e.target.value)}>
-              {options.map((v) => <option key={v} value={v}>{ctOr(`choice.${v}`, v)}</option>)}
+              {options.map((v) => <option key={v} value={v}>{ctOr(`choice.${type}.${v}`, ctOr(`choice.${v}`, v))}</option>)}
             </select>
           )}
         </Field>

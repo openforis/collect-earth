@@ -134,6 +134,15 @@ describe("Configure", () => {
     parent.mockRestore();
   });
 
+  it("describes a radar layer's false colour as radar, an optical one's as optical", () => {
+    open('{"layers":[{"type":"sentinel1"},{"type":"landsat"}]}');
+    fireEvent.click(row(/^1\. Sentinel-1/));
+    expect(screen.getByRole("option", { name: /^False colour radar \(VV red/ })).toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: /forest shows orange/ })).toBeNull();
+    fireEvent.click(row(/^2\. Landsat/));
+    expect(screen.getByRole("option", { name: "False colour (forest shows orange, bare soil green)" })).toBeInTheDocument();
+  });
+
   it("keeps the last layer, but lets every chart go", () => {
     open('{"layers":[{"type":"landsat"}],"charts":[{"type":"ccdc"}]}');
     const [layers, charts] = screen.getAllByRole("list").filter((l) => l.tagName === "OL");

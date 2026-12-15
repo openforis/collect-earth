@@ -57,17 +57,14 @@
 
 		<!-- The manifest the installations of this release check (update.ini), one per bundled Java: 2.0 moves from
 		     Java 11 to 21, as 1.20.0 moved from 8 to 11.
-		     From 2.0.3 the old manifest (collectEarthUpdateJRE11.xml, published as collectEarthUpdate.xml too) sends
-		     the 1.x installations to the full installers of this release, not to its updaters, so
-		     autoupdate.previous-manifest.upload is true for it.
-
-		     AFTER THAT RELEASE: set it back to false, and take java.xml out of CollectEarthUpdater.xml
-		     (installations on 2.0+ have the JRE). The old manifest then stays at that release. And record it
-		     as the baseline of the updaters, which then carry only what changed since (the updater-payload
-		     execution): CLAUDE.md, "After the release offered to version 1", has the commands. -->
+		     2.0.3 and 2.0.4 published the old manifest too (collectEarthUpdateJRE11.xml, also as collectEarthUpdate.xml),
+		     which sends the 1.x installations to the full installers of 2.0.4, not to its updaters. From 2.0.5 it is no
+		     longer published (autoupdate.previous-manifest.upload false) and stays at 2.0.4; the updaters carry no JRE
+		     and only what changed since the baseline, 2.0.0 (src/main/updater-baseline.txt, pruned after each release:
+		     CLAUDE.md, "After releasing each of the next ones"). -->
 		<autoupdater-xml-file-name>collectEarthUpdateJRE21.xml</autoupdater-xml-file-name>
 		<previous-autoupdater-xml-file-name>collectEarthUpdateJRE11.xml</previous-autoupdater-xml-file-name>
-		<autoupdate.previous-manifest.upload>true</autoupdate.previous-manifest.upload>
+		<autoupdate.previous-manifest.upload>false</autoupdate.previous-manifest.upload>
 		<!-- download.html guesses the platform and offers all three; download-windows.html, -osx.html and
 		     -linux.html redirect straight to one installer with no JavaScript. They are uploaded with the manifest,
 		     so https://www.openforis.org/fileadmin/installer/download.html is a link that never needs editing. -->
