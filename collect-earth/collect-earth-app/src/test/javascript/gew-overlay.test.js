@@ -341,3 +341,79 @@ test("a camera moved by the plots map is drawn once it got there", { skip }, () 
     page.until(true, 3000);
     assert.ok(page.clock.now - sentAt <= 750, "a jump: drawn " + (page.clock.now - sentAt) + " ms after");
 });
+
+/** What the overlay told the plots map's panel (javascript_plots_map_panel.fmt): whether the plot is out of view, at each change. */
+function awayTold(page) {
+    const told = [];
+    page.window.addEventListener("collectEarthPlotAway", () => told.push(page.window.__collectEarthPlotAway));
+    return told;
+}
+
+test("the plot out of view is told once it is: off screen or the globe, not during a move, tilted or with no camera", { skip }, () => {
+    const page = gewAt(B, { jumps: true });
+    assert.equal(page.window.__collectEarthPlotAway, false, "in view");
+    const told = awayTold(page);
+    // a move that ends off screen: nothing told while it goes on
+    page.fire("mousedown", { buttons: 1 });
+    page.fire("mousemove", { buttons: 1 });
+    page.advance(500);
+    assert.deepEqual(told, []);
+    page.fire("mouseup");
+    page.advance(800);
+    page.href = camera(14.76, -17.4766, 128) + DATA;
+    page.until(true, 500);
+    assert.deepEqual(told, [true]);
+    page.advance(2000);
+    assert.deepEqual(told, [true], "told once");
+    // zoomed out to the globe: still out of view, and a move back does not tell before it ends
+    page.fire("wheel");
+    page.advance(900);
+    page.href = camera(14.74772, -17.4766, 20000000) + DATA;
+    page.advance(1000);
+    assert.equal(page.hint(), "hintOutOfView");
+    page.fire("wheel");
+    page.advance(300);
+    assert.deepEqual(told, [true]);
+    page.advance(600);
+    page.href = B + DATA;
+    page.until(true, 500);
+    assert.deepEqual(told, [true, false], "back in view");
+    // tilted, or no camera to read: not out of view
+    page.href = camera(14.76, -17.4766, 128) + DATA;
+    page.advance(1000);
+    page.href = B.replace(",0t,", ",45t,") + DATA;
+    page.advance(1000);
+    assert.equal(page.hint(), "hintTilted");
+    page.href = camera(14.76, -17.4766, 128) + DATA;
+    page.advance(1000);
+    page.href = "https://earth.google.com/web/";
+    page.advance(1000);
+    assert.equal(page.hint(), "hintUnavailable");
+    assert.deepEqual(told, [true, false, true, false, true, false]);
+});
+
+test("the plots map's way back flies to the plot, and a new plot starts in view", { skip }, () => {
+    const page = gewAt(A, { jumps: true });
+    page.fire("wheel");
+    page.advance(900);
+    page.href = camera(12.75, -14.8026, 128) + DATA;
+    page.advance(1000);
+    assert.equal(page.window.__collectEarthPlotAway, true);
+    // the same plot drawn again (new neighbours) keeps it
+    assert.equal(page.run(overlay("plotA", "", "off")), "armed");
+    assert.equal(page.window.__collectEarthPlotAway, true);
+    page.window.dispatchEvent({ type: "collectEarthBackToPlot" });
+    assert.equal(page.href, A, "flown to the plot");
+    assert.notEqual(page.until(true, 3000), null);
+    page.advance(500);
+    assert.equal(page.window.__collectEarthPlotAway, false);
+
+    page.fire("wheel");
+    page.advance(900);
+    page.href = camera(12.75, -14.8026, 128) + DATA;
+    page.advance(1000);
+    assert.equal(page.window.__collectEarthPlotAway, true);
+    const told = awayTold(page);
+    showPlot(page, B);
+    assert.deepEqual(told, [false], "another plot: in view until it is drawn out of it");
+});

@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import Box from "@mui/material/Box";
+import Button from "@mui/material/Button";
 import Chip from "@mui/material/Chip";
 import IconButton from "@mui/material/IconButton";
 import Paper from "@mui/material/Paper";
@@ -11,12 +12,14 @@ import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import CloseIcon from "@mui/icons-material/Close";
 import FilterListIcon from "@mui/icons-material/FilterList";
 import FormatListBulletedIcon from "@mui/icons-material/FormatListBulleted";
+import MyLocationIcon from "@mui/icons-material/MyLocation";
 import SearchIcon from "@mui/icons-material/Search";
 import type { MapController, UiState } from "../controller";
 import { countStatuses, plotLabel } from "../plots";
 import { useT } from "../i18n";
 import { HANDS_FOCUS } from "@shared/form/shortcuts";
 import { ImageryBar } from "./ImageryBar";
+import { BACK_TO_PLOT } from "../plotAway";
 import type { PlotStatus } from "../types";
 
 const STATUS_CHIP: Record<PlotStatus, "error" | "warning" | "success"> = { empty: "error", partial: "warning", saved: "success" };
@@ -24,10 +27,11 @@ const STATUS_CHIP: Record<PlotStatus, "error" | "warning" | "success"> = { empty
 /**
  * The form of the plot open, over the whole panel (the one-pane layout of App).
  * {@code hidden}: kept mounted, so the form keeps what was typed while the plot list is shown instead.
+ * {@code plotAway}: Google Earth Web does not show the plot (plotAway.ts): the form is covered by the way back to it.
  * {@code onShowList}: shows the plot list, from a button in the header.
  */
-export function FormPanel({ controller, state, hidden, onShowList }: {
-  controller: MapController; state: UiState; hidden?: boolean; onShowList: () => void;
+export function FormPanel({ controller, state, hidden, plotAway, onShowList }: {
+  controller: MapController; state: UiState; hidden?: boolean; plotAway?: boolean; onShowList: () => void;
 }) {
   const t = useT();
   const id = state.activeId!;
@@ -90,9 +94,24 @@ export function FormPanel({ controller, state, hidden, onShowList }: {
         </Tooltip>
       </Stack>
       <ImageryBar controller={controller} state={state} />
-      {/* key: a fresh iframe per plot, so a stale form can never post into the next one */}
-      <Box component="iframe" key={state.formUrl} src={state.formUrl!} title={t("form.frame")} data-testid="form-frame"
-        sx={{ flex: 1, border: 0, bgcolor: "background.paper" }} />
+      <Box sx={{ flex: 1, minHeight: 0, display: "flex", position: "relative" }}>
+        {/* key: a fresh iframe per plot, so a stale form can never post into the next one. Covered, never unmounted:
+            what is being typed is kept */}
+        <Box component="iframe" key={state.formUrl} src={state.formUrl!} title={t("form.frame")} data-testid="form-frame"
+          inert={plotAway} sx={{ flex: 1, border: 0, bgcolor: "background.paper" }} />
+        {plotAway && (
+          <Stack spacing={2} data-testid="plot-away" sx={{
+            position: "absolute", inset: 0, alignItems: "center", justifyContent: "center", p: 2, textAlign: "center",
+            bgcolor: "color-mix(in srgb, var(--mui-palette-background-paper) 85%, transparent)",
+          }}>
+            <Typography variant="h6" role="status">{t("form.plotAway")}</Typography>
+            <Button variant="contained" size="large" startIcon={<MyLocationIcon />} data-testid="back-to-plot"
+              onClick={() => window.parent.postMessage(BACK_TO_PLOT, "*")}>
+              {t("form.backToPlot")}
+            </Button>
+          </Stack>
+        )}
+      </Box>
     </Paper>
   );
 }

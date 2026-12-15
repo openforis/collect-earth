@@ -69,6 +69,7 @@ return (function () {
     // A redraw of an outline shown (new neighbours, the tab shown again) draws at once, from the same camera: hidden
     // until the URL had been read stable again, it flickered for half a second
     var inheritedDrawn = window[CE_TAG] && window[CE_TAG].drawn ? window[CE_TAG].drawn() : null;
+    var samePlot = !!window[CE_TAG] && window[CE_TAG].plotId === PLOT_ID;
     if (window[CE_TAG] && window[CE_TAG].stop) {
         try { window[CE_TAG].stop(); } catch (e) { /* ignore */ }
     }
@@ -137,6 +138,15 @@ return (function () {
         info.hint.style.display = text ? "inline" : "none";
         info.button.style.display = showButton ? "inline-block" : "none";
     }
+
+    // Whether the plot is out of view, kept for a panel that loads later: the plots map covers its form meanwhile
+    // (javascript_plots_map_panel.fmt). Only draw()'s settled decisions count: a move in progress changes nothing.
+    function setAway(away) {
+        if (window.__collectEarthPlotAway === away) return;
+        window.__collectEarthPlotAway = away;
+        window.dispatchEvent(new CustomEvent("collectEarthPlotAway"));
+    }
+    if (!samePlot) setAway(false);
 
     // Back to the top-down plot view. In-page when GEW follows it (no reload); otherwise a
     // page load - Collect Earth then re-draws the outline within a few seconds.
@@ -263,10 +273,10 @@ return (function () {
         if (cam && isStartingGlobe(cam)) { hide("", false); stableCount = 0; return; }
         drawnOnce = true;
         drawnCam = cam;
-        if (!cam) { hide(LABELS.hintUnavailable, true); return; }
+        if (!cam) { setAway(false); hide(LABELS.hintUnavailable, true); return; }
         // the plot a dot at the centre of the globe: no outline to see
-        if (GewCamera.isGlobe(cam)) { hide(LABELS.hintOutOfView, true); return; }
-        if (Math.abs(cam.tilt) > 5) { hide(LABELS.hintTilted, true); return; }
+        if (GewCamera.isGlobe(cam)) { setAway(true); hide(LABELS.hintOutOfView, true); return; }
+        if (Math.abs(cam.tilt) > 5) { setAway(false); hide(LABELS.hintTilted, true); return; }
         while (svg.firstChild) svg.removeChild(svg.firstChild);
         var drawn = 0;
         // Neighbours first (underneath), in their status colours, so the grid reads like the map
@@ -285,6 +295,7 @@ return (function () {
             plotRings.length && plotRings[0].length ? plotRings[0][0][1] : cam.lat);
         var offScreen = c.x < 0 || c.y < 0 || c.x > window.innerWidth || c.y > window.innerHeight;
         setHint(offScreen ? LABELS.hintOutOfView : "", offScreen);
+        setAway(offScreen);
     }
 
     // The outline hidden for a move: what changes in the URL until it is drawn again is the move, not a correction
@@ -516,7 +527,9 @@ return (function () {
     }
     var LISTENERS = [["mousedown", onPress], ["mousemove", onDrag], ["mouseup", onRelease], ["wheel", onMove],
         ["touchstart", onMove], ["keydown", onKey], ["resize", onResize],
-        ["blur", onFocusLost], ["pointercancel", onFocusLost], ["visibilitychange", onFocusLost]];
+        ["blur", onFocusLost], ["pointercancel", onFocusLost], ["visibilitychange", onFocusLost],
+        // the big button of the plots map's covered form (javascript_plots_map_panel.fmt)
+        ["collectEarthBackToPlot", flyToPlot]];
     LISTENERS.forEach(function (l) { window.addEventListener(l[0], l[1], true); });
 
     window[CE_TAG] = {

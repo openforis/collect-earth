@@ -121,6 +121,7 @@ function createPage({ href, now = 1800000000000, loadedAt, storage = {}, onPopSt
         if (i >= 0) timers.splice(i, 1);
     }
     class PopStateEvent { constructor(type) { this.type = type; } }
+    class CustomEvent { constructor(type) { this.type = type; } }
     const fakeConsole = { log: (...a) => page.console.push(a.join(" ")), warn: (...a) => page.console.push(a.join(" ")) };
 
     window.localStorage = localStorage;
@@ -133,9 +134,9 @@ function createPage({ href, now = 1800000000000, loadedAt, storage = {}, onPopSt
     /** Runs the overlay script (rendered from the template) as Collect Earth does; returns what it returns. */
     page.run = (script) => {
         const fn = new Function("window", "document", "history", "localStorage", "performance", "setInterval",
-            "clearInterval", "Date", "Node", "PopStateEvent", "console", script);
+            "clearInterval", "Date", "Node", "PopStateEvent", "CustomEvent", "console", script);
         const result = fn(window, document, history, localStorage, performance, setInterval, clearInterval, FakeDate,
-            FakeNode, PopStateEvent, fakeConsole);
+            FakeNode, PopStateEvent, CustomEvent, fakeConsole);
         page.sample();
         return result;
     };

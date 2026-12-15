@@ -12,6 +12,7 @@ import { FormPanel } from "./components/FormPanel";
 import { PlotSidebar } from "./components/PlotSidebar";
 import { currentScale, useUiScale } from "./uiScale";
 import { expandForDialogs, frozenLayout, subscribeFrozenLayout } from "./panelDialogs";
+import { usePlotAway } from "./plotAway";
 import { useAppInfo } from "./appInfo";
 import { windowTitle } from "./appBar";
 import { serverText } from "./serverTexts";
@@ -45,6 +46,8 @@ export function App({ controller }: { controller: MapController }) {
   const listPane = !formOpen || listShown;
   // The dialogs show over the whole page of Google Earth Web, not squeezed into the panel
   useEffect(() => expandForDialogs(window, currentScale), []);
+  // Here, not in the form, so that what the panel tells as the page loads is not missed
+  const plotAway = usePlotAway(state.activeId);
   useEffect(() => { controller.start(); }, [controller]);
   // The settings page over the list and the form: the controller keeps its state
   const [page, setPage] = useState<"main" | "settings">("main");
@@ -91,7 +94,7 @@ export function App({ controller }: { controller: MapController }) {
     )}
     <Box sx={{ display: "flex", height: "100%", overflow: "hidden" }}>
       {listPane && <PlotSidebar controller={controller} state={state} onHide={formOpen ? () => setListShown(false) : undefined} />}
-      {formOpen && <FormPanel controller={controller} state={state} hidden={listPane} onShowList={() => setListShown(true)} />}
+      {formOpen && <FormPanel controller={controller} state={state} hidden={listPane} plotAway={plotAway} onShowList={() => setListShown(true)} />}
       {state.submitted && (
         <Snackbar key={state.submitted.key} open autoHideDuration={TOAST_MILLIS} onClose={(_, reason) => {
           if (reason !== "clickaway") controller.dismissSubmitted();

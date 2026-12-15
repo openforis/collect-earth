@@ -149,15 +149,30 @@ return (function (url, title) {
         // What the page says as it goes (pagehide, a reload with a dialog open) comes with no source, its window gone: only
         // giving the frame back is taken so
         if (e.source !== frame.contentWindow && !(e.source === null && data.expand === false)) return;
+        // The big button of the form covered while the plot is out of view: no dialog, the frame stays as it is
+        if (data.backToPlot === true) {
+            window.dispatchEvent(new CustomEvent("collectEarthBackToPlot"));
+            return;
+        }
         expand(data.expand === true, data.colorScheme);
     }
     window.addEventListener("message", onMessage);
+    // Whether Google Earth Web shows the plot (javascript_google_earth_web.fmt, either script may run first): the
+    // plots map covers its form while it does not
+    function tellPlotAway() {
+        try {
+            frame.contentWindow.postMessage({ type: "collectEarthPanel", plotAway: window.__collectEarthPlotAway === true },
+                frameOrigin);
+        } catch (e) { /* no origin: no messages */ }
+    }
+    window.addEventListener("collectEarthPlotAway", tellPlotAway);
     // A page loaded anew in the frame has no dialog open, or one opened before it had loaded, which it then tells again
     function onFrameLoad() {
         expand(false);
         try {
             frame.contentWindow.postMessage({ type: "collectEarthPanel", ask: true }, frameOrigin);
         } catch (e) { /* no origin: no messages */ }
+        tellPlotAway();
     }
     frame.addEventListener("load", onFrameLoad);
 
@@ -185,6 +200,7 @@ return (function (url, title) {
         remove: function () {
             window.removeEventListener("resize", onWindowResize);
             window.removeEventListener("message", onMessage);
+            window.removeEventListener("collectEarthPlotAway", tellPlotAway);
             frame.removeEventListener("load", onFrameLoad);
             titleWatch.disconnect();
             if (title && document.title === title) document.title = ownTitle;

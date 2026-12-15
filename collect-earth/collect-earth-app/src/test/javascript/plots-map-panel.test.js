@@ -41,9 +41,10 @@ function pageWithPanel(title = null) {
     window.localStorage = { getItem: (k) => (storage.has(k) ? storage.get(k) : null), setItem: (k, v) => storage.set(k, String(v)) };
     class MutationObserver { observe() {} disconnect() {} }
     class Event { constructor(type) { this.type = type; } }
-    const run = (url, newTitle = title) => new Function("window", "document", "Window", "VisualViewport", "Event", "MutationObserver",
-        "requestAnimationFrame", "location", "arguments", SCRIPT)(window, document, FakeWindow, undefined, Event,
-        MutationObserver, () => 0, { href: "https://earth.google.com/web/" }, [url, newTitle]);
+    class CustomEvent extends Event {}
+    const run = (url, newTitle = title) => new Function("window", "document", "Window", "VisualViewport", "Event", "CustomEvent",
+        "MutationObserver", "requestAnimationFrame", "location", "arguments", SCRIPT)(window, document, FakeWindow, undefined,
+        Event, CustomEvent, MutationObserver, () => 0, { href: "https://earth.google.com/web/" }, [url, newTitle]);
     assert.equal(run(URL_), "shown");
     const panel = document.querySelector("div[data-ce-panel]");
     const frame = panel.children.find((c) => c.tagName === "IFRAME");
@@ -115,12 +116,15 @@ test("the panel is back when the plots map loads again, and stops listening once
     tell({ type: "collectEarthPanel", expand: true });
     frame.fire("load");
     assert.equal(panel.style.width, "560px");
-    // and asks the page loaded, whose dialog may have opened before
-    assert.deepEqual(asked, [{ data: { type: "collectEarthPanel", ask: true }, origin: ORIGIN }]);
+    // and asks the page loaded, whose dialog may have opened before, telling it whether the plot is in view
+    assert.deepEqual(asked, [{ data: { type: "collectEarthPanel", ask: true }, origin: ORIGIN },
+        { data: { type: "collectEarthPanel", plotAway: false }, origin: ORIGIN }]);
 
     assert.equal(run(null), "removed");
     tell({ type: "collectEarthPanel", expand: true });
     assert.equal(panel.style.width, "560px");
+    window.dispatchEvent({ type: "collectEarthPlotAway" });
+    assert.equal(asked.length, 2);
     assert.equal(window.innerWidth, 1600);
 });
 
@@ -132,4 +136,38 @@ test("the page keeps the title it is given, the survey's name once it is known, 
     assert.equal(document.title, "Sierra Leone 2026 · Google Earth Web · Collect Earth");
     assert.equal(run(null), "removed");
     assert.equal(document.title, "Google Earth");
+});
+
+test("the plot out of view in Google Earth Web is told to the plots map, also to one that loads later", () => {
+    const { window, frame, asked } = pageWithPanel();
+    const plotAway = () => asked.filter((m) => "plotAway" in m.data);
+    // The overlay (javascript_google_earth_web.fmt) says so
+    window.__collectEarthPlotAway = true;
+    window.dispatchEvent({ type: "collectEarthPlotAway" });
+    assert.deepEqual(plotAway(), [{ data: { type: "collectEarthPanel", plotAway: true }, origin: ORIGIN }]);
+    window.__collectEarthPlotAway = false;
+    window.dispatchEvent({ type: "collectEarthPlotAway" });
+    assert.deepEqual(plotAway()[1].data, { type: "collectEarthPanel", plotAway: false });
+    // the plots map loaded again: told what the overlay said last
+    window.__collectEarthPlotAway = true;
+    frame.fire("load");
+    assert.deepEqual(plotAway()[2].data, { type: "collectEarthPanel", plotAway: true });
+    // no overlay yet: not away
+    delete window.__collectEarthPlotAway;
+    frame.fire("load");
+    assert.deepEqual(plotAway()[3].data, { type: "collectEarthPanel", plotAway: false });
+});
+
+test("the plots map's way back to the plot is passed on to the overlay, and leaves a dialog's frame as it is", () => {
+    const { window, panel, tell } = pageWithPanel();
+    let backs = 0;
+    window.addEventListener("collectEarthBackToPlot", () => backs++);
+    tell({ type: "collectEarthPanel", expand: true });
+    tell({ type: "collectEarthPanel", backToPlot: true });
+    assert.equal(backs, 1);
+    assert.equal(panel.style.width, "100vw", "the frame not taken back");
+    tell({ type: "collectEarthPanel", backToPlot: true }, {});
+    tell({ type: "collectEarthPanel", backToPlot: true }, undefined, "https://evil.example");
+    tell({ type: "collectEarthPanel", backToPlot: true }, null);
+    assert.equal(backs, 1, "only from the plots map in the panel");
 });
