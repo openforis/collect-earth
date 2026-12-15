@@ -471,6 +471,8 @@ describe('POST /survey/help', () => {
     expect(p.operations.map((o) => o.op)).toEqual(['addList', 'addQuestion']);
     const sent = JSON.stringify(fake.requests[0]);
     expect(sent).toContain('A new calculated attribute, at the plot');
+    // Low thinking: the rules are in the prompt, and at medium a plain IPCC conversion thought through every output token
+    expect(fake.requests[0].thinking).toBe('low');
     for (const secret of secrets) expect(sent).not.toContain(secret);
     // Saved as proposed, the designer reads it back the same
     const read = (await ctx.app.inject({ method: 'GET', url: `/v1/projects/${pid}/survey/design`, headers: bearer(owner.token) })).json() as SurveyDesignAnswer;

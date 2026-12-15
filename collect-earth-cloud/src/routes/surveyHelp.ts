@@ -106,6 +106,9 @@ import { NOT_ENABLED, SESSION_REQUIRED, sendOneCallRefusal, UNAVAILABLE } from '
  * tokens before the answer (and asked again with more, it ran past the help's 90 s: "classes of 500 m" on Demo 2)
  */
 const WRITE_CALCULATED_TIMEOUT_MS = 120_000;
+// With low thinking: the rules it needs are written in the prompt (an earlier year's value, the labels' lookup text,
+// the IPCC conversion), and "the IPCC conversion in 2024, as a choice" thought through all 16,384 output tokens at
+// medium (twice, 107 and 111 s on Demo 2) and gave nothing
 
 /**
  * The model's examples for a calculated attribute as it would be: its row's answers (its own table's and the plot's)
@@ -206,8 +209,8 @@ export async function registerSurveyHelpRoutes(app: FastifyInstance, store: Stor
     const surveyLanguage = typeof body.surveyLanguage === 'string' && design.languages.includes(body.surveyLanguage) ? body.surveyLanguage : design.languages[0];
     const structure = (withFormulas = false) => helpStructure(design, surveyLanguage, { withFormulas });
     await runs.failStale(projectId);
-    const call = (system: string, turn: string, schema: object, maxOutputTokens: number, timeoutMs?: number) =>
-      runs.surveyHelp(projectId, userId, { system, turn, schema, maxOutputTokens, ...(timeoutMs ? { timeoutMs } : {}) }, settings);
+    const call = (system: string, turn: string, schema: object, maxOutputTokens: number, timeoutMs?: number, thinking?: 'low' | 'medium') =>
+      runs.surveyHelp(projectId, userId, { system, turn, schema, maxOutputTokens, ...(timeoutMs ? { timeoutMs } : {}), ...(thinking ? { thinking } : {}) }, settings);
     const records = async () => (await store.listRecordSummaries(projectId)) as ImpactRecord[];
     const send = (answer: SurveyHelpAnswer) => reply.header('cache-control', 'no-store').send(answer);
     // What the form shows and a coordinator can give a show-when: tables, and questions nobody fills by themselves
@@ -342,7 +345,7 @@ export async function registerSurveyHelpRoutes(app: FastifyInstance, store: Stor
               cases: existing.formulas!.map((f) => `${f.when ? `when ${f.when}` : 'otherwise'} -> ${f.expression ?? JSON.stringify(f.value)}`),
             }
           : { kind: 'new', place: table ? table.name : 'plot' };
-        const out = await call(writeCalculatedSystem(language, surveyLanguage), writeCalculatedTurn(structure(true), target, plain(body.text, MAX_REQUEST)), WRITE_CALCULATED_SCHEMA, 16384, WRITE_CALCULATED_TIMEOUT_MS);
+        const out = await call(writeCalculatedSystem(language, surveyLanguage), writeCalculatedTurn(structure(true), target, plain(body.text, MAX_REQUEST)), WRITE_CALCULATED_SCHEMA, 16384, WRITE_CALCULATED_TIMEOUT_MS, 'low');
         if (!out.ok) return sendOneCallRefusal(reply, out, settings);
         const json = out.json as { possible?: unknown; why?: unknown; cases?: unknown; tryWith?: unknown };
         const why = plain(json.why, MAX_WHY_TEXT);
