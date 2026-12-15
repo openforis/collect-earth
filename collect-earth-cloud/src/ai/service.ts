@@ -10,11 +10,12 @@ import type { Store } from '../store/store.js';
 import { AI_INTERRUPTED, type AiRunWindow, type AiToolCall, type RecordRow, type ServerSettings } from '../types.js';
 import { checkModel, type CheckResult } from './check.js';
 import { AiError, type AiClient, type AiResponse } from './client.js';
-import { validateProposals, viewsSystem, viewsTurn, VIEWS_SCHEMA, type AnalysisStructure, type ProposedView } from './analysisViews.js';
+import { MAX_ANSWERS, MAX_PROPOSALS, validateProposals, viewsSystem, viewsTurn, VIEWS_SCHEMA, type AnalysisStructure, type ProposedView } from './analysisViews.js';
 import type { AiLanguage, FollowUpAction } from './prompts.js';
 import {
   FAILURE_MESSAGES,
   questionWithPseudonyms,
+  withRealNames,
   runFollowUp,
   runQuestion,
   runReport,
@@ -295,13 +296,16 @@ export class AiRunService {
   /**
    * Views of the analysis page proposed from the survey's structure (never its data): one call to the model, waited
    * for, stored as a run of kind `views` so it counts against the project's limits as the other runs do (one run at a
-   * time, the day's follow-ups and questions, the month's tokens).
+   * time, the day's follow-ups and questions, the month's tokens). `request`: the coordinator's words (cleaned by the
+   * route), whose view is asked for; sent with the project's usernames replaced by pseudonyms, as a free question is,
+   * and never logged.
    */
-  async proposeViews(projectId: string, userId: string, structure: AnalysisStructure, language: AiLanguage, settings: ServerSettings): Promise<ProposalsResult> {
+  async proposeViews(projectId: string, userId: string, structure: AnalysisStructure, language: AiLanguage, settings: ServerSettings, request?: string): Promise<ProposalsResult> {
     const client = this.options.client;
     if (!client) {
       throw new Error('the AI assistant is not set up');
     }
+    const named = request ? questionWithPseudonyms(request, (await this.store.listMembers(projectId)).map((m) => m.username), {}) : null;
     const w = this.window(settings);
     const started = await this.store.startAiRun(projectId, { kind: 'views', startedBy: userId, model: this.options.model }, w);
     if (!started.ok) {
@@ -316,8 +320,8 @@ export class AiRunService {
       const timed = withDeadline(client, Date.now() + PROPOSALS_TIMEOUT_MS);
       const ask = (maxOutputTokens: number) =>
         timed.generate({
-          system: viewsSystem(language),
-          turns: [{ role: 'user', text: viewsTurn(structure) }],
+          system: viewsSystem(language, !!named),
+          turns: [{ role: 'user', text: viewsTurn(structure, named?.question) }],
           responseSchema: VIEWS_SCHEMA,
           maxOutputTokens,
           thinking: 'medium',
@@ -341,7 +345,7 @@ export class AiRunService {
         } catch {
           json = null;
         }
-        outcome = json === null ? { ok: false, failed: 'invalid_answer' } : { ok: true, views: validateProposals(json, structure) };
+        outcome = json === null ? { ok: false, failed: 'invalid_answer' } : { ok: true, views: validateProposals(json, structure, named ? MAX_ANSWERS : MAX_PROPOSALS) };
       }
     } catch (err) {
       this.log.warn({ err, projectId, runId }, 'ai: proposing analysis views failed');
@@ -351,7 +355,7 @@ export class AiRunService {
     const end = { ...used, toolCalls: [], finishedAt };
     // Stored as the other runs' results are ({ result, pseudonyms, plots }): it names no one and no plot
     await (outcome.ok
-      ? this.store.finishAiRun(projectId, runId, { ...end, status: 'done', result: { result: { views: outcome.views }, pseudonyms: {}, plots: {} }, error: null, errorCode: null })
+      ? this.store.finishAiRun(projectId, runId, { ...end, status: 'done', result: { result: { views: outcome.views }, pseudonyms: named?.names ?? {}, plots: {} }, error: null, errorCode: null })
       : this.store.finishAiRun(projectId, runId, {
           ...end,
           status: 'failed',
@@ -359,7 +363,8 @@ export class AiRunService {
           error: stopped ? `${FAILURE_MESSAGES[outcome.failed]} (${stopped})` : FAILURE_MESSAGES[outcome.failed],
           errorCode: outcome.failed,
         }));
-    return outcome;
+    // a pseudonym the model wrote back (a collector's plots: a `matches` on the collector) is the username again
+    return outcome.ok && named ? { ok: true, views: withRealNames({ result: outcome.views, pseudonyms: named.names, plots: {} }) } : outcome;
   }
 
   /**

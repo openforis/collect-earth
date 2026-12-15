@@ -2,7 +2,7 @@ import { DEFAULT_AI_MODEL, DEFAULT_AI_REGION } from '../config.js';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { isUuid } from '../accountRules.js';
 import { audit } from '../activity.js';
-import { analysisStructure } from '../ai/analysisViews.js';
+import { analysisStructure, MAX_REQUEST_CHARS } from '../ai/analysisViews.js';
 import { checkAnswerOf, checkLimitBody } from '../ai/check.js';
 import { aiAvailable } from '../ai/available.js';
 import { AI_LANGUAGES, FOLLOW_UP_ACTIONS, type AiLanguage, type FollowUpAction } from '../ai/prompts.js';
@@ -204,7 +204,8 @@ export async function registerAiRoutes(app: FastifyInstance, store: Store, confi
 
   // Views for the analysis page, proposed from the survey's structure (src/ai/analysisViews.ts): the model is sent the
   // questions, their labels and code lists, never a plot, an answer or a person. Waited for (one call, no tools), and
-  // counted as a run of its own kind against the project's limits.
+  // counted as a run of its own kind against the project's limits. With `request` (what the coordinator typed), the view
+  // that answers it (at most 3); the request is never written to a log or an error.
   app.post('/v1/projects/:pid/analysis/proposals', admin, async (request: FastifyRequest, reply: FastifyReply) => {
     const { projectId, userId } = request.membership!;
     if (!userId) {
@@ -217,11 +218,15 @@ export async function registerAiRoutes(app: FastifyInstance, store: Store, confi
     if (!enabled) {
       return reply.code(409).send(NOT_ENABLED);
     }
-    const body = (request.body ?? {}) as { table?: unknown; language?: unknown };
+    const body = (request.body ?? {}) as { table?: unknown; language?: unknown; request?: unknown };
     const table = body.table === undefined ? 'plot' : body.table;
     const language = body.language === undefined ? 'en' : body.language;
     if (typeof table !== 'string' || !AI_LANGUAGES.includes(language as AiLanguage)) {
       return reply.code(400).send(bad(`table must be a table's name, language one of ${AI_LANGUAGES.join(', ')}`));
+    }
+    const wish = typeof body.request === 'string' ? body.request.replace(INVISIBLE, '').trim() : '';
+    if (body.request !== undefined && (wish === '' || wish.length > MAX_REQUEST_CHARS)) {
+      return reply.code(400).send(bad(`request must have 1 to ${MAX_REQUEST_CHARS} characters`));
     }
     const cep = await store.getCep(projectId);
     if (!cep) {
@@ -237,7 +242,7 @@ export async function registerAiRoutes(app: FastifyInstance, store: Store, confi
       return reply.code(400).send(bad('the survey has no such table'));
     }
     await runs.failStale(projectId);
-    const out = await runs.proposeViews(projectId, userId, structure, language as AiLanguage, settings);
+    const out = await runs.proposeViews(projectId, userId, structure, language as AiLanguage, settings, wish || undefined);
     if (out.ok) {
       return reply.header('cache-control', 'no-store').send({ views: out.views } satisfies ProposedViewsAnswer);
     }

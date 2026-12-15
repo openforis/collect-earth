@@ -227,18 +227,20 @@ export function AppBar({ info, texts, reload, onSettings, tips, onIntro }: Props
           ) : (
             <Tooltip title={you.tip} describeChild>
               <Chip icon={<PersonIcon />} size="small" variant="outlined" onClick={() => setDialog("cloudStatus")}
-                label={you.short} aria-label={you.name} sx={{ maxWidth: 140 }} data-testid="user-chip" />
+                label={you.short} aria-label={you.name} sx={USER_CHIP_SX} data-testid="user-chip" />
             </Tooltip>
           )
         ) : (
           <Tooltip title={s("User.nameTip")}>
             <Chip icon={<PersonIcon />} size="small" variant="outlined" onClick={() => setOperatorOpen(true)}
-              label={operator || s("User.name")} sx={{ maxWidth: 140 }} data-testid="user-chip" />
+              label={operator || s("User.name")} sx={USER_CHIP_SX} data-testid="user-chip" />
           </Tooltip>
         )}
         {/* Quit, always in sight and red, so it is not taken for anything else: closing the window only asks whether to quit, and the icon by the clock is easy to miss */}
+        {/* No edge="end": its -12px margin is more than the bar's padding, and the button stood past the panel's edge, which
+            then scrolled both ways (sideways, and down by the height of that scroll bar, the page being 100vh tall) */}
         <Tooltip title={t("appBar.quitTip")}>
-          <IconButton edge="end" color="error" aria-label={s("WindowClosed.quit")} onClick={() => setQuitOpen(true)} data-testid="quit-button">
+          <IconButton color="error" aria-label={s("WindowClosed.quit")} onClick={() => setQuitOpen(true)} data-testid="quit-button">
             <PowerSettingsNewIcon />
           </IconButton>
         </Tooltip>
@@ -377,6 +379,9 @@ function useDroppedFiles(onFile: (file: File) => void) {
     return () => { window.removeEventListener("dragover", over); window.removeEventListener("drop", drop); };
   }, []);
 }
+
+/** The name chip is what gives way in a narrow panel (its name ends in "…"), so the bar never goes past its edge */
+const USER_CHIP_SX = { maxWidth: 140, minWidth: 0 } as const;
 
 const CHIP_ICONS: Record<ChipIcon, ReactElement> = {
   computer: <ComputerOutlinedIcon />, cloud: <CloudOutlinedIcon />, sent: <CloudDoneOutlinedIcon />, waiting: <CloudUploadOutlinedIcon />,

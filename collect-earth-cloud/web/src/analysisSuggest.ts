@@ -1,7 +1,8 @@
-import type { AnalysisColumn, AnalysisAnswer, AnalysisModel, ProposedView } from "./api";
+import type { AnalysisColumn, AnalysisAnswer, AnalysisModel, ProposedView, ViewShow } from "./api";
 import type { Translate } from "./i18n";
 import type { Filter, Measure, Question } from "./analysisQuestion";
 import { isYearList, quoteIdent, quoteString, type Cube, type CubeColumn } from "./analysisView";
+import { withCounted } from "./analysisCounted";
 
 // The views the analysis page suggests: ready-made ones worked out from the survey by rules (what a Collect Earth
 // analyst asks first: the land use, its subdivisions, its change, the year of the change, disturbances, the
@@ -16,6 +17,8 @@ export interface Template {
   change?: { from: string; to: string };
   /** The AI assistant's one line on why the view is useful. */
   why?: string;
+  /** How the AI assistant's view is shown (absent: the pivot). */
+  show?: ViewShow;
 }
 
 /** Collect Earth's own attributes of every plot: the collection's columns already give them. */
@@ -263,6 +266,9 @@ export function viewOfProposal(p: ProposedView, cube: Cube, measures: readonly M
     else if (f.op === "notAnswered") filters.push([c.name, "==", none]);
     else if ((f.op === "atLeast" || f.op === "atMost") && f.value !== undefined && (c.kind === "number" || c.kind === "date")) filters.push([c.name, f.op === "atLeast" ? ">=" : "<=", f.value]);
   }
+  // As the ready-made views: each plot once, by its answer, unless the view is about the work (a collector, a week, the checks)
+  const work = new Set(cube.columns.filter((c) => c.group === "collection").map((c) => c.name));
+  const aboutWork = [...rows, ...columns].some((c) => work.has(c!.name)) || filters.some(([name]) => work.has(name));
   let chart = CHART_OF[p.chart] ?? "Datagrid";
   if ((chart === "Y Line" || chart === "Y Area") && !rows[0]!.time) chart = "Y Bar";
   return {
@@ -270,10 +276,48 @@ export function viewOfProposal(p: ProposedView, cube: Cube, measures: readonly M
     columns: columns.map((c) => (c as CubeColumn).name),
     measures: ms.length ? ms : [measures[0].id],
     extra: [],
-    filters,
+    filters: aboutWork ? filters : withCounted(cube, filters, "results"),
     chart,
     order: p.order === "largest" ? "desc" : p.order === "smallest" ? "asc" : "name",
   };
+}
+
+/** How a proposed view opens: on the map or as change flows when it asks and the page can, else the pivot. */
+export function modeOfProposal(show: ViewShow | undefined, can: { map: boolean; flows: boolean }): ViewShow {
+  return show === "map" && can.map ? "map" : show === "flows" && can.flows ? "flows" : "pivot";
+}
+
+/** Lower case, without accents: "Ávila" finds "avila". */
+const folded = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
+
+/** The values the words name: those equal to them (case and accents aside), else those containing them. */
+export function matchingValues(text: string, values: readonly string[]): string[] {
+  const words = folded(text);
+  if (!words) return [];
+  const equal = values.filter((v) => folded(v) === words);
+  return equal.length ? equal : values.filter((v) => folded(v).includes(words));
+}
+
+/**
+ * The proposals with their filters on words (`matches`, which the model writes without ever seeing a value) turned into
+ * filters on the values of the cube's column that they name (`values`: the column's values by its id, read in the
+ * browser). Words that name none are left out of their view, which is shown without them, and listed in `unmatched`
+ * (by the column's name, each once) for the page to say so.
+ */
+export function resolveMatches(views: readonly ProposedView[], cube: Cube, values: Readonly<Record<string, readonly string[]>>): { views: ProposedView[]; unmatched: { field: string; text: string }[] } {
+  const unmatched = new Map<string, { field: string; text: string }>();
+  const out = views.map((v) => ({
+    ...v,
+    filters: v.filters.flatMap((f) => {
+      if (f.op !== "matches") return [f];
+      const found = matchingValues(f.text ?? "", values[f.column] ?? []);
+      if (found.length) return [{ column: f.column, op: "is" as const, codes: found }];
+      const field = cube.columns.find((c) => c.id === f.column)?.name ?? f.column;
+      unmatched.set(`${field}\u0000${f.text}`, { field, text: f.text ?? "" });
+      return [];
+    }),
+  }));
+  return { views: out, unmatched: [...unmatched.values()] };
 }
 
 // --- the views whose questions nobody answered yet --------------------------------------------------------------------

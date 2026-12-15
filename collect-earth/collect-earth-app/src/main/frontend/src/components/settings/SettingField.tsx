@@ -153,4 +153,5 @@ export function SettingField({ field, value, values, texts, error, warning, chan
 }
 
 /** Out of sight, read by screen readers */
-const HIDDEN = { position: "absolute", width: 1, height: 1, overflow: "hidden", clip: "rect(0 0 0 0)", whiteSpace: "nowrap" } as const;
+// 1px written out: MUI reads a width or height of 1 as 100%
+const HIDDEN = { position: "absolute", width: "1px", height: "1px", overflow: "hidden", clip: "rect(0 0 0 0)", whiteSpace: "nowrap" } as const;

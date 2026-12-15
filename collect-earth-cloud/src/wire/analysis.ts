@@ -151,8 +151,10 @@ export type SharedAnalysisViewInput = Pick<SharedAnalysisView, 'name' | 'table' 
 // --- views proposed by the AI assistant (POST /v1/projects/:pid/analysis/proposals; the server's src/ai/analysisViews.ts) ---
 
 export type ViewChart = 'table' | 'bars' | 'hbars' | 'stacked' | 'lines' | 'areas' | 'heatmap' | 'treemap' | 'sunburst';
-export type FilterOp = 'is' | 'isNot' | 'yes' | 'no' | 'answered' | 'notAnswered' | 'atLeast' | 'atMost';
+export type FilterOp = 'is' | 'isNot' | 'yes' | 'no' | 'answered' | 'notAnswered' | 'atLeast' | 'atMost' | 'matches';
 export type ViewOrder = 'largest' | 'smallest' | 'name';
+/** How a view is shown: the pivot (a table or chart), the plots on the map (coloured by its first row field), or the change flows. */
+export type ViewShow = 'pivot' | 'map' | 'flows';
 
 export interface ProposedFilter {
   column: string;
@@ -161,9 +163,14 @@ export interface ProposedFilter {
   codes?: string[];
   /** For atLeast / atMost: a number, or a date (yyyy-mm-dd). */
   value?: number | string;
+  /**
+   * For matches (a text column only: a province of the plot file): words the model never checked against the values,
+   * which it never sees. The dashboard finds them among the column's values (analysisSuggest.ts, resolveMatches).
+   */
+  text?: string;
 }
 
-/** A view of the analysis page proposed from the survey's structure, by the cube's column ids. */
+/** A view of the analysis page proposed from the survey's structure (and the coordinator's request, if any), by the cube's column ids. */
 export interface ProposedView {
   title: string;
   why: string;
@@ -173,6 +180,8 @@ export interface ProposedView {
   chart: ViewChart;
   filters: ProposedFilter[];
   order: ViewOrder;
+  /** Absent: the pivot. */
+  show?: ViewShow;
 }
 
 export interface ProposedViewsAnswer {

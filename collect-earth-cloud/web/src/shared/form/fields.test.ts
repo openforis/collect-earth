@@ -2,7 +2,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { FieldView, type FieldProps, errorAnnouncement } from "./fields";
+import { FieldView, type FieldProps, VISUALLY_HIDDEN, errorAnnouncement } from "./fields";
 import { translator } from "./i18n";
 import type { Field } from "./model";
 
@@ -100,5 +100,13 @@ describe("the error of a question just answered, said to a screen reader", () =>
     expect(errorAnnouncement(t, height, "12", { inError: false })).toBeNull();
     expect(errorAnnouncement(t, height, "12", undefined)).toBeNull();
     expect(errorAnnouncement(t, height, "12", { inError: true, errorMessage: "" })).toBeNull();
+  });
+});
+
+describe("a text for screen readers only", () => {
+  // MUI reads a width or height of 1 as 100%: each hidden text was as wide and tall as the form, which then scrolled both ways
+  it("is one pixel, not the whole width and height of the form", () => {
+    expect(VISUALLY_HIDDEN.width).toBe("1px");
+    expect(VISUALLY_HIDDEN.height).toBe("1px");
   });
 });

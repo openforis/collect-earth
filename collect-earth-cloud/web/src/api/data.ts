@@ -103,6 +103,7 @@ export type {
   ListItem,
   ProposedFilter,
   ProposedView,
+  ViewShow,
   SharedAnalysisView,
   SharedAnalysisViewInput,
   StandaloneAnalysis,
@@ -144,9 +145,10 @@ export async function shareAnalysisView(projectId: string, view: SharedAnalysisV
 /**
  * Views proposed by the AI assistant for a table of the analysis (coordinators of a project with the assistant on):
  * the server sends the model the survey's structure only, never the data. Counted against the project's AI limits.
+ * `wish`: what the coordinator typed: the views that answer it (at most 3, the best first).
  */
-export async function proposeAnalysisViews(projectId: string, table: string, language: string): Promise<ProposedView[]> {
-  return (await request<ProposedViewsAnswer>("POST", `${p(projectId)}/analysis/proposals`, { json: { table, language } })).views;
+export async function proposeAnalysisViews(projectId: string, table: string, language: string, wish?: string): Promise<ProposedView[]> {
+  return (await request<ProposedViewsAnswer>("POST", `${p(projectId)}/analysis/proposals`, { json: { table, language, ...(wish ? { request: wish } : {}) } })).views;
 }
 
 export async function deleteSharedAnalysisView(projectId: string, name: string, table: string): Promise<SharedAnalysisView[]> {
