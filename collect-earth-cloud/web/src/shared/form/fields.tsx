@@ -138,9 +138,10 @@ const errorId = (field: Field) => `${field.name}-error`;
 /** The id of the description of a field, which its control is described by too */
 const descriptionId = (field: Field) => `${field.name}-description`;
 
-/** Read by a screen reader, not shown */
+/** Read by a screen reader, not shown. 1px written out: MUI reads a width or height of 1 as 100%, which made every hidden
+ * text as wide and tall as the form, and the page scroll both ways past it */
 export const VISUALLY_HIDDEN = {
-  position: "absolute", width: 1, height: 1, p: 0, m: "-1px", overflow: "hidden", clip: "rect(0 0 0 0)", whiteSpace: "nowrap", border: 0,
+  position: "absolute", width: "1px", height: "1px", p: 0, m: "-1px", overflow: "hidden", clip: "rect(0 0 0 0)", whiteSpace: "nowrap", border: 0,
 } as const;
 
 /**
