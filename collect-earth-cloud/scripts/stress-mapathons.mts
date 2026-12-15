@@ -271,7 +271,10 @@ async function setup(): Promise<State> {
 interface Operator {
   account: Account; token: string;
   plots: PlotRow[]; version?: string;
+  /** The plots the server took (stored), by record key: only these are kept in OUT/progress-<m>.json */
   done: Record<string, { at: number; submitted: boolean }>;
+  /** The plots answered and on their way to the server (a batch waiting, or sent again after a busy answer) */
+  inFlight: Set<string>;
   sent: number; drafts: number; notSubmitted: number;
 }
 
@@ -287,8 +290,21 @@ async function runMapathon(m: Mapathon) {
   const form: IpccForm = ipccForm(files[surveyPath], m.language);
   const surveyUri = /<uri>([^<]+)<\/uri>/.exec(strFromU8(files[surveyPath]))?.[1] ?? '';
   const operators: Operator[] = [];
-  for (const a of m.operators) operators.push({ account: a, token: await login(a), plots: [], done: progress[a.username] ?? {}, sent: 0, drafts: 0, notSubmitted: 0 });
+  for (const a of m.operators) operators.push({ account: a, token: await login(a), plots: [], done: progress[a.username] ?? {}, inFlight: new Set(), sent: 0, drafts: 0, notSubmitted: 0 });
   log(`${operators.length} operators signed in; ${Object.values(progress).reduce((n, d) => n + Object.keys(d).length, 0)} plots done before`);
+  // A run stopped halfway (a restart of the machine) took with it the batches on their way: a plot is done only if the
+  // server has its last save, as Collect Earth finds out from my-records at its start
+  let redo = 0;
+  for (const o of operators) {
+    const r = await call('Collect Earth: my-records', 'GET', `/v1/projects/${m.projectId}/my-records`, o.token);
+    if (r.status !== 200) throw new Error(`my-records of ${o.account.username}: ${r.status}`);
+    const mine = r.json() as { keys: string[]; modifiedOn: number[] };
+    const saved = new Map(mine.keys.map((k, i) => [k, mine.modifiedOn[i]]));
+    for (const [k, d] of Object.entries(o.done)) {
+      if ((saved.get(k) ?? -1) < d.at) { delete o.done[k]; redo++; }
+    }
+  }
+  if (redo) log(`${redo} plots done before are not on the server (sends a stop took with it): done again`);
   const saveProgress = () => writeFileSync(progressFile, JSON.stringify(Object.fromEntries(operators.map((o) => [o.account.username, o.done]))), { mode: 0o600 });
   const timer = setInterval(saveProgress, 15_000);
   let batchRetries = 0;
@@ -338,7 +354,7 @@ async function runMapathon(m: Mapathon) {
     const pending: Promise<unknown>[] = [];
     for (;;) {
       const key = (p: PlotRow) => `${p.id},${p.round}`;
-      const next = o.plots.find((p) => !o.done[key(p)]);
+      const next = o.plots.find((p) => !o.done[key(p)] && !o.inFlight.has(key(p)));
       if (!next) {
         // Nothing in hand: Collect Earth looks again at its next check; the person stops once nothing more comes
         // (with every plot checked by another person: once everyone is waiting and no check is left to hand out)
@@ -366,11 +382,16 @@ async function runMapathon(m: Mapathon) {
       }
       const at = Date.now();
       if (!answered.submitted) o.notSubmitted++;
-      o.done[key(next)] = { at, submitted: answered.submitted };
+      // Done once the server took it, not before: a stop meanwhile leaves it to do again
+      const k = key(next);
+      o.inFlight.add(k);
       pending.push(sleep(2000).then(() => send(o, [envelope(answered.summary, answered.xml, answered.submitted, at)])).then((results) => {
+        o.inFlight.delete(k);
         if (results?.[0]?.status === 'error') errors.push(`record ${o.account.username}: ${JSON.stringify(results[0]).slice(0, 160)}`);
-        if (results) o.sent++;
-        else delete o.done[key(next)];
+        if (results && results[0]?.status !== 'error') {
+          o.sent++;
+          o.done[k] = { at, submitted: answered.submitted };
+        }
       }));
       if (pending.length > 20) await Promise.all(pending.splice(0));
       if (Date.now() > settingsAt) {
