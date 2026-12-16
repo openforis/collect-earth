@@ -14,6 +14,8 @@ export interface SearchContext {
   role: SearchRole;
   /** Collect Earth's own dashboard (one person, on their computer): no people, plot files, sharing... */
   local: boolean;
+  /** The server has the AI assistant set up (server-info's aiAvailable): without it, its cards are not there */
+  ai: boolean;
 }
 
 export interface SettingPlace {
@@ -31,6 +33,8 @@ export interface SettingPlace {
   notLocal?: boolean;
   /** Only in Collect Earth's own dashboard */
   localOnly?: boolean;
+  /** Only where the server has the AI assistant */
+  needsAi?: boolean;
 }
 
 export interface SettingMatch {
@@ -60,6 +64,7 @@ export function isReachable(place: SettingPlace, context: SearchContext): boolea
   if (!(place.roles ?? ["admin"]).includes(context.role)) return false;
   if (context.local && place.notLocal) return false;
   if (!context.local && place.localOnly) return false;
+  if (place.needsAi && !context.ai) return false;
   return true;
 }
 

@@ -207,8 +207,8 @@ function StandaloneDownload({ projectId, members }: { projectId: string; members
     }
   };
   return (
-    <Box sx={{ mt: 3 }} data-testid="standalone-cep">
-      <Typography variant="h3" gutterBottom>
+    <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 } }} data-testid="standalone-cep" data-setting="plots-standalone">
+      <Typography variant="h2" gutterBottom>
         {t("projectPlots.standalone.title")}
       </Typography>
       <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
@@ -232,7 +232,7 @@ function StandaloneDownload({ projectId, members }: { projectId: string; members
       ) : (
         <ErrorAlert error={error} />
       )}
-    </Box>
+    </Paper>
   );
 }
 
@@ -420,37 +420,22 @@ export function PlotsTab({ projectId, onGo }: { projectId: string; onGo: (tab: P
     state.reload();
   };
 
-  // The files that break the rules of one set of plots (a project from before them)
-  const broken = (data?.files ?? []).filter((f) => f.columnsDiffer || f.sharedPlots > 0);
-  const total = (data?.files ?? []).reduce((sum, f) => sum + f.plotCount, 0);
-
   return (
     <Stack spacing={3}>
-      {/* The project's plots first: one set, divided once; the plot files below are where they came from */}
-      {data && data.files.length > 0 && (
-        <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 } }} component="section" aria-labelledby="project-plots-title" data-testid="project-plots">
-          <Typography variant="h2" id="project-plots-title" gutterBottom>
-            {t("projectPlots.title")}
-          </Typography>
-          <Typography color="text.secondary" sx={{ mb: 2 }}>
-            {t(data.files.length === 1 ? "projectPlots.summaryOneFile" : "projectPlots.summary", { count: formatNumber(total, language), files: formatNumber(data.files.length, language) })}
-          </Typography>
-          {broken.length > 0 && (
-            <Alert severity="warning" sx={{ mb: 2 }}>
-              {t("projectPlots.notOneSet", { files: broken.map((f) => f.filename).join(", ") })}
-            </Alert>
-          )}
-          {/* The sampling design changed after its plots were given out: the new plots are nobody's until they are given out */}
-          {data.held && data.held.unassigned > 0 && data.held.people.some((p) => p.plots > 0) && (
-            <Alert severity="warning" role="alert" sx={{ mb: 2 }}>
-              {t("projectPlots.notGiven", { count: formatNumber(data.held.unassigned, language) })}
-            </Alert>
-          )}
-          <Button variant="contained" startIcon={<CallSplit />} {...linkProps(pathFor({ name: "plotFile", projectId, fileId: PROJECT_PLOTS }))}>
-            {t("projectPlots.open")}
-          </Button>
-          <StandaloneDownload projectId={projectId} members={data.members} />
-        </Paper>
+      {/* The sampling design changed after its plots were given out: the new plots are nobody's until they are given out
+          (dividing the project's plots is on the People page, ProjectPlotsCard) */}
+      {data?.held && data.held.unassigned > 0 && data.held.people.some((p) => p.plots > 0) && (
+        <Alert
+          severity="warning"
+          role="alert"
+          action={
+            <Button color="inherit" size="small" {...linkProps(filePath(projectId, PROJECT_PLOTS))}>
+              {t("projectPlots.open")}
+            </Button>
+          }
+        >
+          {t("projectPlots.notGiven", { count: formatNumber(data.held.unassigned, language) })}
+        </Alert>
       )}
       <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 } }} component="section" aria-labelledby="plot-files-title">
         <Typography variant="h2" id="plot-files-title" gutterBottom>
@@ -664,6 +649,7 @@ export function PlotsTab({ projectId, onGo }: { projectId: string; onGo: (tab: P
       {data && data.files.length === 0 && <PlotDesign key="open" projectId={projectId} busy={upload !== null} onFile={addDesign} defaultOpen />}
       {data && data.files.length > 0 && <PlotDesign key="folded" projectId={projectId} busy={upload !== null} onFile={addDesign} defaultOpen={false} />}
       <StrataAreas projectId={projectId} version={areasVersion} />
+      {data && data.files.length > 0 && <StandaloneDownload projectId={projectId} members={data.members} />}
     </Stack>
   );
 }

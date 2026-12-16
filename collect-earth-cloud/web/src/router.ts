@@ -19,6 +19,7 @@ export const PROJECT_VIEWS = {
   quality: ["review", "warnings", "checks", "figures", "notes"],
   people: ["members", "team"],
   setup: ["overview", "survey", "plots", "layout", "quality", "advanced", "project"],
+  data: ["analysis", "export", "import"],
 } as const satisfies Partial<Record<ProjectTab, readonly string[]>>;
 export type ViewTab = keyof typeof PROJECT_VIEWS;
 export type ProjectView<T extends ViewTab = ViewTab> = (typeof PROJECT_VIEWS)[T][number];

@@ -101,12 +101,15 @@ import {
   type SortKey,
   type StatusFilter,
   type WorkloadSortKey,
+  withPlotsGiven,
 } from "../peopleView";
 import { browserTimeZone, dayText, percentText } from "../progressView";
 import { formatRate } from "../qualityView";
 import { linkProps, pathFor, type ProjectView } from "../router";
 import { useDownload } from "./useDownload";
 import { useLoad } from "../useLoad";
+import { GivePlotsDialog } from "./GivePlotsDialog";
+import { ProjectPlotsCard } from "./ProjectPlotsCard";
 import { TeamTimeSpent } from "../components/TimeSpent";
 
 const EXPIRY_CHOICES = [1, 7, 30, 0] as const; // days; 0 = never
@@ -275,9 +278,21 @@ function InviteList({ invites, onRevoke }: { invites: PeopleInvite[]; onRevoke: 
   );
 }
 
-function MemberList({ projectId, members, onChanged }: { projectId: string; members: Member[]; onChanged: () => void }) {
+function MemberList({ projectId, members, people, onChanged, onGiven }: {
+  projectId: string;
+  members: Member[];
+  /** Their plots; null until loaded */
+  people: readonly PersonRow[] | null;
+  onChanged: () => void;
+  onGiven: (userId: string, count: number) => void;
+}) {
   const t = useT();
-  const { me } = useApp();
+  const { me, language } = useApp();
+  // Plots can be given once the project has some (the same answer as ProjectPlotsCard's)
+  const files = useLoad(["project", projectId, "listCsvFiles"], () => listCsvFiles(projectId));
+  const hasPlots = (files.data?.length ?? 0) > 0;
+  const plotsOf = new Map((people ?? []).map((p) => [p.userId, p.plots]));
+  const [giving, setGiving] = useState<Member | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [removing, setRemoving] = useState<Member | null>(null);
@@ -356,7 +371,20 @@ function MemberList({ projectId, members, onChanged }: { projectId: string; memb
               }
               sx={{ flex: "1 1 160px", overflowWrap: "break-word" }}
             />
-            <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+            {hasPlots && plotsOf.has(member.userId) && (
+              <Typography variant="body2" color="text.secondary" sx={{ fontVariantNumeric: "tabular-nums" }} data-testid="member-plots">
+                {t("people.plotsFigures", {
+                  assigned: formatNumber(plotsOf.get(member.userId)!.assigned, language),
+                  submitted: formatNumber(plotsOf.get(member.userId)!.submitted, language),
+                })}
+              </Typography>
+            )}
+            <Stack direction="row" spacing={1} useFlexGap sx={{ alignItems: "center", flexWrap: "wrap" }}>
+              {hasPlots && !member.disabled && (
+                <Button size="small" onClick={() => setGiving(member)} aria-label={t("people.givePlotsTo", { name: member.username })} sx={{ whiteSpace: "nowrap" }}>
+                  {t("people.givePlots")}
+                </Button>
+              )}
               <Select
                 size="small"
                 value={member.role}
@@ -410,6 +438,7 @@ function MemberList({ projectId, members, onChanged }: { projectId: string; memb
         </Alert>
       )}
       <ErrorAlert error={error} />
+      {giving && <GivePlotsDialog projectId={projectId} person={giving} onClose={() => setGiving(null)} onGiven={(count) => onGiven(giving.userId, count)} />}
       <Dialog open={excluding !== null} onClose={() => setExcluding(null)}>
         <DialogTitle>{excluding && t("people.excludeTitle", { name: excluding.username })}</DialogTitle>
         <DialogContent>
@@ -1013,6 +1042,8 @@ export function PeopleTab({ projectId, view = "members" }: { projectId: string; 
               <MemberList
                 projectId={projectId}
                 members={members.data ?? []}
+                people={people.data?.people ?? null}
+                onGiven={(userId, count) => people.setData((prev) => ({ ...prev, people: withPlotsGiven(prev.people, userId, count) }))}
                 onChanged={() => {
                   members.reload();
                   people.reload();
@@ -1020,6 +1051,8 @@ export function PeopleTab({ projectId, view = "members" }: { projectId: string; 
               />
             )}
           </Paper>
+
+          <ProjectPlotsCard projectId={projectId} />
 
           {/* The people added by username or email who have not answered, when there are some */}
           {(offers.error || waiting.length > 0) && (

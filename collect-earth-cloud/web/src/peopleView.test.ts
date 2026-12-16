@@ -26,6 +26,7 @@ import {
   statusSyncLevel,
   sortWorkload,
   withoutPace,
+  withPlotsGiven,
   workloadOf,
   workloadRows,
 } from "./peopleView";
@@ -274,5 +275,19 @@ describe("the workload board", () => {
     expect(moveCount("0", 10)).toBeNull();
     expect(moveCount("2.5", 10)).toBeNull();
     expect(moveCount("", 10)).toBeNull();
+  });
+});
+
+describe("plots just given to someone", () => {
+  it("raises their plots and what is left, and nobody else’s", () => {
+    const [ana, bo] = withPlotsGiven([row("ana"), row("bo")], "u-ana", 10);
+    expect(ana.plots).toEqual({ assigned: 20, submitted: 4, started: 1, remaining: 16, done: 0.2 });
+    expect(bo).toEqual(row("bo"));
+  });
+  it("someone finished works again; someone without plots has not started", () => {
+    const none = { assigned: 0, submitted: 0, started: 0, remaining: 0, done: null };
+    expect(withPlotsGiven([row("ana", { status: { kind: "finished" } })], "u-ana", 1)[0].status).toEqual({ kind: "working" });
+    expect(withPlotsGiven([row("ana", { plots: none, status: { kind: "noPlots" } })], "u-ana", 3)[0]).toMatchObject({ plots: { assigned: 3, done: 0 }, status: { kind: "neverStarted" } });
+    expect(withPlotsGiven([row("ana", { plots: none, status: { kind: "noPlots" } })], "u-ana", 0)[0].plots.done).toBeNull();
   });
 });

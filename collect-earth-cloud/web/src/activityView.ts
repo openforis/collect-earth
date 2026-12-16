@@ -237,6 +237,7 @@ export function logSentence(t: Translate, item: LogItem, page: Pick<ActivityPage
         return t(d.moved === 1 ? "activity.audit.movedProjectOne" : "activity.audit.movedProject", { actor, count: num(d.moved, language), from: personOf(t, page, d.fromUserId), to: personOf(t, page, d.toUserId) });
       return t(d.moved === 1 ? "activity.audit.movedOne" : "activity.audit.moved", { actor, count: num(d.moved, language), file: fileOf(t, page, d.csvFileId), from: personOf(t, page, d.fromUserId), to: personOf(t, page, d.toUserId) });
     case "plots.taken":
+      if (d.toUserId) return t(d.count === 1 ? "activity.audit.gaveProjectOne" : "activity.audit.gaveProject", { actor, count: num(d.count, language), to: personOf(t, page, d.toUserId) });
       // a coordinator taking plots of the project to assess themselves
       return t(d.count === 1 ? "activity.audit.takenOne" : "activity.audit.taken", { actor, count: num(d.count, language) });
     case "plots.rebalanced":

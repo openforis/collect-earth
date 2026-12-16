@@ -502,7 +502,7 @@ export function DeleteCard({ projectId, name }: { projectId: string; name: strin
       <Stack component="form" spacing={2} onSubmit={submit} noValidate>
         <Typography>{t("settings.deleteText")}</Typography>
         <Alert severity="warning">
-          {t("settings.deleteDataFirst")} <Link {...linkProps(pathFor({ name: "project", projectId, tab: "data" }))}>{t("settings.deleteGoData")}</Link>
+          {t("settings.deleteDataFirst")} <Link {...linkProps(pathFor({ name: "project", projectId, tab: "data", view: "export" }))}>{t("settings.deleteGoData")}</Link>
         </Alert>
         <TextField
           label={t("settings.deleteConfirm", { name })}

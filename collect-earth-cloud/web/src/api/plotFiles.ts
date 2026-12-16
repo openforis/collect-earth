@@ -179,10 +179,10 @@ export function saveDistribution(projectId: string, csvFileId: string | null, di
 
 /**
  * The coordinator takes `count` of the project's plots that nobody holds and nobody submitted (of those with `value` in
- * `column`, a column of getCsvColumns(projectId, null), when given).
+ * `column`, a column of getCsvColumns(projectId, null), when given), or gives them to the member `userId`.
  */
-export function takePlots(projectId: string, count: number, filter?: { column: number; value: string }): Promise<TakePlotsAnswer> {
-  return request("POST", `${plots(projectId)}/take`, { json: { count, ...(filter ?? {}) } });
+export function takePlots(projectId: string, count: number, filter?: { column: number; value: string }, userId?: string): Promise<TakePlotsAnswer> {
+  return request("POST", `${plots(projectId)}/take`, { json: { count, ...(filter ?? {}), ...(userId ? { userId } : {}) } });
 }
 
 /**

@@ -52,6 +52,21 @@ export function agoText(t: Translate, ms: number | null, now: number): string {
   return t(days === 1 ? "peopleTable.agoDay" : "peopleTable.agoDays", { n: days });
 }
 
+/**
+ * The people after one was just given `count` plots: the server's figures may be up to half a minute old after a change
+ * (asOf), so the row is changed here rather than read again.
+ */
+export function withPlotsGiven(rows: readonly PersonRow[], userId: string, count: number): PersonRow[] {
+  return rows.map((r) => {
+    if (r.userId !== userId || count === 0) return r;
+    const assigned = r.plots.assigned + count;
+    const remaining = r.plots.remaining + count;
+    const status: PersonStatus =
+      r.status.kind === "noPlots" || r.status.kind === "finished" ? { kind: r.plots.submitted + r.plots.started > 0 ? "working" : "neverStarted" } : r.status;
+    return { ...r, plots: { ...r.plots, assigned, remaining, done: (assigned - remaining) / assigned }, status };
+  });
+}
+
 // --- sorting and filtering ----------------------------------------------------------
 
 export type SortKey = "username" | "role" | "status" | "assigned" | "submitted" | "remaining" | "done" | "last7" | "pace" | "lastSync" | "lastSubmitted" | "agreement";

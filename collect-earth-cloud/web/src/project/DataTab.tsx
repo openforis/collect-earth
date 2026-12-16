@@ -9,8 +9,7 @@ import Stack from "@mui/material/Stack";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import Download from "@mui/icons-material/Download";
-import PivotTableChart from "@mui/icons-material/PivotTableChart";
-import { useState } from "react";
+import { lazy, useState } from "react";
 import { dayStartMs } from "../activityView";
 import { labelIn } from "../analysisView";
 import { downloadExport, EXPORT_FORMATS, getExportChoices, getOverview, listMembers, type ExportFormat, type ExportRecords } from "../api";
@@ -18,10 +17,11 @@ import { useApp, useLocalMode } from "../appContext";
 import { ErrorAlert } from "../components/ErrorAlert";
 import { Explain, MoreInfo } from "../components/Explain";
 import { Loading } from "../components/Loading";
+import { ViewTabs } from "../components/ViewTabs";
 import { formatDate, formatNumber } from "../format";
 import { useT } from "../i18n";
-import { dataSections } from "../localMode";
-import { linkProps, pathFor } from "../router";
+import { dataSections, dataViews } from "../localMode";
+import type { ProjectView } from "../router";
 import { saveBlob } from "../saveBlob";
 import { useLoad } from "../useLoad";
 import { CollectBackup } from "./CollectBackup";
@@ -33,25 +33,29 @@ const FORMAT_LABELS = { csv: "data.formatCsv", geojson: "data.formatGeojson", km
 const RECORDS_LABELS = { all: "data.records.all", last: "data.records.last", date: "data.records.date", answer: "data.records.answer" } as const;
 type RecordsChoice = keyof typeof RECORDS_LABELS;
 
-/** The pivot table and charts over the collected data (what replaces Saiku), on a page of its own. */
-function Analysis({ projectId }: { projectId: string }) {
+// With the pivot's engine: loaded when shown
+const AnalysisSection = lazy(() => import("../pages/AnalysisPage").then((m) => ({ default: m.AnalysisSection })));
+
+/** The Data tab, one view at a time: analysing the data, exporting it, importing it. */
+export function DataTab({ projectId, view }: { projectId: string; view: ProjectView<"data"> }) {
   const t = useT();
+  const local = useLocalMode();
   return (
-    <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 } }} data-setting="data-analysis">
-      <Stack spacing={2}>
-        <Typography variant="h2">{t("analysis.title")}</Typography>
-        <Explain text={t("analysis.cardText.short")} more={t("analysis.cardText")} />
-        <Box>
-          <Button variant="contained" size="large" startIcon={<PivotTableChart />} {...linkProps(pathFor({ name: "analysis", projectId }))}>
-            {t("analysis.open")}
-          </Button>
-        </Box>
-      </Stack>
-    </Paper>
+    <Stack spacing={3}>
+      {/* A wide screen lists the views in the sidebar (ProjectNav) */}
+      <Box sx={{ display: { md: "none" } }}>
+        <ViewTabs projectId={projectId} tab="data" current={view} views={dataViews(local)} label={t("data.views")} />
+      </Box>
+      {view === "analysis" && <AnalysisSection projectId={projectId} />}
+      {/* A repeat survey: how the land changed since the earlier period (docs/plans/2026-11-11-repeat-survey.md) */}
+      {view === "analysis" && !local && <ChangeCard projectId={projectId} />}
+      {view === "export" && <ExportData projectId={projectId} />}
+      {view === "import" && <CollectImport projectId={projectId} />}
+    </Stack>
   );
 }
 
-export function DataTab({ projectId }: { projectId: string }) {
+function ExportData({ projectId }: { projectId: string }) {
   const t = useT();
   const { language } = useApp();
   // The local mode (one person): the data download only (src/localMode.ts, dataSections).
@@ -104,9 +108,6 @@ export function DataTab({ projectId }: { projectId: string }) {
   const records = overview.data?.records;
   return (
     <Stack spacing={3}>
-      <Analysis projectId={projectId} />
-      {/* A repeat survey: how the land changed since the earlier period (docs/plans/2026-11-11-repeat-survey.md) */}
-      {!local && <ChangeCard projectId={projectId} />}
       <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 } }} data-setting="data-export">
         <Stack spacing={2}>
           <Typography variant="h2">{t("data.title")}</Typography>
@@ -219,7 +220,6 @@ export function DataTab({ projectId }: { projectId: string }) {
       </Paper>
       {sections.includes("ipcc") && <IpccExports projectId={projectId} />}
       {sections.includes("backup") && <CollectBackup projectId={projectId} />}
-      {sections.includes("import") && <CollectImport projectId={projectId} />}
     </Stack>
   );
 }

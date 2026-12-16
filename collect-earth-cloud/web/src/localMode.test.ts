@@ -9,6 +9,7 @@ import {
   activityDownloads,
   attentionShown,
   dataSections,
+  dataViews,
   isLocalTab,
   legendStatuses,
   LOCAL_TABS,
@@ -193,7 +194,10 @@ describe("local mode: Map", () => {
 describe("local mode: Data", () => {
   it("has the data download only (no Collect Earth backup, no pointer to checks)", () => {
     expect(dataSections(true)).toEqual(["download"]);
-    expect(dataSections(false)).toEqual(["download", "ipcc", "backup", "import"]);
+    expect(dataSections(false)).toEqual(["download", "ipcc", "backup"]);
+    expect(dataViews(true)).toEqual(["analysis", "export"]);
+    expect(dataViews(false)).toEqual(["analysis", "export", "import"]);
+    expect(choosePage({ name: "project", projectId: "p1", tab: "data", view: "import" }, local, true, "p1")).toEqual({ kind: "redirect", to: "/projects/p1/data" });
     expect(t("data.explainLocal")).not.toMatch(/person/);
   });
 });

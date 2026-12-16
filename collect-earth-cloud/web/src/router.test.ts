@@ -33,6 +33,7 @@ describe("matchRoute", () => {
     ["/projects/p-1/setup/schedule", { name: "project", projectId: "p-1", tab: "setup", view: "advanced" }],
     ["/projects/p-1/setup/sharing", { name: "project", projectId: "p-1", tab: "setup", view: "advanced" }],
     ["/projects/p-1/setup/next", { name: "project", projectId: "p-1", tab: "setup", view: "advanced" }],
+    ["/projects/p-1/data/export", { name: "project", projectId: "p-1", tab: "data", view: "export" }],
     ["/projects/p-1/plots/f-9", { name: "plotFile", projectId: "p-1", fileId: "f-9" }],
     ["/join/AbC_123", { name: "join", token: "AbC_123" }],
     ["/join/a%2Bb", { name: "join", token: "a+b" }],

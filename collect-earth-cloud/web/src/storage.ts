@@ -117,3 +117,14 @@ export function getWarningsGuideClosed(): boolean {
 export function storeWarningsGuideClosed(closed: boolean): void {
   write(WARNINGS_GUIDE_KEY, closed ? "1" : null);
 }
+
+const NAV_FOLDED_KEY = "collectEarthCloud.navFolded";
+
+/** The groups of the project menu this browser keeps folded, in every project. */
+export function getNavFolded(): string[] {
+  return (read(NAV_FOLDED_KEY) ?? "").split(",").filter(Boolean);
+}
+
+export function storeNavFolded(groups: readonly string[]): void {
+  write(NAV_FOLDED_KEY, groups.join(",") || null);
+}

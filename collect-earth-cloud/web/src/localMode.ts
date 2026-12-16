@@ -28,6 +28,11 @@ export function setupSectionOf(view: string | undefined, localMode: boolean): Pr
   return sections.find((s) => s === view) ?? sections[0];
 }
 
+/** The Data tab's views: alone, nothing is imported (the records are this computer's own). */
+export function dataViews(localMode: boolean): readonly ProjectView<"data">[] {
+  return localMode ? ["analysis", "export"] : PROJECT_VIEWS.data;
+}
+
 /** The project's tabs in this mode. */
 export function projectTabs(localMode: boolean): readonly ProjectTab[] {
   return localMode ? LOCAL_TABS : PROJECT_TABS;
@@ -53,6 +58,9 @@ export function localPage(route: Route, projectId: string | null): { kind: "rout
       // A Setup section of the cloud's (the survey, plot files...): Setup's first one here
       if (route.tab === "setup" && route.view !== undefined && setupSectionOf(route.view, true) !== route.view) {
         return { kind: "redirect", to: pathFor({ name: "project", projectId: route.projectId, tab: "setup", view: setupSectionOf(undefined, true) }) };
+      }
+      if (route.tab === "data" && route.view !== undefined && !(dataViews(true) as readonly string[]).includes(route.view)) {
+        return { kind: "redirect", to: pathFor({ name: "project", projectId: route.projectId, tab: "data" }) };
       }
       return { kind: "route", route };
     case "plot":
@@ -112,7 +120,7 @@ export function localMapPlots(map: MapPlots): MapPlots {
 
 // --- Data ---------------------------------------------------------------------------
 
-export type DataSection = "download" | "ipcc" | "backup" | "import";
+export type DataSection = "download" | "ipcc" | "backup";
 
 /**
  * The Data tab's cards. Alone: the data download only. The Collect Earth backup is for opening a
@@ -122,7 +130,7 @@ export type DataSection = "download" | "ipcc" | "backup" | "import";
  * is about checks.
  */
 export function dataSections(localMode: boolean): readonly DataSection[] {
-  return localMode ? ["download"] : ["download", "ipcc", "backup", "import"];
+  return localMode ? ["download"] : ["download", "ipcc", "backup"];
 }
 
 // --- Quality ------------------------------------------------------------------------
