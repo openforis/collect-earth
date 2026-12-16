@@ -40,6 +40,11 @@ test("sentinel2 true-colour composite returns a tile url and carries red/green/b
   const r = await sentinel2CompositeTiles(plot, END, { bands: "true-colour" });
   assert.match(r.tileUrl, /^https:\/\/earthengine\.googleapis\.com\/.*\{z\}\/\{x\}\/\{y\}/);
   assert.deepEqual(await evaluate(buildComposite(plot, END, { bands: "true-colour" }).image.bandNames()), ["red", "green", "blue"]);
+  // True colour from 2019 reads L2A (no haze); false colour and earlier windows L1C.
+  const product = (end, options) => JSON.stringify(buildComposite(plot, end, options).collection.serialize()).includes("S2_SR_HARMONIZED");
+  assert.equal(product(END, { bands: "true-colour" }), true);
+  assert.equal(product(END, {}), false);
+  assert.equal(product("2018-06-01", { bands: "true-colour" }), false);
 });
 
 test("sentinel2 composite with an explicit window reports it in dateRange and the label", live, async () => {

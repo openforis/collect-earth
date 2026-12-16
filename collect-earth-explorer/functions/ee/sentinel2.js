@@ -26,10 +26,10 @@ function maskWithCloudScore(collection) {
   });
 }
 
-/** Sentinel-2 L1C harmonized scenes over the plot, bands renamed, optionally cloud-masked. */
-function sentinel2Images(plot, start, end, { maxCloudyPercent = 70, mask = true } = {}) {
+/** Sentinel-2 harmonized scenes over the plot (L1C, or `product` L2A_PRODUCT), bands renamed, optionally cloud-masked. */
+function sentinel2Images(plot, start, end, { maxCloudyPercent = 70, mask = true, product = "COPERNICUS/S2_HARMONIZED" } = {}) {
   const filter = ee.Filter.and(ee.Filter.date(start, end), ee.Filter.bounds(plot), ee.Filter.lte("CLOUDY_PIXEL_PERCENTAGE", maxCloudyPercent));
-  const col = ee.ImageCollection("COPERNICUS/S2_HARMONIZED").filter(filter).select(COMMON_BANDS);
+  const col = ee.ImageCollection(product).filter(filter).select(COMMON_BANDS);
   return mask ? maskWithCloudScore(col) : col.map(rename);
 }
 
@@ -60,9 +60,26 @@ const SENTINEL_FALSE_COLOUR = { bands: ["B8", "B11", "B4"], min: 0, max: 3000 };
 const SENTINEL_FALSE_COLOUR_RENAMED = { bands: ["nir", "swir1", "red"], min: 0, max: 3000 };
 const SENTINEL_TRUE_COLOUR_RENAMED = { bands: ["red", "green", "blue"], min: 0, max: 3000 };
 
+/**
+ * Natural colour of red/green/blue `bands` in DN (reflectance × 10000), visualised: reflectance 0..0.4 with gamma
+ * 1.8 (forest about twice as bright as the linear 0..0.3 stretch, dry land keeps its contrast), then 30% more
+ * saturation (each band pushed away from the pixel's grey). Chosen by eye against other curves on forest, cerrado and Sahel scenes.
+ */
+function sentinel2TrueColour(image, bands) {
+  const toned = image.select(bands).multiply(1e-4).max(0).divide(0.4).min(1).pow(1 / 1.8);
+  return toned.multiply(1.3).subtract(toned.reduce(ee.Reducer.mean()).multiply(0.3)).visualize({ min: 0, max: 1 });
+}
+
+// Surface reflectance (atmosphere removed): worldwide from December 2018.
+const L2A_PRODUCT = "COPERNICUS/S2_SR_HARMONIZED";
+const L2A_FROM = "2019-01-01";
+
 module.exports = {
+  L2A_PRODUCT,
+  L2A_FROM,
   sentinel2Images,
   sentinel2SceneCollection,
+  sentinel2TrueColour,
   SENTINEL_FALSE_COLOUR,
   SENTINEL_FALSE_COLOUR_RENAMED,
   SENTINEL_TRUE_COLOUR_RENAMED,

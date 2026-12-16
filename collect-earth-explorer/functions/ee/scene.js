@@ -2,19 +2,19 @@ const { ee } = require("./auth");
 const { tileUrlUnlessEmpty, evaluate } = require("./promise");
 const { landsatSceneCollection } = require("./landsat");
 const { LANDSAT_VIZ, LANDSAT_TRUE_VIZ } = require("./landsatComposite");
-const { sentinel2SceneCollection, SENTINEL_FALSE_COLOUR } = require("./sentinel2");
+const { sentinel2SceneCollection, sentinel2TrueColour, SENTINEL_FALSE_COLOUR } = require("./sentinel2");
 const { hlsSceneCollection, HLS_FALSE_COLOUR } = require("./hls");
 const { BadRequest, notFoundIfEmpty } = require("../lib/errors");
 
 /**
  * Per request sensor (not the Landsat sensor table of lib/sensors.js): the scenes at an instant, their false-colour
- * and true-colour visualisations, label prefix and near-infrared/red band names.
+ * visualisation and true-colour image (visualised), label prefix and near-infrared/red band names.
  */
 const SCENES = {
-  landsat: { collection: landsatSceneCollection, viz: LANDSAT_VIZ, trueViz: LANDSAT_TRUE_VIZ, name: "Landsat", nirRed: ["nir", "red"] },
+  landsat: { collection: landsatSceneCollection, viz: LANDSAT_VIZ, trueColour: (i) => i.visualize(LANDSAT_TRUE_VIZ), name: "Landsat", nirRed: ["nir", "red"] },
   // The Sentinel-2 scene keeps the product's band names.
-  sentinel2: { collection: sentinel2SceneCollection, viz: SENTINEL_FALSE_COLOUR, trueViz: { bands: ["B4", "B3", "B2"], min: 0, max: 3000 }, name: "Sentinel-2", nirRed: ["B8", "B4"] },
-  hls: { collection: hlsSceneCollection, viz: HLS_FALSE_COLOUR, trueViz: { ...HLS_FALSE_COLOUR, bands: ["red", "green", "blue"] }, name: "HLS", nirRed: ["nir", "red"] },
+  sentinel2: { collection: sentinel2SceneCollection, viz: SENTINEL_FALSE_COLOUR, trueColour: (i) => sentinel2TrueColour(i, ["B4", "B3", "B2"]), name: "Sentinel-2", nirRed: ["B8", "B4"] },
+  hls: { collection: hlsSceneCollection, viz: HLS_FALSE_COLOUR, trueColour: (i) => i.visualize({ ...HLS_FALSE_COLOUR, bands: ["red", "green", "blue"] }), name: "HLS", nirRed: ["nir", "red"] },
 };
 const SCENE_BANDS = ["false-colour", "true-colour"];
 const SCENE_SENSORS = Object.keys(SCENES);
@@ -47,8 +47,8 @@ function validateSceneRequest(body) {
  */
 async function sceneTiles(plot, start, end, sensor, timeStart, bands) {
   const { scenes, image, viz, label, empty } = sceneAt(plot, sensor, timeStart);
-  const shown = bands === "true-colour" ? SCENES[sensor].trueViz : viz;
-  return { tileUrl: await tileUrlUnlessEmpty(scenes, image.visualize(shown), empty), label, sensor };
+  const shown = bands === "true-colour" ? SCENES[sensor].trueColour(image) : image.visualize(viz);
+  return { tileUrl: await tileUrlUnlessEmpty(scenes, shown, empty), label, sensor };
 }
 
 /** The scenes at `timeStart`, the first of them, its visualisation, label and `nirRed`, and the 404's message. */
