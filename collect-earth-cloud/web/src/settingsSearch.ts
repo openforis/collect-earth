@@ -36,7 +36,7 @@ export interface SettingPlace {
 export interface SettingMatch {
   place: SettingPlace;
   title: string;
-  /** Where it is: "Setup › Plots" */
+  /** Where it is: "Project › Plots" */
   where: string;
   /** The text found, when not in the title: what to show under it */
   detail: string | null;

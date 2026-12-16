@@ -1,31 +1,7 @@
-import type { Assessment, PlotMatch, PlotPageRecord, PlotSearchAnswer } from "./api";
+import type { Assessment, PlotMatch, PlotPageRecord } from "./api";
 import type { MessageKey } from "./i18n";
 
-/** How long the search box waits after the last key before asking (ms). */
-export const SEARCH_DELAY_MS = 250;
-
-/** A search's answer, with what it was asked for. */
-export interface SearchAnswer {
-  query: string;
-  result: PlotSearchAnswer;
-}
-
-/**
- * The matches to offer for what is typed now: an answer for another text (an older search, or
- * one still on its way) offers none, so Enter never opens a plot of an earlier search.
- */
-export function shownMatches(answer: SearchAnswer | null, typed: string): PlotSearchAnswer {
-  return answer !== null && answer.query === typed.trim() ? answer.result : { plots: [], more: false };
-}
-
-/** What a screen reader is told once a search is answered: how many plots were found (at most the 20 listed). */
-export function foundMessage(count: number): { key: MessageKey; n?: number } {
-  if (count === 0) return { key: "plotSearch.foundNone" };
-  if (count === 1) return { key: "plotSearch.foundOne" };
-  return { key: "plotSearch.found", n: count };
-}
-
-/** A found plot as the search lists it: its id, and the id the collector sees when that is another. */
+/** A plot as it is listed: its id, and the id the collector sees when that is another. */
 export function matchLabel(match: Pick<PlotMatch, "plot" | "name">): string {
   return match.name !== match.plot ? `${match.plot} (${match.name})` : match.plot;
 }

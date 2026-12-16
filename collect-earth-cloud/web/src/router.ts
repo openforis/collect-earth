@@ -5,9 +5,10 @@ import { isIsoWeek } from "./isoWeek";
 // path <-> route table is all it needs. The server returns index.html for every
 // app path (/join/<token>, /projects/..., /setup, /reset/<token>), so deep links work.
 
-// Progress is the first tab (its path is the project's own). The tabs are what is used day to day; Setup holds the
-// project's configuration, section by section (PROJECT_VIEWS.setup), starting with the getting-started checklist.
-export const PROJECT_TABS = ["progress", "map", "people", "quality", "training", "data", "activity", "setup"] as const;
+// In the sidebar's order (ProjectNav). Progress is where a project opens (its path is the project's own). Setup holds the
+// project's configuration, section by section (PROJECT_VIEWS.setup), starting with the getting-started checklist; the
+// other tabs are what is used day to day.
+export const PROJECT_TABS = ["setup", "people", "training", "progress", "map", "quality", "activity", "data"] as const;
 export type ProjectTab = (typeof PROJECT_TABS)[number];
 
 /**
@@ -17,13 +18,16 @@ export type ProjectTab = (typeof PROJECT_TABS)[number];
 export const PROJECT_VIEWS = {
   quality: ["review", "warnings", "checks", "figures", "notes"],
   people: ["members", "team"],
-  setup: ["overview", "survey", "plots", "areas", "layout", "quality", "schedule", "sharing", "next", "project"],
+  setup: ["overview", "survey", "plots", "layout", "quality", "advanced", "project"],
 } as const satisfies Partial<Record<ProjectTab, readonly string[]>>;
 export type ViewTab = keyof typeof PROJECT_VIEWS;
 export type ProjectView<T extends ViewTab = ViewTab> = (typeof PROJECT_VIEWS)[T][number];
 
 /** Tabs of before, now Setup's sections: their old addresses open the section. */
 const MOVED_TABS: Record<string, ProjectView<"setup">> = { overview: "overview", file: "survey", plots: "plots", settings: "project" };
+
+/** Setup's sections of before, now part of another: their old addresses open it. */
+const MOVED_SECTIONS: Record<string, ProjectView<"setup">> = { areas: "plots", schedule: "advanced", sharing: "advanced", next: "advanced" };
 
 /** A tab's view from an address part: the first view when none or not one of them. */
 export function viewOf<T extends ViewTab>(tab: T, view: string | undefined): ProjectView<T> {
@@ -55,7 +59,7 @@ export type Route =
   | { name: "teamReport"; projectId: string }
   /** A training set's printable report (coordinators): agreement, golden answers, scores. */
   | { name: "trainingReport"; projectId: string; setId: string }
-  /** One plot found by plot search (coordinators and reviewers), under the Quality tab. */
+  /** One plot (coordinators and reviewers), under the Quality tab. */
   | { name: "plot"; projectId: string; plot: string }
   /** The printable weekly summary (coordinators): an ISO week (YYYY-Www), or null for this week. */
   | { name: "weekly"; projectId: string; week: string | null }
@@ -149,6 +153,10 @@ export function matchRoute(pathname: string): Route {
   if (first === "projects" && parts.length === 4 && Object.hasOwn(PROJECT_VIEWS, third) && (PROJECT_VIEWS[third as ViewTab] as readonly string[]).includes(fourth)) {
     const projectId = decode(second);
     if (projectId) return { name: "project", projectId, tab: third as ProjectTab, view: fourth };
+  }
+  if (first === "projects" && parts.length === 4 && third === "setup" && Object.hasOwn(MOVED_SECTIONS, fourth)) {
+    const projectId = decode(second);
+    if (projectId) return { name: "project", projectId, tab: "setup", view: MOVED_SECTIONS[fourth] };
   }
   if (first === "projects" && parts.length === 4 && third === "people") {
     const projectId = decode(second);

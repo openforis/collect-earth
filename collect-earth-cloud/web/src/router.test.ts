@@ -27,7 +27,12 @@ describe("matchRoute", () => {
     ["/projects/p-1/plots?x=1", { name: "project", projectId: "p-1", tab: "setup", view: "plots" }],
     ["/projects/p-1/file", { name: "project", projectId: "p-1", tab: "setup", view: "survey" }],
     ["/projects/p-1/settings", { name: "project", projectId: "p-1", tab: "setup", view: "project" }],
-    ["/projects/p-1/setup/sharing", { name: "project", projectId: "p-1", tab: "setup", view: "sharing" }],
+    ["/projects/p-1/setup/advanced", { name: "project", projectId: "p-1", tab: "setup", view: "advanced" }],
+    // The sections now part of another
+    ["/projects/p-1/setup/areas", { name: "project", projectId: "p-1", tab: "setup", view: "plots" }],
+    ["/projects/p-1/setup/schedule", { name: "project", projectId: "p-1", tab: "setup", view: "advanced" }],
+    ["/projects/p-1/setup/sharing", { name: "project", projectId: "p-1", tab: "setup", view: "advanced" }],
+    ["/projects/p-1/setup/next", { name: "project", projectId: "p-1", tab: "setup", view: "advanced" }],
     ["/projects/p-1/plots/f-9", { name: "plotFile", projectId: "p-1", fileId: "f-9" }],
     ["/join/AbC_123", { name: "join", token: "AbC_123" }],
     ["/join/a%2Bb", { name: "join", token: "a+b" }],

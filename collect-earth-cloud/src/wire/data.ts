@@ -113,7 +113,7 @@ export interface UncertaintySettings {
   /** Per code list, each code's IPCC category; null: left out on purpose. A code not here is unmapped. */
   codes: Record<string, Record<string, IpccCategory | null>>;
   /**
-   * A total area in hectares typed here before the areas had one place (Setup › Areas): read only (saving these settings
+   * A total area in hectares typed here before the areas had one place (Project › Plots): read only (saving these settings
    * keeps it), read last as every figure reads the areas, and cleared when the areas are saved (src/areas.ts).
    */
   totalArea: number | null;

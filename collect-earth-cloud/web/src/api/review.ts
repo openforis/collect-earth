@@ -1,4 +1,4 @@
-// Checking the work: automatic checks, reference plots, the review queue, survey health and plot search.
+// Checking the work: automatic checks, reference plots, the review queue, survey health and a plot's page.
 
 import type {
   ReferenceAnswer,
@@ -18,7 +18,6 @@ import type {
   BulkRule,
   DecisionKind,
   PlotPageAnswer,
-  PlotSearchAnswer,
   ReviewListAnswer,
   ReviewListSort,
   ReviewListState,
@@ -207,16 +206,9 @@ export function getSurveyHealth(projectId: string): Promise<SurveyHealthAnswer> 
   return request("GET", `${p(projectId)}/quality/survey-health`);
 }
 
-// --- plot search (Task 8) ---------------------------------------------------------
+// --- a plot's page (Task 8) -------------------------------------------------------
 
-export type { Assessment, PlotMatch, PlotPageAnswer, PlotPageFile, PlotPageRecord, PlotSearchAnswer } from "../../../src/wire/review";
-
-/** Plots whose id starts with `query` (coordinators and reviewers); nothing is asked for an empty one. */
-export async function searchPlots(projectId: string, query: string): Promise<PlotSearchAnswer> {
-  const q = query.trim();
-  if (q === "") return { plots: [], more: false };
-  return request("GET", `${p(projectId)}/plots/search?${new URLSearchParams({ q }).toString()}`);
-}
+export type { Assessment, PlotMatch, PlotPageAnswer, PlotPageFile, PlotPageRecord } from "../../../src/wire/review";
 
 /** One plot's page (GET /plots/:plot). */
 export type PlotPageData = PlotPageAnswer;

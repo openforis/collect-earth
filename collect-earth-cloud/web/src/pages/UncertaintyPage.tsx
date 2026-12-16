@@ -32,6 +32,7 @@ import { ErrorAlert } from "../components/ErrorAlert";
 import { Loading } from "../components/Loading";
 import { csvBlob } from "../csv";
 import { useT, type MessageKey } from "../i18n";
+import { revealLinkProps } from "../reveal";
 import { linkProps, pathFor } from "../router";
 import { saveBlob } from "../saveBlob";
 import { codeRows, codesOf, csvOf, uncertaintySheets, xlsxOf, type CodeChoice, type CodeRow, type ColumnFormat, type Sheet } from "../uncertaintyView";
@@ -114,7 +115,7 @@ function SetupForm({ projectId, setup, onSaved, onCancel }: { projectId: string;
       }),
     [setup, initial, final, s, language, chosen],
   );
-  // The areas are set in one place, Setup › Areas: the figures wait for them, the settings do not
+  // The areas are set in one place, Project › Plots: the figures wait for them, the settings do not
   const needsArea = setup.areas === null;
   // the button stays on: a click with a question not chosen marks it
   const [tried, setTried] = useState(false);
@@ -169,8 +170,8 @@ function SetupForm({ projectId, setup, onSaved, onCancel }: { projectId: string;
           severity="info"
           sx={{ mb: 2 }}
           action={
-            <Button color="inherit" size="small" {...linkProps(pathFor({ name: "project", projectId, tab: "setup", view: "areas" }))}>
-              {t("view.setup.areas")}
+            <Button color="inherit" size="small" {...revealLinkProps(pathFor({ name: "project", projectId, tab: "setup", view: "plots" }), "setup-areas")}>
+              {t("areas.title")}
             </Button>
           }
         >

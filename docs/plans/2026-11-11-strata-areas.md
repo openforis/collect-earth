@@ -73,11 +73,13 @@ submitted first assessment; `plot_weight` is the factor divided by the smallest 
   `web/src/areasView.ts`. A stratified design fills the strata (its `stratum` column, km² × 100) and any other design
   the total, when the project has no areas yet. Before any plot is assessed, the card shows the design's hectares per
   plot (the area over the plots in the plot files) in grey, to check each stratum's sampling intensity.
+- The card moved to Project › Plots, below the sampling designs (2026-12). Both designs fill the areas there: an own
+  area from its polygons, SIGRID from its 1 km grid (each plot 100 ha; cut by an own area, each plot the square of the
+  spacing). Areas the project has are replaced only when the coordinator asks for it.
 - Checked on the Benin backup (`benin_2026_pfc`, 18 classified forests): its areas file comes from the `.collect`
   into the project file, the card lists the 18 strata with their plots and the design's 25 to 220 ha per plot.
 
 ## Not done
 
-- SIGRID designs do not fill the areas: the provinces' and districts' areas are not in the server's data.
 - `region_areas.csv` is read as before (by region or plot file) and shown, not edited: saving strata replaces it.
 - The Postgres side of migration 037 is checked by the typecheck only (no smoke run).

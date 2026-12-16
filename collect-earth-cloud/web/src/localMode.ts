@@ -10,13 +10,13 @@ import { pathFor, PROJECT_TABS, PROJECT_VIEWS, type ProjectTab, type ProjectView
 // answers 404 for it: nothing here may ask for it. Pure, so each tab's choices are tested.
 
 /** The tabs, in their order: People and Training are left out, and Setup has only its sections for one person. */
-export const LOCAL_TABS = ["progress", "map", "quality", "data", "activity", "setup"] as const satisfies readonly ProjectTab[];
+export const LOCAL_TABS = ["setup", "progress", "map", "quality", "activity", "data"] as const satisfies readonly ProjectTab[];
 
 /**
  * Setup's sections in this mode. Alone: the "very fast" threshold (Quality rules) and the forecast's deadline and target
- * (Schedule). The survey, the plot files and the project itself are the desktop's; checks, sharing and the AI are off.
+ * (Advanced). The survey, the plot files and the project itself are the desktop's; checks, sharing and the AI are off.
  */
-export const LOCAL_SETUP_SECTIONS = ["quality", "schedule"] as const satisfies readonly ProjectView<"setup">[];
+export const LOCAL_SETUP_SECTIONS = ["quality", "advanced"] as const satisfies readonly ProjectView<"setup">[];
 
 export function setupSections(localMode: boolean): readonly ProjectView<"setup">[] {
   return localMode ? LOCAL_SETUP_SECTIONS : PROJECT_VIEWS.setup;

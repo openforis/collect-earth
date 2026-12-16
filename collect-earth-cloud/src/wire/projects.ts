@@ -273,7 +273,7 @@ export interface RepeatSettings {
   /** The summary keys of the questions the form's header shows of the earlier period (the plot's main characteristics) */
   headerQuestions: string[];
   /**
-   * A total area in hectares typed for the change areas before the areas had one place (Setup › Areas): read last, as
+   * A total area in hectares typed for the change areas before the areas had one place (Project › Plots): read last, as
    * every figure reads the areas, and cleared when the areas are saved (src/areas.ts earlierTotalArea).
    */
   totalArea?: number;
@@ -344,7 +344,7 @@ export interface RepeatChange {
   rows: ChangeRow[];
   /** the areas of the changes, with their uncertainty (stage 4) */
   areas: ChangeAreas;
-  /** a coordinator: may change the areas (in Setup › Areas) */
+  /** a coordinator: may change the areas (in Project › Plots) */
   canEdit: boolean;
 }
 

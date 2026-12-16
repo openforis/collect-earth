@@ -26,6 +26,8 @@ interface DesignBody {
   shapefile?: unknown;
   design?: Record<string, unknown>;
   seed?: unknown;
+  /** The name the plot file will have: one of that name is replaced, its columns not kept */
+  filename?: unknown;
   generate?: unknown;
 }
 
@@ -132,7 +134,7 @@ export async function registerPlotDesignRoutes(app: FastifyInstance, store: Stor
       // One set of plots (src/projectPlots.ts): the project's columns, and numbers no plot file has yet
       const projectId = request.membership!.projectId;
       const keyCount = format.keys.count;
-      const columns = await projectExtraColumns(store, projectId, keyCount);
+      const columns = await projectExtraColumns(store, projectId, keyCount, typeof body.filename === 'string' ? body.filename : undefined);
       const firstNumber = await nextPlotNumber(store, projectId, keyCount);
       return reply
         .header('content-type', 'text/csv; charset=utf-8')

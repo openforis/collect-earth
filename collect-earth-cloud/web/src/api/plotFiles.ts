@@ -92,9 +92,9 @@ export const readDesignArea = (projectId: string, area: DesignArea) => request<D
 export const planPlotDesign = (projectId: string, area: DesignArea, design: PlotDesign, seed?: number) =>
   request<DesignPlan>("POST", designPath(projectId), { json: { ...area, design, seed } });
 
-/** The plot file of a design (CSV text), to upload as any plot file. */
-export async function generatePlotDesign(projectId: string, area: DesignArea, design: PlotDesign, seed: number): Promise<string> {
-  const response = await send("POST", designPath(projectId), { json: { ...area, design, seed, generate: true } });
+/** The plot file of a design (CSV text), to upload as any plot file with that `filename`. */
+export async function generatePlotDesign(projectId: string, area: DesignArea, design: PlotDesign, seed: number, filename: string): Promise<string> {
+  const response = await send("POST", designPath(projectId), { json: { ...area, design, seed, filename, generate: true } });
   return response.text();
 }
 
@@ -104,6 +104,8 @@ export type { SigridCountries, SigridCountry, SigridFacts } from "../../../src/w
 export type SigridChoice = {
   country: string;
   spacingKm?: number;
+  /** the plot file's name: one of that name is replaced */
+  filename?: string;
   provinces: string[];
   districts: { province: string; district: string }[];
 } & ({ geojson: string } | { shapefile: string } | object);

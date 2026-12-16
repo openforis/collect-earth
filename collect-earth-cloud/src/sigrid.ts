@@ -4,7 +4,9 @@
 // package can be 130 MB: only the one entry needed is read, as it downloads (an HTTP range from the
 // entry when the host serves ranges, else the zip from its start), and the download stops there.
 import { Unzip, UnzipInflate } from 'fflate';
+import { AREA_LIMITS } from './areas.js';
 import { SIGRID_COUNTRIES } from './sigridCountries.js';
+import type { AreaSettings } from './wire/plotFiles.js';
 
 /** The only place packages are fetched from: the allowlisted file names under it. */
 export const SIGRID_BASE = 'https://www.openforis.org/fileadmin/SIGRID_1000m_grids/per_country/';
@@ -236,4 +238,41 @@ export async function sigridPlots(
   );
   if (!found) throw new SigridError('bad_package', `The SIGRID package has no ${spacingKm} km grid.`);
   return { count, plots };
+}
+
+/** A part of a SIGRID choice: its plots in the plot file, and its area. */
+export interface SigridPart {
+  province: string;
+  district: string;
+  plots: number;
+  km2: number;
+}
+
+/** A stratum's margin of error needs two plots at least (src/uncertainty.ts). */
+const MIN_STRATUM_PLOTS = 2;
+
+/**
+ * The areas of a choice, as Strata and areas keeps them: each province's, or each district's when it is all in one
+ * province. One total area when that makes no good strata: a single one, one without a name or with too few plots (its
+ * area would be lost), or plot files (`fileColumns`, null: none yet) without the column. Null for no area.
+ */
+export function sigridAreas(parts: readonly SigridPart[], fileColumns: readonly string[] | null): AreaSettings | null {
+  const ha = (km2: number) => Math.round(km2 * 100 * 100) / 100;
+  const total = ha(parts.reduce((s, p) => s + p.km2, 0));
+  if (!(total > 0)) return null;
+  const byProvince = new Set(parts.map((p) => p.province)).size > 1;
+  const column = byProvince ? 'adm1nm' : 'adm2nm';
+  const strata = new Map<string, { plots: number; km2: number }>();
+  for (const p of parts) {
+    const name = (byProvince ? p.province : p.district).trim();
+    const s = strata.get(name) ?? { plots: 0, km2: 0 };
+    strata.set(name, { plots: s.plots + p.plots, km2: s.km2 + p.km2 });
+  }
+  const good =
+    strata.size > 1 &&
+    strata.size <= AREA_LIMITS.strata &&
+    (fileColumns === null || fileColumns.some((c) => c.trim().toLowerCase() === column)) &&
+    [...strata].every(([name, s]) => name !== '' && s.plots >= MIN_STRATUM_PLOTS);
+  if (!good) return { mode: 'total', area: total };
+  return { mode: 'strata', columns: [column], strata: [...strata].map(([name, s]) => ({ values: [name], area: ha(s.km2) })) };
 }

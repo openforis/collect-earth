@@ -56,7 +56,8 @@ import { Loading } from "../components/Loading";
 import { formatDate } from "../format";
 import { useT, type MessageKey } from "../i18n";
 import { labelMap, labelsOf, rateText, withQuestionLabels } from "../qualityView";
-import { linkProps, pathFor } from "../router";
+import { revealLinkProps } from "../reveal";
+import { pathFor } from "../router";
 import { useLoad } from "../useLoad";
 import type { NoteDraft } from "./QualityNotes";
 
@@ -659,7 +660,7 @@ export function QualityAssistant({
             <Alert
               severity="info"
               action={
-                <Button color="inherit" size="small" {...linkProps(pathFor({ name: "project", projectId, tab: "setup", view: "sharing" }))}>
+                <Button color="inherit" size="small" {...revealLinkProps(pathFor({ name: "project", projectId, tab: "setup", view: "advanced" }), "setup-ai")}>
                   {t("ai.openSettings")}
                 </Button>
               }

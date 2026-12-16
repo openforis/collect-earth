@@ -72,3 +72,39 @@ export function designAreas(plan: Pick<DesignPlan, "strata">, facts: Pick<Design
     ? { mode: "strata", columns: ["stratum"], strata: plan.strata.map((s) => ({ values: [s.value], area: ha(s.areaKm2) })) }
     : { mode: "total", area: ha(facts.areaKm2) };
 }
+
+/** The hectares of a setting in all. */
+export const areaInAll = (settings: AreaSettings): number => (settings.mode === "total" ? settings.area : settings.strata.reduce((sum, s) => sum + s.area, 0));
+
+/** What becomes of the project's areas once a sampling design's plot file is added. */
+export type AreasAfterDesign =
+  /** filled in: there were none, or the design's strata join them */
+  | { kind: "save"; settings: AreaSettings }
+  /** the project has others: the coordinator says whether the design's replace them */
+  | { kind: "offer"; settings: AreaSettings }
+  /** they already say what the design does */
+  | { kind: "same" }
+  /** the design's do not say the whole project's */
+  | { kind: "check" };
+
+/**
+ * `now`: the project's areas, read once the design's file is in; `design`: the areas the design knows (null: none);
+ * `onlyFile`: the design is the project's only plot file. Areas the project has are never replaced without asking.
+ */
+export function areasAfterDesign(now: Pick<AreasAnswer, "source" | "settings" | "columns">, design: AreaSettings | null, onlyFile: boolean): AreasAfterDesign {
+  const lower = (columns: readonly string[]) => columns.map((c) => c.toLowerCase());
+  // (plot files there before keep their columns: a design within strata then has no stratum column)
+  if (!design || (design.mode === "strata" && !lower(design.columns).every((c) => lower(now.columns).includes(c)))) return { kind: "check" };
+  const had = now.settings;
+  if (had?.mode === "strata" && design.mode === "strata" && lower(had.columns).join() === lower(design.columns).join()) {
+    const before = new Map(had.strata.map((s) => [stratumKey(s.values), s.area]));
+    const added = design.strata.filter((s) => !before.has(stratumKey(s.values)));
+    const agree = design.strata.every((s) => (before.get(stratumKey(s.values)) ?? s.area) === s.area);
+    if (agree && added.length === 0 && (!onlyFile || had.strata.length === design.strata.length)) return { kind: "same" };
+    if (!onlyFile) return agree ? { kind: "save", settings: { ...had, strata: [...had.strata, ...added] } } : { kind: "check" };
+  }
+  if (!onlyFile) return { kind: "check" };
+  if (now.source === null) return { kind: "save", settings: design };
+  if (had?.mode === "total" && design.mode === "total" && had.area === design.area) return { kind: "same" };
+  return { kind: "offer", settings: design };
+}

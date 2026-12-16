@@ -7,7 +7,7 @@ import Stack from "@mui/material/Stack";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import { useEffect, useMemo, useState } from "react";
-import { generateSigrid, listSigridCountries, planSigrid, type DesignArea, type SigridChoice, type SigridCountry, type SigridFacts } from "../api";
+import { generateSigrid, listSigridCountries, planSigrid, type AreaSettings, type DesignArea, type SigridChoice, type SigridCountry, type SigridFacts } from "../api";
 import { useApp } from "../appContext";
 import { ErrorAlert } from "../components/ErrorAlert";
 import { FileDrop } from "../components/FileDrop";
@@ -19,7 +19,7 @@ import { districtOptions, firstSpacing, sigridFileName } from "../sigridView";
 type District = ReturnType<typeof districtOptions>[number];
 
 /** Plots from the SIGRID grid of a country: its provinces or districts, clipped to an area if given, at one spacing. */
-export function SigridDesign({ projectId, busy, onFile }: { projectId: string; busy: boolean; onFile: (file: File) => Promise<boolean> }) {
+export function SigridDesign({ projectId, busy, onFile }: { projectId: string; busy: boolean; onFile: (file: File, areas: AreaSettings | null) => Promise<boolean> }) {
   const t = useT();
   const { language } = useApp();
   const [countries, setCountries] = useState<SigridCountry[]>([]);
@@ -43,7 +43,7 @@ export function SigridDesign({ projectId, busy, onFile }: { projectId: string; b
   const choice: SigridChoice | null = country
     ? {
         country: country.name,
-        ...(spacing !== null ? { spacingKm: spacing } : {}),
+        ...(spacing !== null ? { spacingKm: spacing, filename: sigridFileName(country.file, spacing) } : {}),
         provinces,
         districts: districts.map(({ province, district }) => ({ province, district })),
         ...(clip?.sent ?? {}),
@@ -90,7 +90,7 @@ export function SigridDesign({ projectId, busy, onFile }: { projectId: string; b
   };
 
   const create = async () => {
-    if (!choice || !country || spacing === null) return;
+    if (!choice || !country || !facts || spacing === null) return;
     setError(null);
     setMade(null);
     setWorking("creating");
@@ -98,7 +98,7 @@ export function SigridDesign({ projectId, busy, onFile }: { projectId: string; b
       const csv = await generateSigrid(projectId, choice);
       const name = sigridFileName(country.file, spacing);
       // false: the upload failed or replacing a file of that name was declined (the plot tab says which)
-      if (await onFile(new File([csv], name, { type: "text/csv" }))) setMade(name);
+      if (await onFile(new File([csv], name, { type: "text/csv" }), facts.areas ?? null)) setMade(name);
     } catch (err) {
       setError(err);
     } finally {

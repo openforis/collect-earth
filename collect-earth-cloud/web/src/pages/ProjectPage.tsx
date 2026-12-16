@@ -20,7 +20,6 @@ import { EmptyState } from "../components/EmptyState";
 import { ErrorAlert } from "../components/ErrorAlert";
 import { Explain, MoreInfo } from "../components/Explain";
 import { Loading } from "../components/Loading";
-import { PlotSearchBox } from "../components/PlotSearchBox";
 import { SettingsSearchBox } from "../components/SettingsSearchBox";
 import type { SearchContext } from "../settingsSearch";
 import { ProjectNav } from "../components/ProjectNav";
@@ -62,18 +61,19 @@ const TAB_LABELS = {
 } as const;
 
 /** The tabs a reviewer has. */
-const REVIEWER_TABS = ["progress", "map", "quality", "training"] as const satisfies readonly ProjectTab[];
+const REVIEWER_TABS = ["training", "progress", "map", "quality"] as const satisfies readonly ProjectTab[];
 
 /**
  * The project's name, under a link back to the projects and the person's role (neither in the local mode, which has one
- * project and no roles), with the plot search beside it (coordinators and reviewers), and the bell (coordinators).
+ * project and no roles), with the settings search beside it (coordinators and reviewers), and the bell (coordinators).
  */
 function Header({ projectId, name, role, bell = false }: { projectId: string; name: string; role: Role; bell?: boolean }) {
   const t = useT();
   const local = useLocalMode();
   const searchContext = useMemo<SearchContext>(() => ({ role: role === "reviewer" ? "reviewer" : "admin", local }), [role, local]);
   return (
-    <Box sx={{ mb: 2, display: "flex", gap: 2, flexWrap: "wrap", alignItems: "flex-end", justifyContent: "space-between" }}>
+    // The bell and the settings search stay on the name's line, however long it is; without the sidebar's room, they go under a long one.
+    <Box sx={{ mb: 2, display: "flex", gap: 2, flexWrap: { xs: "wrap", md: "nowrap" }, alignItems: "flex-end", justifyContent: "space-between" }}>
       <Box sx={{ minWidth: 0 }}>
         {!local && (
           <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, flexWrap: "wrap", mb: 0.5 }}>
@@ -101,17 +101,14 @@ function Header({ projectId, name, role, bell = false }: { projectId: string; na
           {name}
         </Typography>
       </Box>
-      {/* On a phone the bell and the settings search share a row, and the plot search takes one of its own, all its width. */}
-      <Box sx={{ display: "flex", gap: 1, alignItems: "center", flexWrap: { xs: "wrap", md: "nowrap" }, minWidth: 0, flex: { xs: "1 1 100%", sm: "0 1 auto" }, "& > .search": { flex: { xs: "1 1 0", sm: "0 1 auto" }, minWidth: 0 }, "& > .search:last-child": { flex: { xs: "1 1 100%", sm: "0 1 auto" } } }}>
+      {/* On a phone the bell and the settings search share a row of their own, all its width. */}
+      <Box sx={{ display: "flex", gap: 1, alignItems: "center", flex: { xs: "1 1 100%", sm: "0 0 auto" }, "& > .search": { flex: { xs: "1 1 0", sm: "0 1 auto" }, minWidth: 0 } }}>
         {bell && <AttentionBell projectId={projectId} />}
         {(role === "admin" || role === "reviewer") && (
           <Box className="search">
             <SettingsSearchBox projectId={projectId} context={searchContext} />
           </Box>
         )}
-        <Box className="search">
-          <PlotSearchBox projectId={projectId} />
-        </Box>
       </Box>
     </Box>
   );
@@ -130,7 +127,7 @@ function StatusNote({ status }: { status: ProjectStatus }) {
 
 /**
  * fileId: one plot file's page, shown in Setup's Plots section; personId: one person's page, under
- * the People tab; plot: one plot's page (plot search), under the Quality tab.
+ * the People tab; plot: one plot's page, under the Quality tab.
  */
 export function ProjectPage({
   projectId,

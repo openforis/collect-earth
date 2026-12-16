@@ -300,6 +300,8 @@ export interface SigridFacts {
   spacingKm?: number;
   plots?: number;
   tooMany?: boolean;
+  /** The areas of the whole choice (null: none, or too many plots), for Strata and areas once its plot file is added. */
+  areas?: AreaSettings | null;
 }
 
 // --- areas by name and columns from Earth Engine, the Explorer's answers passed on (src/routes/grid.ts) ---------

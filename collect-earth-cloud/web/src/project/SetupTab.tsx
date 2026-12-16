@@ -29,11 +29,10 @@ import { AccuracyTargetField, FastSecondsField } from "./QualityFlags";
 import { RepeatCard } from "./RepeatSurvey";
 import { CopyCard, AiCard, DeleteCard, ProgressCard, RenameCard, StatusCard } from "./SettingsTab";
 import { ShareLinksCard } from "./ShareLinks";
-import { StrataAreas } from "./StrataAreas";
 
 // Setup: the project's configuration, one section at a time (router.ts PROJECT_VIEWS.setup), out of the tabs used day
 // to day. Each section is made of the cards that were spread over the Project file, Plot files, Quality and Settings
-// tabs. On a wide screen the sections are listed under Setup in the sidebar (ProjectNav); on a smaller one, as tabs.
+// tabs. On a wide screen the sections are the sidebar's Project group (ProjectNav); on a smaller one, tabs under Project.
 
 /** The "very fast" threshold (the pattern flags) on its own card. */
 function FastSecondsCard({ projectId }: { projectId: string }) {
@@ -123,7 +122,6 @@ export function SetupTab({ projectId, name, status, section, fileId, onGo }: {
     overview: <OverviewTab projectId={projectId} status={status} onGo={onGo} />,
     survey: <OpenCards><FileTab projectId={projectId} /></OpenCards>,
     plots: fileId ? <PlotFilePage key={fileId} projectId={projectId} fileId={fileId === PROJECT_PLOTS ? null : fileId} onGo={onGo} /> : <PlotsTab projectId={projectId} onGo={onGo} />,
-    areas: <OpenCards><StrataAreas projectId={projectId} defaultOpen /></OpenCards>,
     layout: <OpenCards><LayoutSection projectId={projectId} /></OpenCards>,
     quality: (
       <Stack spacing={3}>
@@ -139,22 +137,15 @@ export function SetupTab({ projectId, name, status, section, fileId, onGo }: {
         )}
       </Stack>
     ),
-    schedule: <ProgressCard projectId={projectId} />,
-    sharing: (
-      <OpenCards>
-        <Stack spacing={3}>
-          <ShareLinksCard projectId={projectId} />
-          <AiCard projectId={projectId} />
-        </Stack>
-      </OpenCards>
-    ),
-    next: (
-      <OpenCards>
-        <Stack spacing={3}>
-          <RepeatCard projectId={projectId} name={name} />
-          <CopyCard projectId={projectId} name={name} />
-        </Stack>
-      </OpenCards>
+    // The schedule open, the others folded under their titles
+    advanced: (
+      <Stack spacing={3}>
+        <ProgressCard projectId={projectId} />
+        {!local && <ShareLinksCard projectId={projectId} />}
+        {!local && <AiCard projectId={projectId} />}
+        {!local && <RepeatCard projectId={projectId} name={name} />}
+        {!local && <CopyCard projectId={projectId} name={name} />}
+      </Stack>
     ),
     project: (
       <Stack spacing={3}>

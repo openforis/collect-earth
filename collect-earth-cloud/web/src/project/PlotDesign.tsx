@@ -10,7 +10,7 @@ import ToggleButton from "@mui/material/ToggleButton";
 import ToggleButtonGroup from "@mui/material/ToggleButtonGroup";
 import Typography from "@mui/material/Typography";
 import { useEffect, useState } from "react";
-import { ApiError, generatePlotDesign, getAreas, gridOutline, planPlotDesign, readDesignArea, saveAreas, type DesignArea, type DesignFacts, type DesignPlan } from "../api";
+import { ApiError, generatePlotDesign, gridOutline, planPlotDesign, readDesignArea, type AreaSettings, type DesignArea, type DesignFacts, type DesignPlan } from "../api";
 import { designAreas } from "../areasView";
 import { useApp } from "../appContext";
 import { ErrorAlert } from "../components/ErrorAlert";
@@ -26,10 +26,10 @@ import { SigridDesign } from "./SigridDesign";
 const km2 = (n: number, language: string) => formatNumber(Math.round(n * 10) / 10, language);
 
 /**
- * Plot design: an area of interest in, a plot file out. The plot file goes to `onFile`, the plot
- * tab's own upload (replacing a file of the same name is asked there, as for any upload).
+ * Plot design: an area of interest in, a plot file out. The plot file goes to `onFile` with the areas
+ * the design knows, the plot tab's own upload (replacing a file of the same name is asked there, as for any upload).
  */
-export function PlotDesign({ projectId, busy, onFile, defaultOpen = true }: { projectId: string; busy: boolean; onFile: (file: File) => Promise<boolean>; defaultOpen?: boolean }) {
+export function PlotDesign({ projectId, busy, onFile, defaultOpen = true }: { projectId: string; busy: boolean; onFile: (file: File, areas: AreaSettings | null) => Promise<boolean>; defaultOpen?: boolean }) {
   const t = useT();
   const { language, info } = useApp();
   const [area, setArea] = useState<{ name: string; sent: DesignArea; facts: DesignFacts } | null>(null);
@@ -125,12 +125,9 @@ export function PlotDesign({ projectId, busy, onFile, defaultOpen = true }: { pr
     setError(null);
     setWorking("creating");
     try {
-      const csv = await generatePlotDesign(projectId, area.sent, design, plan.seed);
       const name = filename.trim().toLowerCase().endsWith(".csv") ? filename.trim() : `${filename.trim() || "plots"}.csv`;
-      const added = await onFile(new File([csv], name, { type: "text/csv" }));
-      // The areas the design knows (each stratum's, or the area's total), when the project has none yet: Strata and areas
-      // (a help, not part of the plot file: the file is made whatever happens to it)
-      if (added) await getAreas(projectId).then((a) => (a.source === null ? saveAreas(projectId, designAreas(plan, area.facts)) : null)).catch(() => null);
+      const csv = await generatePlotDesign(projectId, area.sent, design, plan.seed, name);
+      await onFile(new File([csv], name, { type: "text/csv" }), designAreas(plan, area.facts));
     } catch (err) {
       setError(err);
     } finally {

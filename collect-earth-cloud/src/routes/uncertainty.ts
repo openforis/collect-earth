@@ -56,7 +56,7 @@ export async function registerUncertaintyRoutes(app: FastifyInstance, store: Sto
     if (!parsed) return reply;
     const settings = parseSettings(request.body, codeColumns(parsed), parsed.model.lists);
     if (typeof settings === 'string') return reply.code(400).send({ error: 'invalid_settings', message: settings });
-    // The areas are set in Setup › Areas: a total area sent here is not taken, and one typed here before stays as it is
+    // The areas are set in Project › Plots: a total area sent here is not taken, and one typed here before stays as it is
     // (read last, cleared when the areas are saved: src/areas.ts earlierTotalArea)
     const kept = { ...settings, totalArea: (await store.getUncertaintySettings(projectId))?.totalArea ?? null };
     await store.setUncertaintySettings(projectId, kept);
@@ -77,7 +77,7 @@ export async function registerUncertaintyRoutes(app: FastifyInstance, store: Sto
     // the two questions' answers of each plot, kept on the project state with the factors (not every answer read each time)
     const served = await states.get(projectId, request.log);
     const { factors, firsts, strata: answers } = await stateFactors(store, projectId, parsed, served, { columns: [initial.name, final.name] });
-    if (!factors) return reply.code(409).send({ error: 'needs_total_area', message: 'The project has no areas: enter the total area in hectares, or the strata and their areas in Setup › Areas.' });
+    if (!factors) return reply.code(409).send({ error: 'needs_total_area', message: 'The project has no areas: enter the total area in hectares, or the strata and their areas in Project › Plots.' });
 
     // The strata: their areas are the factors of their plots (one stratum of the total area when there is one)
     const strata = new Map<string, number>();

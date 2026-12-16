@@ -486,7 +486,7 @@ export function ProgressTab({ projectId, onGo }: { projectId: string; onGo: (tab
       {/* Without plots the project is not set up: "Nothing needs your attention now" would not be true */}
       {attention !== null && (data.totals.plots > 0 || attention.length > 0) && <Attention projectId={projectId} items={attention} onGo={onGo} />}
       {/* A coordinator (who gets the cards) or the one person of the local mode sets the deadline and target */}
-      <ForecastSection data={data} local={local} onSchedule={local || attention !== null ? () => onGo("setup", "schedule") : undefined} />
+      <ForecastSection data={data} local={local} onSchedule={local || attention !== null ? () => onGo("setup", "advanced") : undefined} />
       <OverTime data={data} />
     </Stack>
   );
