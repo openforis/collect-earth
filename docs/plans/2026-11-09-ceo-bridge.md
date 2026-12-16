@@ -447,7 +447,7 @@ The desktop:
   (the overlay, skipped when the points are closer than 14 px);
 - over a choice column of a table, "Every row…" gives one answer to every row where the question is shown, as CEO's
   "nothing selected" answers every sample; each row can then be changed. It is in every table of the form, not only
-  the imported ones.
+  the imported ones. Removed on 2026-12-16: nobody would use it (each row is answered on its own).
 
 Not done: `smpl_` columns are still not read (each sample's own columns would be per row now, but no project at hand
 has them); Google Earth Pro's balloon numbers no points.

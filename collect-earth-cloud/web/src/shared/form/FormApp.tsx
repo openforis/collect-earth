@@ -1,6 +1,5 @@
 import { type ReactElement, type Ref, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import Alert from "@mui/material/Alert";
-import Autocomplete from "@mui/material/Autocomplete";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Card from "@mui/material/Card";
@@ -9,7 +8,6 @@ import Chip from "@mui/material/Chip";
 import CircularProgress from "@mui/material/CircularProgress";
 import IconButton from "@mui/material/IconButton";
 import LinearProgress from "@mui/material/LinearProgress";
-import TextField from "@mui/material/TextField";
 import Link from "@mui/material/Link";
 import Stack from "@mui/material/Stack";
 import Tab from "@mui/material/Tab";
@@ -41,8 +39,8 @@ import { escapeBlurs, isCopyKey, isTyping, mayAdvance, mayTakeFocus, panelKey, q
 import { Logo } from "../Logo";
 import { Answered, AnsweredByKey, Copied, ErrorLine, FieldView, type LabelExtra, LabelExtraContext, VISUALLY_HIDDEN, errorAnnouncement, errorText, shownError } from "./fields";
 import {
-  type CodeItem, type Field, type FocusTarget, type FormModel, type GroupItem, type InfoItem, type Item, type MultipleItem, type Step,
-  type TableItem, type TableTotal, type TotalRule, advanceTarget, answeredWithKeys, answersToCopy, availableItems, columnFillTargets, columnTotal,
+  type Field, type FocusTarget, type FormModel, type GroupItem, type InfoItem, type Item, type MultipleItem, type Step,
+  type TableItem, type TableTotal, type TotalRule, advanceTarget, answeredWithKeys, answersToCopy, availableItems, columnTotal,
   draftErrors, entityCount, errorList, ruleMet, sharedColumnError, totalGap,
   fieldsOfStep, firstToAnswer, indexedField, isTabVisible, isVisible, itemFields, neededByTab, openingTarget, parseCodes,
   stepAfterAnswer, stepsOf, summaryLines, tabsWithErrors,
@@ -1116,11 +1114,6 @@ function EntityTable({ store, state, item }: { store: FormStore; state: FormStat
     .map((f) => shownError(t, f, store.value(f.name), state.infos[f.name], isQuiet(store, state, f.name)))));
   const sharedId = (c: number) => (shared[c] ? `${tableId}-column-${c}-error` : undefined);
   const extra = useContext(LabelExtraContext);
-  // a first row, "Every row", that gives one answer to all the rows of a choice column (a coverage per land cover element)
-  const fills = item.columns.map((_, c) => {
-    const targets = columnFillTargets(item, c, state.infos);
-    return targets && targets.length > 1 ? targets : null;
-  });
   if (!rows.length) return null;
   return (
     <Box>
@@ -1146,16 +1139,6 @@ function EntityTable({ store, state, item }: { store: FormStore; state: FormStat
             </TableRow>
           </TableHead>
           <TableBody>
-            {fills.some(Boolean) && (
-              <TableRow data-testid="entry-fill-row" sx={{ bgcolor: "action.hover" }}>
-                <TableCell component="th" scope="row" sx={{ fontWeight: 500, fontStyle: "italic", [NARROW]: { width: "1%" } }}>{t("entry.everyRow")}</TableCell>
-                {item.columns.map((c, i) => (
-                  <TableCell key={i}>
-                    {fills[i] && <FillColumn store={store} state={state} targets={fills[i]} label={c.label} />}
-                  </TableCell>
-                ))}
-              </TableRow>
-            )}
             {rows.map((row) => (
               <TableRow key={row.code} data-row={row.code}>
                 <TableCell component="th" scope="row" sx={{ fontWeight: 500, [NARROW]: { width: "1%" } }} title={row.description}>{row.label}</TableCell>
@@ -1171,29 +1154,6 @@ function EntityTable({ store, state, item }: { store: FormStore; state: FormStat
         {item.totals?.map((total, i) => <TableTotalLine key={i} store={store} state={state} total={total} />)}
       </Box>
     </Box>
-  );
-}
-
-/**
- * The first row of a table, "Every row", over a choice column: one answer given to every row where the question is
- * shown, as CEO's collectors answer the points they selected at once (the answers per sample point of an imported
- * project). It shows that answer while every row has it, and is empty otherwise; each row can still be changed after.
- */
-function FillColumn({ store, state, targets, label }: { store: FormStore; state: FormState; targets: Field[]; label: string }) {
-  const t = useT();
-  const items = availableItems(targets[0], state.infos, state.pending, store.fieldsByName());
-  const values = new Set(targets.map((f) => parseCodes(store.value(f.name))[0]?.code ?? ""));
-  const shared = values.size === 1 ? items.find((i) => i.code === [...values][0]) ?? null : null;
-  return (
-    <Autocomplete options={items} value={shared} size="small" autoHighlight data-testid="entry-fill-column"
-      getOptionLabel={(o: CodeItem) => o.label} isOptionEqualToValue={(a, b) => a.code === b.code}
-      noOptionsText={t("entry.noOptions")}
-      renderOption={({ key, ...rest }, o) => <li key={key} {...rest} title={o.description} data-code={o.code}>{o.label}</li>}
-      // nothing to clear: one click must not empty every row
-      sx={{ minWidth: 220, "@media (max-width: 480px)": { minWidth: 136 }, "& .MuiAutocomplete-clearIndicator": { display: "none" } }}
-      onChange={(_, v) => { if (v) for (const f of targets) store.setValue(f.name, v.code); }}
-      renderInput={(params) => <TextField {...params} placeholder={t("entry.sameForAll")}
-        slotProps={{ ...params.slotProps, htmlInput: { ...params.slotProps.htmlInput, "aria-label": `${label}: ${t("entry.everyRow")}` } }} />} />
   );
 }
 

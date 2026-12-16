@@ -287,20 +287,6 @@ export function mergeInfos(known: Record<string, FieldInfo>, response: LoadResul
   return merged;
 }
 
-/** A field the server has not reported on yet is shown; one it says is not relevant is hidden. */
-/**
- * The fields of a table's column that "Every row…" fills: one per row where the column is shown and answerable (a single
- * choice, not read-only nor calculated); null when the column is not a choice column (nothing to offer).
- */
-export function columnFillTargets(item: TableItem, column: number, infos: Record<string, FieldInfo>): Field[] | null {
-  const fields = item.rows.map((r) => r.fields[column]).filter((f): f is Field => !!f);
-  const choice = (f: Field) => !!f.code && !f.multiple && !f.readOnly && !f.calculated;
-  if (fields.length < 2 || !fields.every(choice)) return null;
-  // a list that depends on each row's own answer differs per row: one answer for all could be outside a row's list
-  if (new Set(fields.map((f) => f.code?.parent)).size > 1) return null;
-  return fields.filter((f) => isVisible(infos, f.name));
-}
-
 /**
  * The message every shown cell of a table's column has, when they all have the same one: said once for the column
  * instead of under each cell (a rule over the whole table, as a sum of the rows, is broken on every row at once). Null
@@ -312,6 +298,7 @@ export function sharedColumnError(messages: (string | null)[]): string | null {
   return messages.every((m) => m === first) ? first : null;
 }
 
+/** A field the server has not reported on yet is shown; one it says is not relevant is hidden. */
 export function isVisible(infos: Record<string, FieldInfo>, name: string): boolean {
   return infos[name]?.visible !== false;
 }
