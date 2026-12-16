@@ -457,6 +457,23 @@ describe('reference plots: marking, copies for every collector, accuracy against
     expect(await download(west, people.ana.token)).toContain('\r\n22;1;-11;');
   });
 
+  it('replacing the file asks first, saying how many reference plots and drawn checks the plots left out take with them', async () => {
+    await mark({ csvFileId: fileId, assessorUserId: owner.userId, plots: ['3'] });
+    // A check drawn on plot 4 (maria's) for jose, as the automatic checks give one
+    const held = await ctx.store.listPlotAssignments(pid, fileId);
+    const file = (await ctx.store.listCsvFiles(pid)).find((f) => f.id === fileId)!;
+    await ctx.store.setDivision(pid, fileId, file.distribution!, [...held, { plotKey: '4', userId: people.jose.userId, overlap: true, sampledAt: at }]);
+    const rows = Array.from({ length: 12 }, (_, i) => i + 1).filter((id) => id !== 3 && id !== 4).map((id) => `${id};-10;${20 + id}`).join('\r\n');
+    const asked = await call('PUT', '/csv-files/north.csv', owner.token, `id;lat;lon\r\n${rows}\r\n`, { 'content-type': 'text/csv' });
+    expect(asked.statusCode, asked.body).toBe(409);
+    expect(asked.json()).toMatchObject({ error: 'replace_needs_confirm', removedPlots: 2, referenceRemoved: 1, checksRemoved: 1 });
+    // A file that keeps them loses none
+    const keep = Array.from({ length: 12 }, (_, i) => i + 1).filter((id) => id !== 12).map((id) => `${id};-10;${20 + id}`).join('\r\n');
+    const keeping = await call('PUT', '/csv-files/north.csv', owner.token, `id;lat;lon\r\n${keep}\r\n`, { 'content-type': 'text/csv' });
+    expect(keeping.statusCode, keeping.body).toBe(409);
+    expect(keeping.json()).toMatchObject({ removedPlots: 1, referenceRemoved: 0, checksRemoved: 0 });
+  });
+
   it('a plot file uploaded (new or replaced) that holds a reference plot of another file is refused; a division keeps a plot marked meanwhile', async () => {
     await mark({ csvFileId: fileId, assessorUserId: owner.userId, plots: ['3'] });
     const refused = await call('PUT', '/csv-files/south.csv', owner.token, 'id;lat;lon\r\n90;-1;1\r\n3;-1;2\r\n', { 'content-type': 'text/csv' });
