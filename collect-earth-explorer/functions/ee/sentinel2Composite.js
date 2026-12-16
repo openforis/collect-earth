@@ -2,7 +2,7 @@ const { ee } = require("./auth");
 const { tileUrlUnlessEmpty, evaluate } = require("./promise");
 const { notFoundIfEmpty } = require("../lib/errors");
 const { sentinel2CompositeLabel } = require("../lib/labels");
-const { sentinel2Images, SENTINEL_FALSE_COLOUR_RENAMED, SENTINEL_TRUE_COLOUR_RENAMED } = require("./sentinel2");
+const { sentinel2Images, SENTINEL_FALSE_COLOUR_RENAMED, SENTINEL_TRUE_COLOUR_RENAMED, L2A_PRODUCT, L2A_FROM } = require("./sentinel2");
 
 function sharpen(image) {
   const log = image.convolve(ee.Kernel.gaussian(10, 7, "meters")).convolve(ee.Kernel.laplacian8(0.5));
@@ -18,12 +18,14 @@ function monthsBefore(isoDate, months) {
 /**
  * Cloud-masked median of `[start, end)` (by default the 12 months ending at `end`), sharpened,
  * limited to the bands of the chosen combination (selected before sharpening: identical result,
- * fewer bands convolved). `maxCloud` is the scene-level cloudy-pixel limit (percent).
+ * fewer bands convolved). `maxCloud` is the scene-level cloudy-pixel limit (percent). True colour from L2A_FROM uses
+ * L2A, without the haze that turns L1C forest blue-grey; false colour (little hazed) and earlier windows keep L1C.
  * Returns the unvisualised image, the collection it reduces and its visualisation so callers and tests can inspect them.
  */
 function buildComposite(plot, end, { bands, maxCloud, start = monthsBefore(end, 12) } = {}) {
   const viz = bands === "true-colour" ? SENTINEL_TRUE_COLOUR_RENAMED : SENTINEL_FALSE_COLOUR_RENAMED;
-  const collection = sentinel2Images(plot, start, end, { maxCloudyPercent: maxCloud });
+  const l2a = bands === "true-colour" && start >= L2A_FROM;
+  const collection = sentinel2Images(plot, start, end, { maxCloudyPercent: maxCloud, ...(l2a && { product: L2A_PRODUCT }) });
   return { image: sharpen(collection.median().select(viz.bands)), collection, start, viz };
 }
 
