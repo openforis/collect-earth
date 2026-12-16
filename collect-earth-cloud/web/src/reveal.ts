@@ -1,7 +1,8 @@
 // A place of the project's pages shown on request (the settings search, settingsSearch.ts): once its page is drawn,
 // the element marked data-setting="<id>" is scrolled into view, briefly outlined, and given the focus. A folding card
 // with that anchor opens first (FoldingCard's `anchor`).
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type MouseEvent } from "react";
+import { linkProps } from "./router";
 
 /** How long a page may take to draw the place (it may load its data first) */
 const WAIT_MS = 8000;
@@ -16,6 +17,19 @@ export function requestReveal(id: string): void {
   pending = id;
   for (const l of listeners) l(id);
   void showWhenDrawn(id);
+}
+
+/** The props of a link to a page (router.ts linkProps) that shows one of its places: a folded card there opens */
+export function revealLinkProps(path: string, id: string): ReturnType<typeof linkProps> {
+  const link = linkProps(path);
+  return {
+    href: link.href,
+    onClick: (event: MouseEvent<HTMLElement>) => {
+      link.onClick(event);
+      // (prevented: followed here, not in a new tab)
+      if (event.defaultPrevented) requestReveal(id);
+    },
+  };
 }
 
 /** Runs `onAsked` when the place with this anchor is asked for, also when it was asked before this was drawn */

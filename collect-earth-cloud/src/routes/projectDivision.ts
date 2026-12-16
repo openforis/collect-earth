@@ -141,7 +141,7 @@ function byFile(project: Project, holdings: readonly PlotAssignment[]): Map<stri
 const NOT_ONE_SET = (broken: Project['broken']) => ({
   error: 'not_one_set',
   reason:
-    "The project's plot files break the rules of one set of plots: a plot in two files, or a file whose columns differ. Fix them in Setup › Plots (replace or remove those files), then divide the project's plots.",
+    "The project's plot files break the rules of one set of plots: a plot in two files, or a file whose columns differ. Fix them in Project › Plots (replace or remove those files), then divide the project's plots.",
   files: broken,
 });
 

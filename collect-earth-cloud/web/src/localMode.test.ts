@@ -37,7 +37,7 @@ const cloud = { needsSetup: false, localMode: false };
 
 describe("local mode: pages and tabs", () => {
   it("has the Progress, Map, Quality, Data, Activity and Setup tabs, in the cloud's order", () => {
-    expect(projectTabs(true)).toEqual(["progress", "map", "quality", "data", "activity", "setup"]);
+    expect(projectTabs(true)).toEqual(["setup", "progress", "map", "quality", "activity", "data"]);
     expect(PROJECT_TABS.filter((tab) => isLocalTab(tab))).toEqual([...LOCAL_TABS]);
     for (const hidden of ["people", "training"] as const) expect(isLocalTab(hidden)).toBe(false);
     expect(projectTabs(false)).toBe(PROJECT_TABS);
@@ -75,7 +75,7 @@ describe("local mode: pages and tabs", () => {
     }
     // Setup's sections of the cloud (the survey, the plot files...) lead to Setup's first section here
     expect(choosePage({ name: "project", projectId: "p1", tab: "setup", view: "plots" }, local, true, "p1")).toEqual({ kind: "redirect", to: "/projects/p1/setup/quality" });
-    expect(choosePage({ name: "project", projectId: "p1", tab: "setup", view: "schedule" }, local, true, "p1")).toEqual({ kind: "route", route: { name: "project", projectId: "p1", tab: "setup", view: "schedule" } });
+    expect(choosePage({ name: "project", projectId: "p1", tab: "setup", view: "advanced" }, local, true, "p1")).toEqual({ kind: "route", route: { name: "project", projectId: "p1", tab: "setup", view: "advanced" } });
     for (const route of [
       { name: "plotFile", projectId: "p1", fileId: "f" },
       { name: "person", projectId: "p1", userId: "u" },
@@ -133,9 +133,9 @@ describe("local mode: Progress", () => {
     expect(attentionShown(false, null)).toBeNull();
   });
 
-  it("asks for a target in Setup › Schedule, not for plots given to someone", () => {
+  it("asks for a target in Project › Advanced, not for plots given to someone", () => {
     const [sentence] = forecastSentences(t, forecast(), "en", { local: true });
-    expect(sentence).toContain("Setup › Schedule");
+    expect(sentence).toContain("Project › Advanced");
     expect(sentence).not.toMatch(/given to/);
     expect(forecastSentences(t, forecast(), "en")[0]).toBe(t("progress.forecastNoTarget"));
   });
@@ -289,12 +289,12 @@ describe("local mode: Activity", () => {
 
 describe("local mode: Setup", () => {
   it("has the quality rules (the very fast threshold) and the schedule only (deadline and target: quiet days are about a team)", () => {
-    expect(setupSections(true)).toEqual(["quality", "schedule"]);
+    expect(setupSections(true)).toEqual(["quality", "advanced"]);
     expect(setupSections(false)).toEqual(PROJECT_VIEWS.setup);
     expect(setupSectionOf(undefined, true)).toBe("quality");
     expect(setupSectionOf("plots", true)).toBe("quality");
     expect(setupSectionOf(undefined, false)).toBe("overview");
-    expect(setupSectionOf("sharing", false)).toBe("sharing");
+    expect(setupSectionOf("advanced", false)).toBe("advanced");
     expect(t("progressSettings.targetHelpLocal")).not.toMatch(/given to/);
   });
 });

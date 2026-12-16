@@ -33,13 +33,19 @@ export function setupLines(f: SetupFacts, t: Translate, language: string): Setup
   const n = (v: number) => formatNumber(v, language);
   return [
     { view: "survey", text: f.cepUpdatedAt === null ? t("summary.surveyNone") : t("summary.survey", { date: formatDay(f.cepUpdatedAt, language) }) },
-    { view: "plots", text: t("summary.plots", { files: n(f.plotFiles), plots: n(f.plots) }) },
-    { view: "areas", text: f.areasSet === null ? null : t(f.areasSet ? "summary.areasSet" : "summary.areasNone") },
+    {
+      view: "plots",
+      text: `${t("summary.plots", { files: n(f.plotFiles), plots: n(f.plots) })}${f.areasSet === null ? "" : ` ${t("areas.title")}: ${t(f.areasSet ? "summary.areasSet" : "summary.areasNone")}`}`,
+    },
     { view: "layout", text: f.imagery === null ? null : f.imagery.length > 0 ? f.imagery.join(" · ") : t("fold.noImagery") },
     { view: "quality", text: f.checksOn === null ? null : t(f.checksOn ? "summary.checksOn" : "summary.checksOff") },
-    { view: "schedule", text: f.deadline === null ? null : f.deadline === "" ? t("summary.noDeadline") : t("summary.deadline", { date: dayText(f.deadline, language) }) },
-    { view: "sharing", text: f.shareLinks === null ? null : t("summary.links", { count: n(f.shareLinks) }) },
-    { view: "next", text: t("summary.next") },
+    {
+      view: "advanced",
+      text:
+        f.deadline === null || f.shareLinks === null
+          ? null
+          : `${f.deadline === "" ? t("summary.noDeadline") : t("summary.deadline", { date: dayText(f.deadline, language) })} · ${t("summary.links", { count: n(f.shareLinks) })}`,
+    },
     { view: "project", text: `${t("status.title")}: ${t(`project.status.${f.status}` as MessageKey)}` },
   ];
 }

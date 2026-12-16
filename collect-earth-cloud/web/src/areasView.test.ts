@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { areasOf, designAreas, shownArea, strataSettings, typedArea } from "./areasView";
+import type { AreasAnswer, AreaSettings } from "./api";
+import { areasAfterDesign, areasOf, designAreas, shownArea, strataSettings, typedArea } from "./areasView";
 
 describe("strata and areas", () => {
   it("read an area as people type it", () => {
@@ -44,5 +45,37 @@ describe("strata and areas", () => {
   it("take a design's areas: its strata, else the area's total, in hectares", () => {
     expect(designAreas({ strata: [{ value: "Reserve", areaKm2: 12.3456, plots: 10 }] }, { areaKm2: 50 })).toEqual({ mode: "strata", columns: ["stratum"], strata: [{ values: ["Reserve"], area: 1234.56 }] });
     expect(designAreas({ strata: null }, { areaKm2: 50 })).toEqual({ mode: "total", area: 5000 });
+  });
+
+  describe("after a sampling design is added", () => {
+    const strata = (values: Record<string, number>, columns = ["adm1nm"]): AreaSettings => ({ mode: "strata", columns, strata: Object.entries(values).map(([v, area]) => ({ values: [v], area })) });
+    const now = (settings: AreaSettings | null, source: AreasAnswer["source"] = settings?.mode ?? null) => ({ source, settings, columns: ["elevation", "ADM1NM"] });
+    const total: AreaSettings = { mode: "total", area: 500 };
+
+    it("are filled in when the project has none", () => {
+      expect(areasAfterDesign(now(null), total, true)).toEqual({ kind: "save", settings: total });
+      expect(areasAfterDesign(now(null), strata({ A: 10 }), true)).toEqual({ kind: "save", settings: strata({ A: 10 }) });
+    });
+
+    it("are offered, not changed, when the project has others", () => {
+      expect(areasAfterDesign(now(total), strata({ A: 10 }), true)).toEqual({ kind: "offer", settings: strata({ A: 10 }) });
+      expect(areasAfterDesign(now(strata({ A: 10, B: 5 })), strata({ A: 10 }), true)).toMatchObject({ kind: "offer" });
+      expect(areasAfterDesign(now(null, "region_areas.csv"), total, true)).toEqual({ kind: "offer", settings: total });
+      expect(areasAfterDesign(now(strata({ B: 5, A: 10 })), strata({ A: 10, B: 5 }), true)).toEqual({ kind: "same" });
+    });
+
+    it("join those of the project's other plots when they are strata of the same columns", () => {
+      expect(areasAfterDesign(now(strata({ A: 10 }, ["ADM1NM"])), strata({ B: 5 }), false)).toEqual({ kind: "save", settings: strata({ A: 10, B: 5 }, ["ADM1NM"]) });
+      // the same province at a finer spacing
+      expect(areasAfterDesign(now(strata({ A: 10, B: 5 })), strata({ A: 10 }), false)).toEqual({ kind: "same" });
+    });
+
+    it("are left to the coordinator when the design is only a part of them, or its column is not in the plot files", () => {
+      expect(areasAfterDesign(now(null), total, false)).toEqual({ kind: "check" });
+      expect(areasAfterDesign(now(total), strata({ A: 10 }), false)).toEqual({ kind: "check" });
+      expect(areasAfterDesign(now(strata({ A: 10 })), strata({ A: 99 }), false)).toEqual({ kind: "check" });
+      expect(areasAfterDesign(now(null), strata({ Forest: 10 }, ["stratum"]), true)).toEqual({ kind: "check" });
+      expect(areasAfterDesign(now(null), null, true)).toEqual({ kind: "check" });
+    });
   });
 });

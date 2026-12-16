@@ -18,7 +18,8 @@ import { Explain } from "../components/Explain";
 import { useT } from "../i18n";
 import { saveBlob } from "../saveBlob";
 import { areaText, classRows, thinStrata } from "../repeatSurveyView";
-import { linkProps, pathFor } from "../router";
+import { revealLinkProps } from "../reveal";
+import { pathFor } from "../router";
 
 const tableSx = { border: 1, borderColor: "divider", borderRadius: 1, overflowX: "auto" } as const;
 const cellSx = { "& th, & td": { px: { xs: 1, sm: 1.5 }, whiteSpace: "nowrap" } } as const;
@@ -38,7 +39,7 @@ function AreaCell({ e, data, signed = false, bold = false }: { e: AreaEstimate; 
 /**
  * The areas of the changes (stage 4 of docs/plans/2026-11-11-repeat-survey.md), with their uncertainty as the IPCC
  * uncertainty page has it: the outcomes' areas, each answer's area in both periods and its net change, the transition
- * matrix in areas, and the file. Hectares from the project's areas, as every figure has them (Setup › Areas, else the
+ * matrix in areas, and the file. Hectares from the project's areas, as every figure has them (Project › Plots, else the
  * project file's areas file); shares of the whole until there are some.
  */
 export function ChangeAreas({ projectId, data }: { projectId: string; data: RepeatChange }) {
@@ -91,13 +92,13 @@ export function ChangeAreas({ projectId, data }: { projectId: string; data: Repe
               : t("changeAreas.fromFile", { file: areas.source, strata: String(areas.strata.length), area: ha(areas.totalArea) })}
         </Typography>
       ) : (
-        // No areas yet: they are set in one place, Setup › Areas, for every figure of the project
+        // No areas yet: they are set in one place, Project › Plots, for every figure of the project
         <Alert
           severity="info"
           action={
             data.canEdit ? (
-              <Button color="inherit" size="small" {...linkProps(pathFor({ name: "project", projectId, tab: "setup", view: "areas" }))}>
-                {t("view.setup.areas")}
+              <Button color="inherit" size="small" {...revealLinkProps(pathFor({ name: "project", projectId, tab: "setup", view: "plots" }), "setup-areas")}>
+                {t("areas.title")}
               </Button>
             ) : undefined
           }

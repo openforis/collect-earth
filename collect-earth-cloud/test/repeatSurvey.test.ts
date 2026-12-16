@@ -465,7 +465,7 @@ describe('repeating a survey in the dashboard', () => {
     expect((await call('GET', '/periods/change', owner.token)).statusCode).toBe(404);
   });
 
-  it('gives the areas of the changes: shares until the project has areas (Setup › Areas), then hectares, and a file of them', async () => {
+  it('gives the areas of the changes: shares until the project has areas (Project › Plots), then hectares, and a file of them', async () => {
     const made = await call('POST', '/repeat', owner.token, { name: 'Land 2025', label: '2025', earlierLabel: '2020', members: true });
     const projectId = made.json().projectId;
     expect((await call('PUT', '/status', owner.token, { status: 'active' }, {}, projectId)).statusCode).toBe(200);
@@ -478,7 +478,7 @@ describe('repeating a survey in the dashboard', () => {
     expect(shares.areas.savedArea).toBeUndefined();
     expect(shares.canEdit).toBe(true);
 
-    // The areas have one place: Setup › Areas (the change areas no longer save a total of their own)
+    // The areas have one place: Project › Plots (the change areas no longer save a total of their own)
     expect((await call('PUT', '/periods/area', owner.token, { totalArea: 5000 }, {}, projectId)).statusCode).toBe(404);
     expect((await call('PUT', '/areas', owner.token, { settings: { mode: 'total', area: 5000 } }, {}, projectId)).statusCode).toBe(200);
     const ha = (await call('GET', '/periods/change', owner.token, undefined, {}, projectId)).json().areas;
@@ -495,7 +495,7 @@ describe('repeating a survey in the dashboard', () => {
     expect(lines.some((l) => /^net change,F,F,[^,]+,[^,]+,1,-2500,-50,2500,4900,196$/.test(l))).toBe(true);
     expect((await call('GET', '/periods/change-areas.csv', maria.token, undefined, {}, projectId)).statusCode).toBe(403);
 
-    // cleared in Setup › Areas, it is shares again
+    // cleared in Project › Plots, it is shares again
     expect((await call('PUT', '/areas', owner.token, { settings: null }, {}, projectId)).statusCode).toBe(200);
     expect((await call('GET', '/periods/change', owner.token, undefined, {}, projectId)).json().areas.areaKnown).toBe(false);
   });
@@ -517,12 +517,12 @@ describe('repeating a survey in the dashboard', () => {
     // A total saved by the change areas before (the route that did it is gone): kept in the repeat settings
     const settings = (await ctx.store.getRepeatSettings(projectId))!;
     await ctx.store.setRepeatSettings(projectId, { ...settings, totalArea: 800 });
-    // The change areas, Setup › Areas and the analysis read the same one
+    // The change areas, Project › Plots and the analysis read the same one
     expect((await call('GET', '/periods/change', owner.token, undefined, {}, projectId)).json().areas).toMatchObject({ areaKnown: true, source: 'total', totalArea: 800 });
     expect((await call('GET', '/areas', owner.token, undefined, {}, projectId)).json()).toMatchObject({ source: 'uncertainty', settings: { mode: 'total', area: 800 } });
     const analysis = (await call('GET', '/analysis', owner.token, undefined, {}, projectId)).json();
     expect(analysis.areas).toMatchObject({ source: 'total' });
-    // Saved in Setup › Areas, it is the one area, and the one typed before is gone
+    // Saved in Project › Plots, it is the one area, and the one typed before is gone
     expect((await call('PUT', '/areas', owner.token, { settings: { mode: 'total', area: 1200 } }, {}, projectId)).statusCode).toBe(200);
     expect((await ctx.store.getRepeatSettings(projectId))!.totalArea).toBeUndefined();
     expect((await call('GET', '/periods/change', owner.token, undefined, {}, projectId)).json().areas.totalArea).toBe(1200);

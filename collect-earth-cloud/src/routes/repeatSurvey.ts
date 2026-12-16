@@ -248,7 +248,7 @@ export async function registerRepeatSurveyRoutes(app: FastifyInstance, store: St
       periods.push({ label: earlierLabel, sourceProjectId: sourceId, sourceName: source?.name ?? '', plots: matched.records.length, madeAt: now });
       reports.push({ label: earlierLabel, plots: matched.records.length, report: matched.report });
       const headerQuestions = headerOf(body.headerQuestions, outline);
-      // The areas of the survey repeated: its Setup › Areas, and a total typed before there (kept as such: read last)
+      // The areas of the survey repeated: its Project › Plots, and a total typed before there (kept as such: read last)
       const [sourceAreas, sourceTotal] = await Promise.all([store.getAreaSettings(sourceId), earlierTotalArea(store, sourceId)]);
       if (sourceAreas) await store.setAreaSettings(projectId, sourceAreas);
       await store.setRepeatSettings(projectId, { label, earlier: periods, headerQuestions, ...(sourceTotal ? { totalArea: sourceTotal } : {}) });
@@ -347,7 +347,7 @@ export async function registerRepeatSurveyRoutes(app: FastifyInstance, store: St
   };
 
   /**
-   * The areas of a comparison: the project's areas, read as every other figure reads them (projectFactors: Setup › Areas,
+   * The areas of a comparison: the project's areas, read as every other figure reads them (projectFactors: Project › Plots,
    * else the project file's areas file, else a total typed before), else shares only (`areaKnown` false: every plot
    * standing for the same share of an area not known).
    */

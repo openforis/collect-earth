@@ -86,6 +86,7 @@ import { MarginsDialog } from "../components/analysis/MarginsDialog";
 import { surveyRoles } from "../analysisSuggest";
 import Image from "@mui/icons-material/Image";
 import Percent from "@mui/icons-material/Percent";
+import { revealLinkProps } from "../reveal";
 import { linkProps, pathFor } from "../router";
 import { csvBlob } from "../csv";
 import { saveBlob } from "../saveBlob";
@@ -1063,8 +1064,8 @@ export function Pivot({ projectId, projectName, role, data, language, standalone
           severity="info"
           action={
             standalone ? undefined : (
-              <Button color="inherit" size="small" {...linkProps(pathFor({ name: "project", projectId, tab: "setup", view: "areas" }))}>
-                {t("view.setup.areas")}
+              <Button color="inherit" size="small" {...revealLinkProps(pathFor({ name: "project", projectId, tab: "setup", view: "plots" }), "setup-areas")}>
+                {t("areas.title")}
               </Button>
             )
           }

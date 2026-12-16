@@ -356,7 +356,7 @@ export function planDesign(area: AreaOfInterest, design: Design, seed: number, l
 const field = (v: string) => (/[",\r\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
 
 /** The extra columns of a plot file when the survey's are not known: Collect Earth's usual three. */
-const USUAL_EXTRA = ['elevation', 'slope', 'aspect'];
+export const USUAL_EXTRA: readonly string[] = ['elevation', 'slope', 'aspect'];
 const ZERO = new Set(USUAL_EXTRA);
 
 /**

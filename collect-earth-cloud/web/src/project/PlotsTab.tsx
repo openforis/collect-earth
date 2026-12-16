@@ -32,18 +32,22 @@ import { useMemo, useState } from "react";
 import {
   ApiError,
   downloadStandaloneCep,
+  getAreas,
   listAssignments,
   getDistribution,
   listCsvFiles,
   listMembers,
   replaceImpactOf,
+  saveAreas,
   saveAssignments,
   uploadCsvFile,
+  type AreaSettings,
   type ReplaceImpact,
   type ListedCsvFile,
   type Member,
 } from "../api";
 import { useApp } from "../appContext";
+import { areaInAll, areasAfterDesign, type AreasAfterDesign } from "../areasView";
 import { EmptyState } from "../components/EmptyState";
 import { ErrorAlert } from "../components/ErrorAlert";
 import { MoreInfo } from "../components/Explain";
@@ -59,6 +63,7 @@ import { saveBlob } from "../saveBlob";
 import { FillColumnsDialog, fillQuestionOf, type FillQuestion } from "./FillColumnsDialog";
 import { PlotDesign } from "./PlotDesign";
 import { SamplingDesignMap } from "./SamplingDesignMap";
+import { StrataAreas } from "./StrataAreas";
 
 interface UploadState {
   name: string;
@@ -264,6 +269,10 @@ export function PlotsTab({ projectId, onGo }: { projectId: string; onGo: (tab: P
   const [editing, setEditing] = useState<ListedCsvFile | null>(null);
   const [savedNote, setSavedNote] = useState(false);
   const [showMap, setShowMap] = useState(false);
+  // What became of the areas once a sampling design made here was added
+  const [designAreas, setDesignAreas] = useState<AreasAfterDesign | null>(null);
+  // The strata's plots and areas are read again when the plot files or the areas change
+  const [areasVersion, setAreasVersion] = useState(0);
 
   const askReplace = (name: string, impact: ReplaceImpact) =>
     new Promise<boolean>((resolve) => {
@@ -295,6 +304,7 @@ export function PlotsTab({ projectId, onGo }: { projectId: string; onGo: (tab: P
   /** Uploads the files; whether any went in. */
   const uploadFiles = async (files: File[]): Promise<boolean> => {
     setMessages([]);
+    setDesignAreas(null);
     setError(null);
     const csv = files.filter((f) => f.name.toLowerCase().endsWith(".csv"));
     const notes: string[] = files.filter((f) => !csv.includes(f)).map((f) => t("plots.wrongType", { name: f.name }));
@@ -356,9 +366,32 @@ export function PlotsTab({ projectId, onGo }: { projectId: string; onGo: (tab: P
       setError(err);
     } finally {
       setUpload(null);
-      if (changed) state.reload();
+      if (changed) {
+        state.reload();
+        setAreasVersion((v) => v + 1);
+      }
     }
     return changed;
+  };
+
+  const fillAreas = async (settings: AreaSettings) => {
+    await saveAreas(projectId, settings);
+    setDesignAreas({ kind: "save", settings });
+    setAreasVersion((v) => v + 1);
+  };
+
+  /** Adds a sampling design made here, then fills in the project's areas from it (a help: the file is in whatever comes of it). */
+  const addDesign = async (file: File, areas: AreaSettings | null): Promise<boolean> => {
+    if (!(await uploadFiles([file]))) return false;
+    try {
+      const [now, files] = await Promise.all([getAreas(projectId), listCsvFiles(projectId)]);
+      const after = areasAfterDesign(now, areas, files.length === 1);
+      if (after.kind === "save") await fillAreas(after.settings);
+      else setDesignAreas(after);
+    } catch {
+      setDesignAreas({ kind: "check" });
+    }
+    return true;
   };
 
   const data = state.data;
@@ -441,6 +474,31 @@ export function PlotsTab({ projectId, onGo }: { projectId: string; onGo: (tab: P
           {messages.length > 0 && (
             <Alert severity="success" role="status" onClose={() => setMessages([])}>
               {messages.map((m) => <div key={m}>{m}</div>)}
+            </Alert>
+          )}
+          {designAreas?.kind === "save" && (
+            <Alert severity="success" role="status" onClose={() => setDesignAreas(null)}>
+              {designAreas.settings.mode === "strata"
+                ? t("areas.design.strata", { strata: formatNumber(designAreas.settings.strata.length, language), area: formatNumber(Math.round(areaInAll(designAreas.settings)), language) })
+                : t("areas.design.total", { area: formatNumber(Math.round(designAreas.settings.area), language) })}
+            </Alert>
+          )}
+          {designAreas?.kind === "offer" && (
+            <Alert
+              severity="info"
+              role="status"
+              action={
+                <Button color="inherit" size="small" onClick={() => void fillAreas(designAreas.settings).catch(setError)}>
+                  {t("areas.design.use")}
+                </Button>
+              }
+            >
+              {t("areas.design.offer", { area: formatNumber(Math.round(areaInAll(designAreas.settings)), language) })}
+            </Alert>
+          )}
+          {designAreas?.kind === "check" && (
+            <Alert severity="info" role="status" onClose={() => setDesignAreas(null)}>
+              {t("areas.design.check")}
             </Alert>
           )}
           {warnings.length > 0 && (
@@ -603,8 +661,9 @@ export function PlotsTab({ projectId, onGo }: { projectId: string; onGo: (tab: P
       <FillColumnsDialog projectId={projectId} question={fillQuestion} />
 
       {/* Designing plots is what a project without plot files needs first: open and above then, folded below once there are some */}
-      {data && data.files.length === 0 && <PlotDesign key="open" projectId={projectId} busy={upload !== null} onFile={(file) => uploadFiles([file])} defaultOpen />}
-      {data && data.files.length > 0 && <PlotDesign key="folded" projectId={projectId} busy={upload !== null} onFile={(file) => uploadFiles([file])} defaultOpen={false} />}
+      {data && data.files.length === 0 && <PlotDesign key="open" projectId={projectId} busy={upload !== null} onFile={addDesign} defaultOpen />}
+      {data && data.files.length > 0 && <PlotDesign key="folded" projectId={projectId} busy={upload !== null} onFile={addDesign} defaultOpen={false} />}
+      <StrataAreas projectId={projectId} version={areasVersion} />
     </Stack>
   );
 }

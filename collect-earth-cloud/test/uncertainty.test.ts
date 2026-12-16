@@ -214,7 +214,7 @@ describe('the uncertainty routes', () => {
     }
   });
 
-  it('ask for the areas without an areas file (set in Setup › Areas), then work it out from the first assessments', async () => {
+  it('ask for the areas without an areas file (set in Project › Plots), then work it out from the first assessments', async () => {
     await upload();
     await send('1,1', 'F', 'F');
     await send('2,1', 'F', 'C');
@@ -224,7 +224,7 @@ describe('the uncertainty routes', () => {
     const asked = await call('GET', '', owner.token);
     expect(asked.statusCode).toBe(409);
     expect(asked.json().error).toBe('needs_total_area');
-    // The settings no longer take a total area: the areas have one place, Setup › Areas
+    // The settings no longer take a total area: the areas have one place, Project › Plots
     expect((await call('PUT', '/settings', owner.token, { ...setup, totalArea: 900 })).json().settings.totalArea).toBeNull();
     expect((await call('GET', '', owner.token)).statusCode).toBe(409);
 

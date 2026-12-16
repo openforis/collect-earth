@@ -121,10 +121,10 @@ export async function nextPlotNumber(store: Store, projectId: string, keyCount: 
 /**
  * The extra columns (after the keys and the two coordinates) every plot file of the project has, by the names of the
  * one with the most plots: a design or SIGRID file is written with them, to join the set. Null when the project has no
- * plot file with a header row yet.
+ * plot file with a header row yet. `filename`: the file being made, whose namesake it replaces and is not held to.
  */
-export async function projectExtraColumns(store: Store, projectId: string, keyCount: number): Promise<string[] | null> {
-  const reference = referenceOf(await projectFiles(store, projectId, keyCount));
+export async function projectExtraColumns(store: Store, projectId: string, keyCount: number, filename?: string): Promise<string[] | null> {
+  const reference = referenceOf(await projectFiles(store, projectId, keyCount, filename));
   const header = reference?.plotFile.header?.fields;
   return header && header.length >= keyCount + 2 ? header.slice(keyCount + 2) : null;
 }

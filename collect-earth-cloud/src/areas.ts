@@ -10,7 +10,7 @@ import type { AreaSettings, StrataAreas } from './wire/plotFiles.js';
 export type { AreaSettings } from './wire/plotFiles.js';
 
 /**
- * A total area typed before the areas had one place (Setup › Areas): on the Uncertainty page, else for a repeat survey's
+ * A total area typed before the areas had one place (Project › Plots): on the Uncertainty page, else for a repeat survey's
  * change areas. Read only, and only when nothing else gives the areas (analysis.ts projectFactors): every figure then uses
  * the same one. Saving the areas (routes/areas.ts) clears both, so neither comes back later.
  */
@@ -19,7 +19,7 @@ export async function earlierTotalArea(store: Store, projectId: string): Promise
   return uncertainty?.totalArea || repeat?.totalArea || null;
 }
 
-/** Forgets the totals typed before (earlierTotalArea): the areas are now set in Setup › Areas, or on purpose left to the project file. */
+/** Forgets the totals typed before (earlierTotalArea): the areas are now set in Project › Plots, or on purpose left to the project file. */
 export async function clearEarlierTotalAreas(store: Store, projectId: string): Promise<void> {
   const [uncertainty, repeat] = await Promise.all([store.getUncertaintySettings(projectId), store.getRepeatSettings(projectId)]);
   if (uncertainty?.totalArea) await store.setUncertaintySettings(projectId, { ...uncertainty, totalArea: null });

@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { zipCep } from '../src/cep.js';
-import { csvCells, readPackageEntry, sigridPlots } from '../src/sigrid.js';
+import { csvCells, readPackageEntry, sigridAreas, sigridPlots } from '../src/sigrid.js';
 import { idOnlyCep, integerIdCep } from './fixtures/cep.js';
 import { bearer, createProject, makeContext, type TestContext } from './helpers.js';
 
@@ -123,6 +123,33 @@ describe('reading a SIGRID package', () => {
   });
 });
 
+describe('the areas of a SIGRID choice', () => {
+  const part = (province: string, district: string, plots: number, km2: number) => ({ province, district, plots, km2 });
+
+  it('are the provinces’, or the districts’ of one province, in hectares', () => {
+    expect(sigridAreas([part('A', 'a1', 2, 130), part('A', 'a2', 1, 70), part('B', 'b1', 2, 99)], null)).toEqual({
+      mode: 'strata',
+      columns: ['adm1nm'],
+      strata: [{ values: ['A'], area: 20_000 }, { values: ['B'], area: 9_900 }],
+    });
+    expect(sigridAreas([part('A', 'a1', 2, 130), part('A', 'a2', 3, 70)], null)).toEqual({
+      mode: 'strata',
+      columns: ['adm2nm'],
+      strata: [{ values: ['a1'], area: 13_000 }, { values: ['a2'], area: 7_000 }],
+    });
+  });
+
+  it('are one total when a stratum would have under two plots, has no name, or the project’s files lack the column', () => {
+    const total = { mode: 'total', area: 22_900 };
+    expect(sigridAreas([part('A', 'a1', 5, 130), part('B', 'b1', 1, 99)], null)).toEqual(total);
+    expect(sigridAreas([part('A', 'a1', 5, 130), part('B', 'b1', 0, 99)], null)).toEqual(total);
+    expect(sigridAreas([part('', '', 9, 229)], null)).toEqual(total);
+    expect(sigridAreas([part('A', 'a1', 5, 130), part('B', 'b1', 5, 99)], ['elevation'])).toEqual(total);
+    expect(sigridAreas([part('A', 'a1', 5, 130), part('B', 'b1', 5, 99)], ['ADM1NM'])).toMatchObject({ mode: 'strata' });
+    expect(sigridAreas([part('A', 'a1', 0, 0)], null)).toBeNull();
+  });
+});
+
 describe('POST /sigrid', () => {
   let ctx: TestContext;
   let pid: string;
@@ -162,7 +189,28 @@ describe('POST /sigrid', () => {
     expect((await post({ country: 'Benin', spacingKm: 1, provinces: ['A'] })).json()).toMatchObject({ selected: [2, 1], plots: 2, tooMany: false });
     // A clip: the grid read and its plots tested.
     const geojson = JSON.stringify({ type: 'Polygon', coordinates: [box(2.9, 10.9, 3.05, 11.1)] });
-    expect((await post({ country: 'Benin', spacingKm: 1, geojson })).json()).toMatchObject({ selected: [4, 2], plots: 1 });
+    expect((await post({ country: 'Benin', spacingKm: 1, geojson })).json()).toMatchObject({ selected: [4, 2], plots: 1, areas: { mode: 'total', area: 100 } });
+  });
+
+  it('says the areas of the choice from the 1 km grid, and writes the column that makes the strata', async () => {
+    const counts = ['ADM1NM,ADM2NM,plots_1x1km,plots_2x2km', 'A,a1,9,1', 'A,a2,3,1', 'B,"Nord, haut",8,2'].join('\n');
+    serve(packageZip(counts));
+    // (Chad: the counts of a country are kept, and Benin's are other ones)
+    const areas = { mode: 'strata', columns: ['adm1nm'], strata: [{ values: ['A'], area: 1200 }, { values: ['B'], area: 800 }] };
+    expect((await post({ country: 'Chad', spacingKm: 2 })).json()).toMatchObject({ plots: 4, areas });
+    // A clip: each plot stands for its square of the grid
+    const geojson = JSON.stringify({ type: 'Polygon', coordinates: [box(1, 9, 4, 12)] });
+    expect((await post({ country: 'Chad', spacingKm: 1, geojson })).json()).toMatchObject({ plots: 4, areas: { mode: 'strata', strata: [{ values: ['A'], area: 200 }, { values: ['B'], area: 200 }] } });
+    const made = await post({ country: 'Chad', spacingKm: 1, generate: true });
+    expect(made.body.split('\n').slice(0, 2)).toEqual(['id,YCoordinate,XCoordinate,elevation,slope,aspect,adm1nm', '1_1,10.000000,2.000000,0,0,0,A']);
+    // The project's plot files have their columns: without the province's, one total area and no column added
+    const up = await ctx.app.inject({ method: 'PUT', url: `/v1/projects/${pid}/csv-files/mine.csv`, headers: { ...bearer(admin), 'content-type': 'text/csv' }, payload: 'id,YCoordinate,XCoordinate,elevation\nx1,1.0,1.0,0\n' });
+    expect(up.statusCode, up.body).toBe(201);
+    expect((await post({ country: 'Chad', spacingKm: 2 })).json()).toMatchObject({ areas: { mode: 'total', area: 2000 } });
+    expect((await post({ country: 'Chad', spacingKm: 1, generate: true })).body.split('\n')[0]).toBe('id,YCoordinate,XCoordinate,elevation');
+    // A design that takes the place of that file is not held to its columns
+    expect((await post({ country: 'Chad', spacingKm: 2, filename: 'mine.csv' })).json()).toMatchObject({ areas });
+    expect((await post({ country: 'Chad', spacingKm: 1, filename: 'mine.csv', generate: true })).body.split('\n')[0]).toBe('id,YCoordinate,XCoordinate,elevation,slope,aspect,adm1nm');
   });
 
   it('makes the plot file with SIGRID ids and the province and district in the survey’s ADM1NM and ADM2NM columns', async () => {

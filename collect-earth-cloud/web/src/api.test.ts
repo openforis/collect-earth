@@ -30,7 +30,6 @@ import {
   getFlags,
   getReviewQueue,
   getPlotPage,
-  searchPlots,
   saveFastSeconds,
   ApiError,
   apiErrorFrom,
@@ -643,7 +642,7 @@ describe("the quality figures", () => {
     expect(call(3)).toEqual({ url: "/v1/projects/p1/quality/decisions:bulk", method: "POST", body: { rule: "first_by_reviewer" } });
   });
 
-  it("searches plots and reads a plot's page", async () => {
+  it("reads a plot's page", async () => {
     const plotPage = {
       plot: "1",
       name: "1",
@@ -661,24 +660,15 @@ describe("the quality figures", () => {
       place: { lat: -10, lon: 20, name: "1" },
       outline: { kind: "square", sideMeters: 70 },
     };
-    fetchMock.mockImplementation(async (_url) => {
-      const url = String(_url);
-      if (url.includes("/plots/search")) return jsonResponse(200, { plots: [{ plot: "17,2025", name: "17", files: [{ id: "f1", filename: "a.csv" }] }], more: true });
-      return jsonResponse(200, plotPage);
-    });
-    const found = await searchPlots("p1", " 17 ");
-    expect(call(0).url).toBe("/v1/projects/p1/plots/search?q=17");
-    expect(found).toEqual({ plots: [{ plot: "17,2025", name: "17", files: [{ id: "f1", filename: "a.csv" }] }], more: true });
+    fetchMock.mockImplementation(async () => jsonResponse(200, plotPage));
     const page = await getPlotPage("p1", "1,2025/x");
-    expect(call(1).url).toBe("/v1/projects/p1/plots/1%2C2025%2Fx");
+    expect(call(0).url).toBe("/v1/projects/p1/plots/1%2C2025%2Fx");
     // The answer as it comes, the flags as the server sends them.
     expect(page).toEqual({ ...plotPage, flags: [expect.objectContaining({ kind: "very_fast", details: { gapMs: 3000, previousPlot: "0" } })] });
     // No figures at hand: no flags nor differences, rather than none.
     fetchMock.mockImplementation(async () => jsonResponse(200, { ...plotPage, flags: null, differences: null, figures: null }));
     expect(await getPlotPage("p1", "2")).toMatchObject({ flags: null, differences: null, figures: null });
-    // Nothing typed: nothing asked.
-    expect(await searchPlots("p1", "  ")).toEqual({ plots: [], more: false });
-    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
   it("reads the map page by page into typed arrays, and again from the start when it changed", async () => {
