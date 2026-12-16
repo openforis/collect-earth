@@ -139,3 +139,10 @@ after (`from_lu_actual != to_lu`), so neither a disturbance nor a change of subd
 model, filtering by the change's type, made a subdivision change "FF" where the template has "GF"). The prompt says so,
 with 2024 written out; tried against the template's rules on eight plots for 2024, 2020 and 2015, the same 24 times, and
 Collect's checks take it on Demo 2's survey. A rule the coordinator describes is followed instead.
+
+The request is answered with little thinking (`'low'`): asked only "The IPCC land use conversion in 2024, as a choice",
+the model had used up its 16,384 output tokens thinking and failed twice (107 s and 111 s). With little thinking, on
+Demo 2 (2026-12-16) it answered in 12 s, the same as the template's rule on all eight plots, with the 36 conversions as a
+new list. Five earlier requests answered as well as before, and faster: a change's subdivision label 22 → 10 s, the land
+use in 2015 18 → 5 s, its subdivision 65 → 6 s, forest lost from 2016 18 → 7 s, the transition 2020-2024 25 → 5 s. They
+give fewer examples (the transition one, where it gave four).
