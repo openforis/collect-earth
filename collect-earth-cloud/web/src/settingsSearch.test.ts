@@ -10,7 +10,7 @@ import { excerpt, folded, isReachable, searchSettings, searchWords, type SearchC
 
 const en = translator("en");
 const where = (place: SettingPlace) => `${place.tab}${place.view ? ` › ${place.view}` : ""}`;
-const coordinator: SearchContext = { role: "admin", local: false };
+const coordinator: SearchContext = { role: "admin", local: false, ai: true };
 const find = (query: string, context = coordinator, language = "en") => {
   const t = translator(language);
   return searchSettings(SETTING_PLACES, query, context, (k) => t(k), where);
@@ -76,14 +76,28 @@ describe("the project's settings search", () => {
   });
 
   it("offers a reviewer only their tabs, and Collect Earth's own dashboard only what it has", () => {
-    const reviewer: SearchContext = { role: "reviewer", local: false };
+    const reviewer: SearchContext = { role: "reviewer", local: false, ai: true };
     for (const m of find("e", reviewer)) expect(["progress", "map", "quality", "training"]).toContain(m.place.tab);
     expect(ids("delete", reviewer)).toEqual([]);
-    const local: SearchContext = { role: "admin", local: true };
+    const local: SearchContext = { role: "admin", local: true, ai: false };
     expect(ids("invite", local)).toEqual([]);
     expect(ids("deadline", local)[0]).toBe("settings-progress");
     expect(ids("survey health", local)).toContain("health-title");
     expect(ids("survey health")).not.toContain("health-title");
+  });
+
+  it("offers the AI assistant's cards only where the server has it", () => {
+    expect(ids("ai assistant", { ...coordinator, ai: false })).not.toEqual(expect.arrayContaining(["setup-ai"]));
+    expect(ids("ai assistant", { ...coordinator, ai: false })).not.toEqual(expect.arrayContaining(["ai-title"]));
+  });
+
+  it("finds what moved where it is now", () => {
+    expect(find("give plots")[0].place).toMatchObject({ id: "people-list", tab: "people" });
+    expect(find("divide the project")[0].place).toMatchObject({ id: "project-plots-title", tab: "people" });
+    expect(find("copy this project")[0].place).toMatchObject({ id: "setup-copy", view: "project" });
+    expect(find("backup")[0].place).toMatchObject({ id: "data-backup", view: "export" });
+    expect(find("working alone")[0].place).toMatchObject({ id: "plots-standalone", view: "plots" });
+    expect(ids("uncertainty")).toContain("data-analysis");
   });
 
   it("gives nothing for nothing typed, and at most twelve", () => {
@@ -121,7 +135,7 @@ describe("the places searched", () => {
       const key = `${place.tab}/${place.view ?? ""}/${place.id}`;
       expect(keys.has(key), key).toBe(false);
       keys.add(key);
-      expect(isReachable(place, coordinator) || isReachable(place, { role: "admin", local: true })).toBe(true);
+      expect(isReachable(place, coordinator) || isReachable(place, { role: "admin", local: true, ai: false })).toBe(true);
     }
   });
 
@@ -130,6 +144,8 @@ describe("the places searched", () => {
       for (const place of SETTING_PLACES) {
         for (const key of [place.title, ...(place.words ?? [])]) {
           expect((catalogue as Record<string, string>)[key], `${language}: ${key}`).toBeTruthy();
+          // shown as it is in the results: no text with values to fill in
+          expect((catalogue as Record<string, string>)[key], `${language}: ${key}`).not.toContain("{");
         }
       }
     }

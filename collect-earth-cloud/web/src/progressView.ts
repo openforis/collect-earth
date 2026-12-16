@@ -133,7 +133,7 @@ const PEOPLE = { tab: "people", view: "team", go: "progress.goPeople" } as const
 export const ATTENTION_PLACE: Record<AttentionKind, { tab: ProjectTab; view?: string; go: MessageKey }> = {
   quiet: PEOPLE,
   neverDownloaded: PEOPLE,
-  notAssigned: { tab: "setup", view: "plots", go: "progress.goPlots" },
+  notAssigned: { tab: "people", go: "progress.goPeople" },
   oldUnsentWork: PEOPLE,
   differencesWaiting: { tab: "quality", go: "progress.goQueue" },
   worthALook: { tab: "quality", go: "progress.goQueue" },

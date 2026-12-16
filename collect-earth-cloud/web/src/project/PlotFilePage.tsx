@@ -681,10 +681,11 @@ export function PlotFilePage({ projectId, fileId, onGo }: { projectId: string; f
   const state = useLoad(["project", projectId, "loadFile", fileId], () => loadFile(projectId, fileId));
   // Bumped by a move, so the form starts again from the new holders (and drops its old notice).
   const [moves, setMoves] = useState(0);
+  // The project's plots are divided from the People page, one file's from the sampling design
   const back = (
     <Box>
-      <Button startIcon={<ArrowBack />} {...linkProps(pathFor({ name: "project", projectId, tab: "setup", view: "plots" }))}>
-        {t("divide.back")}
+      <Button startIcon={<ArrowBack />} {...linkProps(pathFor(fileId === null ? { name: "project", projectId, tab: "people" } : { name: "project", projectId, tab: "setup", view: "plots" }))}>
+        {t(fileId === null ? "person.back" : "divide.back")}
       </Button>
     </Box>
   );

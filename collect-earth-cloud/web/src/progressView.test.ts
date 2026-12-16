@@ -112,7 +112,7 @@ describe("attention cards", () => {
       expect(text.text.length, kind).toBeGreaterThan(0);
       expect(attentionAction(t, kind).label, kind).toMatch(/^(Go to |Open the review queue$)/);
     }
-    expect(attentionAction(t, "notAssigned")).toMatchObject({ tab: "setup", view: "plots" });
+    expect(attentionAction(t, "notAssigned")).toMatchObject({ tab: "people", label: "Go to People" });
     expect(attentionAction(t, "differencesWaiting").tab).toBe("quality");
     expect(attentionAction(t, "worthALook")).toEqual({ tab: "quality", view: undefined, label: "Open the review queue" });
     expect(attentionAction(t, "storage").tab).toBe("setup");

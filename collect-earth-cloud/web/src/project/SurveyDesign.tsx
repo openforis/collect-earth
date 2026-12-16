@@ -25,7 +25,9 @@ import ToggleButton from "@mui/material/ToggleButton";
 import ToggleButtonGroup from "@mui/material/ToggleButtonGroup";
 import Typography from "@mui/material/Typography";
 import ExpandMore from "@mui/icons-material/ExpandMore";
+import Close from "@mui/icons-material/Close";
 import EditOutlined from "@mui/icons-material/EditOutlined";
+import Save from "@mui/icons-material/SaveOutlined";
 import Translate from "@mui/icons-material/Translate";
 import Add from "@mui/icons-material/Add";
 import ContentCopy from "@mui/icons-material/ContentCopyOutlined";
@@ -910,54 +912,56 @@ export function SurveyDesignCards({ projectId }: { projectId: string }) {
     <DraftContext.Provider value={drafts}>
     <EditContext.Provider value={edit}>
       <Paper ref={sectionRef} variant="outlined" component="section" aria-labelledby="survey-design-title" sx={{ p: { xs: 2, sm: 3 } }}>
-        <Stack direction="row" spacing={2} sx={{ alignItems: "flex-start", justifyContent: "space-between", flexWrap: "wrap", gap: 1 }}>
-          <Typography variant="h2" id="survey-design-title" gutterBottom>
-            {t("survey.title")}
-          </Typography>
-          <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: "wrap" }}>
-            {w && w.design.pages.length > 0 && (
-              <Button
-                variant="outlined"
-                startIcon={<VisibilityOutlined />}
-                // The form as it reads with the texts typed and not saved yet
-                onClick={() => setPreview(words(withPendingTexts(w.design, changedTexts(store.all())), w.language, t))}
-              >
-                {t("survey.preview.open")}
-              </Button>
-            )}
-            {answer?.editable && design && !editing && (
-              <Button
-                variant="outlined"
-                startIcon={<EditOutlined />}
-                onClick={() => {
-                  setReplaced(false);
-                  setReviewAtOnce(false);
-                  focusFirst.current = true;
-                  setEditing(true);
-                }}
-              >
-                {t("survey.edit.start")}
-              </Button>
-            )}
-            {/* The AI review from here too: the designer opened on its Review panel (which says how to switch the
-                assistant on for the project when it is off), a first review started at once */}
-            {answer?.editable && design && !editing && ai.data?.available && (
-              <Button
-                variant="outlined"
-                startIcon={<AutoAwesome />}
-                onClick={() => {
-                  setReplaced(false);
-                  setReviewAtOnce(help !== null && reviewWatch.data !== null && !reviewWatch.data.review && !reviewWatch.data.running);
-                  setEditing(true);
-                  setOpenReview((n) => n + 1);
-                }}
-              >
-                {reviewWatch.data?.review || reviewWatch.data?.running ? t("survey.review.open") : t("survey.review.run")}
-              </Button>
-            )}
-          </Stack>
-        </Stack>
+        <Typography variant="h2" id="survey-design-title" gutterBottom>
+          {t("survey.title")}
+        </Typography>
         <Explain sx={{ mb: 2 }} text={t("survey.explain.short")} more={t("survey.explain")} />
+        {/* What one comes to this page for: large and first, not in the corner */}
+        <Stack direction="row" spacing={1.5} useFlexGap sx={{ flexWrap: "wrap", mb: 3, "&:empty": { display: "none" } }}>
+          {w && w.design.pages.length > 0 && (
+            <Button
+              variant="contained"
+              size="large"
+              startIcon={<VisibilityOutlined />}
+              // The form as it reads with the texts typed and not saved yet
+              onClick={() => setPreview(words(withPendingTexts(w.design, changedTexts(store.all())), w.language, t))}
+            >
+              {t("survey.preview.open")}
+            </Button>
+          )}
+          {answer?.editable && design && !editing && (
+            <Button
+              variant="contained"
+              size="large"
+              startIcon={<EditOutlined />}
+              onClick={() => {
+                setReplaced(false);
+                setReviewAtOnce(false);
+                focusFirst.current = true;
+                setEditing(true);
+              }}
+            >
+              {t("survey.edit.start")}
+            </Button>
+          )}
+          {/* The AI review from here too: the designer opened on its Review panel (which says how to switch the
+              assistant on for the project when it is off), a first review started at once */}
+          {answer?.editable && design && !editing && ai.data?.available && (
+            <Button
+              variant="outlined"
+              size="large"
+              startIcon={<AutoAwesome />}
+              onClick={() => {
+                setReplaced(false);
+                setReviewAtOnce(help !== null && reviewWatch.data !== null && !reviewWatch.data.review && !reviewWatch.data.running);
+                setEditing(true);
+                setOpenReview((n) => n + 1);
+              }}
+            >
+              {reviewWatch.data?.review || reviewWatch.data?.running ? t("survey.review.open") : t("survey.review.run")}
+            </Button>
+          )}
+        </Stack>
         {loaded.error ? (
           <ErrorAlert error={loaded.error} onRetry={loaded.reload} />
         ) : !answer ? (
@@ -1011,8 +1015,6 @@ export function SurveyDesignCards({ projectId }: { projectId: string }) {
           startReview={reviewAtOnce}
           onLanguage={setChosen}
           addLanguage={addLanguage}
-          // The form as it reads with the texts typed and not saved yet
-          onPreview={() => setPreview(words(withPendingTexts(w.design, changedTexts(store.all())), w.language, t))}
           intro={
               <Alert severity="info" icon={<EditOutlined />}>
                 {t("survey.edit.explain")}
@@ -1091,7 +1093,17 @@ export function SurveyDesignCards({ projectId }: { projectId: string }) {
                     restore();
                   })()
                 }
+                // The form as it reads with the texts typed and not saved yet
+                onPreview={() => setPreview(words(withPendingTexts(w.design, changedTexts(store.all())), w.language, t))}
                 onDiscard={discard}
+                onSaveAndClose={() =>
+                  void (async () => {
+                    const outcome = await saveTexts();
+                    report(outcome);
+                    // Not saved, or more typed meanwhile: the designer stays open, its bar says why
+                    if (outcome.kind === "saved" && changedTexts(store.all()).length === 0) setEditing(false);
+                  })()
+                }
                 onClose={() => {
                   discard();
                   setEditing(false);
@@ -2131,7 +2143,7 @@ function TranslationsPanel({ w, rows, ai, onLanguage, addLanguage, spreadsheet }
  * The designer, on a page of its own over the dashboard (which is put out of reach meanwhile): the outline on the
  * left, the settings of what is chosen on the right, the languages and the preview above, what is saved below.
  */
-function Designer({ w, revision, discards, openNode, openReview, startReview: startReviewAsked = false, onLanguage, addLanguage, onPreview, intro, bar, ai, spreadsheet }: {
+function Designer({ w, revision, discards, openNode, openReview, startReview: startReviewAsked = false, onLanguage, addLanguage, intro, bar, ai, spreadsheet }: {
   w: Words;
   /** The survey's revision: the AI review says when it reviewed another */
   revision: string | null;
@@ -2145,7 +2157,6 @@ function Designer({ w, revision, discards, openNode, openReview, startReview: st
   startReview?: boolean;
   onLanguage: (language: string) => void;
   addLanguage: () => void;
-  onPreview: () => void;
   ai: AiState;
   /** The texts as a spreadsheet, down and up: shown with the translations */
   spreadsheet: ReactNode;
@@ -2267,9 +2278,6 @@ function Designer({ w, revision, discards, openNode, openReview, startReview: st
             {t("survey.edit.addLanguage")}
           </Button>
         </Box>
-        <Button size="small" variant="outlined" startIcon={<VisibilityOutlined />} onClick={onPreview}>
-          {t("survey.preview.open")}
-        </Button>
       </Paper>
       <Box sx={{ flex: 1, minHeight: 0, display: "flex" }}>
         {(!narrow || !showPanel) && (
@@ -2346,10 +2354,11 @@ function StaleAlert({ onReadAgain, change = false, dialog = false }: { onReadAga
 }
 
 /**
- * The bar under the survey while it is edited: the changes not saved, Discard (asked first) or Done, Save, and how
- * the last save went. It follows the texts typed itself, so typing re-renders it and the field only.
+ * The bar under the survey while it is edited: the changes not saved, Discard (asked first), Preview, Close (asked
+ * first when something is not saved) and Save, always in the same place, and how the last save went. It follows the
+ * texts typed itself, so typing re-renders it and the field only.
  */
-function ChangeBar({ drafts, design, added, saving, saved, undo, onUndo, onSave, onDiscard, onClose, children }: {
+function ChangeBar({ drafts, design, added, saving, saved, undo, onUndo, onSave, onPreview, onDiscard, onSaveAndClose, onClose, children }: {
   /** Items typed in an add form but not added yet: Done would lose them too */
   drafts: number;
   design: SurveyDesign;
@@ -2360,8 +2369,11 @@ function ChangeBar({ drafts, design, added, saving, saved, undo, onUndo, onSave,
   undo: Saved | null;
   onUndo: () => void;
   onSave: () => void;
+  onPreview: () => void;
   /** The texts not saved dropped, the designer left open */
   onDiscard: () => void;
+  onSaveAndClose: () => void;
+  /** The designer closed, what is not saved dropped */
   onClose: () => void;
   children: ReactNode;
 }) {
@@ -2372,6 +2384,9 @@ function ChangeBar({ drafts, design, added, saving, saved, undo, onUndo, onSave,
   const tooLong = useMemo(() => changedTexts(texts).filter((p) => p.text.trim().length > MAX_TEXT).length, [texts]);
   const nameless = useMemo(() => namesEmptied(texts, design), [texts, design]);
   const [asking, setAsking] = useState(false);
+  const [closing, setClosing] = useState(false);
+  const waiting = count + drafts > 0;
+  const canSave = !saving && count > 0 && tooLong === 0 && nameless === 0;
   return (
     // Under the designer, across its width: what waits for Save, and how the rest is saved
     <Paper
@@ -2380,8 +2395,8 @@ function ChangeBar({ drafts, design, added, saving, saved, undo, onUndo, onSave,
       component="footer"
       sx={{ zIndex: 1, px: { xs: 1.5, sm: 3 }, py: { xs: 1, sm: 1.5 }, display: "flex", flexWrap: "wrap", alignItems: "center", gap: { xs: 1, sm: 1.5 }, maxHeight: "50vh", overflowY: "auto" }}
     >
-      <Box sx={{ flex: 1, minWidth: 0 }}>
-      {/* On a phone one short line: what is not saved, then the two buttons */}
+      <Box sx={{ flex: { xs: "1 1 100%", lg: "1 1 0" }, minWidth: 0 }}>
+      {/* On a phone one short line: what is not saved, then the buttons */}
       <Typography sx={{ display: "flex", alignItems: "center", gap: 1, typography: { xs: "body2", sm: "body1" }, fontWeight: count > 0 ? 600 : 400 }} role="status">
         {saving ? (
           <>
@@ -2405,29 +2420,39 @@ function ChangeBar({ drafts, design, added, saving, saved, undo, onUndo, onSave,
         {t("survey.designer.howSaved")}
       </Typography>
       </Box>
-      {undo && (
-        // Texts waiting for Save would be lost by bringing the survey back: saved or discarded first
-        <Tooltip title={count > 0 ? t("survey.undo.textsFirst") : t(undo.undone ? "survey.undo.redoLabel" : "survey.undo.undoLabel", { what: undo.what })}>
-          <span>
-            <Button
-              size="small"
-              variant="outlined"
-              startIcon={undo.undone ? <RedoIcon /> : <UndoIcon />}
-              onClick={onUndo}
-              disabled={saving || count > 0}
-              aria-label={t(undo.undone ? "survey.undo.redoLabel" : "survey.undo.undoLabel", { what: undo.what })}
-            >
-              {t(undo.undone ? "survey.undo.redo" : "survey.undo.undo")}
-            </Button>
-          </span>
-        </Tooltip>
-      )}
-      <Button size="small" onClick={() => (count + drafts > 0 ? setAsking(true) : onClose())} disabled={saving} sx={{ minWidth: 0 }}>
-        {count + drafts > 0 ? t("survey.edit.discard") : t("survey.designer.close")}
-      </Button>
-      <Button size="small" variant="contained" onClick={onSave} disabled={saving || count === 0 || tooLong > 0 || nameless > 0}>
-        {t("survey.edit.save")}
-      </Button>
+      <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "flex-end", gap: 1.5, ml: "auto", "& > button": { flexGrow: { xs: 1, sm: 0 } } }}>
+        {undo && (
+          // Texts waiting for Save would be lost by bringing the survey back: saved or discarded first
+          <Tooltip title={count > 0 ? t("survey.undo.textsFirst") : t(undo.undone ? "survey.undo.redoLabel" : "survey.undo.undoLabel", { what: undo.what })}>
+            <span>
+              <Button
+                size="small"
+                variant="outlined"
+                startIcon={undo.undone ? <RedoIcon /> : <UndoIcon />}
+                onClick={onUndo}
+                disabled={saving || count > 0}
+                aria-label={t(undo.undone ? "survey.undo.redoLabel" : "survey.undo.undoLabel", { what: undo.what })}
+              >
+                {t(undo.undone ? "survey.undo.redo" : "survey.undo.undo")}
+              </Button>
+            </span>
+          </Tooltip>
+        )}
+        {waiting && (
+          <Button color="error" onClick={() => setAsking(true)} disabled={saving}>
+            {t("survey.edit.discard")}
+          </Button>
+        )}
+        <Button size="large" variant="outlined" startIcon={<VisibilityOutlined />} onClick={onPreview}>
+          {t("survey.preview.open")}
+        </Button>
+        <Button size="large" variant="outlined" startIcon={<Close />} onClick={() => (waiting ? setClosing(true) : onClose())} disabled={saving}>
+          {t("survey.designer.close")}
+        </Button>
+        <Button size="large" variant="contained" startIcon={<Save />} onClick={onSave} disabled={!canSave}>
+          {t("survey.edit.save")}
+        </Button>
+      </Box>
       {nameless > 0 && (
         <Typography variant="body2" color="error" sx={{ flexBasis: "100%" }}>
           {t("survey.edit.pageNameNeeded")}
@@ -2449,6 +2474,24 @@ function ChangeBar({ drafts, design, added, saving, saved, undo, onUndo, onSave,
           <Button color="error" variant="contained" onClick={() => { setAsking(false); onDiscard(); }}>
             {t("survey.edit.discard")}
           </Button>
+        </DialogActions>
+      </Dialog>
+      <Dialog open={closing} onClose={() => setClosing(false)} aria-labelledby="survey-close-title" maxWidth="sm" fullWidth>
+        <DialogTitle id="survey-close-title">{t("server.leaveTitle")}</DialogTitle>
+        <DialogContent>
+          <DialogContentText>{t("survey.edit.leaveText")}</DialogContentText>
+        </DialogContent>
+        <DialogActions sx={{ flexWrap: "wrap", gap: 1 }}>
+          <Button onClick={() => setClosing(false)} autoFocus>{t("server.leaveStay")}</Button>
+          <Button color="error" onClick={() => { setClosing(false); onClose(); }}>
+            {t("server.leaveGo")}
+          </Button>
+          {/* An item typed in an add form and not added cannot be saved from here: saving would lose it unsaid */}
+          {canSave && drafts === 0 && (
+            <Button variant="contained" onClick={() => { setClosing(false); onSaveAndClose(); }}>
+              {t("survey.designer.saveClose")}
+            </Button>
+          )}
         </DialogActions>
       </Dialog>
     </Paper>

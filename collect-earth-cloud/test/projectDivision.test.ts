@@ -113,6 +113,18 @@ describe('the project’s plots, divided once', () => {
     expect((await call('POST', '/plots/take', people.ana.token, { count: 1 })).statusCode).toBe(403);
   });
 
+  it('gives one person plots nobody holds, and nobody else’s', async () => {
+    await call('POST', '/plots/take', owner.token, { count: 3, userId: people.bo.userId });
+    const given = (await call('POST', '/plots/take', owner.token, { count: 2, userId: people.ana.userId })).json();
+    expect(given).toMatchObject({ taken: 2, free: 5, unassigned: 5 });
+    expect(share(given)).toEqual({ ana: 2, bo: 3 });
+    expect(await myPlots('ana')).toBe(2);
+    // a member only, and given by a coordinator only
+    expect((await call('POST', '/plots/take', owner.token, { count: 1, userId: '00000000-0000-4000-8000-000000000000' })).statusCode).toBe(400);
+    expect((await call('POST', '/plots/take', owner.token, { count: 1, userId: 7 })).statusCode).toBe(400);
+    expect((await call('POST', '/plots/take', people.ana.token, { count: 1, userId: people.ana.userId })).statusCode).toBe(403);
+  });
+
   it('shares the project’s plots out by a link, file after file', async () => {
     const link = await join('dee', { plots: { csvFileId: null, mode: 'share', count: 4 } });
     expect(link.json().plots).toEqual({ csvFileId: null, mode: 'share', count: 4 });

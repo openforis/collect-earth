@@ -8,7 +8,7 @@ import Stack from "@mui/material/Stack";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import { useState, type FormEvent } from "react";
-import { takePlots, type CsvColumns, type DistributionSummary } from "../api";
+import { takePlots, type CsvColumns, type Member, type TakePlotsAnswer } from "../api";
 import { useApp } from "../appContext";
 import { ErrorAlert } from "../components/ErrorAlert";
 import { columnLabel } from "../division";
@@ -19,8 +19,15 @@ import { useT } from "../i18n";
  * The coordinator takes plots of the project to assess themselves (docs/plans/2026-11-16-plots-from-the-server.md): with
  * hundreds of thousands of plots, they choose how many, of one value of a column if they like, rather than getting them
  * all. Plots nobody holds and nobody has submitted; they reach the coordinator's Collect Earth with their other plots.
+ * With `person`, the coordinator gives them to that person instead (GivePlotsDialog, which has the title).
  */
-export function TakePlots({ projectId, columns, onTaken }: { projectId: string; columns: CsvColumns; onTaken: (summary: DistributionSummary) => void }) {
+export function TakePlots({ projectId, columns, person, disabled = false, onTaken }: {
+  projectId: string;
+  columns: CsvColumns;
+  person?: Pick<Member, "userId" | "username">;
+  disabled?: boolean;
+  onTaken: (result: TakePlotsAnswer) => void;
+}) {
   const t = useT();
   const { language } = useApp();
   const [count, setCount] = useState("50");
@@ -46,8 +53,9 @@ export function TakePlots({ projectId, columns, onTaken }: { projectId: string; 
     }
     setBusy(true);
     try {
-      const result = await takePlots(projectId, wanted, column === "" ? undefined : { column, value });
-      setNotice(result.taken === 0 ? t("projectPlots.take.none") : t("projectPlots.take.done", { count: n(result.taken), free: n(result.free) }));
+      const result = await takePlots(projectId, wanted, column === "" ? undefined : { column, value }, person?.userId);
+      const said = { count: n(result.taken), free: n(result.free) };
+      setNotice(result.taken === 0 ? t("projectPlots.take.none") : person ? t("people.givePlotsDone", { name: person.username, ...said }) : t("projectPlots.take.done", said));
       onTaken(result);
     } catch (err) {
       setError(err);
@@ -58,8 +66,8 @@ export function TakePlots({ projectId, columns, onTaken }: { projectId: string; 
 
   return (
     <Stack component="form" spacing={2} onSubmit={submit} data-testid="take-plots">
-      <Typography variant="h2">{t("projectPlots.take.title")}</Typography>
-      <Typography color="text.secondary">{t("projectPlots.take.help")}</Typography>
+      {!person && <Typography variant="h2">{t("projectPlots.take.title")}</Typography>}
+      <Typography color="text.secondary">{person ? t("people.givePlotsHelp", { name: person.username }) : t("projectPlots.take.help")}</Typography>
       <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
         <TextField
           label={t("projectPlots.take.count")}
@@ -111,8 +119,8 @@ export function TakePlots({ projectId, columns, onTaken }: { projectId: string; 
         )}
       </Stack>
       <Stack direction="row">
-        <Button type="submit" variant="contained" disabled={busy}>
-          {t("projectPlots.take.submit")}
+        <Button type="submit" variant="contained" disabled={busy || disabled}>
+          {t(person ? "people.givePlots" : "projectPlots.take.submit")}
         </Button>
       </Stack>
       {notice && <Alert severity="success">{notice}</Alert>}

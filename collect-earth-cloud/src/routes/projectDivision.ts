@@ -9,7 +9,7 @@
 // - GET  /v1/projects/:pid/plots/division          who holds how many of the project's plots
 // - PUT  /v1/projects/:pid/plots/division          a division over them ({mode: even | column, ...}, dryRun?)
 // - POST /v1/projects/:pid/plots/move-unfinished   {fromUserId, toUserId, count?} over every plot file
-// - POST /v1/projects/:pid/plots/take              {count, column?, value?}: the coordinator takes plots nobody holds
+// - POST /v1/projects/:pid/plots/take              {count, column?, value?, userId?}: plots nobody holds, to the coordinator or a member
 // A division over the project is refused while its plot files break the rules (409 not_one_set): they could not be
 // one person's plots.
 import { randomInt } from 'node:crypto';
@@ -252,17 +252,20 @@ export async function registerProjectDivisionRoutes(app: FastifyInstance, store:
     return reply.send({ ...summaryOf(after), moved: result.moved, notMoved: result.notMoved, droppedChecks: result.droppedChecks } satisfies MoveUnfinishedAnswer);
   });
 
-  // Body: {count, column?, value?}: the coordinator takes `count` of the project's plots that nobody holds and nobody
+  // Body: {count, column?, value?, userId?}: the coordinator takes (or gives `userId`, a member) `count` of the project's plots that nobody holds and nobody
   // submitted, in the project's order (of those with that value in that column, one of GET plots/columns). With a
   // project of hundreds of thousands of plots, a coordinator assesses the ones they choose, not all of them.
   app.post('/v1/projects/:pid/plots/take', admin, async (request: FastifyRequest, reply: FastifyReply) => {
     const projectId = request.membership!.projectId;
-    const userId = request.userId;
+    const body = (request.body ?? {}) as { count?: unknown; column?: unknown; value?: unknown; userId?: unknown };
+    const userId = body.userId === undefined ? request.userId : body.userId;
     if (!userId) return reply.code(403).send({ error: 'forbidden', reason: 'plots are taken by a person, not a project token' });
     const project = await loadProject(store, projectId, request.log);
+    if (typeof userId !== 'string' || !project.usernames.has(userId)) {
+      return reply.code(400).send({ error: 'bad_request', reason: 'userId must be a member of the project' });
+    }
     // A plot in two files could be taken twice, and plots of a file with other columns would never reach my-plots
     if (project.broken.length > 0) return reply.code(409).send(NOT_ONE_SET(project.broken));
-    const body = (request.body ?? {}) as { count?: unknown; column?: unknown; value?: unknown };
     if (typeof body.count !== 'number' || !Number.isInteger(body.count) || body.count < 1 || body.count > MAX_MOVE) {
       return reply.code(400).send({ error: 'bad_request', reason: `count must be a whole number from 1 to ${MAX_MOVE}` });
     }
@@ -293,7 +296,7 @@ export async function registerProjectDivisionRoutes(app: FastifyInstance, store:
       const got = await store.claimUnheldPlots(projectId, f.id, userId, candidates, want - taken);
       if (typeof got === 'number') taken += got;
     }
-    await audit(store, request, 'plots.taken', { count: taken });
+    await audit(store, request, 'plots.taken', { count: taken, ...(userId === request.userId ? {} : { toUserId: userId }) });
     const after = await loadProject(store, projectId, request.log);
     return reply.send({ ...summaryOf(after), taken, free: Math.max(0, free.length - taken) } satisfies TakePlotsAnswer);
   });

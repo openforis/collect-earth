@@ -323,7 +323,7 @@ other `GET` that accepts HTML and is not under `/v1/` or `/health` returns its
 | `GET`  | `/v1/projects/:pid/plots/columns` | admin | The columns of the project's plots (every plot file, one set: `src/projectPlots.ts`), as a file's `columns` answers |
 | `GET`/`PUT` | `/v1/projects/:pid/plots/division` | admin | Who holds how many of the project's plots; a division over all of them (`even` or `column`, `dryRun`), as a file's `distribution`; 409 `not_one_set` while files break the rules (a plot in two files, other columns) |
 | `POST` | `/v1/projects/:pid/plots/move-unfinished` | admin | `{fromUserId, toUserId, count?}` over every plot file |
-| `POST` | `/v1/projects/:pid/plots/take` | admin | `{count, column?, value?}`: the coordinator takes plots nobody holds and nobody submitted → `{taken, free, …summary}` |
+| `POST` | `/v1/projects/:pid/plots/take` | admin | `{count, column?, value?, userId?}`: the coordinator takes plots nobody holds and nobody submitted, or gives them to the member `userId` → `{taken, free, …summary}` |
 
 **Dividing a plot file between people** (see `docs/plans/2026-10-29-dividing-plots.md`)
 

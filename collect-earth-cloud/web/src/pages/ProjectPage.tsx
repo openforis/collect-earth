@@ -14,7 +14,7 @@ import Forest from "@mui/icons-material/Forest";
 import { lazy, Suspense, useEffect, useMemo, useRef } from "react";
 import { SurveyReviewNotice } from "../project/SurveyReviewNotice";
 import { ApiError, getProject, type ProjectStatus, type Role } from "../api";
-import { useLocalMode } from "../appContext";
+import { useApp, useLocalMode } from "../appContext";
 import { AppShell } from "../components/AppShell";
 import { EmptyState } from "../components/EmptyState";
 import { ErrorAlert } from "../components/ErrorAlert";
@@ -39,6 +39,7 @@ const DataTab = lazy(() => import("../project/DataTab").then((m) => ({ default: 
 const MapTab = lazy(() => import("../project/MapTab").then((m) => ({ default: m.MapTab })));
 const PeopleTab = lazy(() => import("../project/PeopleTab").then((m) => ({ default: m.PeopleTab })));
 const PersonPage = lazy(() => import("./PersonPage").then((m) => ({ default: m.PersonPage })));
+const PlotFilePage = lazy(() => import("../project/PlotFilePage").then((m) => ({ default: m.PlotFilePage })));
 const PlotPage = lazy(() => import("./PlotPage").then((m) => ({ default: m.PlotPage })));
 const SetupTab = lazy(() => import("../project/SetupTab").then((m) => ({ default: m.SetupTab })));
 const ProgressTab = lazy(() => import("../project/ProgressTab").then((m) => ({ default: m.ProgressTab })));
@@ -70,7 +71,8 @@ const REVIEWER_TABS = ["training", "progress", "map", "quality"] as const satisf
 function Header({ projectId, name, role, bell = false }: { projectId: string; name: string; role: Role; bell?: boolean }) {
   const t = useT();
   const local = useLocalMode();
-  const searchContext = useMemo<SearchContext>(() => ({ role: role === "reviewer" ? "reviewer" : "admin", local }), [role, local]);
+  const ai = useApp().info.aiAvailable;
+  const searchContext = useMemo<SearchContext>(() => ({ role: role === "reviewer" ? "reviewer" : "admin", local, ai }), [role, local, ai]);
   return (
     // The bell and the settings search stay on the name's line, however long it is; without the sidebar's room, they go under a long one.
     <Box sx={{ mb: 2, display: "flex", gap: 2, flexWrap: { xs: "wrap", md: "nowrap" }, alignItems: "flex-end", justifyContent: "space-between" }}>
@@ -297,9 +299,9 @@ export function ProjectPage({
   const content = {
     progress: <ProgressTab projectId={projectId} onGo={go} />,
     setup: <SetupTab projectId={projectId} name={info.name} status={info.status} section={setupSectionOf(view, local)} fileId={fileId} onGo={go} />,
-    people: personId ? <PersonPage key={personId} projectId={projectId} userId={personId} onGo={go} /> : <PeopleTab projectId={projectId} view={viewOf("people", view)} />,
+    people: personId ? <PersonPage key={personId} projectId={projectId} userId={personId} onGo={go} /> : fileId ? <PlotFilePage key={fileId} projectId={projectId} fileId={null} onGo={go} /> : <PeopleTab projectId={projectId} view={viewOf("people", view)} />,
     map: <MapTab projectId={projectId} coordinator={!local} />,
-    data: <DataTab projectId={projectId} />,
+    data: <DataTab projectId={projectId} view={viewOf("data", view)} />,
     quality: plot ? <PlotPage key={plot} projectId={projectId} plot={plot} canOpenFiles={!local} /> : <QualityTab projectId={projectId} view={viewOf("quality", view)} />,
     training: <TrainingTab key={trainingSetId ?? "list"} projectId={projectId} setId={trainingSetId} />,
     activity: <ActivityTab projectId={projectId} />,

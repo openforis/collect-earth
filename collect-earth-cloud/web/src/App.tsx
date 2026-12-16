@@ -19,7 +19,7 @@ import { ProjectsPage } from "./pages/ProjectsPage";
 import { LocalSignedOutPage } from "./pages/LocalSignedOutPage";
 import { ResetPage } from "./pages/ResetPage";
 import { SetupPage } from "./pages/SetupPage";
-import { matchRoute, navigate, usePath, type Route } from "./router";
+import { matchRoute, navigate, PROJECT_PLOTS, usePath, type Route } from "./router";
 import { getToken, onOtherTabToken, setToken, storeLanguage } from "./storage";
 import { theme } from "./theme";
 import { startErrorReports } from "./telemetry";
@@ -52,7 +52,12 @@ function RoutedPage({ route }: { route: Route }) {
     case "project":
       return <ProjectPage key={route.projectId} projectId={route.projectId} tab={route.tab} view={route.view} />;
     case "plotFile":
-      return <ProjectPage key={route.projectId} projectId={route.projectId} tab="setup" view="plots" fileId={route.fileId} />;
+      // The project's plots are divided under People, one file's under Setup › Plots
+      return route.fileId === PROJECT_PLOTS ? (
+        <ProjectPage key={route.projectId} projectId={route.projectId} tab="people" fileId={route.fileId} />
+      ) : (
+        <ProjectPage key={route.projectId} projectId={route.projectId} tab="setup" view="plots" fileId={route.fileId} />
+      );
     case "trainingSet":
       return <ProjectPage key={route.projectId} projectId={route.projectId} tab="training" trainingSetId={route.setId} />;
     case "person":

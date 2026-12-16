@@ -216,7 +216,7 @@ export interface MoveUnfinishedAnswer extends DistributionSummary {
   droppedChecks: number;
 }
 
-/** POST /v1/projects/:pid/plots/take: the coordinator took `taken` of the project's plots; `free` are left nobody holds */
+/** POST /v1/projects/:pid/plots/take: the coordinator took (or gave a member) `taken` of the project's plots; `free` are left nobody holds */
 export interface TakePlotsAnswer extends DistributionSummary {
   taken: number;
   free: number;

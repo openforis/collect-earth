@@ -117,8 +117,59 @@ function ToolAction({ label, icon, active, ...rest }: { label: string; icon: Rea
   );
 }
 
-/** The analysis of the collected data: a pivot table and charts over the survey's own tables (what replaces Saiku). */
+/** The way to the uncertainty of the land areas, for those who have it */
+function UncertaintyButton({ projectId, role }: { projectId: string; role: Role | undefined }) {
+  const t = useT();
+  if (role !== "admin" && role !== "reviewer") return null;
+  return (
+    <Button variant="outlined" startIcon={<Calculate />} {...linkProps(pathFor({ name: "uncertainty", projectId }))}>
+      {t("uncertainty.open")}
+    </Button>
+  );
+}
+
+/** The analysis on a page of its own: for collectors and reviewers, who have no Data tab, and for shared links to a view. */
 export function AnalysisPage({ projectId }: { projectId: string }) {
+  const t = useT();
+  const project = useLoad(["project", projectId, "getProject"], () => getProject(projectId));
+  const back =
+    project.data?.role === "admin" ? pathFor({ name: "project", projectId, tab: "data" }) : pathFor({ name: "myWork", projectId });
+  return (
+    <AppShell wide>
+      <Box sx={{ mb: 2, display: "flex", gap: 2, alignItems: "center", flexWrap: "wrap" }}>
+        <Button startIcon={<ArrowBack />} {...linkProps(back)}>
+          {project.data?.name ?? t("analysis.back")}
+        </Button>
+        <UncertaintyButton projectId={projectId} role={project.data?.role} />
+      </Box>
+      <Typography variant="h1" sx={{ mb: 1 }}>
+        {t("analysis.title")}
+      </Typography>
+      <Analysis projectId={projectId} />
+    </AppShell>
+  );
+}
+
+/** The analysis in the project's Data tab (coordinators), beside the project's menu. */
+export function AnalysisSection({ projectId }: { projectId: string }) {
+  const t = useT();
+  const project = useLoad(["project", projectId, "getProject"], () => getProject(projectId));
+  return (
+    <Box data-setting="data-analysis">
+      <Box sx={{ mb: 2, display: "flex", gap: 2, alignItems: "center", justifyContent: "space-between", flexWrap: "wrap" }}>
+        <Typography variant="h2">
+          {t("analysis.title")}
+          <MoreInfo text={t("analysis.cardText")} />
+        </Typography>
+        <UncertaintyButton projectId={projectId} role={project.data?.role} />
+      </Box>
+      <Analysis projectId={projectId} />
+    </Box>
+  );
+}
+
+/** The analysis of the collected data: a pivot table and charts over the survey's own tables (what replaces Saiku). */
+function Analysis({ projectId }: { projectId: string }) {
   const t = useT();
   const { language } = useApp();
   const project = useLoad(["project", projectId, "getProject"], () => getProject(projectId));
@@ -129,23 +180,8 @@ export function AnalysisPage({ projectId }: { projectId: string }) {
     refetchOnReconnect: false,
   });
 
-  const back =
-    project.data?.role === "admin" ? pathFor({ name: "project", projectId, tab: "data" }) : pathFor({ name: "myWork", projectId });
   return (
-    <AppShell wide>
-      <Box sx={{ mb: 2, display: "flex", gap: 2, alignItems: "center", flexWrap: "wrap" }}>
-        <Button startIcon={<ArrowBack />} {...linkProps(back)}>
-          {project.data?.name ?? t("analysis.back")}
-        </Button>
-        {(project.data?.role === "admin" || project.data?.role === "reviewer") && (
-          <Button variant="outlined" startIcon={<Calculate />} {...linkProps(pathFor({ name: "uncertainty", projectId }))}>
-            {t("uncertainty.open")}
-          </Button>
-        )}
-      </Box>
-      <Typography variant="h1" sx={{ mb: 1 }}>
-        {t("analysis.title")}
-      </Typography>
+    <>
       {!project.data && project.error ? (
         <ErrorAlert error={project.error} onRetry={project.reload} />
       ) : reviewer ? (
@@ -167,7 +203,7 @@ export function AnalysisPage({ projectId }: { projectId: string }) {
       ) : data.data ? (
         <Pivot projectId={projectId} projectName={project.data?.name ?? ""} role={project.data?.role ?? "operator"} data={data.data} language={language} />
       ) : null}
-    </AppShell>
+    </>
   );
 }
 
@@ -733,7 +769,8 @@ export function Pivot({ projectId, projectName, role, data, language, standalone
   const copyLink = async () => {
     const v = viewer.current;
     if (!v) return;
-    const url = `${window.location.origin}${window.location.pathname}#view=${encodeView({ table, language, config: keepable(await v.save()) })}`;
+    // The analysis's own page, which every member can open (the Data tab is the coordinators')
+    const url = `${window.location.origin}${pathFor({ name: "analysis", projectId })}#view=${encodeView({ table, language, config: keepable(await v.save()) })}`;
     try {
       await navigator.clipboard.writeText(url);
       setNotice(t("analysis.linkCopied"));

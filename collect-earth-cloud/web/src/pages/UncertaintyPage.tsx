@@ -49,7 +49,7 @@ export function UncertaintyPage({ projectId }: { projectId: string }) {
   return (
     <AppShell wide>
       <Box sx={{ mb: 2 }}>
-        <Button startIcon={<ArrowBack />} {...linkProps(pathFor({ name: "analysis", projectId }))}>
+        <Button startIcon={<ArrowBack />} {...linkProps(pathFor(project.data?.role === "admin" ? { name: "project", projectId, tab: "data" } : { name: "analysis", projectId }))}>
           {t("uncertainty.back")}
         </Button>
       </Box>

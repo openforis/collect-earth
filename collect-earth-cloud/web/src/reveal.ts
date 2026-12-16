@@ -97,6 +97,8 @@ async function showWhenDrawn(id: string): Promise<void> {
   const heading = el;
   el = frameOf(el);
   const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+  // marked first: the mark leaves room for the app bar (theme.ts), which the scroll counts with
+  el.setAttribute("data-revealed", "");
   el.scrollIntoView({ block: "start", behavior: reduced ? "auto" : "smooth" });
   // its heading takes the focus (a screen reader reads where the search went; Tab goes on from there), else the place
   const target = (heading.matches("h2, h3, h4") ? heading : el.querySelector<HTMLElement>("h2, h3, h4")) ?? el;
@@ -104,7 +106,6 @@ async function showWhenDrawn(id: string): Promise<void> {
   // its card's outline says where the focus went: no second frame round the heading
   if (target !== el) target.setAttribute("data-reveal-focus", "");
   target.focus({ preventScroll: true });
-  el.setAttribute("data-revealed", "");
   const outlined = el;
   window.setTimeout(() => outlined.removeAttribute("data-revealed"), OUTLINE_MS);
 }

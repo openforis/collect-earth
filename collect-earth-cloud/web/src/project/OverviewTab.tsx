@@ -159,7 +159,7 @@ function SetupGlance({ projectId, overview, status }: { projectId: string; overv
     language,
   );
   return (
-    <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 } }} component="section" aria-labelledby="setup-glance-title">
+    <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 } }} component="section" aria-labelledby="setup-glance-title" data-setting="setup-start">
       <Typography variant="h2" id="setup-glance-title" gutterBottom>
         {t("summary.title")}
       </Typography>
