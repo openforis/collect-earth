@@ -47,7 +47,7 @@
   <div class="box">
     <p class="crumb"><a href="../">Collect Earth</a> › <a href="../#guides">Guides</a></p>
     <h1>Designing the sample</h1>
-    <p class="lead">Before anyone assesses a plot, you decide where the plots are: the sampling design. Collect Earth reads it from a plot file, a CSV with one row per plot. This guide shows three ways to make one: SIGRID, the global systematic grid; the dashboard's own grid generator, <span class="ui">Design the plots</span>, for a cloud project; and Collect Earth Grid Generator on Google Earth Engine, for what the dashboard does not do.</p>
+    <p class="lead">Before anyone assesses a plot, you decide where the plots are: the sampling design. Collect Earth reads it from a plot file, a CSV with one row per plot. This guide shows three ways to make one: SIGRID, the global systematic grid; the dashboard's own grid generator, <span class="ui">Create a sampling design</span>, for a cloud project; and Collect Earth Grid Generator on Google Earth Engine, for what the dashboard does not do.</p>
   </div>
 </div>
 <div class="doc">
@@ -78,7 +78,7 @@
   </ul>
   <div class="table-wrap">
     <table>
-      <thead><tr><th></th><th>SIGRID</th><th>Design the plots (dashboard)</th><th>Grid Generator (Earth Engine)</th></tr></thead>
+      <thead><tr><th></th><th>SIGRID</th><th>Create a sampling design (dashboard)</th><th>Grid Generator (Earth Engine)</th></tr></thead>
       <tbody>
         <tr><td><strong>Designs</strong></td><td>Systematic, 1 to 100 km apart</td><td>Random, systematic, stratified random</td><td>Systematic (from 100 m) or random</td></tr>
         <tr><td><strong>Area</strong></td><td>A country, its provinces or districts, optionally clipped to your own area</td><td>A country, province or district by name, or your own area file (GeoJSON or a zipped shapefile)</td><td>A country, province or district, your own Earth Engine asset, a polygon drawn on the map or pasted GeoJSON</td></tr>
@@ -98,7 +98,7 @@
   <p>That makes it <strong>iterative</strong>: start with a coarse grid (say 8 km) for a first national estimate, then intensify to 4 km, 2 km or 1 km where you need more precision. The plots already assessed keep their ids and stay part of the finer grid, so no work is lost, and assessments of later years land on exactly the same plots.</p>
   <h3>Getting a SIGRID plot file</h3>
   <ul>
-    <li><strong>On the dashboard</strong> (easiest, in a cloud project): in <span class="ui">Setup › Plots</span>, under <span class="ui">Design the plots</span>, choose <span class="ui">From SIGRID</span>. Pick the <span class="ui">Country</span>, optionally some <span class="ui">Provinces</span> or <span class="ui">Districts</span>, optionally drop your own area to keep only the plots in it, and choose the <span class="ui">Distance between plots</span>: each option shows how many plots it makes. Press <span class="ui">Make the plot file</span>.</li>
+    <li><strong>On the dashboard</strong> (easiest, in a cloud project): in <span class="ui">Project › Plots</span>, under <span class="ui">Create a sampling design</span>, choose <span class="ui">From SIGRID</span>. Pick the <span class="ui">Country</span>, optionally some <span class="ui">Provinces</span> or <span class="ui">Districts</span>, optionally drop your own area to keep only the plots in it, and choose the <span class="ui">Distance between plots</span>: each option shows how many plots it makes. Press <span class="ui">Make the sampling design</span>.</li>
     <li><strong>Downloads</strong>: Open Foris publishes one package per country, with a 1 km file tagged with province and district names (UN boundaries) and one file per coarser spacing, and 10° by 10° tiles for any area. A KMZ in the repository lets you browse them in Google Earth.</li>
     <li><strong>Generate it yourself</strong>: the <a href="https://github.com/herrtunante/SIGRID">SIGRID repository</a> holds the Java code (MIT licence) to rebuild any region or the whole world, into CSV files or a database.</li>
   </ul>
@@ -106,9 +106,9 @@
   <div class="note">SIGRID ids look like <code>8344_20552</code>, so the survey's plot id must be text, not a number. A 1 km grid of a whole country can hold millions of plots: choose the spacing that gives the number of plots your team can assess. The dashboard makes at most 50,000 plots per file; for more, download the SIGRID package.</div>
 
   <h2 id="dashboard">The grid generator on the dashboard</h2>
-  <p>In a cloud project, <span class="ui">Design the plots</span> in <span class="ui">Setup › Plots</span> is the dashboard's own grid generator. It lays plots out over an area, chosen by name or given as a file, without leaving the dashboard, and it can fill the plot file's usual columns from Google Earth Engine before the file is added. Collect Earth's own dashboard, on a computer without a server, offers neither the areas by name nor the columns.</p>
+  <p>In a cloud project, <span class="ui">Create a sampling design</span> in <span class="ui">Project › Plots</span> is the dashboard's own grid generator. It lays plots out over an area, chosen by name or given as a file, without leaving the dashboard, and it can fill the plot file's usual columns from Google Earth Engine before the file is added. Collect Earth's own dashboard, on a computer without a server, offers neither the areas by name nor the columns.</p>
   <ol class="steps">
-    <li>Under <span class="ui">Design the plots</span>, choose <span class="ui">From an area</span>.</li>
+    <li>Under <span class="ui">Create a sampling design</span>, choose <span class="ui">From an area</span>.</li>
     <li>Choose the area by name: a <span class="ui">Country</span> and, if you wish, a <span class="ui">Province</span> and a <span class="ui">District</span> (GAUL 2015 boundaries), then press <span class="ui">Use this area</span>. A whole country can take a few minutes. Or drop your own GeoJSON file, or a shapefile of polygons in a <code>.zip</code>, in latitude and longitude.</li>
     <li>Choose <span class="ui">How to lay out the plots</span>:
       <ul>
@@ -117,10 +117,11 @@
         <li><span class="ui">At random within strata</span>: the <span class="ui">Field with the strata</span> in your area file, and the <span class="ui">Plots per stratum</span>: <span class="ui">The same number in each</span>, or <span class="ui">Shared by area</span>. An area chosen by name has no strata: for this design, drop your own file.</li>
       </ul>
     </li>
-    <li>The dashboard says how many plots the design makes, and per stratum how many plots and how many km². Give the <span class="ui">Name of the plot file</span> and press <span class="ui">Create the plot file</span>. It is added to the project as if you had uploaded it, with the columns of the project's other plot files, and its plots numbered after theirs.</li>
+    <li>The dashboard says how many plots the design makes, and per stratum how many plots and how many km². Give the <span class="ui">Name of the file</span> and press <span class="ui">Create the sampling design</span>. It is added to the project as if you had uploaded it, with the columns of the project's other plot files, and its plots numbered after theirs.</li>
+    <li>Check the project's areas on the card <span class="ui">Strata and areas</span>, below. A design fills them in where it can: from your own area's polygons, or for a SIGRID grid by province or district. When the project already has areas, they change only if you press <span class="ui">Use the design's areas</span>.</li>
   </ol>
   <p>An outline chosen by name is simplified so that it stays small: a province's or a district's to about 100 m, a country's to about 500 m (1,600 m for the largest), and the dashboard says so when it is more than 100 m. Plots that close to the border may fall just outside it. Canada and its territory Nunavut cannot be chosen by name: upload their boundary as a file.</p>
-  <figure><img src="../img/screens/design-area.png" alt="Design the plots: Spain, Comunidad de Madrid and the district of Madrid chosen by name, and a grid of plots 4,000 metres apart that makes 500 plots" loading="lazy"><figcaption>An area chosen by name, the district of Madrid, with plots laid out on a grid 4 km apart.</figcaption></figure>
+  <figure><img src="../img/screens/design-area.png" alt="Create a sampling design: an area given as a file, and a grid of plots 4,000 metres apart that makes 1,143 plots" loading="lazy"><figcaption>An area given as a GeoJSON file, with plots laid out on a grid 4 km apart. On a server set up for it, the choice of an area by name is under the file.</figcaption></figure>
   <h3 id="columns">Columns from Earth Engine</h3>
   <p>A plot file can have its columns filled just before it is added: one designed here, a SIGRID grid, or a CSV you drag in. When its first row names columns called <code>elevation</code>, <code>slope</code>, <code>aspect</code>, <code>climate</code>, <code>soil</code>, <code>gez</code> (ecological zone), <code>kapos</code> (mountain class), or <code>country</code>, <code>province</code> and <code>district</code> (also <code>adm0nm</code>, <code>adm1nm</code>, <code>adm2nm</code>), and some of their cells are empty or 0, the dashboard asks <span class="ui">Fill the columns from Earth Engine?</span>, with how many plots and which columns. It asks every time, and only on a server set up for it.</p>
   <ul>
@@ -128,7 +129,7 @@
     <li><span class="ui">Upload as it is</span> sends nothing outside your server: the columns stay as they are, with elevation, slope and aspect at 0.</li>
   </ul>
   <p>If Earth Engine is busy the dashboard tries again by itself. If it still fails, <span class="ui">Try again</span> sends only the plots still missing, and <span class="ui">Upload without the columns</span> adds the file as it was; nothing is uploaded half filled. Land productivity and columns from your own layers are not filled here: for those, use the Grid Generator on Earth Engine. A server of your own offers the areas by name and the columns only when it is set up for them (<a href="own-server.html#options">Optional settings</a>).</p>
-  <figure><img src="../img/screens/design-fill-columns.png" alt="The question Fill the columns from Earth Engine?, for 500 plots with empty elevation, slope, aspect, climate, soil, gez, country, province and district, with the buttons Upload as it is and Fill the columns" loading="lazy"><figcaption>Before the plot file is added: fill its empty columns from Earth Engine, or upload it as it is.</figcaption></figure>
+  <figure class="narrow"><img src="../img/screens/design-fill-columns.png" alt="The question Fill the columns from Earth Engine?, for 500 plots with empty elevation, slope, aspect, climate, soil, gez, country, province and district, with the buttons Upload as it is and Fill the columns" loading="lazy"><figcaption>Before the plot file is added: fill its empty columns from Earth Engine, or upload it as it is.</figcaption></figure>
 
   <h2 id="gee">The Grid Generator on Google Earth Engine</h2>
   <p>The <a href="https://collectearth.users.earthengine.app/view/collect-earth-grid-generator">Collect Earth Grid Generator</a>, an app on Google Earth Engine, does what the dashboard does not: a projection of your choice, your own Earth Engine assets, a polygon drawn on the map, land productivity, and columns from your own layers. It needs no cloud project. It makes a systematic or random grid and adds data from Earth Engine to every plot, ready for Collect Earth. There is a <a href="https://www.youtube.com/watch?v=Nad3gPLV9DU">video tutorial</a>.</p>
@@ -153,7 +154,7 @@
 
   <h2 id="use">Using the plot file</h2>
   <ul>
-    <li><strong>Cloud project</strong>: upload the CSV in <span class="ui">Setup › Plots</span> (files made on the dashboard are there already), then give it out: whole, divided evenly, or by a column such as the province. The project's plots are one set: every plot file has the same columns, and a plot is in one file only. Each person's plots reach their Collect Earth by themselves. See <a href="coordinators.html#plots">Running a cloud project</a>.</li>
+    <li><strong>Cloud project</strong>: upload the CSV in <span class="ui">Project › Plots</span> (files made on the dashboard are there already), then give the plots out on <span class="ui">People</span>: divided evenly, by a column such as the province, or a number to one person. The project's plots are one set: every plot file has the same columns, and a plot is in one file only. Each person's plots reach their Collect Earth by themselves. See <a href="coordinators.html#plots">Running a cloud project</a>.</li>
     <li><strong>On one computer</strong>: in Collect Earth, <span class="ui">Settings › Project › Path to CSV file with plot data</span>. The settings show how many plots the file holds, its first rows and where the plots are.</li>
     <li><strong>Large plot files</strong>: Collect Earth is made for up to 40,000 plots in a file. A larger file still works but opens more slowly, and Collect Earth warns about it.</li>
     <li><strong>The plot's shape</strong> on the imagery (a square, a circle, a hexagon, clusters, and the sampling points inside it) is set in <span class="ui">Settings › Plot layout</span>; in a cloud project, the coordinator sets it for everyone on the dashboard (<a href="coordinators.html#layout">Plot layout and imagery windows</a>). A plot file can also carry its own polygons in a WKT, KML or GeoJSON column, drawn as they are.</li>

@@ -247,7 +247,7 @@
 
   <h3>Backups and restoring</h3>
   <p>The database is backed up every night, the last 7 copies are kept, and it can be put back as it was at any minute of the last 7 days. To restore, open the <a href="https://console.cloud.google.com/sql/instances">Cloud SQL console</a>, the database <code>ce-cloud-db</code>, then <span class="ui">Backups</span> (<a href="https://cloud.google.com/sql/docs/postgres/backup-recovery/restoring">Google's guide</a>). Restoring replaces all current data, so download each project's data first. Try a restore once before the real work starts, so you know it works.</p>
-  <p>For a copy outside Google Cloud, download each project's data from its <span class="ui">Data</span> tab now and then: a spreadsheet, or a Collect Earth backup that can start the project again anywhere.</p>
+  <p>For a copy outside Google Cloud, download each project's data from its <span class="ui">Data › Export data</span> page now and then: a spreadsheet, or a Collect Earth backup that can start the project again anywhere.</p>
 
   <h3>Security checklist</h3>
   <ul>
@@ -266,10 +266,10 @@
   <h2 id="move">Moving a project to your server</h2>
   <p>A project that started on cloud.collectearth.org, or on a computer, moves with its survey and its plots:</p>
   <ol class="steps">
-    <li>On the old project's <span class="ui">Data</span> tab, take a <span class="ui">Collect Earth backup</span>. From a computer, export <em>XML (compressed)</em> instead.</li>
+    <li>In the old project's <span class="ui">Data › Export data</span>, take a <span class="ui">Collect Earth backup</span>. From a computer, export <em>XML (compressed)</em> instead.</li>
     <li>On your server, <span class="ui">My projects › New project › From a Collect Earth backup</span>, with the project's plot file. The survey and the plots already assessed come in; the submitted plots go into a plot file of their own, ending in <code>_done.csv</code>, to leave out when you give out plots, and the others into a plot file for the remaining work. A plot can be in one plot file of a project only, so don't upload the whole plot file again afterwards.</li>
     <li>Invite the team again, and give out the plots. Interpreters join the new project with its link, as the first time.</li>
-    <li>When everything is there, delete the old project (in its <span class="ui">Setup › Project</span>).</li>
+    <li>When everything is there, delete the old project (in its <span class="ui">Project › General</span>).</li>
   </ol>
 
   <h2 id="docker">On any other host, with Docker</h2>
