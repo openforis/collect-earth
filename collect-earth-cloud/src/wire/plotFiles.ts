@@ -131,6 +131,10 @@ export interface ReplaceImpact {
   removedPlots: number;
   heldRemoved: number;
   submittedRemoved: number;
+  /** Of the plots left out, the checks drawn automatically on them (each a copy given to someone), which go with them */
+  checksRemoved: number;
+  /** Of the plots left out, this file's reference plots, which stop being reference plots (and lose their copies) */
+  referenceRemoved: number;
   keptPlots: number;
   newPlots: number;
   divided: boolean;

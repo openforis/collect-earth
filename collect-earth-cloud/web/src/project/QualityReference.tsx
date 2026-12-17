@@ -748,17 +748,20 @@ export function QualityReference({ projectId, canEdit, forms = true, onSetup }: 
                   {data.external.count > 0 && <ExternalReference projectId={projectId} figures={data.figures} set={data} onChanged={(text) => (setMessage(text), reload())} />}
                 </>
               ) : (
-                <ExternalReference projectId={projectId} figures={data.figures} set={editing && data.coordinator ? data : null} onChanged={(text) => (setMessage(text), reload())} />
-              )}
-              {editing && data.coordinator && (data.files.length > 0 || data.plots.length > 0) && (
                 <>
-                  <PlotList projectId={projectId} view={data} onDone={(next, removed) => changed(next, t("reference.removed", { count: n(removed) }))} />
-                  <AddForm projectId={projectId} view={data} onDone={(next, marked) => changed(next, t("reference.added", { count: n(marked) }))} />
-                  {data.wholeFiles.length > 0 && (
-                    <Typography variant="body2" color="text.secondary">
-                      {t("reference.wholeFiles", { files: data.wholeFiles.map((f) => f.filename).join(", ") })}
-                    </Typography>
+                  {/* The usual way first, the plots marked here; answers from a file of one's own are the other way */}
+                  {editing && data.coordinator && (
+                    <>
+                      <PlotList projectId={projectId} view={data} onDone={(next, removed) => changed(next, t("reference.removed", { count: n(removed) }))} />
+                      <AddForm projectId={projectId} view={data} onDone={(next, marked) => changed(next, t("reference.added", { count: n(marked) }))} />
+                      {data.wholeFiles.length > 0 && (
+                        <Typography variant="body2" color="text.secondary">
+                          {t("reference.wholeFiles", { files: data.wholeFiles.map((f) => f.filename).join(", ") })}
+                        </Typography>
+                      )}
+                    </>
                   )}
+                  <ExternalReference projectId={projectId} figures={data.figures} set={editing && data.coordinator ? data : null} onChanged={(text) => (setMessage(text), reload())} />
                 </>
               )}
             </Stack>
