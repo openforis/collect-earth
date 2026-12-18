@@ -10,6 +10,7 @@ import DialogContentText from "@mui/material/DialogContentText";
 import DialogTitle from "@mui/material/DialogTitle";
 import Checkbox from "@mui/material/Checkbox";
 import FormControlLabel from "@mui/material/FormControlLabel";
+import Switch from "@mui/material/Switch";
 import RadioGroup from "@mui/material/RadioGroup";
 import Radio from "@mui/material/Radio";
 import FormLabel from "@mui/material/FormLabel";
@@ -172,7 +173,8 @@ import { csvBlob } from "../csv";
 import { ExplainButton, HelpContext, ListHelp, SuggestRulesDialog, TranslateDialog, WriteDescription, type SurveyHelp } from "./SurveyHelp";
 import { ReviewPanel, useSurveyReview } from "./SurveyReview";
 import { OPEN_REVIEW_EVENT, useSurveyReviewWatch } from "./surveyReviewWatch";
-import { CalculatedCases } from "./CalculatedCases";
+import { CalculatedCases, conditionText, resultWords } from "./CalculatedCases";
+import { resultOf } from "./calculatedView";
 import { AddPlotFileDialog, PlotFileColumn, PlotFileColumnsContext } from "./PlotFileAttribute";
 import { WriteCalculatedDialog } from "./CalculatedAssistant";
 import { columnsToAdd } from "./plotFileView";
@@ -3078,6 +3080,30 @@ function QuestionView({ w, q, inTable, table, siblings, page, panel = false, onL
         )}
     </>
   );
+  // What fills an asked question in advance: its defaults, read as a calculated value's cases (the row's number is said by its chip)
+  const defaultsPart = q.defaults && !q.rowNumber && (
+    <Box>
+      <Detail>{t("survey.defaults.explain")}</Detail>
+      <Box component="ol" sx={{ m: 0, pl: 3 }}>
+        {q.defaults.map((f, i) => (
+          <Typography component="li" variant="body2" key={i} sx={{ overflowWrap: "anywhere" }}>
+            {conditionText(w, f)} → <Box component="span" sx={{ fontWeight: 600 }}>{resultWords(w, q, resultOf(f))}</Box>
+          </Typography>
+        ))}
+      </Box>
+    </Box>
+  );
+  // Left off the form (ui:hide) or back on it; not what Collect Earth fills, nor one hidden by a condition that never holds
+  const hidePart = edit && !q.fixed && !q.fromPlotFile && !q.rowNumber && (q.uiHide || !q.hidden) && (
+    <Box>
+      <FormControlLabel
+        control={<Switch checked={q.uiHide === true} disabled={edit.busy || (!q.uiHide && !q.formulas && q.required !== "never")}
+          onChange={(e) => edit.change([{ op: "setHidden", id: q.id, hidden: e.target.checked }])} />}
+        label={t("survey.hide.switch")}
+      />
+      {!q.uiHide && !q.formulas && q.required !== "never" && <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>{t("survey.hide.required")}</Typography>}
+    </Box>
+  );
   const namePart = (
     <>
         <Typography variant="caption" color="text.secondary" sx={{ overflowWrap: "anywhere" }}>
@@ -3108,7 +3134,9 @@ function QuestionView({ w, q, inTable, table, siblings, page, panel = false, onL
             )}
             {sublistPart}
             {answersPart}
+            {defaultsPart}
             {namePart}
+            {hidePart}
             <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: "wrap" }}>
               {edit && canRetype(q) && (
                 <Button size="small" variant="outlined" startIcon={<EditOutlined />} disabled={edit.busy} onClick={() => setRetyping("type")}>
@@ -3171,6 +3199,7 @@ function QuestionView({ w, q, inTable, table, siblings, page, panel = false, onL
       {answersPart}
       {rulesPart}
       {formulasPart}
+      {defaultsPart}
       {namePart}
     </DropBox>
   );

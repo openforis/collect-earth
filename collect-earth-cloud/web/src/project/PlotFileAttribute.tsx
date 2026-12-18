@@ -96,6 +96,13 @@ export function PlotFileColumn({ w, q, editable, busy, onChange }: {
           label={t("survey.plotFile.showReadOnly")}
         />
       )}
+      {/* A line of the form's header: Collect Earth shows it only for a value that is not a field of the form */}
+      {(editable || q.inHeader) && (
+        <FormControlLabel
+          control={<Switch checked={q.inHeader === true} disabled={busy || !editable || q.showReadOnly === true} onChange={(e) => onChange([{ op: "setInHeader", id: q.id, shown: e.target.checked }])} />}
+          label={t("survey.plotFile.inHeader")}
+        />
+      )}
     </Stack>
   );
 }

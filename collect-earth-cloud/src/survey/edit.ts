@@ -349,6 +349,10 @@ export class SurveyEdit {
         return void this.addPlotFileAttribute(op);
       case 'setShowReadOnly':
         return this.setShowReadOnly(op.id, op.shown);
+      case 'setInHeader':
+        return this.setInHeader(op.id, op.shown);
+      case 'setHidden':
+        return this.setHidden(op.id, op.hidden);
       case 'addList':
         // Collect refuses a list of no answers (<items/>)
         if (op.items.length === 0) throw new SurveyEditError('A list needs at least one answer.', 'emptyList');
@@ -1155,6 +1159,26 @@ export class SurveyEdit {
   }
 
   /** An expression typed in the designer, checked as Collect checks it, from the place of a question or table */
+  /** Collect Earth shows it as a line of the form's header (when it is not shown as a field) */
+  setInHeader(id: number, shown: boolean): void {
+    const node = this.nodeById(id);
+    if (!this.fromPlotFile(node)) throw new SurveyEditError('Only a value of the plot file is shown in the header.');
+    setAttr(node, `${this.earthPrefix()}:includeinheader`, shown ? 'true' : undefined);
+  }
+
+  /** Left off the form (ui:hide), or back on it; a required question stays, as nobody could answer it hidden */
+  setHidden(id: number, hidden: boolean): void {
+    const node = this.nodeById(id);
+    const name = attrValue(this.doc, node, 'name') ?? '';
+    if (node.name === 'entity' || this.fromPlotFile(node)) throw new SurveyEditError('Only a question or a calculated value is hidden.');
+    if (isFixed(name, attrValue(this.doc, node, 'key') === 'true')) throw new SurveyEditError(`${name} is one of the fields Collect Earth needs.`);
+    const ui = this.uiPrefix();
+    if (!ui) throw new SurveyEditError('The survey has no pages: add them in Collect\'s Survey Designer.');
+    const required = attrValue(this.doc, node, 'required') === 'true' || (attrValue(this.doc, node, 'requiredIf') ?? '').trim() !== '';
+    if (hidden && required && attrValue(this.doc, node, 'calculated') !== 'true') throw new SurveyEditError(`${name} is required: a required question cannot be hidden.`);
+    setAttr(node, `${ui}:hide`, hidden ? 'true' : undefined);
+  }
+
   checkText(id: number, kind: ExpressionKind, text: string) {
     return checkExpression(this.schemaNode(this.nodeById(id)), kind, text);
   }
@@ -1649,6 +1673,8 @@ export function operationFor(op: SurveyOperation, from: SurveyEdit, to: SurveyEd
     case 'setExpression':
     case 'setFormulas':
     case 'setShowReadOnly':
+    case 'setInHeader':
+    case 'setHidden':
     case 'deleteTable': {
       const id = map(op.id);
       return id === null ? null : { ...op, id };

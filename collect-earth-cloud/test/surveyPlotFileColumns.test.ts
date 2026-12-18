@@ -98,8 +98,21 @@ describe('adding an attribute from the plot file, and showing one read only', ()
     expect((await design()).design!.fromPlotFile.find((q) => q.name === 'elevation')!.showReadOnly).toBe(true);
     expect((await save([{ op: 'setShowReadOnly', id: elevation.id, shown: false }])).statusCode).toBe(200);
     expect((await design()).design!.fromPlotFile.find((q) => q.name === 'elevation')!.showReadOnly).toBeUndefined();
+    expect((await save([{ op: 'setInHeader', id: elevation.id, shown: true }])).statusCode).toBe(200);
+    expect((await design()).design!.fromPlotFile.find((q) => q.name === 'elevation')!.inHeader).toBe(true);
+    expect((await save([{ op: 'setInHeader', id: elevation.id, shown: false }])).statusCode).toBe(200);
+    expect((await design()).design!.fromPlotFile.find((q) => q.name === 'elevation')!.inHeader).toBeUndefined();
     // Not a value of the plot file; a name taken
     const asked = (await design()).design!.pages.flatMap((pg) => pg.items).find((i) => i.kind === 'question')!;
+    expect((await save([{ op: 'setInHeader', id: asked.id, shown: true }])).statusCode).toBe(400);
+    // A question left off the form and put back; a required one, a plot file's value and a key stay
+    const free = (await design()).design!.pages.flatMap((pg) => pg.items).find((i) => i.kind === 'question' && i.required === 'never')!;
+    expect((await save([{ op: 'setHidden', id: free.id, hidden: true }])).statusCode).toBe(200);
+    expect((await design()).design!.hidden.find((q) => q.name === free.name)).toMatchObject({ uiHide: true, hidden: true });
+    expect((await save([{ op: 'setRequired', id: free.id, required: true }, { op: 'setHidden', id: free.id, hidden: false }])).statusCode).toBe(200);
+    expect((await design()).design!.pages.flatMap((pg) => pg.items).some((i) => i.name === free.name)).toBe(true);
+    expect((await save([{ op: 'setHidden', id: free.id, hidden: true }])).statusCode).toBe(400);
+    expect((await save([{ op: 'setHidden', id: elevation.id, hidden: true }])).statusCode).toBe(400);
     expect((await save([{ op: 'setShowReadOnly', id: asked.id, shown: true }])).statusCode).toBe(400);
     expect((await save([{ op: 'addPlotFileAttribute', label: { en: 'Again' }, name: 'region', type: 'text' }])).statusCode).toBe(400);
   });
