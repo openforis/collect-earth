@@ -406,6 +406,10 @@ export type SurveyOperation =
   | { op: 'addPlotFileAttribute'; label: Localized; name: string; type: 'integer' | 'decimal' | 'text' | 'choice'; list?: string }
   /** Whether the form shows an attribute filled from the plot file, read only (Collect Earth's showReadOnlyField) */
   | { op: 'setShowReadOnly'; id: number; shown: boolean }
+  /** Whether the form's header shows an attribute filled from the plot file, as a line (collectearth:includeinheader) */
+  | { op: 'setInHeader'; id: number; shown: boolean }
+  /** Whether a question or calculated value is left off the form (ui:hide); its answers stay */
+  | { op: 'setHidden'; id: number; hidden: boolean }
   /** A new answer list, its name made from its label when not given */
   | { op: 'addList'; name?: string; label: Localized; items: NewItem[] }
   /** A list no question uses */

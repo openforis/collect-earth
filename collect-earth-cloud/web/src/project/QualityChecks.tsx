@@ -145,6 +145,8 @@ function RuleForm({ projectId, view, onSaved }: { projectId: string; view: Sampl
   const projectError = error && !error.file ? error : null;
   // The warnings follow the form as typed (the server gives the same ones for the saved rule).
   const warnings = formWarnings(form, view.members);
+  // Who receives checks matters once something draws them: the project's rule, or a file's own
+  const drawing = form.firstNOn || form.percentOn || Object.values(form.files).some((f) => f.use === "own");
   return (
     <Stack spacing={2}>
       <Stack spacing={1}>
@@ -185,7 +187,7 @@ function RuleForm({ projectId, view, onSaved }: { projectId: string; view: Sampl
           </Typography>
         )}
       </Stack>
-      <FormControl>
+      {drawing && <FormControl>
         <FormLabel id={`${idBase}-checkers`}>{t("checks.checkers")}</FormLabel>
         <RadioGroup aria-labelledby={`${idBase}-checkers`} value={form.checkersAll ? "all" : "some"} onChange={(e) => change({ checkersAll: e.target.value === "all" })}>
           <FormControlLabel value="all" control={<Radio />} label={t("checks.checkersAll")} />
@@ -207,7 +209,7 @@ function RuleForm({ projectId, view, onSaved }: { projectId: string; view: Sampl
             ))}
           </FormGroup>
         )}
-      </FormControl>
+      </FormControl>}
       {view.files.length > 0 && (
         <Stack spacing={1}>
           <Typography variant="h3">{t("checks.filesTitle")}</Typography>
@@ -418,8 +420,9 @@ export function QualityChecks({ projectId }: { projectId: string }) {
               </Alert>
             )}
             <RuleForm projectId={projectId} view={data} onSaved={setData} />
-            <DrawStatus projectId={projectId} view={data} onDrawn={setData} />
-            <Load view={data} />
+            {/* The draws and who holds checks, once there is something to draw or to show: with checks off, only the rule */}
+            {(data.active || data.lastDraw !== null) && <DrawStatus projectId={projectId} view={data} onDrawn={setData} />}
+            {(data.active || data.checkers.some((c) => c.open + c.done > 0)) && <Load view={data} />}
           </>
         )}
       </Stack>

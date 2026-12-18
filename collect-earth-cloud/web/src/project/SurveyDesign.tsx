@@ -10,6 +10,7 @@ import DialogContentText from "@mui/material/DialogContentText";
 import DialogTitle from "@mui/material/DialogTitle";
 import Checkbox from "@mui/material/Checkbox";
 import FormControlLabel from "@mui/material/FormControlLabel";
+import Switch from "@mui/material/Switch";
 import RadioGroup from "@mui/material/RadioGroup";
 import Radio from "@mui/material/Radio";
 import FormLabel from "@mui/material/FormLabel";
@@ -172,7 +173,8 @@ import { csvBlob } from "../csv";
 import { ExplainButton, HelpContext, ListHelp, SuggestRulesDialog, TranslateDialog, WriteDescription, type SurveyHelp } from "./SurveyHelp";
 import { ReviewPanel, useSurveyReview } from "./SurveyReview";
 import { OPEN_REVIEW_EVENT, useSurveyReviewWatch } from "./surveyReviewWatch";
-import { CalculatedCases } from "./CalculatedCases";
+import { CalculatedCases, conditionText, resultWords } from "./CalculatedCases";
+import { resultOf } from "./calculatedView";
 import { AddPlotFileDialog, PlotFileColumn, PlotFileColumnsContext } from "./PlotFileAttribute";
 import { WriteCalculatedDialog } from "./CalculatedAssistant";
 import { WriteQuestionsDialog } from "./QuestionsAssistant";
@@ -1470,7 +1472,7 @@ function MarksLegend({ w }: { w: Words }) {
     [<FactCheckOutlined key="c" />, "survey.designer.mark.checks"],
     [<CalculateOutlined key="f" />, "survey.designer.mark.calculated"],
     [<VisibilityOffOutlined key="h" />, "survey.designer.mark.hidden"],
-    [<KeyOutlined key="k" />, "survey.key.numbered"],
+    [<KeyOutlined key="k" />, "survey.termName.key"],
   ];
   return (
     <Box sx={{ px: 1, pt: 2 }}>
@@ -1501,7 +1503,7 @@ function marksOf(w: Words, q: DesignQuestion): ReactNode {
       {q.rules.length > 0 && <Mark title={t("survey.designer.mark.checks")}><FactCheckOutlined /></Mark>}
       {q.formulas && <Mark title={t("survey.designer.mark.calculated")}><CalculateOutlined /></Mark>}
       {q.hidden && !q.formulas && <Mark title={t("survey.designer.mark.hidden")}><VisibilityOffOutlined /></Mark>}
-      {q.rowNumber && <Mark title={t("survey.key.numbered")}><KeyOutlined /></Mark>}
+      {q.key && <Mark title={t(q.rowNumber ? "survey.key.numbered" : "survey.termName.key")}><KeyOutlined /></Mark>}
     </>
   );
 }
@@ -1882,6 +1884,7 @@ function TablePanel({ w: survey, table, siblings, page, onSelect }: { w: Words; 
   const { t } = w;
   if (!edit) return null;
   const list = table.rowsList ? w.lists.get(table.rowsList) : undefined;
+  const key = table.columns.find((c) => c.key);
   const { kind, numbered } = tableRows(w, table);
   return (
     <ToolWords.Provider value>
@@ -1899,6 +1902,7 @@ function TablePanel({ w: survey, table, siblings, page, onSelect }: { w: Words; 
         <Group title={t("survey.designer.group.rows")} tips={list ? ["codeList", "name"] : ["name"]}>
           <Detail>{kind}</Detail>
           {numbered && <Detail>{numbered}</Detail>}
+          {list && key && <Detail>{t("survey.table.keyOfList", { key: textIn(key.label, w.language, w.design.languages) || key.name })}</Detail>}
           {list && <Detail>{t("survey.answers", { items: answersText(w, list.items) })}</Detail>}
           {list && (
             <Box>
@@ -2940,11 +2944,11 @@ function QuestionView({ w, q, inTable, table, siblings, page, panel = false, onL
         <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: "wrap", my: 0.5 }}>
           <Chip size="small" icon={<TypeIcon />} label={t(TYPE_KEYS[q.type])} />
           {required && q.required === "always" && !requiredBox && <Chip size="small" color="primary" variant="outlined" icon={<EmergencyOutlined />} label={required} />}
-          {/* A table's key column gives its rows, said on the table already */}
+          {/* A table's key column gives its rows: in the survey as it reads, said on the table already */}
           {q.key && !inTable && <Chip size="small" variant="outlined" icon={<KeyOutlined />} label={t("survey.key")} />}
           {/* The key of rows the person collecting adds: numbered by Collect (never asked), or typed */}
           {q.rowNumber && <Chip size="small" color="primary" variant="outlined" icon={<KeyOutlined />} label={t("survey.key.numbered")} />}
-          {q.key && inTable && !q.rowNumber && table?.rowsList === null && table.layout !== "group" && <Chip size="small" variant="outlined" icon={<KeyOutlined />} label={t("survey.key.row")} />}
+          {q.key && inTable && !q.rowNumber && table && (panel || table.rowsList === null) && table.layout !== "group" && <Chip size="small" variant="outlined" icon={<KeyOutlined />} label={t("survey.key.row")} />}
           {(q.hidden || q.rowNumber) && <Chip size="small" variant="outlined" icon={<VisibilityOffOutlined />} label={t("survey.notShown")} />}
           {q.formulas && <Chip size="small" variant="outlined" icon={<CalculateOutlined />} label={t("survey.isCalculated")} />}
           {q.layout && (
@@ -3107,6 +3111,30 @@ function QuestionView({ w, q, inTable, table, siblings, page, panel = false, onL
         )}
     </>
   );
+  // What fills an asked question in advance: its defaults, read as a calculated value's cases (the row's number is said by its chip)
+  const defaultsPart = q.defaults && !q.rowNumber && (
+    <Box>
+      <Detail>{t("survey.defaults.explain")}</Detail>
+      <Box component="ol" sx={{ m: 0, pl: 3 }}>
+        {q.defaults.map((f, i) => (
+          <Typography component="li" variant="body2" key={i} sx={{ overflowWrap: "anywhere" }}>
+            {conditionText(w, f)} → <Box component="span" sx={{ fontWeight: 600 }}>{resultWords(w, q, resultOf(f))}</Box>
+          </Typography>
+        ))}
+      </Box>
+    </Box>
+  );
+  // Left off the form (ui:hide) or back on it; not what Collect Earth fills, nor one hidden by a condition that never holds
+  const hidePart = edit && !q.fixed && !q.fromPlotFile && !q.rowNumber && (q.uiHide || !q.hidden) && (
+    <Box>
+      <FormControlLabel
+        control={<Switch checked={q.uiHide === true} disabled={edit.busy || (!q.uiHide && !q.formulas && q.required !== "never")}
+          onChange={(e) => edit.change([{ op: "setHidden", id: q.id, hidden: e.target.checked }])} />}
+        label={t("survey.hide.switch")}
+      />
+      {!q.uiHide && !q.formulas && q.required !== "never" && <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>{t("survey.hide.required")}</Typography>}
+    </Box>
+  );
   const namePart = (
     <>
         <Typography variant="caption" color="text.secondary" sx={{ overflowWrap: "anywhere" }}>
@@ -3126,9 +3154,20 @@ function QuestionView({ w, q, inTable, table, siblings, page, panel = false, onL
           </Group>
           <Group title={t("survey.designer.group.answer")} tips={list ? ["type", "codeList", "name"] : ["type", "name"]}>
             {chipsPart}
+            {q.key && list && table?.rowsList === list.name && (
+              <Detail>
+                {t("survey.key.ofList", {
+                  entity: textIn(table.label, w.language, w.design.languages) || table.name,
+                  list: textIn(list.label, w.language, w.design.languages) || list.name,
+                  choice: t("survey.table.rowsOfList"),
+                })}
+              </Detail>
+            )}
             {sublistPart}
             {answersPart}
+            {defaultsPart}
             {namePart}
+            {hidePart}
             <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: "wrap" }}>
               {edit && canRetype(q) && (
                 <Button size="small" variant="outlined" startIcon={<EditOutlined />} disabled={edit.busy} onClick={() => setRetyping("type")}>
@@ -3153,7 +3192,8 @@ function QuestionView({ w, q, inTable, table, siblings, page, panel = false, onL
               <TypeDialog w={w} q={q} onClose={() => setRetyping(null)} onDone={(type, listName) => edit.submit([{ op: "setType", id: q.id, type, ...(listName !== undefined ? { list: listName } : {}) }])} />
             )}
           </Group>
-          {(siblings || q.shownWhen || q.rules.length > 0 || q.required !== "never") && (
+          {/* Nothing to set on a key or another field Collect Earth fills: no empty group */}
+          {((siblings && !q.fixed) || kinds.length > 0 || q.shownWhen || q.rules.length > 0 || (!q.fixed && q.required !== "never")) && (
             <Group title={t("survey.designer.group.logic")} tips={["relevant", "required", "check"]}>
               {siblings && <ItemTools w={w} item={q} siblings={siblings} page={page} table={table} part="logic" />}
               {siblings && canShow(q) && !q.shownWhen && <Detail>{t("survey.designer.relevantAlways")}</Detail>}
@@ -3190,6 +3230,7 @@ function QuestionView({ w, q, inTable, table, siblings, page, panel = false, onL
       {answersPart}
       {rulesPart}
       {formulasPart}
+      {defaultsPart}
       {namePart}
     </DropBox>
   );
@@ -3786,7 +3827,7 @@ function ItemTools({ w, item, siblings, page, table, part }: {
     <Stack direction="row" spacing={part ? 1 : 0.5} useFlexGap sx={{ flexWrap: "wrap", alignItems: "center", my: 0.5 }}>
       {/* The fields Collect Earth fills stay where they are (the server refuses moving them) */}
       {!part && place && (item.kind === "table" || !item.fixed) && <DragHandle from={{ place, id: item.id }} />}
-      {actions && (
+      {actions && (item.kind === "table" || !item.fixed) && (
       <MoveButtons
         label={label}
         up={moveTarget(siblings, item.id, -1)}
@@ -3794,7 +3835,7 @@ function ItemTools({ w, item, siblings, page, table, part }: {
         onMove={(to) => edit.change([{ op: "moveQuestion", id: item.id, ...(to.before !== undefined ? { before: to.before } : {}) }])}
       />
       )}
-      {actions && page !== undefined && others.length > 0 && (
+      {actions && (item.kind === "table" || !item.fixed) && page !== undefined && others.length > 0 && (
         <>
           <ToolButton title={t("survey.edit.moveTo")} label={`${t("survey.edit.moveTo")}: ${label}`} disabled={edit.busy} onClick={(e) => setMenu(e.currentTarget)}>
             <DriveFileMoveOutlined fontSize="small" />

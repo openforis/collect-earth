@@ -89,7 +89,7 @@ function refusalOf(err: SurveyEditError): SurveyChangeRefusal {
 const UNREADABLE = { error: 'unreadable', reason: 'the survey of the project file cannot be read' };
 
 /** The changes whose impact reads no plot */
-const CHEAP_IMPACT = new Set<SurveyOperation['op']>(['setText', 'addLanguage', 'addPage', 'movePage', 'deletePage', 'addQuestion', 'moveQuestion', 'copyQuestion', 'addList', 'addItem', 'moveItem', 'addTable', 'addPlotFileAttribute', 'setShowReadOnly']);
+const CHEAP_IMPACT = new Set<SurveyOperation['op']>(['setText', 'addLanguage', 'addPage', 'movePage', 'deletePage', 'addQuestion', 'moveQuestion', 'copyQuestion', 'addList', 'addItem', 'moveItem', 'addTable', 'addPlotFileAttribute', 'setShowReadOnly', 'setInHeader', 'setHidden']);
 /** The most tries of a change on a plot one impact request makes */
 const MAX_IMPACT_TRIES = 500_000;
 
@@ -297,6 +297,10 @@ function readOperation(raw: unknown): SurveyOperation | null {
     }
     case 'setShowReadOnly':
       return Number.isInteger(o.id) && typeof o.shown === 'boolean' ? { op: 'setShowReadOnly', id: o.id as number, shown: o.shown } : null;
+    case 'setInHeader':
+      return Number.isInteger(o.id) && typeof o.shown === 'boolean' ? { op: 'setInHeader', id: o.id as number, shown: o.shown } : null;
+    case 'setHidden':
+      return Number.isInteger(o.id) && typeof o.hidden === 'boolean' ? { op: 'setHidden', id: o.id as number, hidden: o.hidden } : null;
     case 'setFormulas': {
       if (!Number.isInteger(o.id)) return null;
       const formulas = readFormulas(o.formulas);

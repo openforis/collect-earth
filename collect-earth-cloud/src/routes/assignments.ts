@@ -141,14 +141,22 @@ export async function registerAssignmentRoutes(
     const oldSet = new Set(oldIds);
     let heldRemoved = 0;
     let submittedRemoved = 0;
+    let checksRemoved = 0;
+    let referenceRemoved = 0;
     if (removedSet.size > 0) {
       heldRemoved = new Set(holdings.filter((h) => removedSet.has(h.plotKey)).map((h) => h.plotKey)).size;
       submittedRemoved = submitted.filter((r) => unitOfRecord(r.recordKey, removedSet, info) !== null).length;
+      // What the quality rules lose with them, which the coordinator is told too: the drawn checks, and the reference
+      // plots (unmarked with their copies, which changes the accuracy figures)
+      checksRemoved = holdings.filter((h) => removedSet.has(h.plotKey) && h.sampledAt != null).length;
+      referenceRemoved = (await store.listReferencePlots(projectId)).filter((r) => r.csvFileId === existing.id && removedSet.has(r.plotKey)).length;
     }
     return {
       removedPlots: removed.length,
       heldRemoved,
       submittedRemoved,
+      checksRemoved,
+      referenceRemoved,
       keptPlots: newIds.filter((id) => oldSet.has(id)).length,
       newPlots: newIds.filter((id) => !oldSet.has(id)).length,
       divided: Boolean(existing.distribution),

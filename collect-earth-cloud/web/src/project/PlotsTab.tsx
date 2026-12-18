@@ -627,6 +627,11 @@ export function PlotsTab({ projectId, onGo }: { projectId: string; onGo: (tab: P
                 {pendingReplace.impact.submittedRemoved > 0 && (
                   <li>{t("plots.replaceSubmitted", { count: formatNumber(pendingReplace.impact.submittedRemoved, language) })}</li>
                 )}
+                {/* What the quality rules lose with them: the rules stay, these plots leave them */}
+                {pendingReplace.impact.checksRemoved > 0 && <li>{t("plots.replaceChecks", { count: formatNumber(pendingReplace.impact.checksRemoved, language) })}</li>}
+                {pendingReplace.impact.referenceRemoved > 0 && (
+                  <li>{t("plots.replaceReference", { count: formatNumber(pendingReplace.impact.referenceRemoved, language) })}</li>
+                )}
               </Box>
               <DialogContentText>
                 {t("plots.replaceKept", { kept: formatNumber(pendingReplace.impact.keptPlots, language), added: formatNumber(pendingReplace.impact.newPlots, language) })}

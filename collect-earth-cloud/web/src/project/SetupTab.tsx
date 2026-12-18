@@ -25,6 +25,7 @@ import { PlotLayoutCard } from "./PlotLayoutCard";
 import { PlotsTab } from "./PlotsTab";
 import { QualityChecks } from "./QualityChecks";
 import { QualityReference } from "./QualityReference";
+import { QualityRulesGuide } from "./QualityRulesGuide";
 import { AccuracyTargetField, FastSecondsField } from "./QualityFlags";
 import { RepeatCard } from "./RepeatSurvey";
 import { CopyCard, AiCard, DeleteCard, ProgressCard, RenameCard, StatusCard } from "./SettingsTab";
@@ -125,6 +126,8 @@ export function SetupTab({ projectId, name, status, section, fileId, onGo }: {
     layout: <OpenCards><LayoutSection projectId={projectId} /></OpenCards>,
     quality: (
       <Stack spacing={3}>
+        {/* What the three tools are for, whether each is on, and what a change of the plots does to them */}
+        {!local && <QualityRulesGuide projectId={projectId} />}
         {!local && <QualityChecks projectId={projectId} />}
         {/* Choosing the reference plots is setting up (it was a form among the Quality tab's daily pages) */}
         {!local && <QualityReference projectId={projectId} canEdit />}

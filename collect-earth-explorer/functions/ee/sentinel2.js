@@ -70,6 +70,20 @@ function sentinel2TrueColour(image, bands) {
   return toned.multiply(1.3).subtract(toned.reduce(ee.Reducer.mean()).multiply(0.3)).visualize({ min: 0, max: 1 });
 }
 
+/**
+ * The scene with B11 (20 m) brought to 10 m: B11 plus the 10 m detail of B4 (B4 minus B4 averaged into B11's
+ * pixels), scaled by the local fit of B11 on that average over 5 × 5 B11 pixels, so an edge where the two run
+ * opposite ways is sharpened the right way. Worked on B11's own grid: per screen pixel it was 20× slower.
+ */
+function sharpenSwir(image) {
+  const red = image.select("B4");
+  const grid = image.select("B11").projection();
+  const low = red.reduceResolution({ reducer: ee.Reducer.mean(), maxPixels: 4 }).reproject(grid);
+  const fit = ee.Image.cat(low, image.select("B11")).reduceNeighborhood({ reducer: ee.Reducer.linearFit(), kernel: ee.Kernel.square(2) }).reproject(grid);
+  const detail = red.subtract(low.resample("bilinear")).multiply(fit.select("scale").resample("bilinear"));
+  return image.addBands(image.select("B11").resample("bilinear").add(detail).rename("B11"), null, true);
+}
+
 // Surface reflectance (atmosphere removed): worldwide from December 2018.
 const L2A_PRODUCT = "COPERNICUS/S2_SR_HARMONIZED";
 const L2A_FROM = "2019-01-01";
@@ -80,6 +94,7 @@ module.exports = {
   sentinel2Images,
   sentinel2SceneCollection,
   sentinel2TrueColour,
+  sharpenSwir,
   SENTINEL_FALSE_COLOUR,
   SENTINEL_FALSE_COLOUR_RENAMED,
   SENTINEL_TRUE_COLOUR_RENAMED,
