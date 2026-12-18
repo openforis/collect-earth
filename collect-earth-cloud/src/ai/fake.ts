@@ -26,6 +26,7 @@ import {
   TRANSLATE_SCHEMA,
   TRANSLATE_TEXTS_SCHEMA,
   WRITE_CALCULATED_SCHEMA,
+  WRITE_QUESTIONS_SCHEMA,
   type HelpList,
   type HelpStructure,
 } from './surveyHelp.js';
@@ -95,6 +96,7 @@ function respond(req: AiRequest): { text: string | null; calls: AiCall[] } {
   if (req.responseSchema === RELEVANCE_SCHEMA) return json(describeRelevance(req));
   if (req.responseSchema === SUGGEST_RELEVANCE_SCHEMA) return json(suggestRelevance(req));
   if (req.responseSchema === WRITE_CALCULATED_SCHEMA) return json(writeCalculated(req));
+  if (req.responseSchema === WRITE_QUESTIONS_SCHEMA) return json(writeQuestions(req));
   if (req.responseSchema === ITEMS_SCHEMA) return json(suggestItems(req));
   if (req.responseSchema === REVIEW_SCHEMA) return json(reviewList(req));
   if (req.responseSchema === DESCRIPTION_SCHEMA) return json(describeQuestion(req));
@@ -293,6 +295,56 @@ function writeCalculated(req: AiRequest): unknown {
     cases,
     tryWith,
   };
+}
+
+/**
+ * New attributes from the words. One: a year (a number from 2000 to 2024) when the description says "year", a
+ * percentage (0 to 100) for "percent", "%" or "cover", a choice of three new classes for "class", else a yes/no; shown
+ * only when the plot's first choice is its list's first answer for "only", and naming a question the survey lacks for
+ * "unknown" (which the checks leave out). A section: a yes/no, then a table of the changes (person-added rows, shown
+ * when it is yes) with their year, kind (a new list) and share of the plot (adding up to 100). "impossible": none.
+ */
+function writeQuestions(req: AiRequest): unknown {
+  const { structure, lines } = helpTurn(req);
+  const words = (jsonLine<string>(lines, 'description') ?? '').toLowerCase();
+  const none = { tableLabel: '', tableRows: '', tableShownWhen: '', lists: [], answers: [], attributes: [] };
+  if (words.includes('impossible')) return { possible: false, why: `${PREFIX}a person collecting cannot answer this on the imagery.`, ...none };
+  const attribute = (a: Record<string, unknown>) => ({
+    name: '', label: '', valueType: 'yesNo', list: '', inTable: false, mandatory: false, shownWhen: '', lowest: '', highest: '',
+    totalTest: 'none', total: '', message: '', helpText: '', ...a,
+  });
+  const when = (parts: object[]) => JSON.stringify({ kind: 'all', parts });
+  const classes = [{ list: 'classes', code: 'LOW', label: 'Low' }, { list: 'classes', code: 'MID', label: 'Medium' }, { list: 'classes', code: 'HIGH', label: 'High' }];
+  if (!req.system.includes('ONE new attribute')) {
+    return {
+      possible: true,
+      why: `${PREFIX}whether the plot changed, and a table of its changes.`,
+      tableLabel: 'Changes',
+      tableRows: '',
+      tableShownWhen: when([{ question: 'changed', test: 'is', value: true }]),
+      lists: [{ list: 'kinds', label: 'Kind of change' }],
+      answers: [{ list: 'kinds', code: 'DEF', label: 'Deforestation' }, { list: 'kinds', code: 'DEG', label: 'Degradation' }, { list: 'kinds', code: 'REG', label: 'Regrowth' }],
+      attributes: [
+        attribute({ name: 'changed', label: 'Did the plot change?', mandatory: true, helpText: 'Compare the oldest and the latest images.' }),
+        attribute({ name: 'change_year', label: 'Year of the change', valueType: 'integer', inTable: true, mandatory: true, lowest: '2000', highest: '2024', message: 'A year from 2000 to 2024' }),
+        attribute({ name: 'change_kind', label: 'Kind of change', valueType: 'choice', list: 'kinds', inTable: true, mandatory: true }),
+        attribute({ name: 'change_share', label: 'Share of the plot (%)', valueType: 'integer', inTable: true, lowest: '0', highest: '100', totalTest: 'atMost', total: '100', message: 'At most 100 %' }),
+      ],
+    };
+  }
+  const choice = structure.questions.find((q) => q.type === 'choice' && q.place === 'plot' && !q.calculated && !q.fromPlotFile && q.list);
+  const first = choice ? structure.lists.find((l) => l.name === choice.list)?.codes[0] : undefined;
+  const shownWhen = words.includes('unknown')
+    ? when([{ question: 'no_such_question', test: 'answered' }])
+    : words.includes('only') && choice && first ? when([{ question: choice.name, test: 'is', value: first.code }]) : '';
+  const label = (jsonLine<string>(lines, 'description') ?? 'New attribute').replace(/[,.;:].*$/, '').slice(0, 60);
+  const base = { name: 'new_attribute', label, shownWhen, mandatory: true, helpText: `${PREFIX}read it on the latest image.` };
+  if (words.includes('year')) return { possible: true, why: `${PREFIX}a year.`, ...none, attributes: [attribute({ ...base, valueType: 'integer', lowest: '2000', highest: '2024', message: 'A year from 2000 to 2024' })] };
+  if (/percent|%|cover/.test(words)) return { possible: true, why: `${PREFIX}a percentage.`, ...none, attributes: [attribute({ ...base, valueType: 'integer', lowest: '0', highest: '100', message: 'From 0 to 100' })] };
+  if (words.includes('class')) {
+    return { possible: true, why: `${PREFIX}three classes.`, ...none, lists: [{ list: 'classes', label: `${label} classes` }], answers: classes, attributes: [attribute({ ...base, valueType: 'choice', list: 'classes' })] };
+  }
+  return { possible: true, why: `${PREFIX}a yes or no.`, ...none, attributes: [attribute(base)] };
 }
 
 /** The question after a yes/no or a choice, shown only when it is yes or the list's first item */

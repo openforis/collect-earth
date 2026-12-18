@@ -629,7 +629,13 @@ export type SurveyHelpInput =
    * and list stay), or of a new one at the plot (`page`, the card it goes on) or in a `table`, the assistant choosing its
    * label, type and list (docs/plans/2026-12-11-calculated-and-plot-file-attributes.md, stage 4)
    */
-  | { task: 'writeCalculated'; text: string; question?: number; page?: string; table?: number; language: string; surveyLanguage: string };
+  | { task: 'writeCalculated'; text: string; question?: number; page?: string; table?: number; language: string; surveyLanguage: string }
+  /**
+   * New attributes written from the coordinator's words: one (`scope` "attribute") or a section of the form ("section",
+   * several, with a table of rows when they repeat), on the card `page`, or as columns of the existing `table`, before
+   * the question `before` of the same place or last
+   */
+  | { task: 'writeQuestions'; scope: 'attribute' | 'section'; text: string; page: string; table?: number; before?: number; language: string; surveyLanguage: string };
 
 /** A rule the assistant proposes, checked as a coordinator's and tried on the plots collected */
 export interface SuggestedRule {
@@ -662,7 +668,28 @@ export type SurveyHelpAnswer =
   /** By item code, in the survey language; one the model left out is absent */
   | { task: 'describeItems'; descriptions: Record<string, string> }
   /** proposal null: it cannot be worked out from the survey's answers, or no case passed the checks (`why` says) */
-  | { task: 'writeCalculated'; why: string; proposal: CalculatedProposal | null };
+  | { task: 'writeCalculated'; why: string; proposal: CalculatedProposal | null }
+  /** proposal null: nothing the survey can take, or nothing passed the checks (`why` says) */
+  | { task: 'writeQuestions'; why: string; proposal: QuestionsProposal | null };
+
+/** New attributes the assistant wrote, checked as a coordinator's changes and not saved */
+export interface QuestionsProposal {
+  /**
+   * The survey's revision they were written on: their changes name the ids the new table and attributes take on it, so
+   * they are saved only on that revision (else written again)
+   */
+  revision: string;
+  /** The new attributes as they would be once saved, in the form's order (a new table's columns among them) */
+  questions: DesignQuestion[];
+  /** The new table, as it would be (its columns are among `questions` too); null: none */
+  table: DesignTable | null;
+  /** The new lists, as they would be */
+  lists: DesignList[];
+  /** The changes that save them */
+  operations: SurveyOperation[];
+  /** What the assistant wrote and the checks refused: the attribute (its label), the part, and why */
+  dropped: Array<{ label: string; part: 'attribute' | 'shownWhen' | 'rule' | 'total' | 'help' | 'table'; reason: string }>;
+}
 
 /** A calculated attribute the assistant wrote, checked as a coordinator's change and not saved */
 export interface CalculatedProposal {

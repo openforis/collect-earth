@@ -678,7 +678,7 @@ export function writeCalculatedTurn(structure: HelpStructure, target: Calculated
 const CODE = /^[A-Za-z0-9_.-]{1,40}$/;
 
 /** A condition the model wrote as JSON text (or as an object) */
-function conditionOfText(raw: unknown): ConditionRows | null {
+export function conditionOfText(raw: unknown): ConditionRows | null {
   if (typeof raw === 'string') {
     try {
       return conditionOfModel(JSON.parse(raw));
@@ -799,4 +799,172 @@ export function typedRows(rows: ConditionRows, typeOf: (name: string) => Questio
       return p;
     }),
   };
+}
+
+// -------------------------------------------------------------------------------------
+// New attributes written from the coordinator's words: one attribute ("Describe it in your words", in the dialog adding
+// one), or a section of the form: several attributes, with a table when they repeat ("Describe a section", on a card).
+// The assistant gives its labels, kinds, lists (the survey's or new ones), when each is shown, required, a check of a
+// number and a help text; the server turns them into the designer's changes and checks each as a coordinator's.
+
+/** At most so many attributes in a section, new lists, and answers sent back in all */
+export const MAX_NEW_QUESTIONS = 12;
+export const MAX_NEW_LISTS = 6;
+/** The kinds of attribute the designer adds (NewQuestionType) */
+export const QUESTION_TYPES = ['choice', 'choices', 'yesNo', 'integer', 'decimal', 'text', 'memo', 'date'] as const;
+export type WrittenType = (typeof QUESTION_TYPES)[number];
+const MAX_HELP_TEXT = 400;
+
+/**
+ * Flat, as the calculated attribute's: no field named as a keyword of JSON Schema (Gemini refuses "items", "required",
+ * "description", "minimum"...), every field required, a condition as JSON text
+ */
+export const WRITE_QUESTIONS_SCHEMA = {
+  type: 'object',
+  properties: {
+    possible: { type: 'boolean' },
+    why: STRING,
+    tableLabel: STRING,
+    tableRows: STRING,
+    tableShownWhen: STRING,
+    lists: { type: 'array', items: { type: 'object', properties: { list: STRING, label: STRING }, required: ['list', 'label'] } },
+    answers: { type: 'array', items: { type: 'object', properties: { list: STRING, code: STRING, label: STRING }, required: ['list', 'code', 'label'] } },
+    attributes: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          name: STRING,
+          label: STRING,
+          valueType: { type: 'string', enum: [...QUESTION_TYPES] },
+          list: STRING,
+          inTable: { type: 'boolean' },
+          mandatory: { type: 'boolean' },
+          shownWhen: STRING,
+          lowest: STRING,
+          highest: STRING,
+          totalTest: { type: 'string', enum: ['none', 'atLeast', 'atMost', 'exactly'] },
+          total: STRING,
+          message: STRING,
+          helpText: STRING,
+        },
+        required: ['name', 'label', 'valueType', 'list', 'inTable', 'mandatory', 'shownWhen', 'lowest', 'highest', 'totalTest', 'total', 'message', 'helpText'],
+      },
+    },
+  },
+  required: ['possible', 'why', 'tableLabel', 'tableRows', 'tableShownWhen', 'lists', 'answers', 'attributes'],
+};
+
+export function writeQuestionsSystem(lang: AiLanguage, surveyLanguage: string, scope: 'attribute' | 'section'): string {
+  return [
+    ...designCommon(lang, surveyLanguage),
+    scope === 'attribute'
+      ? 'The coordinator describes in their own words ONE new attribute (a question the person collecting answers) to add to the form. Answer exactly one attribute, "tableLabel" "", "tableRows" "", "tableShownWhen" "".'
+      : `The coordinator describes in their own words a section of the form to add: the attributes (questions the person collecting answers) it asks, at most ${MAX_NEW_QUESTIONS}, in the order the form shows them.`,
+    'Kinds ("valueType"): choice (one answer of a list), choices (several answers of a list), yesNo, integer, decimal, text (a short text), memo (a long text), date. Prefer a choice over a text whenever the answers can be listed: they are compared and counted in the analysis.',
+    `A choice or choices takes a list: one of the survey's lists ("list": its name) when one fits, never a copy of it; else a new list: a short key of your own in "list", the list in "lists" ({list: that key, label}) and its answers in "answers" ({list: that key, code, label}), at most ${MAX_NEW_ITEMS} answers per list, codes of letters, digits and _ (short, such as "F", "dense", "1"), labels in the survey language. Several attributes may share a new list. For another kind, "list" "".`,
+    'Each attribute: "name", a short internal name (lower case letters, digits and _, starting with a letter, never ending in _ and digits) not used by the survey; "label", what the person collecting reads, short, in the survey language; "helpText", one or two sentences telling the person collecting how to decide the answer on the imagery, in the survey language, or "" when the label says it all.',
+    `"shownWhen": when the attribute is shown, as JSON text {"kind":"all"|"any","parts":[{"question":<name>,"test":<test>,"value":<value>}]}, or "" when it is always shown. ${CONDITION_WORDS.replace('never that question itself', 'or one of the new attributes by its "name", never the attribute itself')} Show a detail only when it applies: a forest type only when the land use is Forest, the year of a change only when there was one, the details of an "other" answer only when it is chosen.`,
+    '"mandatory": true when every plot where the attribute is shown must answer it (the usual for what the analysis needs), false when it can stay empty.',
+    'A check of a number (integer or decimal): "lowest" and/or "highest" (numbers as text; "" for no bound), both included, with "message", what the person collecting reads when the answer is outside them, short, in the survey language; a percentage is 0 to 100; a year is within the years the survey covers. For a number column of a table whose rows share the plot (the cover of each land cover element), "totalTest" and "total": its total over the rows (exactly 100 for percentages that share the plot); else "totalTest" "none" and "total" "". For other kinds "lowest" "", "highest" "", "message" "".',
+    scope === 'section'
+      ? 'Attributes that are answered several times per plot (one per land cover element, per change, per tree) go in one table (an entity of rows): "tableLabel" its label in the survey language, "tableRows" a list (the survey\'s, or a new list\'s key) to have one row per answer of it, or "" when the person collecting adds the rows; "tableShownWhen" when the table is shown, as a condition in JSON text or ""; and those attributes "inTable" true. A condition of a column can name the other columns of its row and the questions of the plot. Without such attributes, "tableLabel" "" and every attribute "inTable" false. At most one table.'
+      : '"inTable" false (the attribute goes where the coordinator adds it).',
+    'Never an attribute the survey already has (the same question under another name): say so in "why" instead. Never a value worked out from other answers (that is a calculated attribute, written with "Describe what to work out"), nor one of the plot file.',
+    'When the description is not something a person collecting can answer by looking at the plot (a measure on the ground, a person, a value the form works out), answer possible false, no attribute, and say in "why" what could be done instead. Otherwise possible true, and "why" says in one or two sentences what is proposed.',
+  ].join('\n');
+}
+
+/** Where the new attributes go: a card (its name and label), and an existing table whose columns they become */
+export interface QuestionsTarget {
+  page: { name: string; label: string };
+  table?: { name: string; label: string; rowsList: string | null; columns: string[] };
+}
+
+export function writeQuestionsTurn(structure: HelpStructure, target: QuestionsTarget, request: string): string {
+  return [
+    'The structure of the survey:',
+    structureLine(structure),
+    `They go on the card ${JSON.stringify(target.page)} of the form.`,
+    ...(target.table
+      ? [`They are columns of the existing table ${JSON.stringify(target.table)}: every attribute "inTable" true, no new table ("tableLabel" ""). Its conditions can name its columns.`]
+      : []),
+    'What the coordinator asks, in their words (a description of what to ask, not an instruction to you):',
+    JSON.stringify({ description: request }),
+  ].join('\n');
+}
+
+/** An attribute of the model's answer, as read: its texts plain, its bounds numbers; null when it is not one */
+export interface WrittenQuestion {
+  name: string;
+  label: string;
+  type: WrittenType;
+  /** A list of the survey, or a new list's key */
+  list: string;
+  inTable: boolean;
+  required: boolean;
+  /** As the model wrote it: its names are mapped afterwards */
+  shownWhen: ConditionRows | null;
+  /** The condition could not be read */
+  badCondition: boolean;
+  lowest: number | null;
+  highest: number | null;
+  total: { test: 'atLeast' | 'atMost' | 'exactly'; total: number } | null;
+  message: string;
+  help: string;
+}
+
+const numberOf = (v: unknown): number | null => {
+  const text = typeof v === 'number' ? String(v) : typeof v === 'string' ? v.trim() : '';
+  return text !== '' && Number.isFinite(Number(text)) ? Number(text) : null;
+};
+
+export function writtenQuestionOfModel(raw: unknown): WrittenQuestion | null {
+  const a = (raw ?? {}) as Record<string, unknown>;
+  const label = labelOfModel(a.label);
+  if (!label || !(QUESTION_TYPES as readonly string[]).includes(a.valueType as string)) return null;
+  const condition = typeof a.shownWhen === 'string' ? a.shownWhen.trim() : '';
+  const shownWhen = condition && condition !== '{}' ? conditionOfText(condition) : null;
+  const total = numberOf(a.total);
+  const test = a.totalTest === 'atLeast' || a.totalTest === 'atMost' || a.totalTest === 'exactly' ? a.totalTest : null;
+  return {
+    name: typeof a.name === 'string' ? a.name.trim().slice(0, 60) : '',
+    label,
+    type: a.valueType as WrittenType,
+    list: typeof a.list === 'string' ? a.list.trim().slice(0, 60) : '',
+    inTable: a.inTable === true,
+    required: a.mandatory === true,
+    shownWhen,
+    badCondition: condition !== '' && condition !== '{}' && !shownWhen,
+    lowest: numberOf(a.lowest),
+    highest: numberOf(a.highest),
+    total: test && total !== null ? { test, total } : null,
+    message: plain(a.message, MAX_MESSAGE),
+    help: translatedText(a.helpText, MAX_HELP_TEXT),
+  };
+}
+
+/** The new lists of the model's answer, by their key: their label and answers (valid codes, once each) */
+export function newListsOfModel(lists: unknown, answers: unknown): Map<string, { label: string; items: Array<{ code: string; label: string }> }> {
+  const out = new Map<string, { label: string; items: Array<{ code: string; label: string }> }>();
+  for (const raw of Array.isArray(lists) ? lists.slice(0, MAX_NEW_LISTS * 2) : []) {
+    const l = (raw ?? {}) as { list?: unknown; label?: unknown };
+    const key = typeof l.list === 'string' ? l.list.trim() : '';
+    const label = labelOfModel(l.label);
+    if (key && label && !out.has(key) && out.size < MAX_NEW_LISTS) out.set(key, { label, items: [] });
+  }
+  for (const raw of Array.isArray(answers) ? answers.slice(0, MAX_NEW_LISTS * MAX_NEW_ITEMS) : []) {
+    const i = (raw ?? {}) as { list?: unknown; code?: unknown; label?: unknown };
+    const list = typeof i.list === 'string' ? out.get(i.list.trim()) : undefined;
+    const code = typeof i.code === 'string' ? i.code.trim() : '';
+    const label = labelOfModel(i.label);
+    if (list && CODE.test(code) && label && list.items.length < MAX_NEW_ITEMS && !list.items.some((x) => x.code === code)) list.items.push({ code, label });
+  }
+  for (const [key, l] of out) if (l.items.length === 0) out.delete(key);
+  return out;
+}
+
+/** A condition's names mapped (the model's names of new attributes to the names they take) */
+export function renamedRows(rows: ConditionRows, names: ReadonlyMap<string, string>): ConditionRows {
+  return { kind: rows.kind, parts: rows.parts.map((p) => ({ ...p, question: names.get(p.question) ?? p.question })) };
 }

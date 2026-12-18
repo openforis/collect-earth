@@ -6,7 +6,7 @@ import { unzipSync } from 'fflate';
 import { afterEach, describe, expect, it } from 'vitest';
 import { AiError, type AiClient, type AiRequest } from '../../src/ai/client.js';
 import { createFakeClient } from '../../src/ai/fake.js';
-import { calculatedOfModel, DESCRIBE_SCHEMA, examplesOfModel, helpStructure, writeCalculatedTurn, ruleOfModel, SUGGEST_SCHEMA, WRITE_CALCULATED_SCHEMA, writeCalculatedSystem } from '../../src/ai/surveyHelp.js';
+import { calculatedOfModel, DESCRIBE_SCHEMA, examplesOfModel, helpStructure, writeCalculatedTurn, ruleOfModel, SUGGEST_SCHEMA, WRITE_CALCULATED_SCHEMA, writeCalculatedSystem, WRITE_QUESTIONS_SCHEMA, writeQuestionsSystem } from '../../src/ai/surveyHelp.js';
 import { zipCep } from '../../src/cep.js';
 import { LOCAL_OFF_ROUTES } from '../../src/local.js';
 import { surveyDesign } from '../../src/survey/design.js';
@@ -120,8 +120,11 @@ describe("the calculated attribute's schema", () => {
       Object.values(o).forEach(walk);
     };
     walk(WRITE_CALCULATED_SCHEMA);
+    // The new attributes' schema too: its attribute's "required" is "mandatory", its "description" "helpText"
+    walk(WRITE_QUESTIONS_SCHEMA);
+    expect(depth(WRITE_QUESTIONS_SCHEMA)).toBeLessThanOrEqual(7);
     for (const o of objects) {
-      expect(Object.keys(o.properties).filter((n) => ['required', 'type', 'properties', 'items', 'enum', 'examples', 'default', 'anyOf', 'title'].includes(n))).toEqual([]);
+      expect(Object.keys(o.properties).filter((n) => ['required', 'type', 'properties', 'items', 'enum', 'examples', 'default', 'anyOf', 'title', 'description', 'minimum', 'maximum', 'format'].includes(n))).toEqual([]);
       expect([...(o.required ?? [])].sort()).toEqual(Object.keys(o.properties).sort());
     }
   });
@@ -504,6 +507,102 @@ describe('POST /survey/help', () => {
     const unknown = (await help({ task: 'writeCalculated', question: target.id, text: 'the elevation in classes of 1000, and an unknown one', language: 'en' })).json() as Extract<SurveyHelpAnswer, { task: 'writeCalculated' }>;
     expect(unknown.proposal!.dropped).toEqual([{ case: 2, reason: expect.any(String) }]);
     expect(unknown.proposal!.question.formulas).toHaveLength(3);
+  });
+
+  it('writes a section from words: lists, a table and its columns, each part checked, saved on its revision as proposed', async () => {
+    await setUp();
+    const cond = (parts: object[]) => JSON.stringify({ kind: 'all', parts });
+    const attribute = (a: object) => ({ name: '', label: '', valueType: 'text', list: '', inTable: false, mandatory: false, shownWhen: '', lowest: '', highest: '', totalTest: 'none', total: '', message: '', helpText: '', ...a });
+    const fake = scripted([
+      answer({
+        possible: true,
+        why: 'Trees and their species.',
+        tableLabel: 'Trees',
+        tableRows: '',
+        // A yes/no's value written as text, as Gemini writes it in a condition given as JSON text
+        tableShownWhen: cond([{ question: 'has_trees', test: 'is', value: 'true' }]),
+        lists: [{ list: 'sp', label: 'Species' }, { list: 'empty', label: 'Nothing in it' }],
+        answers: [{ list: 'sp', code: 'PINE', label: 'Pine' }, { list: 'sp', code: 'OAK', label: 'Oak' }, { list: 'sp', code: 'bad code!', label: 'Bad' }],
+        attributes: [
+          attribute({ name: 'has_trees', label: 'Are there trees?', valueType: 'yesNo', mandatory: true, helpText: 'Look at the latest image.' }),
+          attribute({ name: 'tree_species', label: 'Species', valueType: 'choice', list: 'sp', inTable: true, mandatory: true }),
+          attribute({ name: 'tree_height', label: 'Height (m)', valueType: 'decimal', inTable: true, shownWhen: cond([{ question: 'tree_species', test: 'is', value: 'PINE' }]), lowest: '0', highest: '80', message: 'From 0 to 80 m' }),
+          attribute({ name: 'tree_share', label: 'Share of the plot (%)', valueType: 'integer', inTable: true, lowest: '0', highest: '100', totalTest: 'atMost', total: '100', message: 'At most 100 %' }),
+          attribute({ name: 'kind', label: 'Kind', valueType: 'choice', list: 'nope' }),
+          attribute({ name: 'broken', label: 'Broken', shownWhen: '{"kind":' }),
+          attribute({ name: 'ghost', label: 'Ghost', shownWhen: cond([{ question: 'made_up', test: 'answered' }]) }),
+        ],
+      }),
+    ]);
+    client = fake;
+    const read = (await ctx.app.inject({ method: 'GET', url: `/v1/projects/${pid}/survey/design`, headers: bearer(owner.token) })).json() as SurveyDesignAnswer;
+    const page = design.pages[0].name;
+    const res = await help({ task: 'writeQuestions', scope: 'section', page, text: 'whether there are trees, and a table of their species, height and share', language: 'en', surveyLanguage: 'en' });
+    expect(res.statusCode, res.body).toBe(200);
+    const json = res.json() as Extract<SurveyHelpAnswer, { task: 'writeQuestions' }>;
+    expect(json.why).toBe('Trees and their species.');
+    const p = json.proposal!;
+    expect(p.revision).toBe(read.revision);
+    expect(p.questions.map((q) => q.name)).toEqual(['has_trees', 'tree_species', 'tree_height', 'tree_share', 'broken', 'ghost']);
+    expect(p.questions[0]).toMatchObject({ type: 'yesNo', required: 'always', help: { en: 'Look at the latest image.' } });
+    expect(p.table).toMatchObject({ name: 'trees', rowsList: null, shownWhen: { kind: 'all', parts: [{ question: 'has_trees', test: 'is', value: true }] } });
+    expect(p.table!.columns.map((c) => c.name)).toEqual(expect.arrayContaining(['tree_species', 'tree_height', 'tree_share']));
+    expect(p.lists.map((l) => [l.name, l.items.map((i) => i.code)])).toEqual([['species', ['PINE', 'OAK']]]);
+    const height = p.questions[2];
+    expect(height.shownWhen).toMatchObject({ kind: 'all', parts: [{ question: 'tree_species', test: 'is', value: 'PINE' }] });
+    expect(height.rules).toHaveLength(1);
+    expect(p.questions[3].rules.map((r) => r.kind)).toEqual(['range', 'total']);
+    expect(p.dropped).toEqual([
+      { label: 'Kind', part: 'attribute', reason: 'It has no list of answers.' },
+      { label: 'Broken', part: 'shownWhen', reason: 'Its condition cannot be read.' },
+      { label: 'Ghost', part: 'shownWhen', reason: expect.any(String) },
+    ]);
+    expect(p.operations.map((o) => o.op)).toEqual(['addQuestion', 'addList', 'addTable', 'addQuestion', 'addQuestion', 'addQuestion', 'addQuestion', 'addQuestion', 'setText', 'setShownWhen', 'addRule', 'addRule', 'addRule', 'setShownWhen']);
+    const sent = JSON.stringify(fake.requests[0]);
+    expect(sent).toContain('a section of the form to add');
+    expect(fake.requests[0].thinking).toBe('low');
+    for (const secret of secrets) expect(sent).not.toContain(secret);
+    // Saved on the revision it was written on, the new nodes take the ids the proposal names
+    const saved = await ctx.app.inject({ method: 'POST', url: `/v1/projects/${pid}/survey/design`, headers: bearer(owner.token), payload: { revision: p.revision, operations: p.operations } });
+    expect(saved.statusCode, saved.body).toBe(200);
+    const after = (saved.json() as SurveyDesignAnswer).design!;
+    const table = after.pages.flatMap((x) => x.items).find((i) => i.kind === 'table' && i.name === 'trees');
+    expect(table).toEqual(p.table);
+    expect(after.pages.flatMap((x) => x.items).find((i) => i.name === 'has_trees')).toEqual(p.questions[0]);
+  });
+
+  it('writes one attribute with the development fake: its check, when it is shown, where it goes; or says why not', async () => {
+    await setUp();
+    const page = design.pages[0].name;
+    const ask = async (payload: object) => {
+      const res = await help({ task: 'writeQuestions', scope: 'attribute', page, language: 'en', ...payload });
+      expect(res.statusCode, res.body).toBe(200);
+      return (res.json() as Extract<SurveyHelpAnswer, { task: 'writeQuestions' }>);
+    };
+    const year = (await ask({ text: 'The year of the last fire, only for the first option' })).proposal!;
+    expect(year.questions).toHaveLength(1);
+    expect(year.questions[0]).toMatchObject({ name: 'new_attribute', type: 'integer', required: 'always', shownWhen: { kind: 'all', parts: [{ question: 'code_demo', test: 'is', value: 'A' }] } });
+    expect(year.questions[0].rules[0]).toMatchObject({ kind: 'range', min: { bound: { number: 2000 } }, max: { bound: { number: 2024 } } });
+    expect(year.table).toBeNull();
+    // Before a question of the card: it goes there
+    const before = id('integer_demo');
+    const placed = (await ask({ text: 'Is the plot burnt', before })).proposal!;
+    expect(placed.operations[0]).toMatchObject({ op: 'addQuestion', type: 'yesNo', page, before });
+    // A condition naming a question the survey lacks is left out, the attribute kept
+    const unknown = (await ask({ text: 'The tree cover, unknown' })).proposal!;
+    expect(unknown.dropped).toEqual([{ label: 'The tree cover', part: 'shownWhen', reason: expect.any(String) }]);
+    expect(unknown.questions[0].shownWhen).toBeNull();
+    expect(await ask({ text: 'impossible: the owner of the land' })).toEqual({ task: 'writeQuestions', why: expect.stringContaining('cannot answer'), proposal: null });
+    // A section: a yes/no, then its table, shown when it is yes
+    const res = await help({ task: 'writeQuestions', scope: 'section', page, text: 'the changes of the plot', language: 'en' });
+    const section = (res.json() as Extract<SurveyHelpAnswer, { task: 'writeQuestions' }>).proposal!;
+    expect(section.table?.shownWhen).toMatchObject({ kind: 'all', parts: [{ question: 'changed', test: 'is', value: true }] });
+    expect(section.questions.map((q) => q.name)).toEqual(['changed', 'change_year', 'change_kind', 'change_share']);
+    // A card, a table and a place it knows
+    for (const payload of [{ page: 'no_such_card' }, { scope: 'many' }, { table: 999999 }, { before: 'x' }, { text: '' }]) {
+      expect((await help({ task: 'writeQuestions', scope: 'attribute', page, text: 'x', language: 'en', ...payload })).statusCode).toBe(400);
+    }
+    expect(writeQuestionsSystem('en', 'en', 'attribute')).toContain('ONE new attribute');
   });
 
   it('follows the switches and the limits for the new kinds, and refuses a person collecting', async () => {

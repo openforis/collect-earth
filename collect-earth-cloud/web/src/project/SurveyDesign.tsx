@@ -175,6 +175,7 @@ import { OPEN_REVIEW_EVENT, useSurveyReviewWatch } from "./surveyReviewWatch";
 import { CalculatedCases } from "./CalculatedCases";
 import { AddPlotFileDialog, PlotFileColumn, PlotFileColumnsContext } from "./PlotFileAttribute";
 import { WriteCalculatedDialog } from "./CalculatedAssistant";
+import { WriteQuestionsDialog } from "./QuestionsAssistant";
 import { columnsToAdd } from "./plotFileView";
 import { closeUnlessDraft, DraftContext, useDraft, useSubmit, type AddResult } from "./surveyDialogs";
 import { NewSurvey } from "./SurveyNew";
@@ -244,6 +245,10 @@ interface Editing {
   addQuestion: (where: QuestionPlace) => void;
   /** Opens the dialog adding a table to a page */
   addTable: (page: string) => void;
+  /** Opens the AI assistant's "Describe a section" for a page */
+  describeSection: (page: string) => void;
+  /** The survey's revision the changes are made on (the assistant's new attributes are added only on theirs) */
+  revision: string | null;
   /** For each name, the questions and tables naming it: those cannot be deleted */
   users: ReadonlyMap<string, readonly string[]>;
 }
@@ -422,6 +427,8 @@ export function SurveyDesignCards({ projectId }: { projectId: string }) {
   const [confirm, setConfirm] = useState<PendingChange | null>(null);
   const [questionFor, setQuestionFor] = useState<QuestionPlace | null>(null);
   const [tableFor, setTableFor] = useState<string | null>(null);
+  /** The page "Describe a section" writes for */
+  const [sectionFor, setSectionFor] = useState<string | null>(null);
   const [suggesting, setSuggesting] = useState<"rules" | "relevance" | null>(null);
   const [preview, setPreview] = useState<Words | null>(null);
   /** The last change saved here, for Undo; and "it can no longer be undone" once someone else's came after it */
@@ -873,8 +880,8 @@ export function SurveyDesignCards({ projectId }: { projectId: string }) {
   };
 
   // The actions the fields call, the same ones from render to render (they read the refs above)
-  const actions = useRef({ changeHere, change, setQuestionFor, setTableFor, addResult });
-  actions.current = { changeHere, change, setQuestionFor, setTableFor, addResult };
+  const actions = useRef({ changeHere, change, setQuestionFor, setTableFor, setSectionFor, addResult });
+  actions.current = { changeHere, change, setQuestionFor, setTableFor, setSectionFor, addResult };
   const edit = useMemo<Editing | null>(
     () =>
       editing && design
@@ -894,10 +901,12 @@ export function SurveyDesignCards({ projectId }: { projectId: string }) {
               .map((p) => ({ name: p.name, label: textIn(p.label, language, design.languages) || t("survey.noLabel") })),
             addQuestion: (where) => actions.current.setQuestionFor(where),
             addTable: (page) => actions.current.setTableFor(page),
+            describeSection: (page) => actions.current.setSectionFor(page),
+            revision: answer?.revision ?? null,
             users,
           }
         : null,
-    [editing, design, language, names, saving, store, t, users],
+    [editing, design, language, names, saving, store, t, users, answer?.revision],
   );
   const addLanguage = useCallback(() => setAdding(true), []);
 
@@ -1229,6 +1238,10 @@ export function SurveyDesignCards({ projectId }: { projectId: string }) {
       {w && tableFor !== null && (
         <AddTableDialog key={tableFor} w={w} page={tableFor} onClose={() => setTableFor(null)} onAdd={(ops) => addResult(change(ops))} />
       )}
+      {w && help && sectionFor !== null && (
+        <WriteQuestionsDialog key={sectionFor} w={w} scope="section" page={sectionFor} table={null} revision={answer?.revision ?? null}
+          onClose={() => setSectionFor(null)} onApply={(ops) => addResult(change(ops))} />
+      )}
       {w && (
         <ConfirmChangeDialog
           w={w}
@@ -1511,6 +1524,7 @@ const Outline = memo(function Outline({ w, selected, onSelect, missing, review }
 }) {
   const { design, language, t } = w;
   const edit = useContext(EditContext);
+  const assistant = useContext(HelpContext);
   // The plot files' columns no attribute takes: offered under "From the plot file" (stage 2 of docs/plans/2026-12-11-…)
   const plotColumns = useContext(PlotFileColumnsContext);
   const toAdd = plotColumns ? columnsToAdd(plotColumns) : null;
@@ -1667,6 +1681,11 @@ const Outline = memo(function Outline({ w, selected, onSelect, missing, review }
                     <Button size="small" startIcon={<Add />} disabled={edit.busy} onClick={() => edit.addTable(page.name)} sx={{ color: "text.secondary" }}>
                       {t("survey.table.add")}
                     </Button>
+                    {assistant && (
+                      <Button size="small" startIcon={<AutoAwesome />} disabled={edit.busy} onClick={() => edit.describeSection(page.name)} sx={{ color: "text.secondary" }}>
+                        {t("survey.write.section")}
+                      </Button>
+                    )}
                   </Box>
                 </>
               )}
@@ -1782,6 +1801,7 @@ const Outline = memo(function Outline({ w, selected, onSelect, missing, review }
 /** A tab's settings: its name, where it is among the tabs, and what is on it */
 function PagePanel({ w, page, order, onSelect }: { w: Words; page: DesignPage & { empty?: boolean; deletable?: boolean }; order: string[]; onSelect: (to: Selected) => void }) {
   const edit = useContext(EditContext);
+  const assistant = useContext(HelpContext);
   const { t } = w;
   if (!edit) return null;
   const label = textIn(page.label, w.language, w.design.languages) || t("survey.noLabel");
@@ -1829,6 +1849,11 @@ function PagePanel({ w, page, order, onSelect }: { w: Words; page: DesignPage & 
           <Button size="small" variant="outlined" startIcon={<Add />} disabled={edit.busy} onClick={() => edit.addTable(page.name)}>
             {t("survey.table.add")}
           </Button>
+          {assistant && (
+            <Button size="small" variant="outlined" startIcon={<AutoAwesome />} disabled={edit.busy} onClick={() => edit.describeSection(page.name)}>
+              {t("survey.write.section")}
+            </Button>
+          )}
         </Stack>
       </Group>
     </Stack>
@@ -2774,6 +2799,7 @@ function PageView({ w, page, open, onToggle, order }: {
   order: string[];
 }) {
   const edit = useContext(EditContext);
+  const assistant = useContext(HelpContext);
   // Its questions are made once it is first opened: a long survey shows, and changes language, sooner
   const [opened, setOpened] = useState(open);
   if (open && !opened) setOpened(true);
@@ -2811,6 +2837,11 @@ function PageView({ w, page, open, onToggle, order }: {
               <Button size="small" variant="outlined" startIcon={<Add />} disabled={edit.busy} onClick={() => edit.addTable(page.name)}>
                 {w.t("survey.table.add")}
               </Button>
+              {assistant && (
+                <Button size="small" variant="outlined" startIcon={<AutoAwesome />} disabled={edit.busy} onClick={() => edit.describeSection(page.name)}>
+                  {w.t("survey.write.section")}
+                </Button>
+              )}
               <MoveButtons
                 label={label}
                 up={pageMoveTarget(order, page.name, -1)}
@@ -4062,6 +4093,8 @@ function AddQuestionDialog({ w, where, onClose, onAdd }: {
   /** The assistant asked to write it from words instead (stage 4 of docs/plans/2026-12-11-…) */
   const help = useContext(HelpContext);
   const [assist, setAssist] = useState(false);
+  /** The assistant asked to write an attribute that is asked, from words */
+  const [describe, setDescribe] = useState(false);
   const labelRef = useRef<HTMLInputElement>(null);
   const dirty = label.trim() !== "" || lines.trim() !== "";
   useDraft(dirty);
@@ -4138,6 +4171,15 @@ function AddQuestionDialog({ w, where, onClose, onAdd }: {
     const table = where.table !== undefined ? design.pages.flatMap((p) => p.items).find((i): i is DesignTable => i.kind === "table" && i.id === where.table) ?? null : null;
     return <WriteCalculatedDialog w={w} page={where.page} table={table} onClose={onClose} onApply={(ops) => onAdd(ops)} />;
   }
+  if (describe) {
+    const table = where.table !== undefined ? design.pages.flatMap((p) => p.items).find((i): i is DesignTable => i.kind === "table" && i.id === where.table) ?? null : null;
+    // A column's card: the one its entity is on
+    const page = where.page ?? design.pages.find((p) => p.items.some((i) => i.kind === "table" && i.id === where.table))?.name ?? "";
+    return (
+      <WriteQuestionsDialog w={w} scope="attribute" page={page} table={table} {...(where.before !== undefined ? { before: where.before } : {})}
+        revision={edit?.revision ?? null} onClose={onClose} onApply={(ops) => onAdd(ops)} />
+    );
+  }
   return (
     <Dialog open onClose={busy ? undefined : closeUnlessDraft(onClose, dirty)} aria-labelledby="add-question-title" maxWidth="sm" fullWidth>
       <DialogTitle id="add-question-title">{where.table !== undefined ? t("survey.add.columnTitle") : t("survey.add.title")}</DialogTitle>
@@ -4157,6 +4199,12 @@ function AddQuestionDialog({ w, where, onClose, onAdd }: {
             <ToggleButton value="calculated">{t("survey.add.calculated")}</ToggleButton>
           </ToggleButtonGroup>
           {calculated && <Typography variant="body2" color="text.secondary">{t("survey.add.calculatedHelp")}</Typography>}
+          {!calculated && help && (
+            <Box sx={{ display: "flex", alignItems: "center", flexWrap: "wrap", columnGap: 1 }}>
+              <Typography variant="body2" color="text.secondary">{t("survey.write.or")}</Typography>
+              <Button size="small" startIcon={<AutoAwesome />} disabled={busy} onClick={() => setDescribe(true)}>{t("survey.write.button")}</Button>
+            </Box>
+          )}
           {calculated && help && (
             <Box sx={{ display: "flex", alignItems: "center", flexWrap: "wrap", columnGap: 1 }}>
               <Typography variant="body2" color="text.secondary">{t("survey.assist.or")}</Typography>
