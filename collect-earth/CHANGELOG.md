@@ -6,6 +6,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.0.5] - 2026-12-19
+A maintenance release of Collect Earth 2: a clearer menu and form, and a plot is never assessed while Google Earth looks elsewhere.
+
+### Added
+- The form is covered while Google Earth Web is not showing the plot, with one large button to go back to it
+- Settings: the plot file's map across the page, on satellite imagery, with the plot ids, and a plot can be opened to assess it from there
+- Collect Earth Cloud: the AI assistant writes new attributes and sections of the survey from words, and builds a view of the analysis from a request in your own words (a chart, a map or the change flows)
+- Collect Earth Cloud: plots are given out from the People page, to everyone at once or a number to one person, and a coordinator is warned of plots not given to anyone; the sampling design downloads as one CSV
+- Collect Earth Cloud: a sampling design made on the dashboard fills in the project's areas
+
+### Changed
+- The menu is a filled button labelled "Menu"
+- Maps and charts zoom with the mouse wheel only while Ctrl is held; the form in the panel has no scroll bars when it fits
+- Collect Earth Cloud: a simpler project menu (Project, Team and plots, Monitor, Data), Data in three pages (analysis, export, import), and the survey designer's buttons always at the bottom
+- Collect Earth Explorer: clearer Sentinel-2 scenes in true and false colour, and radar false colour explained
+
+### Fixed
+- Plots map: a plot saved on the person's other computer shows as done
+
 ## [2.0.4] - 2026-12-14
 A maintenance release of Collect Earth 2: several people can collect on one computer, and security fixes of the local server.
 
