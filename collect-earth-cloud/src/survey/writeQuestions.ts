@@ -20,7 +20,9 @@ import type { DesignQuestion, DesignTable, NewRule, QuestionType, QuestionsPropo
 
 export interface QuestionsPlace {
   scope: 'attribute' | 'section';
-  page: string;
+  /** The card they go on; with `newCard`, the one the new card follows (null: the new card is the form's last) */
+  page: string | null;
+  newCard?: boolean;
   /** An existing table the attributes are columns of */
   table: DesignTable | null;
   /** A question of the same place they go before */
@@ -57,6 +59,10 @@ export function proposeQuestions(survey: Buffer, json: unknown, place: Questions
   if (!place.table && !tableLabel) written = written.map((q) => ({ ...q, inTable: false }));
   if (written.length === 0) return { proposal: null, why: 'The assistant gave no attribute the designer can add.' };
 
+  // A new card is named from its label, as a page of Collect is (tab_…), so that the changes after it can name it
+  const cardLabel = place.newCard
+    ? [answer.cardLabel, answer.tableLabel, written[0].label].map((v) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, 200) : '')).find(Boolean)!
+    : '';
   const taken = new Set([...allQuestionsOf(design).map((q) => q.name), ...tablesOf(design).map((t) => t.name), ...design.lists.map((l) => l.name), ...design.pages.map((p) => p.name)]);
   const before = checkSurvey(survey);
   let edit = new SurveyEdit(survey);
@@ -78,6 +84,22 @@ export function proposeQuestions(survey: Buffer, json: unknown, place: Questions
   };
   const now = () => surveyDesign(edit.bytes());
 
+  let pageName = place.page ?? '';
+  let card: QuestionsProposal['card'] = null;
+  if (place.newCard) {
+    const name = uniqueName(`tab_${slugName(cardLabel, 'card')}`.slice(0, 40), taken);
+    const order = design.pageOrder;
+    const at = place.page ? order.indexOf(place.page) : -1;
+    const next = at >= 0 ? order[at + 1] : undefined;
+    const refused = tryOp({ op: 'addPage', label: { [language]: cardLabel }, name, ...(next ? { before: next } : {}) });
+    if (refused) return { proposal: null, why: `The new card could not be added: ${refused}` };
+    taken.add(name);
+    pageName = name;
+    card = { name, label: cardLabel };
+  }
+  // A question of the card it was asked from goes nowhere on a new one
+  const beforeId = place.newCard ? undefined : place.before;
+
   // A new list is added when an attribute (or the table's rows) first uses it
   const listNames = new Map<string, string>();
   const addedLists: string[] = [];
@@ -86,9 +108,17 @@ export function proposeQuestions(survey: Buffer, json: unknown, place: Questions
     const l = newLists.get(key);
     if (!l) return existingLists.has(key) ? key : null;
     const name = uniqueName(slugName(l.label, 'list'), taken);
-    const refused = tryOp({ op: 'addList', name, label: { [language]: l.label }, items: l.items.map((i) => ({ code: i.code, label: { [language]: i.label } })) });
+    const refused = tryOp({ op: 'addList', name, label: { [language]: l.label }, items: l.items.filter((i) => !i.under).map((i) => ({ code: i.code, label: { [language]: i.label } })) });
     if (refused) return null;
     taken.add(name);
+    // The answers under answers, each after the one it is under (an answer left out takes those under it with it)
+    const placed = new Set(l.items.filter((i) => !i.under).map((i) => i.code));
+    for (const i of l.items.filter((x) => x.under)) {
+      if (!placed.has(i.under)) continue;
+      const no = tryOp({ op: 'addItem', list: name, item: { code: i.code, label: { [language]: i.label } }, under: i.under });
+      if (no) dropped.push({ label: l.label, part: 'list', reason: `${i.label} (${i.code}): ${no}` });
+      else placed.add(i.code);
+    }
     listNames.set(key, name);
     addedLists.push(name);
     return name;
@@ -103,7 +133,7 @@ export function proposeQuestions(survey: Buffer, json: unknown, place: Questions
     const name = uniqueName(slugName(tableLabel, 'table'), taken);
     const rowsKey = typeof answer.tableRows === 'string' ? answer.tableRows.trim() : '';
     const rows = rowsKey ? listFor(rowsKey) : null;
-    const refused = tryOp({ op: 'addTable', label: { [language]: tableLabel }, page: place.page, name, ...(rows ? { rows } : {}), ...(place.before !== undefined ? { before: place.before } : {}) });
+    const refused = tryOp({ op: 'addTable', label: { [language]: tableLabel }, page: pageName, name, ...(rows ? { rows } : {}), ...(beforeId !== undefined ? { before: beforeId } : {}) });
     if (refused) {
       tableFailed = true;
       dropped.push({ label: tableLabel, part: 'table', reason: refused });
@@ -121,7 +151,9 @@ export function proposeQuestions(survey: Buffer, json: unknown, place: Questions
   for (const q of written) {
     const name = uniqueName(slugName(q.name || q.label, 'question'), taken);
     let list: string | null = null;
-    if (q.type === 'choice' || q.type === 'choices') {
+    // A sub-list: the answers under the one given to another choice of the same place (its list is that one's)
+    const parent = q.type === 'choice' && q.subListOf ? (names.get(q.subListOf) ?? q.subListOf) : null;
+    if ((q.type === 'choice' || q.type === 'choices') && !parent) {
       list = q.list ? listFor(q.list) : null;
       if (!list) {
         dropped.push({ label: q.label, part: 'attribute', reason: 'It has no list of answers.' });
@@ -134,15 +166,16 @@ export function proposeQuestions(survey: Buffer, json: unknown, place: Questions
       continue;
     }
     // Before a question of the same place: the plot's for an attribute of the plot, the table's for a column of it
-    const beforeHere = place.before !== undefined && (q.inTable ? !!place.table : !place.table) ? { before: place.before } : {};
+    const beforeHere = beforeId !== undefined && (q.inTable ? !!place.table : !place.table) ? { before: beforeId } : {};
     const refused = tryOp({
       op: 'addQuestion',
       type: q.type,
       label: { [language]: q.label },
       name,
-      ...(table !== null ? { table } : { page: place.page }),
+      ...(table !== null ? { table } : { page: pageName }),
       ...beforeHere,
       ...(list ? { list } : {}),
+      ...(parent ? { parent } : {}),
       ...(q.required ? { required: true } : {}),
     });
     if (refused) {
@@ -201,6 +234,7 @@ export function proposeQuestions(survey: Buffer, json: unknown, place: Questions
     why: '',
     proposal: {
       revision,
+      card,
       questions: added.map((a) => byName.get(a.name)).filter((x): x is DesignQuestion => x !== undefined),
       table: tableName ? (tablesOf(after).find((t) => t.name === tableName) ?? null) : null,
       lists: after.lists.filter((l) => addedLists.includes(l.name)),

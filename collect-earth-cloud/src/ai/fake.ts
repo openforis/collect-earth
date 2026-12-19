@@ -307,23 +307,41 @@ function writeCalculated(req: AiRequest): unknown {
 function writeQuestions(req: AiRequest): unknown {
   const { structure, lines } = helpTurn(req);
   const words = (jsonLine<string>(lines, 'description') ?? '').toLowerCase();
-  const none = { tableLabel: '', tableRows: '', tableShownWhen: '', lists: [], answers: [], attributes: [] };
+  const none = { cardLabel: '', tableLabel: '', tableRows: '', tableShownWhen: '', lists: [], answers: [], attributes: [] };
   if (words.includes('impossible')) return { possible: false, why: `${PREFIX}a person collecting cannot answer this on the imagery.`, ...none };
   const attribute = (a: Record<string, unknown>) => ({
-    name: '', label: '', valueType: 'yesNo', list: '', inTable: false, mandatory: false, shownWhen: '', lowest: '', highest: '',
+    name: '', label: '', valueType: 'yesNo', list: '', subListOf: '', inTable: false, mandatory: false, shownWhen: '', lowest: '', highest: '',
     totalTest: 'none', total: '', message: '', helpText: '', ...a,
   });
   const when = (parts: object[]) => JSON.stringify({ kind: 'all', parts });
-  const classes = [{ list: 'classes', code: 'LOW', label: 'Low' }, { list: 'classes', code: 'MID', label: 'Medium' }, { list: 'classes', code: 'HIGH', label: 'High' }];
+  const classes = [{ list: 'classes', code: 'LOW', label: 'Low', under: '' }, { list: 'classes', code: 'MID', label: 'Medium', under: '' }, { list: 'classes', code: 'HIGH', label: 'High', under: '' }];
+  const newCard = lines.some((l) => l.startsWith('They go on a new card'));
+  if (!req.system.includes('ONE new attribute') && words.includes('subdivision')) {
+    // A list with answers under its answers, and the attribute asking the answer under the one given
+    const lu = (code: string, label: string, under = '') => ({ list: 'lu', code, label, under });
+    return {
+      possible: true,
+      why: `${PREFIX}the land use and its subdivision.`,
+      ...none,
+      cardLabel: newCard ? 'Land use now' : '',
+      lists: [{ list: 'lu', label: 'Land use now' }],
+      answers: [lu('F', 'Forest'), lu('FN', 'Natural forest', 'F'), lu('FP', 'Plantation', 'F'), lu('C', 'Cropland'), lu('CA', 'Annual crops', 'C'), lu('XX', 'Lost', 'nowhere')],
+      attributes: [
+        attribute({ name: 'lu_now', label: 'Land use now', valueType: 'choice', list: 'lu', mandatory: true }),
+        attribute({ name: 'lu_sub_now', label: 'Subdivision now', valueType: 'choice', list: 'lu', subListOf: 'lu_now', mandatory: true }),
+      ],
+    };
+  }
   if (!req.system.includes('ONE new attribute')) {
     return {
       possible: true,
       why: `${PREFIX}whether the plot changed, and a table of its changes.`,
+      cardLabel: newCard ? 'Changes' : '',
       tableLabel: 'Changes',
       tableRows: '',
       tableShownWhen: when([{ question: 'changed', test: 'is', value: true }]),
       lists: [{ list: 'kinds', label: 'Kind of change' }],
-      answers: [{ list: 'kinds', code: 'DEF', label: 'Deforestation' }, { list: 'kinds', code: 'DEG', label: 'Degradation' }, { list: 'kinds', code: 'REG', label: 'Regrowth' }],
+      answers: [{ list: 'kinds', code: 'DEF', label: 'Deforestation', under: '' }, { list: 'kinds', code: 'DEG', label: 'Degradation', under: '' }, { list: 'kinds', code: 'REG', label: 'Regrowth', under: '' }],
       attributes: [
         attribute({ name: 'changed', label: 'Did the plot change?', mandatory: true, helpText: 'Compare the oldest and the latest images.' }),
         attribute({ name: 'change_year', label: 'Year of the change', valueType: 'integer', inTable: true, mandatory: true, lowest: '2000', highest: '2024', message: 'A year from 2000 to 2024' }),

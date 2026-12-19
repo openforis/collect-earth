@@ -814,6 +814,8 @@ export const MAX_NEW_LISTS = 6;
 export const QUESTION_TYPES = ['choice', 'choices', 'yesNo', 'integer', 'decimal', 'text', 'memo', 'date'] as const;
 export type WrittenType = (typeof QUESTION_TYPES)[number];
 const MAX_HELP_TEXT = 400;
+/** The answers of a new list at every level: a list of land uses with their subdivisions takes more than 40 */
+export const MAX_LIST_ANSWERS = 80;
 
 /**
  * Flat, as the calculated attribute's: no field named as a keyword of JSON Schema (Gemini refuses "items", "required",
@@ -824,11 +826,12 @@ export const WRITE_QUESTIONS_SCHEMA = {
   properties: {
     possible: { type: 'boolean' },
     why: STRING,
+    cardLabel: STRING,
     tableLabel: STRING,
     tableRows: STRING,
     tableShownWhen: STRING,
     lists: { type: 'array', items: { type: 'object', properties: { list: STRING, label: STRING }, required: ['list', 'label'] } },
-    answers: { type: 'array', items: { type: 'object', properties: { list: STRING, code: STRING, label: STRING }, required: ['list', 'code', 'label'] } },
+    answers: { type: 'array', items: { type: 'object', properties: { list: STRING, code: STRING, label: STRING, under: STRING }, required: ['list', 'code', 'label', 'under'] } },
     attributes: {
       type: 'array',
       items: {
@@ -838,6 +841,7 @@ export const WRITE_QUESTIONS_SCHEMA = {
           label: STRING,
           valueType: { type: 'string', enum: [...QUESTION_TYPES] },
           list: STRING,
+          subListOf: STRING,
           inTable: { type: 'boolean' },
           mandatory: { type: 'boolean' },
           shownWhen: STRING,
@@ -848,11 +852,11 @@ export const WRITE_QUESTIONS_SCHEMA = {
           message: STRING,
           helpText: STRING,
         },
-        required: ['name', 'label', 'valueType', 'list', 'inTable', 'mandatory', 'shownWhen', 'lowest', 'highest', 'totalTest', 'total', 'message', 'helpText'],
+        required: ['name', 'label', 'valueType', 'list', 'subListOf', 'inTable', 'mandatory', 'shownWhen', 'lowest', 'highest', 'totalTest', 'total', 'message', 'helpText'],
       },
     },
   },
-  required: ['possible', 'why', 'tableLabel', 'tableRows', 'tableShownWhen', 'lists', 'answers', 'attributes'],
+  required: ['possible', 'why', 'cardLabel', 'tableLabel', 'tableRows', 'tableShownWhen', 'lists', 'answers', 'attributes'],
 };
 
 export function writeQuestionsSystem(lang: AiLanguage, surveyLanguage: string, scope: 'attribute' | 'section'): string {
@@ -862,7 +866,8 @@ export function writeQuestionsSystem(lang: AiLanguage, surveyLanguage: string, s
       ? 'The coordinator describes in their own words ONE new attribute (a question the person collecting answers) to add to the form. Answer exactly one attribute, "tableLabel" "", "tableRows" "", "tableShownWhen" "".'
       : `The coordinator describes in their own words a section of the form to add: the attributes (questions the person collecting answers) it asks, at most ${MAX_NEW_QUESTIONS}, in the order the form shows them.`,
     'Kinds ("valueType"): choice (one answer of a list), choices (several answers of a list), yesNo, integer, decimal, text (a short text), memo (a long text), date. Prefer a choice over a text whenever the answers can be listed: they are compared and counted in the analysis.',
-    `A choice or choices takes a list: one of the survey's lists ("list": its name) when one fits, never a copy of it; else a new list: a short key of your own in "list", the list in "lists" ({list: that key, label}) and its answers in "answers" ({list: that key, code, label}), at most ${MAX_NEW_ITEMS} answers per list, codes of letters, digits and _ (short, such as "F", "dense", "1"), labels in the survey language. Several attributes may share a new list. For another kind, "list" "".`,
+    `A choice or choices takes a list: one of the survey's lists ("list": its name) when one fits, never a copy of it; else a new list: a short key of your own in "list", the list in "lists" ({list: that key, label}) and its answers in "answers" ({list: that key, code, label, under}), at most ${MAX_LIST_ANSWERS} answers per list at all levels, codes of letters, digits and _ (short, such as "F", "dense", "1"), labels in the survey language, "under" "" for an answer of the list's first level. Several attributes may share a new list. For another kind, "list" "".`,
+    'A list can have answers under its answers (a hierarchy: the subdivisions of each land use, the forest types under Forest): such an answer gives in "under" the code of the answer it is under, written before it, in the same list; its code is new in the whole list. Then a second choice attribute asks the answer under the one given: "subListOf" the name of the first (one of the new attributes, or a choice of one answer of the survey at the same place), and the same "list"; it offers only the answers under the first one\'s answer. For any other attribute "subListOf" "".',
     'Each attribute: "name", a short internal name (lower case letters, digits and _, starting with a letter, never ending in _ and digits) not used by the survey; "label", what the person collecting reads, short, in the survey language; "helpText", one or two sentences telling the person collecting how to decide the answer on the imagery, in the survey language, or "" when the label says it all.',
     `"shownWhen": when the attribute is shown, as JSON text {"kind":"all"|"any","parts":[{"question":<name>,"test":<test>,"value":<value>}]}, or "" when it is always shown. ${CONDITION_WORDS.replace('never that question itself', 'or one of the new attributes by its "name", never the attribute itself')} Show a detail only when it applies: a forest type only when the land use is Forest, the year of a change only when there was one, the details of an "other" answer only when it is chosen.`,
     '"mandatory": true when every plot where the attribute is shown must answer it (the usual for what the analysis needs), false when it can stay empty.',
@@ -870,6 +875,9 @@ export function writeQuestionsSystem(lang: AiLanguage, surveyLanguage: string, s
     scope === 'section'
       ? 'Attributes that are answered several times per plot (one per land cover element, per change, per tree) go in one table (an entity of rows): "tableLabel" its label in the survey language, "tableRows" a list (the survey\'s, or a new list\'s key) to have one row per answer of it, or "" when the person collecting adds the rows; "tableShownWhen" when the table is shown, as a condition in JSON text or ""; and those attributes "inTable" true. A condition of a column can name the other columns of its row and the questions of the plot. Without such attributes, "tableLabel" "" and every attribute "inTable" false. At most one table.'
       : '"inTable" false (the attribute goes where the coordinator adds it).',
+    scope === 'section'
+      ? '"cardLabel": when the coordinator asks for a new card (a tab of the form), its label, short, in the survey language; else "".'
+      : '"cardLabel" "".',
     'Never an attribute the survey already has (the same question under another name): say so in "why" instead. Never a value worked out from other answers (that is a calculated attribute, written with "Describe what to work out"), nor one of the plot file.',
     'When the description is not something a person collecting can answer by looking at the plot (a measure on the ground, a person, a value the form works out), answer possible false, no attribute, and say in "why" what could be done instead. Otherwise possible true, and "why" says in one or two sentences what is proposed.',
   ].join('\n');
@@ -877,7 +885,10 @@ export function writeQuestionsSystem(lang: AiLanguage, surveyLanguage: string, s
 
 /** Where the new attributes go: a card (its name and label), and an existing table whose columns they become */
 export interface QuestionsTarget {
-  page: { name: string; label: string };
+  /** null: on a new card, the form's last */
+  page: { name: string; label: string } | null;
+  /** On a new card (after `page` when it is given) */
+  newCard?: boolean;
   table?: { name: string; label: string; rowsList: string | null; columns: string[] };
 }
 
@@ -885,7 +896,9 @@ export function writeQuestionsTurn(structure: HelpStructure, target: QuestionsTa
   return [
     'The structure of the survey:',
     structureLine(structure),
-    `They go on the card ${JSON.stringify(target.page)} of the form.`,
+    target.newCard
+      ? `They go on a new card of the form${target.page ? `, after the card ${JSON.stringify(target.page)}` : ''}: give its "cardLabel".`
+      : `They go on the card ${JSON.stringify(target.page)} of the form.`,
     ...(target.table
       ? [`They are columns of the existing table ${JSON.stringify(target.table)}: every attribute "inTable" true, no new table ("tableLabel" ""). Its conditions can name its columns.`]
       : []),
@@ -901,6 +914,8 @@ export interface WrittenQuestion {
   type: WrittenType;
   /** A list of the survey, or a new list's key */
   list: string;
+  /** The choice (by the model's name, or the survey's) whose answer's sub-answers it offers; "" none */
+  subListOf: string;
   inTable: boolean;
   required: boolean;
   /** As the model wrote it: its names are mapped afterwards */
@@ -932,6 +947,7 @@ export function writtenQuestionOfModel(raw: unknown): WrittenQuestion | null {
     label,
     type: a.valueType as WrittenType,
     list: typeof a.list === 'string' ? a.list.trim().slice(0, 60) : '',
+    subListOf: typeof a.subListOf === 'string' ? a.subListOf.trim().slice(0, 60) : '',
     inTable: a.inTable === true,
     required: a.mandatory === true,
     shownWhen,
@@ -944,23 +960,36 @@ export function writtenQuestionOfModel(raw: unknown): WrittenQuestion | null {
   };
 }
 
-/** The new lists of the model's answer, by their key: their label and answers (valid codes, once each) */
-export function newListsOfModel(lists: unknown, answers: unknown): Map<string, { label: string; items: Array<{ code: string; label: string }> }> {
-  const out = new Map<string, { label: string; items: Array<{ code: string; label: string }> }>();
+/** An answer of a new list: `under`, the code of the answer it is under ("" on the list's first level) */
+export interface WrittenItem {
+  code: string;
+  label: string;
+  under: string;
+}
+
+/**
+ * The new lists of the model's answer, by their key: their label and answers (valid codes, once each in the list; an
+ * answer under one the list does not have before it is left out, with those under it)
+ */
+export function newListsOfModel(lists: unknown, answers: unknown): Map<string, { label: string; items: WrittenItem[] }> {
+  const out = new Map<string, { label: string; items: WrittenItem[] }>();
   for (const raw of Array.isArray(lists) ? lists.slice(0, MAX_NEW_LISTS * 2) : []) {
     const l = (raw ?? {}) as { list?: unknown; label?: unknown };
     const key = typeof l.list === 'string' ? l.list.trim() : '';
     const label = labelOfModel(l.label);
     if (key && label && !out.has(key) && out.size < MAX_NEW_LISTS) out.set(key, { label, items: [] });
   }
-  for (const raw of Array.isArray(answers) ? answers.slice(0, MAX_NEW_LISTS * MAX_NEW_ITEMS) : []) {
-    const i = (raw ?? {}) as { list?: unknown; code?: unknown; label?: unknown };
+  for (const raw of Array.isArray(answers) ? answers.slice(0, MAX_NEW_LISTS * MAX_LIST_ANSWERS) : []) {
+    const i = (raw ?? {}) as { list?: unknown; code?: unknown; label?: unknown; under?: unknown };
     const list = typeof i.list === 'string' ? out.get(i.list.trim()) : undefined;
     const code = typeof i.code === 'string' ? i.code.trim() : '';
     const label = labelOfModel(i.label);
-    if (list && CODE.test(code) && label && list.items.length < MAX_NEW_ITEMS && !list.items.some((x) => x.code === code)) list.items.push({ code, label });
+    const under = typeof i.under === 'string' ? i.under.trim() : '';
+    if (!list || !CODE.test(code) || !label || list.items.length >= MAX_LIST_ANSWERS || list.items.some((x) => x.code === code)) continue;
+    if (under && !list.items.some((x) => x.code === under)) continue;
+    list.items.push({ code, label, under });
   }
-  for (const [key, l] of out) if (l.items.length === 0) out.delete(key);
+  for (const [key, l] of out) if (!l.items.some((i) => !i.under)) out.delete(key);
   return out;
 }
 

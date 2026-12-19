@@ -7,11 +7,13 @@
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
+import Checkbox from "@mui/material/Checkbox";
 import CircularProgress from "@mui/material/CircularProgress";
 import Dialog from "@mui/material/Dialog";
 import DialogActions from "@mui/material/DialogActions";
 import DialogContent from "@mui/material/DialogContent";
 import DialogTitle from "@mui/material/DialogTitle";
+import FormControlLabel from "@mui/material/FormControlLabel";
 import Stack from "@mui/material/Stack";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
@@ -34,6 +36,7 @@ function ProposalView({ w, p, table }: { w: Words; p: QuestionsProposal; table: 
   const rowsList = p.table?.rowsList ? pw.lists.get(p.table.rowsList) : undefined;
   return (
     <Stack spacing={1.5}>
+      {p.card && <Typography variant="subtitle1" component="h3" lang={w.language} sx={{ fontWeight: 600 }}>{t("survey.write.card", { label: p.card.label })}</Typography>}
       {p.table && (
         <Box>
           <Typography lang={w.language} sx={{ fontWeight: 600 }}>{t("survey.write.entity", { label: tableLabel })}</Typography>
@@ -77,10 +80,13 @@ function ProposalView({ w, p, table }: { w: Words; p: QuestionsProposal; table: 
  * `page`, or as columns of the entity `table`, before the attribute `before` or last. `revision`: the survey's now,
  * which the proposal must have been written on to be added.
  */
-export function WriteQuestionsDialog({ w, scope, page, table, before, revision, onClose, onApply }: {
+export function WriteQuestionsDialog({ w, scope, page, newCard = false, table, before, revision, onClose, onApply }: {
   w: Words;
   scope: "attribute" | "section";
-  page: string;
+  /** The card; a section with none goes on a new card, the form's last */
+  page: string | null;
+  /** A section: on a new card after `page` at first (changed in the dialog, what was written for the other is put away) */
+  newCard?: boolean;
   table: DesignTable | null;
   before?: number;
   revision: string | null;
@@ -91,6 +97,8 @@ export function WriteQuestionsDialog({ w, scope, page, table, before, revision, 
   const { t } = w;
   const titleId = useId();
   const [text, setText] = useState("");
+  const [onNewCard, setOnNewCard] = useState(newCard || page === null);
+  const pageLabel = page ? textIn(w.design.pages.find((x) => x.name === page)?.label ?? w.design.emptyPages.find((x) => x.name === page)?.label ?? {}, w.language, w.design.languages) || page : "";
   const [answer, setAnswer] = useState<Extract<SurveyHelpAnswer, { task: "writeQuestions" }> | null>(null);
   const call = useCall<SurveyHelpAnswer>();
   const submit = useSubmit(onClose);
@@ -104,7 +112,8 @@ export function WriteQuestionsDialog({ w, scope, page, table, before, revision, 
         task: "writeQuestions",
         scope,
         text: text.trim(),
-        page,
+        ...(page ? { page } : {}),
+        ...(scope === "section" && onNewCard ? { newCard: true } : {}),
         ...(table ? { table: table.id } : {}),
         ...(before !== undefined ? { before } : {}),
         language: help.language,
@@ -117,7 +126,7 @@ export function WriteQuestionsDialog({ w, scope, page, table, before, revision, 
   return (
     <Dialog open onClose={submit.busy ? undefined : onClose} aria-labelledby={titleId} maxWidth="md" fullWidth>
       <DialogTitle id={titleId}>
-        {section ? t("survey.write.titleSection") : table ? t("survey.write.titleColumn", { table: tableLabel }) : t("survey.write.titleAttribute")}
+        {section ? t(onNewCard ? "survey.write.titleCard" : "survey.write.titleSection") : table ? t("survey.write.titleColumn", { table: tableLabel }) : t("survey.write.titleAttribute")}
       </DialogTitle>
       <DialogContent>
         <Stack spacing={2} sx={{ mt: 1 }}>
@@ -130,6 +139,14 @@ export function WriteQuestionsDialog({ w, scope, page, table, before, revision, 
               {t("survey.assist.write")}
             </Button>
           </Stack>
+          {section && (
+            <FormControlLabel
+              control={<Checkbox checked={onNewCard} disabled={page === null || call.busy}
+                // What was written was for the other place: written again
+                onChange={(e) => { setOnNewCard(e.target.checked); setAnswer(null); }} />}
+              label={page ? t("survey.write.newCard", { card: pageLabel }) : t("survey.write.newCardLast")}
+            />
+          )}
           {call.busy && <Working w={w} />}
           {call.error !== null && <HelpError error={call.error} />}
           {answer && !proposal && <Alert severity="warning">{t("survey.write.cannot", { why: answer.why })}</Alert>}

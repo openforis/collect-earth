@@ -39,8 +39,18 @@ The proposal names the ids the new entity and attributes take on the survey it w
 `revision`: the dialog adds it only while the designer is still on it, and asks to write it again otherwise. Added in
 one save, it is one change for Undo, with the usual confirmation of what it does to the plots collected.
 
+## Lists with answers under answers, and a new card (added 2026-12-19)
+
+- A new list can have answers under its answers (the subdivisions of each land use): each answer gives the code of
+  the one it is under (`under`), and an attribute asking the answer under the one given names the choice it follows
+  (`subListOf`), as the designer's sub-list: the list is added with its first level, then each answer under its own
+  (`addItem` with `under`), and the attribute with `parent`. An answer under one the list lacks is left out, with those
+  under it. At most 80 answers per list at all levels.
+- A section can go on a new card: "On a new card, after …" in "Describe a section", and "Describe a card" beside "Add
+  a card" (the form's last card). The assistant gives its label (`cardLabel`); the card is added first (`addPage`), named
+  `tab_` and its label's name so that the changes after it can name it, after the card it was asked from.
+
 ## Not done
 
-- Lists with items under items (a sub-list attribute): the assistant writes flat lists only.
+- Answers added under the answers of one of the survey's own lists: only a new list has them.
 - A calculated attribute inside a section: written with "Describe what to work out", after.
-- A new card: a section goes on an existing card.

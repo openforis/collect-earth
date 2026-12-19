@@ -637,9 +637,10 @@ export type SurveyHelpInput =
   /**
    * New attributes written from the coordinator's words: one (`scope` "attribute") or a section of the form ("section",
    * several, with a table of rows when they repeat), on the card `page`, or as columns of the existing `table`, before
-   * the question `before` of the same place or last
+   * the question `before` of the same place or last. `newCard` (a section): on a new card, after `page` when it is given,
+   * else the form's last
    */
-  | { task: 'writeQuestions'; scope: 'attribute' | 'section'; text: string; page: string; table?: number; before?: number; language: string; surveyLanguage: string };
+  | { task: 'writeQuestions'; scope: 'attribute' | 'section'; text: string; page?: string; newCard?: boolean; table?: number; before?: number; language: string; surveyLanguage: string };
 
 /** A rule the assistant proposes, checked as a coordinator's and tried on the plots collected */
 export interface SuggestedRule {
@@ -685,6 +686,8 @@ export interface QuestionsProposal {
   revision: string;
   /** The new attributes as they would be once saved, in the form's order (a new table's columns among them) */
   questions: DesignQuestion[];
+  /** The new card they go on (its name and label in the survey language); null: an existing one */
+  card: { name: string; label: string } | null;
   /** The new table, as it would be (its columns are among `questions` too); null: none */
   table: DesignTable | null;
   /** The new lists, as they would be */
@@ -692,7 +695,7 @@ export interface QuestionsProposal {
   /** The changes that save them */
   operations: SurveyOperation[];
   /** What the assistant wrote and the checks refused: the attribute (its label), the part, and why */
-  dropped: Array<{ label: string; part: 'attribute' | 'shownWhen' | 'rule' | 'total' | 'help' | 'table'; reason: string }>;
+  dropped: Array<{ label: string; part: 'attribute' | 'shownWhen' | 'rule' | 'total' | 'help' | 'table' | 'list'; reason: string }>;
 }
 
 /** A calculated attribute the assistant wrote, checked as a coordinator's change and not saved */

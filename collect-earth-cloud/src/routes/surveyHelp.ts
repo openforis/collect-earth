@@ -429,14 +429,17 @@ export async function registerSurveyHelpRoutes(app: FastifyInstance, store: Stor
       }
       case 'writeQuestions': {
         const scope = body.scope === 'attribute' || body.scope === 'section' ? body.scope : null;
-        const page = [...design.pages, ...design.emptyPages].find((p) => p.name === body.page);
+        // A new card is a section's, after the card it was asked from (or the form's last)
+        const newCard = body.newCard === true && scope === 'section';
+        const page = body.page === undefined && newCard ? null : [...design.pages, ...design.emptyPages].find((p) => p.name === body.page);
         const table = body.table === undefined ? null : design.pages.flatMap((p) => p.items).find((i): i is DesignTable => i.kind === 'table' && i.id === body.table);
         const before = body.before === undefined ? undefined : Number.isInteger(body.before) ? (body.before as number) : null;
-        if (!scope || !page || table === undefined || before === null || !isString(body.text, MAX_REQUEST)) {
-          return reply.code(400).send(bad(`scope must be attribute or section, page a card's name, table a table's id, before a question's id, text at most ${MAX_REQUEST} characters`));
+        if (!scope || page === undefined || (body.newCard !== undefined && typeof body.newCard !== 'boolean') || (newCard && table) || table === undefined || before === null || !isString(body.text, MAX_REQUEST)) {
+          return reply.code(400).send(bad(`scope must be attribute or section, page a card's name (or none for a new card), newCard a section's, table a table's id, before a question's id, text at most ${MAX_REQUEST} characters`));
         }
         const target = {
-          page: { name: page.name, label: page.label[surveyLanguage] || Object.values(page.label)[0] || page.name },
+          page: page ? { name: page.name, label: page.label[surveyLanguage] || Object.values(page.label)[0] || page.name } : null,
+          ...(newCard ? { newCard: true } : {}),
           ...(table ? { table: { name: table.name, label: table.label[surveyLanguage] || Object.values(table.label)[0] || table.name, rowsList: table.rowsList, columns: table.columns.map((c) => c.name) } } : {}),
         };
         const out = await call(writeQuestionsSystem(language, surveyLanguage, scope), writeQuestionsTurn(structure(), target, plain(body.text, MAX_REQUEST)), WRITE_QUESTIONS_SCHEMA, 16384, WRITE_CALCULATED_TIMEOUT_MS, 'low');
@@ -444,7 +447,7 @@ export async function registerSurveyHelpRoutes(app: FastifyInstance, store: Stor
         const json = out.json as { possible?: unknown; why?: unknown };
         const why = plain(json.why, MAX_WHY_TEXT);
         if (json.possible !== true) return send({ task: 'writeQuestions', why, proposal: null });
-        const result = proposeQuestions(survey, json, { scope, page: page.name, table, ...(before !== undefined ? { before } : {}) }, surveyLanguage, revisionOf(survey));
+        const result = proposeQuestions(survey, json, { scope, page: page?.name ?? null, newCard, table, ...(before !== undefined ? { before } : {}) }, surveyLanguage, revisionOf(survey));
         return send({ task: 'writeQuestions', why: result.proposal ? why : `${why} ${result.why}`.trim(), proposal: result.proposal });
       }
       case 'describeRelevance': {

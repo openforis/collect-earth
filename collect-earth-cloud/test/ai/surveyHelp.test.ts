@@ -605,6 +605,32 @@ describe('POST /survey/help', () => {
     expect(writeQuestionsSystem('en', 'en', 'attribute')).toContain('ONE new attribute');
   });
 
+  it('writes a section on a new card, with a list of answers under answers and the attribute asking the one under', async () => {
+    await setUp();
+    const first = design.pageOrder[0];
+    const res = await help({ task: 'writeQuestions', scope: 'section', page: first, newCard: true, text: 'the land use now and its subdivision', language: 'en' });
+    expect(res.statusCode, res.body).toBe(200);
+    const p = (res.json() as Extract<SurveyHelpAnswer, { task: 'writeQuestions' }>).proposal!;
+    expect(p.card).toEqual({ name: 'tab_land_use_now', label: 'Land use now' });
+    expect(p.operations[0]).toEqual({ op: 'addPage', label: { en: 'Land use now' }, name: 'tab_land_use_now', before: design.pageOrder[1] });
+    // The answer under one the list lacks is left out; the others are under theirs
+    const list = p.lists[0];
+    expect(list.items.map((i) => [i.code, i.items.map((x) => x.code)])).toEqual([['F', ['FN', 'FP']], ['C', ['CA']]]);
+    expect(p.questions.map((q) => [q.name, q.list, q.parentQuestion])).toEqual([['lu_now', list.name, null], ['lu_sub_now', list.name, 'lu_now']]);
+    const saved = await ctx.app.inject({ method: 'POST', url: `/v1/projects/${pid}/survey/design`, headers: bearer(owner.token), payload: { revision: p.revision, operations: p.operations } });
+    expect(saved.statusCode, saved.body).toBe(200);
+    const after = (saved.json() as SurveyDesignAnswer).design!;
+    expect(after.pageOrder.slice(0, 2)).toEqual([first, 'tab_land_use_now']);
+    expect(after.pages.find((x) => x.name === 'tab_land_use_now')!.items.map((i) => i.name)).toEqual(['lu_now', 'lu_sub_now']);
+    // Without a card to follow: the form's last; a new card is a section's only, never with a table
+    const last = (await help({ task: 'writeQuestions', scope: 'section', newCard: true, text: 'the changes of the plot', language: 'en' })).json() as Extract<SurveyHelpAnswer, { task: 'writeQuestions' }>;
+    expect(last.proposal!.operations[0]).toEqual({ op: 'addPage', label: { en: 'Changes' }, name: 'tab_changes' });
+    expect(last.proposal!.table!.name).toBe('changes');
+    for (const payload of [{ scope: 'attribute', newCard: true }, { scope: 'section', newCard: 'yes', page: first }, { scope: 'section', newCard: true, table: id('integer_demo') }]) {
+      expect((await help({ task: 'writeQuestions', text: 'x', language: 'en', ...payload })).statusCode).toBe(400);
+    }
+  });
+
   it('follows the switches and the limits for the new kinds, and refuses a person collecting', async () => {
     await setUp(false);
     const ask = (token = owner.token) => help({ task: 'reviewList', list: 'demo_codelist', language: 'en' }, token);

@@ -36,4 +36,16 @@ describe("the assistant's new attributes in words", () => {
     expect(questionLines(pw, year, new Set())[0]).toMatch(/2000/);
     expect(questionLines(pw, year, new Set())[0]).toMatch(/2024/);
   });
+
+  it("says a new list's answers under answers, and that a sub-list offers those under the other's answer", () => {
+    const nested: DesignList = { ...list, name: "lu_now", items: [
+      { id: 1, code: "F", label: { en: "Forest" }, help: {}, usedBy: [], items: [{ id: 2, code: "FN", label: { en: "Natural" }, help: {}, usedBy: [], items: [] }] },
+      { id: 3, code: "C", label: { en: "Cropland" }, help: {}, usedBy: [], items: [] },
+    ] as unknown as DesignList["items"] };
+    const lu = question({ name: "lu", type: "choice", label: { en: "Land use" }, list: "lu_now" });
+    const sub = question({ id: 1001, name: "lu_sub", type: "choice", label: { en: "Subdivision" }, list: "lu_now", parentQuestion: "lu" });
+    const pw = proposalWords(w, { questions: [lu, sub], lists: [nested] });
+    expect(questionLines(pw, lu, new Set(["lu_now"]))[0]).toBe("A new code list: Forest (F) [Natural (FN)], Cropland (C)");
+    expect(questionLines(pw, sub, new Set(["lu_now"]))[0]).toBe("Its answers: those under the answer to “Land use”");
+  });
 });

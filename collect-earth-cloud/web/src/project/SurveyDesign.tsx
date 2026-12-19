@@ -247,8 +247,8 @@ interface Editing {
   addQuestion: (where: QuestionPlace) => void;
   /** Opens the dialog adding a table to a page */
   addTable: (page: string) => void;
-  /** Opens the AI assistant's "Describe a section" for a page */
-  describeSection: (page: string) => void;
+  /** Opens the AI assistant's "Describe a section" for a page; `newCard`: on a new card after it (no page: the form's last) */
+  describeSection: (page: string | null, newCard?: boolean) => void;
   /** The survey's revision the changes are made on (the assistant's new attributes are added only on theirs) */
   revision: string | null;
   /** For each name, the questions and tables naming it: those cannot be deleted */
@@ -429,8 +429,8 @@ export function SurveyDesignCards({ projectId }: { projectId: string }) {
   const [confirm, setConfirm] = useState<PendingChange | null>(null);
   const [questionFor, setQuestionFor] = useState<QuestionPlace | null>(null);
   const [tableFor, setTableFor] = useState<string | null>(null);
-  /** The page "Describe a section" writes for */
-  const [sectionFor, setSectionFor] = useState<string | null>(null);
+  /** The page "Describe a section" writes for, and whether on a new card after it */
+  const [sectionFor, setSectionFor] = useState<{ page: string | null; newCard: boolean } | null>(null);
   const [suggesting, setSuggesting] = useState<"rules" | "relevance" | null>(null);
   const [preview, setPreview] = useState<Words | null>(null);
   /** The last change saved here, for Undo; and "it can no longer be undone" once someone else's came after it */
@@ -903,7 +903,7 @@ export function SurveyDesignCards({ projectId }: { projectId: string }) {
               .map((p) => ({ name: p.name, label: textIn(p.label, language, design.languages) || t("survey.noLabel") })),
             addQuestion: (where) => actions.current.setQuestionFor(where),
             addTable: (page) => actions.current.setTableFor(page),
-            describeSection: (page) => actions.current.setSectionFor(page),
+            describeSection: (page, newCard = false) => actions.current.setSectionFor({ page, newCard }),
             revision: answer?.revision ?? null,
             users,
           }
@@ -1241,7 +1241,7 @@ export function SurveyDesignCards({ projectId }: { projectId: string }) {
         <AddTableDialog key={tableFor} w={w} page={tableFor} onClose={() => setTableFor(null)} onAdd={(ops) => addResult(change(ops))} />
       )}
       {w && help && sectionFor !== null && (
-        <WriteQuestionsDialog key={sectionFor} w={w} scope="section" page={sectionFor} table={null} revision={answer?.revision ?? null}
+        <WriteQuestionsDialog key={JSON.stringify(sectionFor)} w={w} scope="section" page={sectionFor.page} newCard={sectionFor.newCard} table={null} revision={answer?.revision ?? null}
           onClose={() => setSectionFor(null)} onApply={(ops) => addResult(change(ops))} />
       )}
       {w && (
@@ -1622,9 +1622,16 @@ const Outline = memo(function Outline({ w, selected, onSelect, missing, review }
       </Box>
       <OutlineHeading
         action={
-          <Button size="small" startIcon={<Add />} disabled={edit.busy} onClick={() => setAddingPage(true)}>
-            {t("survey.edit.addPage")}
-          </Button>
+          <Box sx={{ display: "flex", flexWrap: "wrap", justifyContent: "flex-end" }}>
+            <Button size="small" startIcon={<Add />} disabled={edit.busy} onClick={() => setAddingPage(true)}>
+              {t("survey.edit.addPage")}
+            </Button>
+            {assistant && (
+              <Button size="small" startIcon={<AutoAwesome />} disabled={edit.busy} onClick={() => edit.describeSection(null, true)}>
+                {t("survey.write.describeCard")}
+              </Button>
+            )}
+          </Box>
         }
       >
         <TermTip term="tab" />
@@ -2593,6 +2600,7 @@ const DesignView = memo(function DesignView({ w, onLanguage, addLanguage }: { w:
   const missing = useMemo(() => missingTexts(design, language).length, [design, language]);
   const names = useMemo(() => languageNames(uiLanguage), [uiLanguage]);
   const edit = useContext(EditContext);
+  const assistant = useContext(HelpContext);
   const [addingPage, setAddingPage] = useState(false);
   const questions = design.pages.reduce((n, p) => n + questionCount(p), 0);
   const shown = shownPages(design, edit !== null);
@@ -2681,6 +2689,11 @@ const DesignView = memo(function DesignView({ w, onLanguage, addLanguage }: { w:
           <Button startIcon={<Add />} onClick={() => setAddingPage(true)} disabled={edit.busy}>
             {t("survey.edit.addPage")}
           </Button>
+          {assistant && (
+            <Button startIcon={<AutoAwesome />} onClick={() => edit.describeSection(null, true)} disabled={edit.busy}>
+              {t("survey.write.describeCard")}
+            </Button>
+          )}
           {addingPage && (
             <NameDialog
               title={t("survey.edit.addPage")}
