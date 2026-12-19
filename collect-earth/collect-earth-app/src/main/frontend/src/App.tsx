@@ -90,7 +90,14 @@ export function App({ controller }: { controller: MapController }) {
     <Box sx={{ flex: 1, minHeight: 0, position: "relative" }}>
     {/* A modal dialog in the middle of the page, over the list and the form (the whole window when narrow) */}
     {page === "settings" && (
-      <SettingsPage texts={texts} compact={width < COMPACT_BAR_WIDTH * scale} width={width} onClose={() => setPage("main")} onApplied={reloadInfo} />
+      <SettingsPage texts={texts} compact={width < COMPACT_BAR_WIDTH * scale} width={width} onClose={() => setPage("main")} onApplied={reloadInfo}
+        onAssess={(id) => {
+          // The plot of the settings' map opened in the form, as a click in the list opens it
+          if (!controller.getSnapshot().order.includes(id)) return false;
+          setPage("main");
+          controller.selectPlot(id);
+          return true;
+        }} />
     )}
     <Box sx={{ display: "flex", height: "100%", overflow: "hidden" }}>
       {listPane && <PlotSidebar controller={controller} state={state} onHide={formOpen ? () => setListShown(false) : undefined} />}

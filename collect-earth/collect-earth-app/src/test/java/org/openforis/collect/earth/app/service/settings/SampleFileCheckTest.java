@@ -63,6 +63,8 @@ public class SampleFileCheckTest {
 		Map<String, Object> answer = new SampleFileCheck(f -> result, () -> EXPECTED, () -> 2).check(file.getAbsolutePath());
 		assertEquals(Arrays.asList("id", "round", "YCoordinate", "XCoordinate", "elevation"), answer.get("foundColumns"));
 		assertEquals(Arrays.asList(Arrays.asList(42.48, 1.42), Arrays.asList(42.49, 1.43)), answer.get("points"));
+		// Each point's plot named as the plots map names it: its keys joined by ","
+		assertEquals(Arrays.asList("IBP1,1", "IBP2,1"), answer.get("pointIds"));
 	}
 
 	@Test
@@ -77,6 +79,7 @@ public class SampleFileCheckTest {
 		assertEquals(3, ((List<?>) answer.get("rows")).size());
 		assertEquals(Arrays.asList(41.5, 2.1), ((List<?>) answer.get("points")).get(0));
 		assertEquals(3, ((List<?>) answer.get("points")).size());
+		assertEquals(Arrays.asList("1", "2", "3"), answer.get("pointIds"));
 		assertTrue(problems(answer).isEmpty());
 		assertFalse(SampleFileCheck.isBlocking(answer));
 	}

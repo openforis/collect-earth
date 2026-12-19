@@ -62,6 +62,11 @@ interface Props {
   onClose: () => void;
   /** The settings were applied without a restart: the app bar reads /api/app again (the project may have changed) */
   onApplied: () => void;
+  /**
+   * Opens a plot of the plots map for assessment, closing the settings (a click on the plot file's map); false when the
+   * plots map has no such plot open (a training or correction file in its place)
+   */
+  onAssess: (id: string) => boolean;
 }
 
 /**
@@ -71,7 +76,7 @@ interface Props {
  * checks the plots file and lists the projects. Applying saves the changes, and restarts Collect Earth when one of
  * them needs it.
  */
-export function SettingsPage({ texts, compact, width, onClose, onApplied }: Props) {
+export function SettingsPage({ texts, compact, width, onClose, onApplied, onAssess }: Props) {
   const t = useT();
   const breakpoints = useTheme().breakpoints.values;
   const wide = width >= breakpoints.md;
@@ -196,7 +201,10 @@ export function SettingsPage({ texts, compact, width, onClose, onApplied }: Prop
       explorerUrl: data?.info.explorerUrl, previewPoint: fileCheck?.points[0],
     };
     if (field.key === PLOT_FILE) {
-      const card = <SampleFileCard key={field.key} {...props} check={fileCheck} checking={checkingFile} checkError={fileCheckError} />;
+      // A plot of the map is assessed in the plots map, which has the file applied: not one typed here, nor with changes pending
+      const assess = isChanged(stored, values, PLOT_FILE) ? "notThisFile" as const : count > 0 ? "applyFirst" as const
+        : (id: string) => { if (!onAssess(id)) setNotice(t("plotMap.notOpen")); };
+      const card = <SampleFileCard key={field.key} {...props} check={fileCheck} checking={checkingFile} checkError={fileCheckError} assess={assess} />;
       // In cloud mode the server assigns the plot files: they are offered first, as the Swing Sample data tab did
       if (!data?.info.cloudMode) return card;
       return (
