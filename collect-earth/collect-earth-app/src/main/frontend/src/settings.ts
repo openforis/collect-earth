@@ -67,6 +67,8 @@ export interface SampleFileCheck {
   foundColumns: string[];
   rows: string[][];
   points: [number, number][];
+  /** The id of each point's plot (its keys joined by ","), as the plots map names it; absent from an older server */
+  pointIds?: string[];
   problems: SampleFileProblem[];
 }
 

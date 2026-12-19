@@ -101,7 +101,8 @@ public class SampleFileCheck {
 	/**
 	 * @return {@code {exists, plots, expectedColumns, foundColumns, rows, points, problems: [{code, message, blocking,
 	 *         details}]}}: the rows are the first PREVIEW_ROWS, the points the (latitude, longitude) of the first
-	 *         MAX_POINTS plots, the found columns the header row when the file has one
+	 *         MAX_POINTS plots and pointIds their plots' ids (the keys joined by ","), the found columns the header row
+	 *         when the file has one
 	 */
 	public Map<String, Object> check(String path) {
 		Map<String, Object> answer = new LinkedHashMap<>();
@@ -116,6 +117,7 @@ public class SampleFileCheck {
 			answer.put("foundColumns", Collections.emptyList());
 			answer.put("rows", Collections.emptyList());
 			answer.put("points", Collections.emptyList());
+			answer.put("pointIds", Collections.emptyList());
 			answer.put("problems", problems);
 			return answer;
 		}
@@ -155,6 +157,8 @@ public class SampleFileCheck {
 		List<String> foundColumns = Collections.emptyList();
 		List<List<String>> rows = new ArrayList<>();
 		List<List<Double>> points = new ArrayList<>();
+		// The id of each point's plot (its keys joined by ",", as the plots map and the records name it), for the map's click
+		List<String> pointIds = new ArrayList<>();
 		int plots = 0;
 		int lat = keyColumns.getAsInt();
 		int notWgs84 = 0;
@@ -183,6 +187,7 @@ public class SampleFileCheck {
 					if (latitude != null && longitude != null) {
 						if (points.size() < MAX_POINTS) {
 							points.add(Arrays.asList(latitude, longitude));
+							pointIds.add(String.join(",", Arrays.copyOfRange(line, 0, Math.min(lat, line.length)))); //$NON-NLS-1$
 						}
 						if (checkRange && !GeoUtils.isInWgs84Range(latitude, longitude)) {
 							notWgs84++;
@@ -218,6 +223,7 @@ public class SampleFileCheck {
 		answer.put("foundColumns", foundColumns);
 		answer.put("rows", rows);
 		answer.put("points", points);
+		answer.put("pointIds", pointIds);
 		return notWgs84 > 0;
 	}
 
