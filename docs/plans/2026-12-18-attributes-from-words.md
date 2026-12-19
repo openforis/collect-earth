@@ -50,6 +50,13 @@ one save, it is one change for Undo, with the usual confirmation of what it does
   a card" (the form's last card). The assistant gives its label (`cardLabel`); the card is added first (`addPage`), named
   `tab_` and its label's name so that the changes after it can name it, after the card it was asked from.
 
+## Years from the survey's list of years (added 2026-12-19)
+
+Tried on Demo 2, a fire's year came as a whole number from 2000 to 2024, while the survey answers its change years
+with its own list of years (text codes). A year is now a choice of the survey's list of years when it has one: the
+request names the survey's lists whose answers are all years (`yearLists`), and the prompt says to use one, with no
+range check; only without one, a number with its range.
+
 ## Not done
 
 - Answers added under the answers of one of the survey's own lists: only a new list has them.

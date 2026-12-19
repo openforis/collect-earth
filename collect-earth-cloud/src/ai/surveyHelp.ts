@@ -870,6 +870,7 @@ export function writeQuestionsSystem(lang: AiLanguage, surveyLanguage: string, s
     'A list can have answers under its answers (a hierarchy: the subdivisions of each land use, the forest types under Forest): such an answer gives in "under" the code of the answer it is under, written before it, in the same list; its code is new in the whole list. Then a second choice attribute asks the answer under the one given: "subListOf" the name of the first (one of the new attributes, or a choice of one answer of the survey at the same place), and the same "list"; it offers only the answers under the first one\'s answer. For any other attribute "subListOf" "".',
     'Each attribute: "name", a short internal name (lower case letters, digits and _, starting with a letter, never ending in _ and digits) not used by the survey; "label", what the person collecting reads, short, in the survey language; "helpText", one or two sentences telling the person collecting how to decide the answer on the imagery, in the survey language, or "" when the label says it all.',
     `"shownWhen": when the attribute is shown, as JSON text {"kind":"all"|"any","parts":[{"question":<name>,"test":<test>,"value":<value>}]}, or "" when it is always shown. ${CONDITION_WORDS.replace('never that question itself', 'or one of the new attributes by its "name", never the attribute itself')} Show a detail only when it applies: a forest type only when the land use is Forest, the year of a change only when there was one, the details of an "other" answer only when it is chosen.`,
+    'A year (of a change, a fire, a disturbance, a planting) is a choice of the survey\'s list of years when it has one (its "lists of years" are named with the request): the same years and codes as its other answers, so they can be compared; then no "lowest" nor "highest". Only without such a list, a whole number with "lowest" and "highest".',
     '"mandatory": true when every plot where the attribute is shown must answer it (the usual for what the analysis needs), false when it can stay empty.',
     'A check of a number (integer or decimal): "lowest" and/or "highest" (numbers as text; "" for no bound), both included, with "message", what the person collecting reads when the answer is outside them, short, in the survey language; a percentage is 0 to 100; a year is within the years the survey covers. For a number column of a table whose rows share the plot (the cover of each land cover element), "totalTest" and "total": its total over the rows (exactly 100 for percentages that share the plot); else "totalTest" "none" and "total" "". For other kinds "lowest" "", "highest" "", "message" "".',
     scope === 'section'
@@ -892,10 +893,16 @@ export interface QuestionsTarget {
   table?: { name: string; label: string; rowsList: string | null; columns: string[] };
 }
 
+/** The survey's lists whose answers are all years (the IPCC template's and Demo 2's "years"): a year is answered with one */
+export const yearLists = (structure: HelpStructure): string[] =>
+  structure.lists.filter((l) => l.codes.length > 0 && l.codes.every((c) => /^(1[89]|2[01])\d\d$/.test(c.code))).map((l) => l.name);
+
 export function writeQuestionsTurn(structure: HelpStructure, target: QuestionsTarget, request: string): string {
+  const years = yearLists(structure);
   return [
     'The structure of the survey:',
     structureLine(structure),
+    years.length > 0 ? `The survey's lists of years: ${JSON.stringify(years)}.` : 'The survey has no list of years.',
     target.newCard
       ? `They go on a new card of the form${target.page ? `, after the card ${JSON.stringify(target.page)}` : ''}: give its "cardLabel".`
       : `They go on the card ${JSON.stringify(target.page)} of the form.`,

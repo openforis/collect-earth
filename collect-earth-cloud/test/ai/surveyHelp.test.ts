@@ -6,7 +6,7 @@ import { unzipSync } from 'fflate';
 import { afterEach, describe, expect, it } from 'vitest';
 import { AiError, type AiClient, type AiRequest } from '../../src/ai/client.js';
 import { createFakeClient } from '../../src/ai/fake.js';
-import { calculatedOfModel, DESCRIBE_SCHEMA, examplesOfModel, helpStructure, writeCalculatedTurn, ruleOfModel, SUGGEST_SCHEMA, WRITE_CALCULATED_SCHEMA, writeCalculatedSystem, WRITE_QUESTIONS_SCHEMA, writeQuestionsSystem } from '../../src/ai/surveyHelp.js';
+import { calculatedOfModel, DESCRIBE_SCHEMA, examplesOfModel, helpStructure, writeCalculatedTurn, ruleOfModel, SUGGEST_SCHEMA, WRITE_CALCULATED_SCHEMA, writeCalculatedSystem, WRITE_QUESTIONS_SCHEMA, writeQuestionsSystem, writeQuestionsTurn, yearLists } from '../../src/ai/surveyHelp.js';
 import { zipCep } from '../../src/cep.js';
 import { LOCAL_OFF_ROUTES } from '../../src/local.js';
 import { surveyDesign } from '../../src/survey/design.js';
@@ -603,6 +603,12 @@ describe('POST /survey/help', () => {
       expect((await help({ task: 'writeQuestions', scope: 'attribute', page, text: 'x', language: 'en', ...payload })).statusCode).toBe(400);
     }
     expect(writeQuestionsSystem('en', 'en', 'attribute')).toContain('ONE new attribute');
+    // A year is a choice of the survey's list of years (Demo 2's fire year was a number from 2000 to 2024)
+    expect(writeQuestionsSystem('en', 'en', 'section')).toContain("A year (of a change, a fire, a disturbance, a planting) is a choice of the survey's list of years");
+    const years = { languages: ['en'], questions: [], lists: [{ name: 'years', codes: [{ code: '2015', label: '2015' }, { code: '2024', label: '2024' }] }, { name: 'land_uses', codes: [{ code: 'F', label: 'Forest' }] }] };
+    expect(yearLists(years)).toEqual(['years']);
+    expect(writeQuestionsTurn(years, { page: null, newCard: true }, 'x')).toContain('The survey\'s lists of years: ["years"].');
+    expect(writeQuestionsTurn({ ...years, lists: [years.lists[1]] }, { page: null, newCard: true }, 'x')).toContain('The survey has no list of years.');
   });
 
   it('writes a section on a new card, with a list of answers under answers and the attribute asking the one under', async () => {
