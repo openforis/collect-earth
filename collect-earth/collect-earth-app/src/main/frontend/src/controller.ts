@@ -230,11 +230,14 @@ export class MapController {
       if (data.operator !== undefined) this.statusOperator = data.operator;
       this.lastStatusPoll = data.now;
       const updates = byId<PlotStatus>();
+      // Every plot's status (the person's saves on another computer brought here, an import): one not in it is not done,
+      // as a plot deleted on the other computer
+      if (data.full) for (const id of Object.keys(this.state.statuses)) if (!(id in data.statuses) && id in this.plots) updates[id] = "empty";
       for (const [id, status] of Object.entries(data.statuses)) {
         if (id in this.plots) updates[id] = normalizeStatus(status);
       }
       if ((data.toCorrect ?? 0) !== this.state.toCorrect) this.set({ toCorrect: data.toCorrect ?? 0 });
-      if (data.savedBy) this.applySavedBy(data.savedBy);
+      if (data.savedBy) this.applySavedBy(data.savedBy, data.full === true);
       if (data.periods) this.applyPeriods(data.periods);
       else if (this.state.repeat) this.set({ repeat: false, periods: byId() });
       this.applyStatuses(updates);
@@ -249,9 +252,11 @@ export class MapController {
   }
 
   /** Who saved the plots of the poll, when someone else ("" for the person collecting now, or nobody) */
-  private applySavedBy(received: Record<string, string>): void {
+  private applySavedBy(received: Record<string, string>, full = false): void {
     const savedBy = Object.assign(byId<string>(), this.state.savedBy);
     let changed = false;
+    // Every plot's: a plot no longer saved is no one's
+    if (full) for (const id of Object.keys(savedBy)) if (!(id in received)) { delete savedBy[id]; changed = true; }
     for (const [id, name] of Object.entries(received)) {
       if (!(id in this.plots) || (savedBy[id] ?? "") === name) continue;
       if (name) savedBy[id] = name;

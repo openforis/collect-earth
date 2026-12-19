@@ -42,7 +42,7 @@ import org.springframework.stereotype.Component;
  * another way (an office's database brought in from its backup, a coordinator giving them a typed name's plots,
  * another computer) finds their plots on this one as they left them, instead of empty forms they would do again
  * (docs/plans/2026-11-15-workflow-review.md). At the first start after joining or opening the project; then, at each
- * start and every ten minutes while it runs, when the server has records of the account this computer has none of, or
+ * start, every two minutes while it runs and when the person asks to synchronize now, when the server has records of the account this computer has none of, or
  * newer saves of some (one small request: their keys and when each was saved), those records only.
  * <p>
  * Plots this computer has no record of are added; one it has is replaced only by a newer save of the person's (made on
@@ -185,13 +185,17 @@ public class CloudOwnRecordsFetcher implements ApplicationListener<ContextRefres
 		executor.scheduleWithFixedDelay(this::check, CHECK_MINUTES, CHECK_MINUTES, TimeUnit.MINUTES);
 	}
 
-	/** How often the server is asked whether it has more of the account's records than this computer */
-	static final long CHECK_MINUTES = 10;
+	/**
+	 * How often the server is asked whether it has more of the account's records than this computer: one small request
+	 * (keys and save times). Two minutes, not ten: the same person on two computers sees a plot saved on the other one
+	 * done after a moment, as they expect (or at once with Synchronize now)
+	 */
+	static final long CHECK_MINUTES = 2;
 
 	/**
 	 * The check every CHECK_MINUTES: quiet when there is nothing, offline, or no longer in a cloud project. Only the
 	 * records this computer lacks or has an older copy of are downloaded: a computer left open beside the one the person
-	 * works on gets the few plots saved meanwhile, not all of theirs every ten minutes.
+	 * works on gets the few plots saved meanwhile, not all of theirs at each check.
 	 */
 	void check() {
 		if (properties.isCloudSyncEnabled() && surveys.getCollectSurvey() != null) {

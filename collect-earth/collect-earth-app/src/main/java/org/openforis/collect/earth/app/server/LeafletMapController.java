@@ -404,7 +404,11 @@ public class LeafletMapController {
 			@RequestParam(value = "since", required = false) Long sinceMillis) throws IOException {
 		response.setHeader("Content-Type", "application/json; charset=UTF-8");
 		try {
-			Date since = sinceMillis == null ? new Date(0) : new Date(sinceMillis);
+			// Records that came in or went away other than by the form (the person's saves on another computer, brought
+			// from the cloud; an import) keep the time they were saved elsewhere, before the page's cursor: every status
+			// once, which the page takes as the whole (a plot it lacks is no longer done)
+			boolean full = sinceMillis == null || earthSurveyService.getRecordsChangedAt() >= sinceMillis;
+			Date since = full ? new Date(0) : new Date(sinceMillis);
 			// The next-poll cursor must lag behind the wall clock: records saved through
 			// the deferred/write-behind path get their modifiedDate stamped up to ~1.5s
 			// before the DB write lands, so an exact "now" cursor would skip them forever.
@@ -467,6 +471,7 @@ public class LeafletMapController {
 			}
 			Map<String, Object> result = new LinkedHashMap<>();
 			result.put("now", now);
+			result.put("full", full);
 			result.put("statuses", statuses);
 			result.put("plots", version);
 			result.put("savedBy", savedBy);

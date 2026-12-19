@@ -199,7 +199,7 @@ public class CloudOwnRecordsFetcherTest {
 		when(api.downloadOwnRecords(cloud, two)).thenThrow(new IOException("offline"));
 		fetcher.check();
 		assertEquals(said, notices.pending().size());
-		assertEquals(10, CloudOwnRecordsFetcher.CHECK_MINUTES);
+		assertEquals(2, CloudOwnRecordsFetcher.CHECK_MINUTES);
 	}
 
 	@Test

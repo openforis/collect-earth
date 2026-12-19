@@ -243,6 +243,9 @@ public class DataImportExportService {
 			throw new IOException(StringUtils.defaultIfBlank(ended.getErrorMessage(), Messages.getString("DataPage.processFailed"))); //$NON-NLS-1$
 		}
 
+		// Imported records keep the time they were saved elsewhere: the plots map asks for every status again
+		earthSurveyService.recordsChangedElsewhere();
+
 		int conflictingRecordsAdded = 0;
 		if (listConflictingRecords != null) {
 			conflictingRecordsAdded = listConflictingRecords.size();

@@ -116,6 +116,41 @@ public class LeafletMapControllerTest {
 		org.mockito.Mockito.verify(surveys, org.mockito.Mockito.times(3)).loadRecordOf(summary);
 	}
 
+	// The person's saves on another computer, brought from the cloud, keep the time they were saved there: before the
+	// page's cursor, so a poll since it never had them, and the plot showed not done until Collect Earth started again
+	@Test
+	public void afterRecordsCameInOtherThanByTheFormThePollAnswersEveryPlotOnce(@TempDir Path folder) throws Exception {
+		String csv = Files.writeString(folder.resolve("plots.csv"), "id,x,y\n1,2,3\n").toString();
+		LocalPropertiesService properties = mock(LocalPropertiesService.class);
+		when(properties.getCsvFile()).thenReturn(csv);
+		PlotFileIndex plotFileIndex = mock(PlotFileIndex.class);
+		when(plotFileIndex.indexOf(csv)).thenReturn(index(new String[] { "1" }, new String[] { null }, new double[][] { { 3, 2 } }));
+		org.openforis.collect.earth.app.service.EarthSurveyService surveys = mock(org.openforis.collect.earth.app.service.EarthSurveyService.class);
+		when(surveys.getCollectSurvey()).thenReturn(mock(org.openforis.collect.model.CollectSurvey.class));
+		LeafletMapController controller = new LeafletMapController();
+		ReflectionTestUtils.setField(controller, "localPropertiesService", properties);
+		ReflectionTestUtils.setField(controller, "plotFileIndex", plotFileIndex);
+		ReflectionTestUtils.setField(controller, "earthSurveyService", surveys);
+		com.fasterxml.jackson.databind.ObjectMapper json = new com.fasterxml.jackson.databind.ObjectMapper();
+		long cursor = System.currentTimeMillis();
+
+		MockHttpServletResponse since = new MockHttpServletResponse();
+		controller.plotStatuses(since, cursor);
+		org.mockito.Mockito.verify(surveys).getRecordSummariesSavedSince(new java.util.Date(cursor));
+		assertEquals(false, json.readTree(since.getContentAsString()).get("full").asBoolean());
+
+		// Records brought (or an import, or plots deleted): the next poll is from the start, and says so
+		when(surveys.getRecordsChangedAt()).thenReturn(cursor + 5);
+		MockHttpServletResponse all = new MockHttpServletResponse();
+		controller.plotStatuses(all, cursor);
+		org.mockito.Mockito.verify(surveys).getRecordSummariesSavedSince(new java.util.Date(0));
+		assertEquals(true, json.readTree(all.getContentAsString()).get("full").asBoolean());
+		// and the poll after it, past that time, is since its cursor again
+		MockHttpServletResponse after = new MockHttpServletResponse();
+		controller.plotStatuses(after, cursor + 10);
+		assertEquals(false, json.readTree(after.getContentAsString()).get("full").asBoolean());
+	}
+
 	// The plot file failing to be read was taken for a browser gone: logged at debug, and an empty answer with HTTP 200
 	@Test
 	public void aPlotFileThatCannotBeReadIsAServerError(@TempDir Path folder) throws Exception {

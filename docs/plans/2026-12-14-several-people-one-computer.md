@@ -47,3 +47,18 @@ several people collect on, one after the other.
 
 Not changed: the session on the server stays valid after signing out on the computer (the next start of the same person
 signs in by itself), and the database holds everyone's plots, as before.
+
+## One person on two computers (2026-12-19)
+
+Tested with the same account on two computers: a plot assessed on one never showed its green tick on the other, even
+after Synchronize now. The other computer did bring the record (CloudOwnRecordsFetcher, which Synchronize now asks two
+seconds later), but the record keeps the time it was saved on the first computer, earlier than the plots map's cursor:
+the map asks only for the statuses saved since its last poll, so it never saw it (until Collect Earth started again).
+
+- Whenever records come in or go away other than by a save of the form (the person's records brought from the cloud,
+  Data › Import, plots deleted), `AbstractEarthSurveyService.recordsChangedElsewhere()` notes the time, and the next
+  `/plotStatuses` answers every plot once, with `full: true`. The page takes a full answer as the whole: a plot not in
+  it is not done (one deleted on the other computer loses its tick), and whose plots are said again.
+- The check for the person's saves on another computer runs every two minutes instead of ten (one small request: the
+  keys and save times of their records), so the plot shows done there after a moment without pressing anything; at once
+  (a few seconds) with Synchronize now.

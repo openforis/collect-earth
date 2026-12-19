@@ -432,6 +432,23 @@ public abstract class AbstractEarthSurveyService implements DisposableBean {
 	}
 
 	/**
+	 * When records last came in or went away other than by a save of the form (an import, the person's own records
+	 * brought from the cloud, plots deleted): such records keep the time they were saved elsewhere, earlier than what the
+	 * plots map asked for last (it asks for the statuses saved since its last poll), so its next poll asks for every plot.
+	 */
+	private volatile long recordsChangedAt;
+
+	/** Records came in or went away other than by a save of the form: see {@link #getRecordsChangedAt()} */
+	public void recordsChangedElsewhere() {
+		recordsChangedAt = System.currentTimeMillis();
+	}
+
+	/** When records last came in or went away other than by a save of the form (ms; 0: not since the start) */
+	public long getRecordsChangedAt() {
+		return recordsChangedAt;
+	}
+
+	/**
 	 * Deletes the records of these plots (their key values) saved before a time: a learning set's new attempt starts
 	 * afresh, so the interpreter does not find their earlier answers. Records saved since are kept.
 	 *
@@ -456,6 +473,9 @@ public abstract class AbstractEarthSurveyService implements DisposableBean {
 					logger.error("Could not delete an earlier attempt's record " + String.join(",", key), e); //$NON-NLS-1$
 				}
 			}
+		}
+		if (deleted > 0) {
+			recordsChangedElsewhere();
 		}
 		return deleted;
 	}

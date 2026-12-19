@@ -49,6 +49,25 @@ describe("the plot list", () => {
     expect(fetchPlots).toHaveBeenCalledTimes(2);
   });
 
+  it("takes every plot's status from a full answer: a plot done on another computer, and one deleted there", async () => {
+    vi.mocked(fetchPlots).mockResolvedValueOnce(index(["1", "2", "3"], "all.csv@1"));
+    vi.mocked(fetchStatuses).mockResolvedValue({ now: 100, statuses: { 1: "saved", 3: "partial" }, savedBy: { 3: "colleague" }, plots: "all.csv@1" });
+    const controller = new MapController();
+    await controller.start();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(controller.getSnapshot().statuses).toMatchObject({ 1: "saved", 3: "partial" });
+    // An ordinary poll: only the plots saved since, the others kept
+    vi.mocked(fetchStatuses).mockResolvedValue({ now: 200, statuses: {}, plots: "all.csv@1" });
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(controller.getSnapshot().statuses).toMatchObject({ 1: "saved", 3: "partial" });
+    // The person's saves on their other computer brought here: plot 2 done there, plot 3 deleted there
+    vi.mocked(fetchStatuses).mockResolvedValue({ now: 300, full: true, statuses: { 1: "saved", 2: "saved" }, savedBy: {}, plots: "all.csv@1" });
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(controller.getSnapshot().statuses).toMatchObject({ 1: "saved", 2: "saved", 3: "empty" });
+    expect(controller.getSnapshot().savedBy["3"]).toBeUndefined();
+    expect(vi.mocked(fetchStatuses).mock.calls.at(-1)).toEqual([200]);
+  });
+
   it("loads the plots once there is a plot file, when there was none", async () => {
     vi.mocked(fetchPlots).mockResolvedValueOnce({ ...index([], ""), warning: "No survey plot file loaded" });
     vi.mocked(fetchStatuses).mockResolvedValue({ now: 100, statuses: {}, plots: "" });
