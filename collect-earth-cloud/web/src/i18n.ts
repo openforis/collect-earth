@@ -1787,6 +1787,7 @@ const en = {
   "projectPlots.standalone.noPlots": "They hold no plots yet: give them some first, or download the file with all the project’s plots.",
   "projectPlots.standalone.noProjectFile": "Upload the project file first (Project › Survey form): the file for working alone is made from it.",
   "activity.export.standalone": "the project file for working alone, with its plots",
+  "activity.export.samplingDesign": "the sampling design (CSV)",
   "projectPlots.intro": "The {count} plots of the sampling design's {files} files, as one set: divide them between people once, move someone’s unfinished plots, or take plots to assess yourself. Each person gets theirs in Collect Earth as one list, which keeps itself up to date.",
   "projectPlots.summary": "{count} plots in the {files} files of the sampling design, as one set. Divide them between people once, move someone’s unfinished plots, or take plots to assess yourself.",
   "projectPlots.summaryOneFile": "{count} plots in the sampling design. Divide them between people once, move someone’s unfinished plots, or take plots to assess yourself.",
@@ -1903,6 +1904,8 @@ const en = {
 
   "plots.title": "Sampling design",
   "plots.seeMap": "See on a map",
+  "plots.downloadDesign": "Download the sampling design (CSV)",
+  "plots.downloadDesignLeftOut": "Not in the file, their columns differ from the other plot files': {files}",
   "plots.mapTitle": "The sampling design on a map",
   "plots.mapSeveral": "In several files",
   "plots.mapUnsupportedSrs": "The survey's coordinates are in {srs}, not in WGS84 latitude and longitude (EPSG:4326), the only system Collect Earth takes: the plots cannot be placed on a map.",

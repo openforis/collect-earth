@@ -1784,6 +1784,7 @@ export const fr: Catalogue = {
   "projectPlots.standalone.noPlots": "Cette personne n’a pas encore de parcelles : donnez-lui-en d’abord, ou téléchargez le fichier avec toutes les parcelles du projet.",
   "projectPlots.standalone.noProjectFile": "Téléversez d’abord le fichier du projet (Projet › Formulaire) : le fichier pour travailler seul est fait à partir de lui.",
   "activity.export.standalone": "le fichier du projet pour travailler seul, avec ses parcelles",
+  "activity.export.samplingDesign": "le plan d’échantillonnage (CSV)",
   "projectPlots.intro": "Les {count} parcelles des {files} fichiers du plan d’échantillonnage, en un seul ensemble : partagez-les une fois entre les personnes, déplacez les parcelles non terminées de quelqu’un, ou prenez des parcelles à évaluer vous-même. Chacun reçoit les siennes dans Collect Earth en une seule liste, qui se tient à jour d’elle-même.",
   "projectPlots.summary": "{count} parcelles dans les {files} fichiers du plan d’échantillonnage, en un seul ensemble. Partagez-les une fois entre les personnes, déplacez les parcelles non terminées de quelqu’un, ou prenez des parcelles à évaluer vous-même.",
   "projectPlots.summaryOneFile": "{count} parcelles dans le plan d’échantillonnage. Partagez-les une fois entre les personnes, déplacez les parcelles non terminées de quelqu’un, ou prenez des parcelles à évaluer vous-même.",
@@ -1900,6 +1901,8 @@ export const fr: Catalogue = {
 
   "plots.title": "Plan d’échantillonnage",
   "plots.seeMap": "Voir sur une carte",
+  "plots.downloadDesign": "Télécharger le plan d’échantillonnage (CSV)",
+  "plots.downloadDesignLeftOut": "Absents du fichier, leurs colonnes diffèrent de celles des autres fichiers de parcelles : {files}",
   "plots.mapTitle": "Le plan d’échantillonnage sur une carte",
   "plots.mapSeveral": "Dans plusieurs fichiers",
   "plots.mapUnsupportedSrs": "Les coordonnées de l’enquête sont en {srs}, pas en latitude et longitude WGS84 (EPSG:4326), le seul système que Collect Earth accepte : les parcelles ne peuvent pas être placées sur une carte.",

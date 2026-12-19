@@ -86,6 +86,7 @@ const EXPORT_KEYS: Record<string, MessageKey> = {
   ipcc: "ipcc.logged",
   analysis: "activity.export.analysis",
   standalone: "activity.export.standalone",
+  samplingDesign: "activity.export.samplingDesign",
   training_scores: "activity.export.trainingScores",
   training_answers: "activity.export.trainingAnswers",
 };

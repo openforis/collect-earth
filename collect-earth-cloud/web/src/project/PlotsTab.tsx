@@ -62,6 +62,7 @@ import { sortPeople } from "../division";
 import { saveBlob } from "../saveBlob";
 import { FillColumnsDialog, fillQuestionOf, type FillQuestion } from "./FillColumnsDialog";
 import { PlotDesign } from "./PlotDesign";
+import { SamplingDesignDownload } from "./SamplingDesignDownload";
 import { SamplingDesignMap } from "./SamplingDesignMap";
 import { StrataAreas } from "./StrataAreas";
 
@@ -596,11 +597,13 @@ export function PlotsTab({ projectId, onGo }: { projectId: string; onGo: (tab: P
                   </TableBody>
                 </Table>
               </TableContainer>
-              <Box>
+              {/* The sampling design as a whole: on a map, or as one CSV */}
+              <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: "wrap", alignItems: "flex-start" }}>
                 <Button variant="outlined" startIcon={<MapIcon />} onClick={() => setShowMap(true)}>
                   {t("plots.seeMap")}
                 </Button>
-              </Box>
+                <SamplingDesignDownload projectId={projectId} />
+              </Stack>
               {showMap && <SamplingDesignMap projectId={projectId} onClose={() => setShowMap(false)} />}
               {editing && (
                 <WhoCollectsDialog

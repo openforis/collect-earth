@@ -95,3 +95,52 @@ describe('the project file for working alone', () => {
     expect(properties).toMatch(/^cloud_standalone=true$/m);
   });
 });
+
+describe('the sampling design as one CSV', () => {
+  let ctx: TestContext;
+  let pid: string;
+  let owner: { token: string; userId: string };
+  const call = (token = owner.token) => ctx.app.inject({ method: 'GET', url: `/v1/projects/${pid}/sampling-design.csv`, headers: bearer(token) });
+  const put = (name: string, payload: string) =>
+    ctx.app.inject({ method: 'PUT', url: `/v1/projects/${pid}/csv-files/${name}`, headers: { ...bearer(owner.token), 'content-type': 'text/csv' }, payload });
+
+  beforeEach(async () => {
+    ctx = await makeContext();
+    owner = await setupPlatformAdmin(ctx.app);
+    pid = (await createProject(ctx.app, 'Bolivia: forests')).projectId;
+    await ctx.store.addMembership(pid, owner.userId, 'admin');
+    await ctx.app.inject({ method: 'PUT', url: `/v1/projects/${pid}/cep`, headers: { ...bearer(owner.token), 'content-type': 'application/zip' }, payload: idOnlyCep() });
+  });
+  afterEach(async () => ctx.app.close());
+
+  it('is refused before any plot file, and to anyone but a coordinator', async () => {
+    expect((await call()).statusCode).toBe(409);
+    const invite = await ctx.app.inject({ method: 'POST', url: `/v1/projects/${pid}/invites`, headers: bearer(owner.token), payload: { role: 'reviewer', maxUses: 1 } });
+    const rita = await ctx.app.inject({ method: 'POST', url: '/v1/auth/register', payload: { username: 'rita', password: 'password12', inviteToken: invite.json().inviteToken } });
+    await put('north.csv', 'id,lat,lon\n1,-10,20\n');
+    expect((await call(rita.json().token)).statusCode).toBe(403);
+  });
+
+  it('sends one plot file as it was uploaded, named after the project, and notes the download', async () => {
+    const file = 'id;lat;lon\r\n1;-10;20\r\n2;-10;21\r\n';
+    await put('north.csv', file);
+    const res = await call();
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.headers['content-type']).toContain('text/csv');
+    expect(res.headers['content-disposition']).toContain("filename*=UTF-8''Bolivia_%20forests%20-%20sampling%20design.csv");
+    expect(res.headers['x-plots']).toBe('2');
+    expect(res.body).toBe(file);
+    const audited = await ctx.store.listAudit(pid, { limit: 10, action: 'export.downloaded' });
+    expect(audited.map((e) => e.details)).toEqual([{ kind: 'samplingDesign', plots: 2, files: 1 }]);
+  });
+
+  it('joins several plot files under one header', async () => {
+    await put('north.csv', 'id,lat,lon\n1,-10,20\n2,-10,21\n');
+    await put('south.csv', 'id;lat;lon\n3;-11;20\n');
+    const res = await call();
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.headers['x-plots']).toBe('3');
+    expect(res.headers['x-left-out']).toBeUndefined();
+    expect(res.body.trim().split('\n')).toEqual(['id,lat,lon', '1,-10,20', '2,-10,21', '3,-11,20']);
+  });
+});
