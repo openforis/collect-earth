@@ -83,7 +83,7 @@ export function App({ controller }: { controller: MapController }) {
     <Box sx={{ display: "flex", flexDirection: "column", height: "100vh", bgcolor: "background.default" }}>
     {/* Once /api/app and the texts are read: until then the bar would have no project or operator, and no labels */}
     {info && texts && <AppBar info={info} texts={texts} reload={reloadInfo} onSettings={() => setPage("settings")}
-      tips={intro?.tips ?? false} onIntro={onIntroAsk} />}
+      tips={intro?.tips ?? false} onIntro={onIntroAsk} closeForm={controller.closeForm} />}
     {/* Once the page is the user's: a project, a name (or the sign-in of a cloud project), the plots' page */}
     <Intro intro={intro} onIntro={setIntro} pane={listPane ? "list" : "form"} state={state} cloud={info?.cloud ?? false} ask={introAsk}
       usable={info != null && texts != null && info.project != null && !operatorRequired(info) && !info.cloudLoginNeeded && page === "main"} />

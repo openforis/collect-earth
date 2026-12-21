@@ -283,6 +283,16 @@ public class CloudSyncQueueScopeTest {
 		assertEquals("CONFLICT", queue.getRecordStatus("1", "uri:kenya", "p-kenya"));
 	}
 
+	/** Ana's save still waiting to go, found again by reconcile once Bob is signed in: it goes as Ana's */
+	@Test
+	public void aVersionStillQueuedKeepsTheNameItWasSavedUnder() throws Exception {
+		Date saved = new Date(1_000_000L);
+		queue.enqueue("1", "uri:kenya", "p-kenya", "ana", saved, false);
+		queue.enqueue("1", "uri:kenya", "p-kenya", "bob", saved, false);
+		assertEquals("PENDING", queue.getRecordStatus("1", "uri:kenya", "p-kenya"));
+		assertEquals("ana", queue.takeDue(10, new Date(), "uri:kenya", "p-kenya").get(0).getOperator());
+	}
+
 	/**
 	 * The newer save the server kept was brought here (CloudOwnRecordsFetcher): the conflict is over and nothing counts
 	 * as failed; a version still waiting to go is left alone.

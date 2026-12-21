@@ -88,7 +88,7 @@ export function textsCsv(design: SurveyDesign, t: Translate = translator("en"), 
   return `${out.join("\r\n")}\r\n`;
 }
 
-/** The rows of a CSV: a comma or a semicolon between cells (whichever the header has more of), quotes and line breaks in cells */
+/** The rows of a CSV, blank ones kept (a row's place is its number in the file): a comma or a semicolon between cells (whichever the header has more of), quotes and line breaks in cells */
 export function parseCsv(text: string): string[][] {
   const body = text.replace(/^﻿/, "");
   const firstLine = body.slice(0, body.search(/\r?\n|$/));
@@ -121,7 +121,7 @@ export function parseCsv(text: string): string[][] {
     row.push(cell);
     rows.push(row);
   }
-  return rows.filter((r) => r.some((c) => c.trim() !== ""));
+  return rows;
 }
 
 /** A cell as the text it holds: the ' a spreadsheet's formula guard put before =, +, -, @ taken away */
@@ -140,7 +140,7 @@ const LANGUAGE = /^[a-z]{2,3}(_[A-Z]{2})?$/;
 
 /** What a spreadsheet of texts changes: each non-empty cell different from the survey's text */
 export function importTexts(design: SurveyDesign, csv: string): TextsImport {
-  const [header, ...lines] = parseCsv(csv);
+  const [header, ...lines] = parseCsv(csv).filter((r) => r.some((c) => c.trim() !== ""));
   if (!header || header[0]?.trim() !== "key") return { changes: [], newLanguages: [], unknown: 0 };
   const columns = header.map((h) => h.trim());
   const languages = columns.map((c, i) => (i >= 2 && LANGUAGE.test(c) ? c : null));

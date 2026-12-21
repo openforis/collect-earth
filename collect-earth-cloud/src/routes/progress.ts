@@ -166,7 +166,7 @@ export const SURVEY_REVIEW_CARD_DAYS = 3;
 
 /** The survey's AI review that ended in the last SURVEY_REVIEW_CARD_DAYS (an interrupted one too): its suggestions */
 async function lastSurveyReview(store: Store, projectId: string, at: number): Promise<AttentionInput['surveyReviewed']> {
-  const run = (await store.listAiRuns(projectId, 20)).find((r) => r.kind === 'survey_review');
+  const run = (await store.listAiRuns(projectId, 1, { kind: 'survey_review' }))[0];
   if (!run || run.status === 'running' || run.finishedAt === null || run.finishedAt < at - SURVEY_REVIEW_CARD_DAYS * DAY_MS) return null;
   const answer = ((await store.getAiRun(projectId, run.id))?.result as { result?: SurveyReviewAnswer } | null)?.result;
   if (!answer || !Array.isArray(answer.findings)) return null;

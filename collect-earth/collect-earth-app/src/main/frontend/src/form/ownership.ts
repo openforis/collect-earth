@@ -52,8 +52,8 @@ export class PlotOwnership {
 /** The answer a save gets when the person said no: the form shows its message, and nothing is saved */
 const NOT_SAVED = (message: string) => new Response(JSON.stringify({ success: false, message }), { status: 200, headers: { "Content-Type": "application/json" } });
 
-/** The form's saves of the plot (not of a correction, which saves apart, nor a training plot's) */
-const isSave = (path: string) => path === "save-data-expanded" || path.startsWith("save-data-expanded?");
+/** The form's saves of the plot, adding or deleting a row too (not of a correction, which saves apart, nor a training plot's) */
+const isSave = (path: string) => /^(save-data-expanded|create-entity|delete-entity)(\?|$)/.test(path);
 
 /** The form's server, its saves of another person's plot asked first */
 export function guardedServer(server: FormServer, ownership: PlotOwnership, notSaved: string): FormServer {

@@ -76,7 +76,7 @@ const MAX_FINDING_TEXT = 400;
  * written whole are kept (salvageFindings) rather than asked again.
  */
 export const PART_OUTPUT_TOKENS = 16_384;
-/** The runs looked through for the last review */
+/** The reviews looked through for the last one with suggestions */
 const RUNS_LOOKED_AT = 50;
 /** The output tokens of a request's call (more once when the model's thinking used them all) */
 const ASK_OUTPUT_TOKENS = 12_288;
@@ -445,7 +445,7 @@ export async function registerSurveyReviewRoutes(app: FastifyInstance, store: St
    */
   async function lastReview(projectId: string): Promise<SurveyLastReviewAnswer> {
     const now = Date.now();
-    const runsSeen = (await store.listAiRuns(projectId, RUNS_LOOKED_AT)).filter((x) => x.kind === 'survey_review');
+    const runsSeen = await store.listAiRuns(projectId, RUNS_LOOKED_AT, { kind: 'survey_review' });
     const newest = runsSeen[0];
     if (newest?.status === 'running' && newest.startedAt < now - REVIEW_STALE_MS && !runs.isRunningHere(newest.id)) {
       await store.failStaleAiRuns(projectId, now - REVIEW_STALE_MS, AI_INTERRUPTED.code, AI_INTERRUPTED.message, now);
@@ -573,7 +573,7 @@ export async function registerSurveyReviewRoutes(app: FastifyInstance, store: St
    * before the end, or the survey changed since. Of the survey as it reviewed it whole: nothing (reviewed afresh).
    */
   async function reusable(projectId: string, revision: string, language: string, surveyLanguage: string): Promise<StoredReview['reuse'] | null> {
-    const last = (await store.listAiRuns(projectId, RUNS_LOOKED_AT)).find((x) => x.kind === 'survey_review');
+    const last = (await store.listAiRuns(projectId, 1, { kind: 'survey_review' }))[0];
     if (!last || last.status === 'running') return null;
     const reuse = ((await store.getAiRun(projectId, last.id))?.result as Partial<StoredReview> | null)?.reuse;
     if (!reuse || reuse.language !== language || reuse.surveyLanguage !== surveyLanguage || !reuse.parts.some((p) => p.output !== null)) return null;

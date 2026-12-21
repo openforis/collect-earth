@@ -94,6 +94,20 @@ describe("a list's answers replaced by a code list file's", () => {
       effects: [{ kind: 'itemDeleted', list: 'demo_codelist', code: 'A', chosen: 1 }],
     });
   });
+
+  it('counts each code a replacement deletes, the records read once for all of them', () => {
+    const records = [
+      { recordKey: '1', summary: { collect_code_code_demo: 'A' } },
+      { recordKey: '2', summary: { collect_code_code_demo: 'B' } },
+      { recordKey: '3', summary: { collect_code_code_demo: 'A' } },
+      { recordKey: '4', summary: { collect_code_code_demo: 'A===B' } },
+      { recordKey: '5', summary: { collect_code_code_demo: 'C' } },
+    ];
+    expect(surveyImpact(basic, [setItems([item('C', 'C')])], records).effects).toEqual([
+      { kind: 'itemDeleted', list: 'demo_codelist', code: 'A', chosen: 3 },
+      { kind: 'itemDeleted', list: 'demo_codelist', code: 'B', chosen: 2 },
+    ]);
+  });
 });
 
 describe('the route', () => {
@@ -127,5 +141,12 @@ describe('the route', () => {
     expect(after.levels).toEqual(['kind', 'sub_kind']);
     const bad = await ctx.app.inject({ method: 'POST', url: `${url}/impact`, headers: bearer(p.adminToken), payload: { operations: [{ ...ops[0], items: [{ code: 'x' }] }] } });
     expect(bad.statusCode).toBe(400);
+    // Ten levels are taken (the last level's answers have none under them), eleven are not
+    const deep = (n: number): ImportedItem => item(`L${n}`, `Level ${n}`, n > 1 ? [deep(n - 1)] : []);
+    const levels = (n: number) => setItems([item('B', 'Bee'), deep(n)], { levels: Array.from({ length: n }, (_, i) => `level${i + 1}`) });
+    const ten = await ctx.app.inject({ method: 'POST', url: `${url}/impact`, headers: bearer(p.adminToken), payload: { operations: [levels(10)] } });
+    expect(ten.statusCode, ten.body).toBe(200);
+    const eleven = await ctx.app.inject({ method: 'POST', url: `${url}/impact`, headers: bearer(p.adminToken), payload: { operations: [{ ...levels(10), items: [deep(11)] }] } });
+    expect(eleven.statusCode).toBe(400);
   });
 });

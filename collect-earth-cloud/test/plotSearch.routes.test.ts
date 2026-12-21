@@ -7,7 +7,7 @@ import { batchRequest, bearer, createProject, envelope, legacyPlotFile, makeCont
 const LAND_USE = 'collect_code_land_use_category';
 const FOREST = 'collect_integer_forest_percentage';
 
-describe('plot search: GET /plots/search, GET /plots/:plot', () => {
+describe('the plot page: GET /plots/:plot', () => {
   let ctx: TestContext;
   let pid: string;
   let projectToken: string;
@@ -79,32 +79,10 @@ describe('plot search: GET /plots/search, GET /plots/:plot', () => {
     await ctx.app.close();
   });
 
-  it('finds plots by the start of their id, at most 20, the shortest first, with their files; coordinators and reviewers', async () => {
-    const res = await call('GET', '/plots/search?q=1', owner.token);
-    expect(res.statusCode, res.body).toBe(200);
-    const body = res.json();
-    expect(body.plots).toHaveLength(20);
-    expect(body.more).toBe(true);
-    expect(body.plots.slice(0, 3).map((p: { plot: string }) => p.plot)).toEqual(['1', '10', '11']);
-    expect(body.plots[0]).toEqual({
-      plot: '1',
-      name: '1',
-      files: [
-        { id: plotsFile, filename: 'plots.csv' },
-        { id: extraFile, filename: 'second.csv' },
-      ],
-    });
-    const few = (await call('GET', '/plots/search?q=12', rita.token)).json();
-    expect(few).toEqual({ plots: ['12', '120'].map((plot) => ({ plot, name: plot, files: [{ id: plotsFile, filename: 'plots.csv' }] })), more: false });
-    // Case is ignored.
-    expect((await call('GET', '/plots/search?q=a-', owner.token)).json().plots.map((p: { plot: string }) => p.plot)).toEqual(['A-7', 'a-8']);
-    expect((await call('GET', '/plots/search?q=999', owner.token)).json()).toEqual({ plots: [], more: false });
-    expect((await call('GET', `/plots/search?q=${'x'.repeat(1001)}`, owner.token)).statusCode).toBe(400);
-    // The index is built once and kept while the files stay the same.
-    for (const q of ['2', '3', '4']) await call('GET', `/plots/search?q=${q}`, owner.token);
-    expect((await call('GET', '/plots/search?q=200', owner.token)).json().plots).toEqual([]);
+  it('the index is built once and kept while the files stay the same', async () => {
+    expect((await call('GET', '/plots/200', owner.token)).statusCode).toBe(404);
     await call('PUT', '/csv-files/more.csv', owner.token, 'id,lat,lon\n200,1,1', { 'content-type': 'text/csv' });
-    expect((await call('GET', '/plots/search?q=200', owner.token)).json().plots.map((p: { plot: string }) => p.plot)).toEqual(['200']);
+    expect((await call('GET', '/plots/200', owner.token)).statusCode).toBe(200);
   });
 
   it('a plot: its files and people, every record with its round and answers, decision, flags and place', async () => {
@@ -186,9 +164,7 @@ describe('plot search: GET /plots/search, GET /plots/:plot', () => {
   it('ids with a slash, spaces and other letters, and a plot named "search"; the round the server added', async () => {
     expect((await call('GET', '/round', owner.token)).json()).toMatchObject({ state: 'added', roundIndex: 1, reassessmentCode: '2' });
     await batchRequest(ctx.app, pid, projectToken, [main('a/b', 'maria', 300), main('search', 'ben', 400), check('Ñandú-1', 'ana', 'G')]);
-    for (const [q, plot] of [['a/', 'a/b'], ['plot 7', 'plot 7'], ['ñandú', 'Ñandú-1'], ['sea', 'search']]) {
-      const found = (await call('GET', `/plots/search?q=${encodeURIComponent(q)}`, owner.token)).json();
-      expect(found.plots.map((p: { plot: string }) => p.plot), q).toEqual([plot]);
+    for (const plot of ['a/b', 'plot 7', 'Ñandú-1', 'search']) {
       const page = await call('GET', `/plots/${encodeURIComponent(plot)}`, owner.token);
       expect(page.statusCode, plot).toBe(200);
       expect(page.json().plot).toBe(plot);
@@ -235,19 +211,13 @@ describe('plot search: GET /plots/search, GET /plots/:plot', () => {
     expect(cache.built).toBe(2);
   });
 
-  it('collectors and project tokens get 403 on both routes; another project\'s coordinator 404', async () => {
+  it('collectors and project tokens get 403; another project\'s coordinator 404', async () => {
     for (const token of [maria.token, ben.token, projectToken]) {
-      expect((await call('GET', '/plots/search?q=1', token)).statusCode).toBe(403);
       expect((await call('GET', '/plots/1', token)).statusCode).toBe(403);
     }
     const other = await createProject(ctx.app, 'Other');
-    for (const path of ['/plots/search?q=1', '/plots/1']) {
-      const res = await ctx.app.inject({ method: 'GET', url: `/v1/projects/${pid}${path}`, headers: bearer(other.adminToken) });
-      expect(res.statusCode, path).toBe(404);
-    }
+    expect((await ctx.app.inject({ method: 'GET', url: `/v1/projects/${pid}/plots/1`, headers: bearer(other.adminToken) })).statusCode).toBe(404);
     // The other project has no plots: nothing of this one shows there.
-    const theirs = await ctx.app.inject({ method: 'GET', url: `/v1/projects/${other.projectId}/plots/search?q=1`, headers: bearer(other.adminToken) });
-    expect(theirs.json()).toEqual({ plots: [], more: false });
     expect((await ctx.app.inject({ method: 'GET', url: `/v1/projects/${other.projectId}/plots/1`, headers: bearer(other.adminToken) })).statusCode).toBe(404);
   });
 
@@ -263,8 +233,6 @@ describe('plot search: GET /plots/search, GET /plots/:plot', () => {
       envelope({ recordKey: '5,2', operator: 'ben', modifiedOn: t0 + 1000, summary: { [LAND_USE]: 'G' } }),
       envelope({ recordKey: '50,1', operator: 'ana', modifiedOn: t0, summary: { [LAND_USE]: 'C' } }),
     ]);
-    const found = (await call('GET', '/plots/search?q=5', owner.token)).json();
-    expect(found.plots.map((p: { plot: string }) => p.plot)).toEqual(['5,1', '50,1']);
     const page = (await call('GET', `/plots/${encodeURIComponent('5,1')}`, owner.token)).json();
     expect(page.records.map((r: { recordKey: string; round: string; assessment: string }) => [r.recordKey, r.round, r.assessment])).toEqual([
       ['5,1', '1', 'main'],

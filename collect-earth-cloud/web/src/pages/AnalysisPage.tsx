@@ -650,11 +650,11 @@ export function Pivot({ projectId, projectName, role, data, language, standalone
       setConfig(await v.save());
     });
 
-  const loadValues = useCallback(async (column: string, filters: Filter[]) => {
+  const loadValues = useCallback(async (column: string, filters: Filter[], limit: number | null = 1000) => {
     const e = engine.current;
     const s = shownRef.current;
     if (!e || !s) return [];
-    return (await e.rows(valuesSql(s.cube, column, filters, 1000))).map((r) => ({ value: r.value, n: Number(r.n) }));
+    return (await e.rows(valuesSql(s.cube, column, filters, limit))).map((r) => ({ value: r.value, n: Number(r.n) }));
   }, []);
   const query = useCallback(async (sql: string) => (engine.current ? engine.current.rows(sql) : []), []);
 
@@ -706,7 +706,8 @@ export function Pivot({ projectId, projectName, role, data, language, standalone
       const values: Record<string, string[]> = {};
       for (const id of new Set(answer.flatMap((v) => v.filters.filter((f) => f.op === "matches").map((f) => f.column)))) {
         const c = s?.cube.columns.find((x) => x.id === id);
-        if (c) values[id] = (await loadValues(c.name, [])).map((r) => String(r.value));
+        // every value, not the 1,000 most common: a small place would be missed and a longer name containing it taken
+        if (c) values[id] = (await loadValues(c.name, [], null)).map((r) => String(r.value));
       }
       // A view whose place was found in no value would be titled by a place its numbers are not kept to: left out,
       // but the request's first answer, which is opened without that filter and says so

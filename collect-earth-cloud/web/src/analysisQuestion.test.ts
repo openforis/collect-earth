@@ -249,6 +249,7 @@ describe("the drill-through", () => {
   it("lists a field's values with the other filters applied", () => {
     const sql = valuesSql(cube, "Province", [["Province", "in", ["Tete"]], ["Land use 2025", "==", "Forest"]], 1000);
     expect(sql).toContain(`WHERE "Land use 2025" = 'Forest' AND "Province" IS NOT NULL GROUP BY 1 ORDER BY n DESC, 1 LIMIT 1000`);
+    expect(valuesSql(cube, "Province", [], null).includes("LIMIT")).toBe(false);
   });
 });
 

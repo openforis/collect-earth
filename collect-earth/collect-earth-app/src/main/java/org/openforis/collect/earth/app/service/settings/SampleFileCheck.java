@@ -10,6 +10,7 @@ import java.util.Map;
 import java.util.function.Function;
 import java.util.function.IntSupplier;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 
 import org.apache.commons.lang3.StringUtils;
 import org.openforis.collect.earth.app.service.EarthSurveyService;
@@ -187,12 +188,12 @@ public class SampleFileCheck {
 					if (latitude != null && longitude != null) {
 						if (points.size() < MAX_POINTS) {
 							points.add(Arrays.asList(latitude, longitude));
-							pointIds.add(String.join(",", Arrays.copyOfRange(line, 0, Math.min(lat, line.length)))); //$NON-NLS-1$
+							pointIds.add(plotIdOf(line, lat));
 						}
 						if (checkRange && !GeoUtils.isInWgs84Range(latitude, longitude)) {
 							notWgs84++;
 							if (notWgs84Ids.size() < KmlGeneratorService.NOT_WGS84_IDS_NAMED) {
-								notWgs84Ids.add(String.join(",", Arrays.copyOfRange(line, 0, Math.min(lat, line.length)))); //$NON-NLS-1$
+								notWgs84Ids.add(plotIdOf(line, lat));
 							}
 							if (plots <= PREVIEW_ROWS) {
 								if (latitude < -90 || latitude > 90) {
@@ -329,13 +330,23 @@ public class SampleFileCheck {
 	}
 
 	/** Whether a problem that keeps the settings from being applied was found. */
-	@SuppressWarnings("unchecked")
 	public static boolean isBlocking(Map<String, Object> check) {
+		return blockingMessage(check) != null;
+	}
+
+	/** The message of the first problem that keeps the settings from being applied; null when there is none */
+	@SuppressWarnings("unchecked")
+	public static String blockingMessage(Map<String, Object> check) {
 		for (Map<String, Object> problem : (List<Map<String, Object>>) check.get("problems")) {
 			if (Boolean.TRUE.equals(problem.get("blocking"))) {
-				return true;
+				return String.valueOf(problem.get("message"));
 			}
 		}
-		return false;
+		return null;
+	}
+
+	/** A plot's id: its keys, trimmed as KmlGenerator reads them, joined by "," (as the plots map and the records name it) */
+	private static String plotIdOf(String[] line, int keys) {
+		return Arrays.stream(line, 0, Math.min(keys, line.length)).map(String::trim).collect(Collectors.joining(",")); //$NON-NLS-1$
 	}
 }

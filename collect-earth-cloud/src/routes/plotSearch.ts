@@ -2,8 +2,8 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { RoundInfo } from '../cep.js';
 import { copyHoldersOf } from '../division.js';
 import { assessesPlot, fastSecondsOf, patternFlags, type Flag } from '../flags.js';
-import { plotIdsOf } from '../plotFileCache.js';
-import { buildPlotIndex, filesOfUnit, searchPlots, unitIndex, unitsOfPlot, type PlotIndex, type PlotIndexFile } from '../plotSearch.js';
+import { plotFileOf, plotIdsOf } from '../plotFileCache.js';
+import { buildPlotIndex, filesOfUnit, unitIndex, unitsOfPlot, type PlotIndex, type PlotIndexFile } from '../plotSearch.js';
 import type { PlotOutline } from '../plotShape.js';
 import { requireProjectMembership } from '../plugins/projectAuth.js';
 import { pairAt, pairFields, type Difference } from '../quality.js';
@@ -15,17 +15,17 @@ import type { Store } from '../store/store.js';
 import type { RecordRow, ReferencePlot } from '../types.js';
 import { PlotPlaceReader } from './plotPlaces.js';
 import { copiesHeld, MAX_NAME, publicDecision, unnamedFlag } from './quality.js';
-import type { PlotPageAnswer, PlotPageRecord, PlotSearchAnswer, PracticePlotAnswer } from '../wire/review.js';
-import { parsePlotFile, withRowsOnly } from '../plots.js';
+import type { PlotPageAnswer, PlotPageRecord, PracticePlotAnswer } from '../wire/review.js';
+import { withRowsOnly } from '../plots.js';
 import { checksumOf } from '../csv.js';
 import { declaresDoctype } from '../recordXml.js';
 import { wholeFile } from './assignments.js';
 
 /**
- * Plot search (Task 8), for coordinators and reviewers (never collectors: a collector must not
- * see who else has a plot): GET /plots/search?q= finds plots by the id the coordinator sees,
- * from the plot files' parsed ids (an index per version of the files, kept); GET /plots/:plot
- * gives one plot: its files and who holds it, every record of it with its round and answers
+ * The plot page (Task 8), for coordinators and reviewers (never collectors: a collector must not
+ * see who else has a plot), found by the plot files' parsed ids (an index per version of the
+ * files, kept): GET /plots/:plot gives one plot: its files and who holds it, every record of it
+ * with its round and answers
  * (read by their keys: that plot's records only), the decision, its flags from the figures at
  * hand (QualityService.peek, never awaited: no computation is waited for here) and where it is.
  * Reviewers get the page trimmed (Decision 3): the files without who holds them, no deleted
@@ -119,15 +119,6 @@ export async function registerPlotSearchRoutes(
   indexes: PlotIndexCache = new PlotIndexCache(store, places),
 ): Promise<void> {
   const reviewer = { preHandler: requireProjectMembership(store, 'reviewer') };
-
-  async function search(request: FastifyRequest, reply: FastifyReply, q: string) {
-    if (q.length > MAX_NAME) return reply.code(400).send(bad(`q must be at most ${MAX_NAME} characters`));
-    const { projectId, role } = request.membership!;
-    const { index } = await indexes.get(projectId, request.log);
-    // Reviewers never find a reference plot (Task 14): which plots they are is the coordinators'.
-    const hidden = role === 'admin' ? null : new Set((await store.listReferencePlots(projectId)).map((r) => r.plotKey));
-    return reply.send(searchPlots(index, q, undefined, hidden && hidden.size > 0 ? (plot) => hidden.has(plot) : undefined) satisfies PlotSearchAnswer);
-  }
 
   async function page(request: FastifyRequest, reply: FastifyReply, plot: string) {
     if (!plot || plot.length > MAX_NAME) return reply.code(400).send(bad(`the plot must be 1-${MAX_NAME} characters`));
@@ -295,23 +286,17 @@ export async function registerPlotSearchRoutes(
     return r ? { assessor: r.assessor } : null;
   }
 
-  // "/plots/search" with q searches; without it, it is the page of a plot named "search".
-  app.get('/v1/projects/:pid/plots/search', reviewer, async (request: FastifyRequest, reply: FastifyReply) => {
-    const q = (request.query as { q?: unknown } | undefined)?.q;
-    if (q === undefined) return page(request, reply, 'search');
-    if (typeof q !== 'string') return reply.code(400).send(bad('q must be text'));
-    return search(request, reply, q);
-  });
-
   /**
    * A plot to practise on (Collect Earth's "Jump to plot", any member): its row as a plot file and the answers given to
    * it, to show and discuss in a mapathon; Collect Earth stores and sends nothing done on it. A plot of an own round
-   * typed without its round is its first round. Someone who still has the plot to assess gets no answers.
+   * typed without its round is its first round. Someone who still has the plot to assess gets no answers, nor does anyone but a
+   * coordinator for a reference plot; the holders of a plot with a quality-check copy get only their own.
    */
   app.get('/v1/projects/:pid/plots/:plot/practice', { preHandler: requireProjectMembership(store) }, async (request: FastifyRequest, reply: FastifyReply) => {
     const plot = ((request.params as { plot?: string }).plot ?? '').trim();
     if (!plot || plot.length > MAX_NAME) return reply.code(400).send(bad(`the plot must be 1-${MAX_NAME} characters`));
-    const { projectId, userId } = request.membership!;
+    const { projectId, userId, role } = request.membership!;
+    const coordinator = role === 'admin';
     const { index, info } = await indexes.get(projectId, request.log);
     let u = unitIndex(index, plot);
     const first = u < 0 ? index.byPlot?.get(plot)?.[0] : undefined;
@@ -320,14 +305,15 @@ export async function registerPlotSearchRoutes(
     const unit = index.units[u];
     const files = filesOfUnit(index, u);
     const source = await store.getCsvFile(projectId, files[0].id);
-    const row = source ? withRowsOnly(parsePlotFile(source.data, fileKeyCount(info)), (id) => id === unit) : null;
+    const row = source ? withRowsOnly(plotFileOf(source, fileKeyCount(info)), (id) => id === unit) : null;
     if (!row) return reply.code(404).send({ error: 'not_found', reason: 'no plot file of this project has this plot' });
     const served = wholeFile({ data: row, checksum: checksumOf(row), plotCount: 1 }, info);
     const units = unitsOfPlot(index, unit);
-    const [records, holders, assignments] = await Promise.all([
+    const [records, holders, assignments, references] = await Promise.all([
       store.listRecordsByKeys(projectId, recordKeysOfUnit(unit, info)),
       store.listPlotHolders(projectId, files.map((f) => f.id), units),
       store.listAssignments(projectId),
+      coordinator ? Promise.resolve([]) : store.listReferencePlots(projectId),
     ]);
     const own = records.filter((r) => !r.deleted);
     // The list has no XML: read for the answers shown
@@ -336,7 +322,12 @@ export async function registerPlotSearchRoutes(
     const me = userId ? await store.getUserById(userId) : null;
     const holds = !!userId && (holders.some((h) => h.userId === userId) || assignments.some((a) => a.userId === userId && files.some((f) => f.id === a.csvFileId)));
     const toDo = holds && !own.some((r) => me !== null && r.operator === me.username && r.activelySaved);
-    const answers = toDo ? [] : own
+    // A reference plot's answers are the coordinators' (Task 14), as its page is
+    const hidden = toDo || references.some((r) => r.plotKey === unit);
+    // A plot given as a quality-check copy: its holders never read each other's answers (they could match them and resubmit)
+    const onlyMine = !coordinator && holds && holders.some((h) => h.overlap);
+    const answers = hidden ? [] : own
+      .filter((r) => !onlyMine || r.operator === me?.username)
       .map((r) => ({ operator: r.operator, submitted: r.activelySaved, modifiedOn: r.modifiedOn, xml: xmlOf.get(`${r.recordKey}\u0000${r.operator}`) ?? '' }))
       .filter((a) => a.xml !== '' && !declaresDoctype(a.xml))
       .sort((a, b) => Number(b.submitted) - Number(a.submitted) || a.modifiedOn - b.modifiedOn);

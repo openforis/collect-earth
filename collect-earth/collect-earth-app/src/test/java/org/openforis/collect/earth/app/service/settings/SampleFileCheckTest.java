@@ -59,11 +59,11 @@ public class SampleFileCheckTest {
 	@Test
 	public void theCoordinatesComeAfterAllTheKeyColumns() throws Exception {
 		// A survey keyed by the plot and the round: read at columns 2 and 3, every plot had the round as its latitude
-		File file = csv("rounds.csv", "id,round,YCoordinate,XCoordinate,elevation", "IBP1,1,42.48,1.42,2149", "IBP2,1,42.49,1.43,2123");
+		File file = csv("rounds.csv", "id,round,YCoordinate,XCoordinate,elevation", "IBP1,1,42.48,1.42,2149", "IBP2 , 1 ,42.49,1.43,2123");
 		Map<String, Object> answer = new SampleFileCheck(f -> result, () -> EXPECTED, () -> 2).check(file.getAbsolutePath());
 		assertEquals(Arrays.asList("id", "round", "YCoordinate", "XCoordinate", "elevation"), answer.get("foundColumns"));
 		assertEquals(Arrays.asList(Arrays.asList(42.48, 1.42), Arrays.asList(42.49, 1.43)), answer.get("points"));
-		// Each point's plot named as the plots map names it: its keys joined by ","
+		// Each point's plot named as the plots map names it: its keys trimmed and joined by ","
 		assertEquals(Arrays.asList("IBP1,1", "IBP2,1"), answer.get("pointIds"));
 	}
 

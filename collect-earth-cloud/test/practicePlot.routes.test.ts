@@ -9,6 +9,7 @@ describe('a plot to practise on', () => {
   let pid: string;
   let projectToken: string;
   let owner: { token: string; userId: string };
+  let fileId: string;
   const people: Record<string, { token: string; userId: string }> = {};
   const call = (method: 'GET' | 'PUT' | 'POST', path: string, token: string, payload?: unknown, headers: Record<string, string> = {}) =>
     ctx.app.inject({ method, url: `/v1/projects/${pid}${path}`, headers: { ...bearer(token), ...headers }, payload: payload as never });
@@ -34,9 +35,9 @@ describe('a plot to practise on', () => {
     await ctx.store.addMembership(pid, owner.userId, 'admin');
     for (const n of ['ana', 'jose', 'luz']) await join(n);
     await call('PUT', '/cep', owner.token, idOnlyCep(), { 'content-type': 'application/zip' });
-    const id = (await call('PUT', '/csv-files/north.csv', owner.token, 'id,lat,lon,elevation\n1,-10,20,100\n2,-10,21,200\n3,-10,22,300\n4,-10,23,400\n', { 'content-type': 'text/csv' })).json().id;
+    fileId = (await call('PUT', '/csv-files/north.csv', owner.token, 'id,lat,lon,elevation\n1,-10,20,100\n2,-10,21,200\n3,-10,22,300\n4,-10,23,400\n', { 'content-type': 'text/csv' })).json().id;
     // ana holds 1-2, jose 3-4; luz holds none
-    const put = await call('PUT', `/csv-files/${id}/distribution`, owner.token, { mode: 'even', people: [people.ana.userId, people.jose.userId], order: 'file' });
+    const put = await call('PUT', `/csv-files/${fileId}/distribution`, owner.token, { mode: 'even', people: [people.ana.userId, people.jose.userId], order: 'file' });
     expect(put.statusCode, put.body).toBe(200);
   });
   afterEach(async () => ctx.app.close());
@@ -70,6 +71,30 @@ describe('a plot to practise on', () => {
     expect((await practise('3', people.jose.token)).json().answers).toHaveLength(2);
     // the coordinator sees them too
     expect((await practise('3', owner.token)).json().answers).toHaveLength(2);
+  });
+
+  it('a reference plot\'s answers only to coordinators', async () => {
+    const marked = await call('POST', '/reference/plots', owner.token, { csvFileId: fileId, assessorUserId: owner.userId, plots: ['1'] });
+    expect(marked.statusCode, marked.body).toBe(200);
+    await send('owner', 1, true, 1000);
+    expect((await practise('1', people.luz.token)).json().answers).toEqual([]);
+    expect((await practise('1', owner.token)).json().answers.map((a: { operator: string }) => a.operator)).toEqual(['owner']);
+  });
+
+  it('the holders of a plot with a quality-check copy see only their own answers', async () => {
+    // luz gets plot 3 (jose's) as a check copy
+    await ctx.store.setDivision(pid, fileId, { mode: 'manual' }, [
+      { plotKey: '3', userId: people.jose.userId, overlap: false },
+      { plotKey: '3', userId: people.luz.userId, overlap: true },
+    ]);
+    await send('jose', 3, true, 2000);
+    await send('luz', 3, true, 3000);
+    for (const n of ['jose', 'luz']) {
+      expect((await practise('3', people[n].token)).json().answers.map((a: { operator: string }) => a.operator), n).toEqual([n]);
+    }
+    expect((await practise('3', owner.token)).json().answers).toHaveLength(2);
+    // ana holds no part of plot 3: she sees both
+    expect((await practise('3', people.ana.token)).json().answers).toHaveLength(2);
   });
 
   it('never hands on a record that declares a DOCTYPE; unknown plots and non-members are refused', async () => {

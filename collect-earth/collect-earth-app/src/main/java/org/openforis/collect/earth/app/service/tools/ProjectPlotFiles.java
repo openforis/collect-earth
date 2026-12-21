@@ -106,24 +106,15 @@ public class ProjectPlotFiles {
 			return answer;
 		}
 		Map<String, Object> check = sampleFileCheck.apply(chosen.getAbsolutePath());
-		if (check != null && SampleFileCheck.isBlocking(check)) {
-			throw new RefusedException(blockingMessage(check));
+		String blocking = check == null ? null : SampleFileCheck.blockingMessage(check);
+		if (blocking != null) {
+			throw new RefusedException(blocking);
 		}
 		properties.setValue(EarthProperty.SAMPLE_FILE, chosen.getAbsolutePath());
 		logger.info("The plot file is now {}", chosen.getName()); //$NON-NLS-1$
 		reload.run();
 		answer.put("changed", true); //$NON-NLS-1$
 		return answer;
-	}
-
-	@SuppressWarnings("unchecked")
-	private static String blockingMessage(Map<String, Object> check) {
-		for (Map<String, Object> problem : (List<Map<String, Object>>) check.get("problems")) { //$NON-NLS-1$
-			if (Boolean.TRUE.equals(problem.get("blocking"))) { //$NON-NLS-1$
-				return String.valueOf(problem.get("message")); //$NON-NLS-1$
-			}
-		}
-		return ""; //$NON-NLS-1$
 	}
 
 	private File projectFolder() {

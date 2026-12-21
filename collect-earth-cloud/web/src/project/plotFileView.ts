@@ -3,6 +3,7 @@
 // takes, which can be added in their order (Collect Earth reads the columns by their place).
 
 import type { PlotFileColumnsAnswer, PlotFileColumnSummary } from "../api";
+import { slugName, uniqueName } from "./surveyEditView";
 
 /** The values shown of a column of few values */
 export const VALUES_SHOWN = 6;
@@ -21,20 +22,9 @@ export function guessType(s: PlotFileColumnSummary): { type: "integer" | "decima
   return { type: "text", codes: [] };
 }
 
-/** A name for a column's attribute: its header made a name, else "column_8" (8: its place from 1) */
+/** A name for a column's attribute: its header made a name, else "column8" (8: its place from 1), as the survey takes names */
 export function nameOfColumn(s: PlotFileColumnSummary, taken: ReadonlySet<string>): string {
-  const base = (s.header ?? "")
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "_")
-    .replace(/^_+|_+$/g, "")
-    .replace(/^(\d)/, "c_$1")
-    .slice(0, 40);
-  const start = base || `column_${s.column + 1}`;
-  let name = start;
-  for (let i = 2; taken.has(name); i++) name = `${start}_${i}`;
-  return name;
+  return uniqueName(slugName(s.header || `column ${s.column + 1}`, "column"), taken);
 }
 
 /**

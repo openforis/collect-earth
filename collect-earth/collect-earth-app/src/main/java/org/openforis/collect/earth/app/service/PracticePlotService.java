@@ -165,8 +165,9 @@ public class PracticePlotService {
 		// The plot asked for is the file's last row (a file without a header has its first plot written as one)
 		int at = index.ids.length - 1;
 		current = new Practice(index.ids[at], index, at, answers);
-		int startedFrom = answers.isEmpty() ? -1 : 0;
-		startFrom(startedFrom);
+		// From the first answer when it can be read; otherwise the form starts empty, and says so
+		startFrom(-1);
+		int startedFrom = !answers.isEmpty() && startFrom(0) ? 0 : -1;
 		Map<String, Object> answer = new LinkedHashMap<>();
 		answer.put("id", current.id); //$NON-NLS-1$
 		KmlGenerator generator = index.generator;
@@ -266,14 +267,7 @@ public class PracticePlotService {
 		if (!isOpen(placemarkId)) {
 			return null;
 		}
-		SimplePlacemarkObject plot = current.index.generator.getPlotObject(current.index.rows[current.at], null, surveys.getCollectSurvey(), false);
-		String[] extraColumns = plot.getExtraColumns() == null ? new String[0] : plot.getExtraColumns();
-		String[] values = new String[extraColumns.length + 1];
-		values[0] = plot.getCoord() == null ? null : plot.getCoord().getLatitude() + "," + plot.getCoord().getLongitude(); //$NON-NLS-1$
-		for (int i = 0; i < extraColumns.length; i++) {
-			values[i + 1] = org.apache.commons.text.StringEscapeUtils.unescapeXml(extraColumns[i]);
-		}
-		return values;
+		return current.index.rowValues(current.at, surveys.getCollectSurvey());
 	}
 
 	private PlacemarkLoadResult refused() {

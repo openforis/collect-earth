@@ -184,7 +184,8 @@ const NEW_TYPES = new Set(['choice', 'choices', 'yesNo', 'integer', 'decimal', '
 const MAX_IMPORTED_ITEMS = 20_000;
 /** A code list file's answers (Collect's limits: code 255, label 255, description 1023), at most 10 levels */
 function readImportedItems(v: unknown, depth = 1, count = { n: 0 }): ImportedItem[] | null {
-  if (!Array.isArray(v) || depth > 10) return null;
+  // depth: the level of these answers; the answers of the 10th level have none under them (an empty array, at 11)
+  if (!Array.isArray(v) || (depth > 10 && v.length > 0)) return null;
   const out: ImportedItem[] = [];
   for (const i of v) {
     if (++count.n > MAX_IMPORTED_ITEMS) return null;

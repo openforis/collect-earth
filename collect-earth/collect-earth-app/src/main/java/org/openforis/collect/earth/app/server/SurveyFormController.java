@@ -10,13 +10,11 @@ import java.util.Map;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 
-import org.apache.commons.text.StringEscapeUtils;
 import org.openforis.collect.earth.app.service.EarthSurveyService;
 import org.openforis.collect.earth.app.service.LocalPropertiesService;
 import org.openforis.collect.earth.app.service.PlotFileIndex;
 import org.openforis.collect.earth.app.service.cloud.MyPlotsService;
 import org.openforis.collect.earth.app.service.SurveyFormModelBuilder;
-import org.openforis.collect.earth.sampler.model.SimplePlacemarkObject;
 import org.openforis.collect.model.CollectSurvey;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -180,18 +178,7 @@ public class SurveyFormController {
 		}
 		PlotFileIndex.PlotIndex index = plotFileIndex.indexOf(csvFile);
 		Integer at = index.position.get(placemarkId);
-		if (at == null) {
-			return null;
-		}
-		SimplePlacemarkObject plot = index.generator.getPlotObject(index.rows[at], null, earthSurveyService.getCollectSurvey(), false);
-		String[] extraColumns = plot.getExtraColumns() == null ? new String[0] : plot.getExtraColumns();
-		String[] values = new String[extraColumns.length + 1];
-		values[0] = plot.getCoord() == null ? null : plot.getCoord().getLatitude() + "," + plot.getCoord().getLongitude();
-		for (int i = 0; i < extraColumns.length; i++) {
-			// getPlotObject escapes them for the KML
-			values[i + 1] = StringEscapeUtils.unescapeXml(extraColumns[i]);
-		}
-		return values;
+		return at == null ? null : index.rowValues(at, earthSurveyService.getCollectSurvey());
 	}
 
 	private static Map<String, Object> errorBody(Exception e) {

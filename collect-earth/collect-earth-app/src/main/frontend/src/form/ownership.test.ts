@@ -33,6 +33,18 @@ describe("a plot another person saved on this computer", () => {
     expect(s.sendBeacon).not.toHaveBeenCalled();
   });
 
+  it("asks before a row is added or deleted, which saves the plot too", async () => {
+    const ask = vi.fn(async () => false);
+    const s = server();
+    const guarded = guardedServer(s, new PlotOwnership(async () => ({ operator: "ana", mine: false }), ask, vi.fn()), "Not saved");
+    for (const path of ["create-entity", "delete-entity"]) {
+      expect(await (await guarded.fetch(path, { method: "POST" })).json()).toEqual({ success: false, message: "Not saved" });
+    }
+    expect(s.fetch).not.toHaveBeenCalled();
+    await guarded.fetch("correction-create-entity", { method: "POST" });
+    expect(s.fetch).toHaveBeenCalledTimes(1);
+  });
+
   it("asks nothing for the person's own plot, a plot of nobody, or what is not a save", async () => {
     for (const owner of [{ operator: "bob", mine: true }, null] as (PlotOwner | null)[]) {
       const ask = vi.fn(async () => false);

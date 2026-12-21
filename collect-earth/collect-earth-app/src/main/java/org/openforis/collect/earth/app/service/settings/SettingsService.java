@@ -2,7 +2,6 @@ package org.openforis.collect.earth.app.service.settings;
 
 import java.util.Collections;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 
@@ -260,7 +259,6 @@ public class SettingsService {
 	}
 
 	/** A plots file changed to one the page would refuse (SampleFileCheck.isBlocking) is refused here too. */
-	@SuppressWarnings("unchecked")
 	private void refuseBlockingSampleFile(Map<String, String> current, Map<String, String> changes, Validation validation) {
 		String key = EarthProperty.SAMPLE_FILE.toString();
 		String path = changes == null ? null : StringUtils.trimToNull(changes.get(key));
@@ -268,14 +266,9 @@ public class SettingsService {
 			return;
 		}
 		Map<String, Object> check = sampleFileCheck.apply(path);
-		if (check == null || !SampleFileCheck.isBlocking(check)) {
-			return;
-		}
-		for (Map<String, Object> problem : (List<Map<String, Object>>) check.get("problems")) {
-			if (Boolean.TRUE.equals(problem.get("blocking"))) {
-				validation.error(key, String.valueOf(problem.get("message")));
-				return;
-			}
+		String blocking = check == null ? null : SampleFileCheck.blockingMessage(check);
+		if (blocking != null) {
+			validation.error(key, blocking);
 		}
 	}
 

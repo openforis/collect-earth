@@ -174,7 +174,7 @@ import { ExplainButton, HelpContext, ListHelp, SuggestRulesDialog, TranslateDial
 import { ReviewPanel, useSurveyReview } from "./SurveyReview";
 import { OPEN_REVIEW_EVENT, useSurveyReviewWatch } from "./surveyReviewWatch";
 import { CalculatedCases, conditionText, resultWords } from "./CalculatedCases";
-import { resultOf } from "./calculatedView";
+import { fitsType, resultOf } from "./calculatedView";
 import { AddPlotFileDialog, PlotFileColumn, PlotFileColumnsContext } from "./PlotFileAttribute";
 import { WriteCalculatedDialog } from "./CalculatedAssistant";
 import { WriteQuestionsDialog } from "./QuestionsAssistant";
@@ -511,6 +511,7 @@ export function SurveyDesignCards({ projectId }: { projectId: string }) {
     const open = (event: Event) => {
       if ((event as CustomEvent<string>).detail !== projectId || !answerRef.current?.editable) return;
       setReplaced(false);
+      setReviewAtOnce(false);
       setEditing(true);
       setOpenReview((n) => n + 1);
     };
@@ -948,6 +949,8 @@ export function SurveyDesignCards({ projectId }: { projectId: string }) {
               onClick={() => {
                 setReplaced(false);
                 setReviewAtOnce(false);
+                // The survey shown, not the Review panel an earlier "Open the review" asked for
+                setOpenReview(0);
                 focusFirst.current = true;
                 setEditing(true);
               }}
@@ -3459,6 +3462,9 @@ function codeListProblemText(t: Words["t"], p: CodeListProblem): string {
     case "missingLabel": return row + t("survey.listFile.missingLabel", { code: p.code });
     case "differentLabel": return row + t("survey.listFile.differentLabel", { code: p.code });
     case "codeTwice": return row + t("survey.listFile.codeTwice", { code: p.code });
+    case "tooManyLevels": return t("survey.listFile.tooManyLevels", { count: p.count, max: p.max });
+    case "levelName": return t("survey.listFile.levelName", { level: p.level, max: p.max });
+    case "tooManyItems": return t("survey.listFile.tooManyItems", { count: p.count, max: p.max });
   }
 }
 
@@ -4159,9 +4165,8 @@ function AddQuestionDialog({ w, where, onClose, onAdd }: {
   // A value worked out by the form starts with one case that always holds: one of its list's answers, yes or no, a
   // number or a text (its other cases are written in its panel)
   const firstItems = choice ? (listName === NEW_LIST ? items : (w.lists.get(listName)?.items ?? [])) : [];
-  const numeric = type === "integer" || type === "decimal";
   const startValue = calculated ? (choice ? (firstItems.some((i) => i.code === firstValue) ? firstValue : (firstItems[0]?.code ?? "")) : type === "yesNo" ? (firstValue || "false") : firstValue.trim()) : "";
-  const calculatedReady = !calculated || (startValue !== "" && (!numeric || /^-?\d+(\.\d+)?$/.test(startValue)) && !listName.startsWith(SUB_LIST));
+  const calculatedReady = !calculated || (startValue !== "" && fitsType(type, startValue) && !listName.startsWith(SUB_LIST));
   const ready = label.trim() !== "" && (!choice || listName !== NEW_LIST || (items.length > 0 && bad.length === 0)) && !(listName.startsWith(SUB_LIST) && type !== "choice") && calculatedReady;
   const submit = async (ops: SurveyOperation[], another: boolean) => {
     setBusy(true);
@@ -4322,7 +4327,7 @@ function AddQuestionDialog({ w, where, onClose, onAdd }: {
           )}
           {calculated && !choice && type !== "yesNo" && (
             <TextField label={t("survey.add.firstValue")} value={firstValue} onChange={(e) => setFirstValue(e.target.value)}
-              error={numeric && firstValue.trim() !== "" && !/^-?\d+(\.\d+)?$/.test(firstValue.trim())} />
+              error={firstValue.trim() !== "" && !fitsType(type, firstValue.trim())} />
           )}
           {calculated ? (
             <FormControlLabel control={<Checkbox checked={shownReadOnly} onChange={(e) => setShownReadOnly(e.target.checked)} />} label={t("survey.add.shownReadOnly")} />

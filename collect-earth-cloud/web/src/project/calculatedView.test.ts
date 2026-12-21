@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { surveyDesign } from "../../../src/survey/design";
 import { newSurvey } from "../../../src/survey/templates";
 import type { DesignQuestion, Formula } from "../api";
-import { asNew, moved, removed, resultOf, sameAsCandidates, tryCases, unreachable, withCase, withCondition, withResult } from "./calculatedView";
+import { asNew, fitsType, moved, removed, resultOf, sameAsCandidates, tryCases, unreachable, withCase, withCondition, withResult } from "./calculatedView";
 import { conditionQuestions } from "./surveyLogicView";
 
 const design = surveyDesign(newSurvey({ template: "multipurpose", title: "T", language: "en", projectId: "abcdef12", years: { first: 2000, last: 2024 } }).survey);
@@ -82,5 +82,16 @@ describe("a calculated attribute's cases should", () => {
     // to_lu of a row: the row before's land use before its change
     const table = { name: "change", columns: new Set(columns.map((c) => c.name)) };
     expect(tryCases(column("to_lu"), table, { change_num: 2, lu_t2: "F", change: [{ from_lu_actual: "C" }] })).toEqual({ index: 1, value: "C" });
+  });
+});
+
+describe("a calculated value typed in should", () => {
+  it("be a whole number for a whole-number attribute, a number for a decimal one", () => {
+    expect(fitsType("integer", "2")).toBe(true);
+    expect(fitsType("integer", "-2")).toBe(true);
+    expect(fitsType("integer", "2.5")).toBe(false);
+    expect(fitsType("decimal", "2.5")).toBe(true);
+    expect(fitsType("decimal", "2.")).toBe(false);
+    expect(fitsType("text", "2.5 ha")).toBe(true);
   });
 });

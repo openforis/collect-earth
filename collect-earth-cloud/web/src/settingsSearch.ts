@@ -19,7 +19,7 @@ export interface SearchContext {
 }
 
 export interface SettingPlace {
-  /** The anchor the page marks it with (data-setting); unique */
+  /** The anchor the page marks it with (data-setting); unique on its tab and view (a card on two pages has it on both) */
   id: string;
   tab: ProjectTab;
   view?: string;

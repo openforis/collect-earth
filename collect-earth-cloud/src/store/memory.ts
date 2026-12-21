@@ -2783,10 +2783,11 @@ export class InMemoryStore implements Store {
     return entry ? this.failStale(entry, before, code, message, now) : 0;
   }
 
-  async listAiRuns(projectId: string, limit: number, options: { exceptViews?: boolean } = {}): Promise<AiRunSummary[]> {
+  async listAiRuns(projectId: string, limit: number, options: { exceptViews?: boolean; kind?: AiRunSummary['kind'] } = {}): Promise<AiRunSummary[]> {
     const runs = this.projects.get(projectId)?.aiRuns ?? [];
     return runs
       .filter((r) => !options.exceptViews || (r.kind !== 'views' && r.kind !== 'survey' && r.kind !== 'survey_review'))
+      .filter((r) => options.kind === undefined || r.kind === options.kind)
       .reverse()
       .slice(0, limit)
       .map((r) => {

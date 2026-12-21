@@ -138,6 +138,15 @@ public class PracticePlotServiceTest {
 	}
 
 	@Test
+	public void anAnswerThatCannotBeReadIsNotStartedFrom() throws Exception {
+		when(properties.isCloudSyncEnabled()).thenReturn(true);
+		when(api.practicePlot(any(), eq("3"))).thenReturn(cloudAnswer("id,round,lat,lon\n3,1,-10,22\n", "ana"));
+		// ana's XML not read (parseDetachedRecord gives null): the form is empty, and does not say it is hers
+		assertEquals(-1, service.open("3").get("startedFrom"));
+		assertFalse(service.load("3,1").isSuccess());
+	}
+
+	@Test
 	public void startingAgainFromAnotherAnswerOrEmpty() throws Exception {
 		when(properties.isCloudSyncEnabled()).thenReturn(true);
 		when(api.practicePlot(any(), eq("3"))).thenReturn(cloudAnswer("id,round,lat,lon\n3,1,-10,22\n", "ana", "jose"));

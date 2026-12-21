@@ -208,8 +208,9 @@ export default function LayersPanel() {
   const [open, setOpen] = usePref(narrow ? "explorer.layers.narrow" : "explorer.layers", !narrow);
   const shown = sideOf(p, p.side);
   const blocked = differenceBlocked(p);
-  // A missing scene is already said by the tab and the Scene row's hint: the checkbox points at that hint instead of a note.
-  const noScene = blocked === t("err.noScene");
+  // A missing scene on the side shown is already said by the tab and the Scene row's hint: the checkbox points at that hint
+  // instead of a note. Missing on the other side, that hint is not there: the note says it.
+  const noScene = blocked === t("err.noScene") && !shown.scene;
 
   return (
     <div className={open ? "layers-panel" : "layers-panel layers-collapsed"}>

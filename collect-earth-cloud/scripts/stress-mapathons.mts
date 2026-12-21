@@ -17,9 +17,10 @@
 // goes on where it was when started again (OUT/progress-<m>.json).
 //
 //   BASE=https://cloud.example.org OUT=stress-run npx tsx scripts/stress-mapathons.mts            # all of it
-//   STEP=collect OUT=stress-run npx tsx scripts/stress-mapathons.mts                               # again from the collection
+//   BASE=https://cloud.example.org STEP=collect OUT=stress-run npx tsx scripts/stress-mapathons.mts  # again from the collection
 //
-// Settings (environment): BASE; OUT (the folder of the run: state.json and accounts.csv, both private, the reports);
+// Settings (environment): BASE (required, no default: the run makes accounts and projects there); OUT (the folder of
+// the run: state.json and accounts.csv, both private, the reports);
 // COUNTRIES (Mali:fr,Colombia:es,Uzbekistan:en, the survey's language after the colon); CHECK_ALL (the country whose
 // plots are all done twice: Colombia); PEOPLE per mapathon (12); PLOTS per mapathon (10000); PACE_S seconds between two
 // plots of an operator (2-5); YEARS of the survey (2000-2025); AUTH_PER_MINUTE (20: the server's limit per address is 60).
@@ -34,7 +35,11 @@ import { strFromU8, unzipSync } from 'fflate';
 import { answerPlot, ipccForm, type IpccForm, type LandUseShares, type PlotRow } from './ipccOperator.mjs';
 
 const env = process.env;
-const BASE = (env.BASE ?? 'https://cloud.collectearth.org').replace(/\/+$/, '');
+if (!env.BASE) {
+  console.error('BASE is not set: give the server to load, e.g. BASE=https://cloud.example.org');
+  process.exit(1);
+}
+const BASE = env.BASE.replace(/\/+$/, '');
 const OUT = resolve(env.OUT ?? 'stress-run');
 const STEP = env.STEP ?? 'all';
 const COUNTRIES = (env.COUNTRIES ?? 'Mali:fr,Colombia:es,Uzbekistan:en').split(',').map((c) => {

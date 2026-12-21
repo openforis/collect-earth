@@ -63,6 +63,12 @@ describe('formulas, conditions and rules as text', () => {
     expect(refused({ op: 'setFormulas', id: elevationRange, formulas: [] })).toMatch(/1 to 100 formulas/);
     expect(refused({ op: 'setFormulas', id: id('integer_demo'), formulas: [{ value: '1' }] })).toBe('Only a calculated value has formulas.');
     expect(refused({ op: 'setExpression', id: id('integer_demo'), part: 'shownWhen', text: 'concat(' })).toMatch(/cannot be read/);
+    // A whole number takes no decimals; a number with decimals takes both
+    const calc = (type: 'integer' | 'decimal', value: string) =>
+      refused({ op: 'addQuestion', label: { en: 'Calc' }, type, page: 'plot_tab', calculated: { shown: false, formulas: [{ value }] } });
+    expect(calc('integer', '2.5')).toBe('Formula 1: 2.5 is not a number.');
+    expect(calc('integer', '2')).toBe('made');
+    expect(calc('decimal', '2.5')).toBe('made');
   });
 
   it("reads each formula's condition as the builder's rows, and an answer it only names", () => {

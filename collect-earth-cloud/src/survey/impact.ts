@@ -339,7 +339,7 @@ export function surveyImpact(
       }
       if (found.size > 0) effects.push({ kind: 'tableDeleted', table: before.name(table), answered: found.size });
     } else if (op.op === 'deleteItem') {
-      itemDeleted(before, records, op.list, op.code, effects);
+      itemsDeleted(before, records, op.list, [op.code], effects);
     } else if (op.op === 'setListItems') {
       // The codes the file has not: deleted
       const inFile = new Set<string>();
@@ -350,7 +350,7 @@ export function surveyImpact(
         }
       };
       walk(op.items);
-      for (const code of before.codesOfList(op.list)) if (!inFile.has(code)) itemDeleted(before, records, op.list, code, effects);
+      itemsDeleted(before, records, op.list, [...before.codesOfList(op.list)].filter((code) => !inFile.has(code)), effects);
     } else if (op.op === 'setRequired' && op.required !== false) {
       const node = next.byId.get(op.id);
       const was = before.byId.get(op.id);
@@ -496,24 +496,32 @@ export function restoreImpact(current: Uint8Array, restored: Uint8Array, records
   return { plots, effects };
 }
 
-/** The plots that chose an answer of a list (or a row of a table with a row per answer) that is deleted */
-function itemDeleted(before: Survey, records: readonly ImpactRecord[], list: string, code: string, effects: SurveyEffect[]): void {
-  const found = new Set<string>();
+/**
+ * The plots that chose an answer of a list (or a row of a table with a row per answer) that is deleted, per code: the
+ * records read once for all the codes (a list replaced may lose hundreds)
+ */
+function itemsDeleted(before: Survey, records: readonly ImpactRecord[], list: string, codes: readonly string[], effects: SurveyEffect[]): void {
+  if (codes.length === 0) return;
+  const found = new Map(codes.map((code) => [code, new Set<string>()]));
+  const patterns: RegExp[] = [];
+  const tables: RegExp[] = [];
   for (const node of before.byId.values()) {
-    if (node.name === 'code' && attrValue(before.doc, node, 'list') === list) {
-      const pattern = before.keyPattern(node);
-      for (const r of records) {
-        if (Object.entries(r.summary).some(([k, v]) => pattern.test(k) && codesOf(v).includes(code))) found.add(r.recordKey);
-      }
-    }
+    if (node.name === 'code' && attrValue(before.doc, node, 'list') === list) patterns.push(before.keyPattern(node));
     // A table with a row per answer of the list: the row's answers
     if (node.name === 'entity' && node !== before.plot) {
       const key = childElements(node).find((c) => c.name === 'code' && attrValue(before.doc, c, 'key') === 'true' && attrValue(before.doc, c, 'list') === list);
-      if (key) {
-        const rows = new RegExp(`^collect_entity_${escape(before.name(node))}\\[${escape(code)}\\]\\.`);
-        for (const r of records) if (Object.entries(r.summary).some(([k, v]) => rows.test(k) && !isBlankAnswer(v))) found.add(r.recordKey);
+      if (key) tables.push(new RegExp(`^collect_entity_${escape(before.name(node))}\\[([^\\]]*)\\]\\.`));
+    }
+  }
+  if (patterns.length === 0 && tables.length === 0) return;
+  for (const r of records) {
+    for (const [k, v] of Object.entries(r.summary)) {
+      if (patterns.some((p) => p.test(k))) for (const c of codesOf(v)) found.get(c)?.add(r.recordKey);
+      for (const t of tables) {
+        const row = t.exec(k)?.[1];
+        if (row !== undefined && !isBlankAnswer(v)) found.get(row)?.add(r.recordKey);
       }
     }
   }
-  if (found.size > 0) effects.push({ kind: 'itemDeleted', list, code, chosen: found.size });
+  for (const [code, plots] of found) if (plots.size > 0) effects.push({ kind: 'itemDeleted', list, code, chosen: plots.size });
 }
