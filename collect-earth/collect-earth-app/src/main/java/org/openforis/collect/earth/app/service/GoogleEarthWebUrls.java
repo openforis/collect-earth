@@ -317,6 +317,113 @@ public final class GoogleEarthWebUrls {
 		return url != null && url.startsWith(BASE);
 	}
 
+	/**
+	 * The {@code /data=} part that opens Google Earth Web with its historical imagery shown, at the newest imagery of the
+	 * place (its time slider locked to the newest date). Google Earth Web keeps the state of its view (historical
+	 * imagery, layers...) in this part of the URL, a protocol buffer in base64: the historical imagery is message 5 of
+	 * message 1, {1: shown, 2: the date, 3: the newest one}. Google Earth Web writes the date there once it took it, so
+	 * the URL it writes is never this one.
+	 */
+	static final String HISTORICAL_IMAGERY_DATA = "/data=CgoqBAgBGAFCAggBQgIIAA";
+	private static final Pattern DATA = Pattern.compile("/data=([A-Za-z0-9_-]+)");
+
+	/**
+	 * The camera URL a page load of Google Earth Web goes to: with the historical imagery shown, unless the page in the
+	 * tab is Google Earth Web with the historical imagery hidden (the user hid it). A page load starts from the view the
+	 * URL gives, so without it each load would hide the imagery the user had shown; a move in the page keeps it.
+	 */
+	public static String withImagery(String cameraUrl, String currentUrl) {
+		if (!isGoogleEarthWeb(currentUrl) || !DATA.matcher(currentUrl).find()) {
+			return cameraUrl + HISTORICAL_IMAGERY_DATA;
+		}
+		// A view that cannot be read (Google Earth Web changed how it writes it): loaded as it always was
+		return Boolean.TRUE.equals(showsHistoricalImagery(currentUrl)) ? cameraUrl + HISTORICAL_IMAGERY_DATA : cameraUrl;
+	}
+
+	/** Whether the URL has a {@code /data=} part Google Earth Web wrote: one Collect Earth did not give it. */
+	public static boolean hasPageData(String url) {
+		Matcher m = url == null ? null : DATA.matcher(url);
+		return m != null && m.find() && !HISTORICAL_IMAGERY_DATA.equals("/data=" + m.group(1));
+	}
+
+	/**
+	 * Whether the view of a Google Earth Web URL shows the historical imagery; null when the URL has no {@code /data=}
+	 * part, or one that cannot be read.
+	 */
+	static Boolean showsHistoricalImagery(String url) {
+		Matcher m = url == null ? null : DATA.matcher(url);
+		if (m == null || !m.find()) {
+			return null;
+		}
+		try {
+			byte[] view = field(java.util.Base64.getUrlDecoder().decode(m.group(1)), 1);
+			if (view == null) {
+				return null;
+			}
+			byte[] historical = field(view, 5);
+			if (historical == null) {
+				return false;
+			}
+			byte[] shown = field(historical, 1);
+			return shown != null && shown.length > 0 && shown[0] != 0;
+		} catch (IllegalArgumentException e) {
+			return null;
+		}
+	}
+
+	/**
+	 * The last value of a field of a protocol buffer message: the bytes of a length-delimited one, the value of a varint
+	 * one as its single byte (0 or not); null when absent.
+	 *
+	 * @throws IllegalArgumentException when the message cannot be read
+	 */
+	private static byte[] field(byte[] message, int number) {
+		byte[] found = null;
+		int[] at = { 0 };
+		while (at[0] < message.length) {
+			long key = varint(message, at);
+			int type = (int) (key & 7);
+			if (type == 0) {
+				long value = varint(message, at);
+				if (key >>> 3 == number) {
+					found = new byte[] { (byte) (value == 0 ? 0 : 1) };
+				}
+			} else if (type == 2) {
+				long length = varint(message, at);
+				if (length < 0 || length > message.length - at[0]) {
+					throw new IllegalArgumentException("a field longer than its message");
+				}
+				if (key >>> 3 == number) {
+					found = java.util.Arrays.copyOfRange(message, at[0], at[0] + (int) length);
+				}
+				at[0] += (int) length;
+			} else if (type == 1 || type == 5) {
+				at[0] += type == 1 ? 8 : 4;
+			} else {
+				throw new IllegalArgumentException("a field of type " + type);
+			}
+		}
+		if (at[0] > message.length) {
+			throw new IllegalArgumentException("a field cut short");
+		}
+		return found;
+	}
+
+	private static long varint(byte[] message, int[] at) {
+		long value = 0;
+		for (int shift = 0; shift < 64; shift += 7) {
+			if (at[0] >= message.length) {
+				throw new IllegalArgumentException("a number cut short");
+			}
+			byte b = message[at[0]++];
+			value |= (long) (b & 0x7f) << shift;
+			if ((b & 0x80) == 0) {
+				return value;
+			}
+		}
+		throw new IllegalArgumentException("a number too long");
+	}
+
 	/** At most {@code decimals} decimals, without trailing zeros. */
 	private static String number(double value, int decimals) {
 		return BigDecimal.valueOf(value).setScale(decimals, RoundingMode.HALF_UP).stripTrailingZeros().toPlainString();

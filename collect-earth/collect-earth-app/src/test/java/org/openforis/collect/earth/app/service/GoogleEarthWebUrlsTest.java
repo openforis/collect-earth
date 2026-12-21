@@ -221,4 +221,50 @@ public class GoogleEarthWebUrlsTest {
 		assertEquals(127, GoogleEarthWebUrls.plotDistance(30, 0));
 		assertEquals(127, GoogleEarthWebUrls.plotDistance(30, 40));
 	}
+
+	// The data parts Google Earth Web wrote in 2026-12: historical imagery shown at 2024-10-14, locked to the newest;
+	// the default view (historical imagery hidden); the one written after the user turned it off with Ctrl+H
+	private static final String CAMERA = "https://earth.google.com/web/@-5.5978,150.4686,51a,351d,35y,0h,0t,0r";
+	private static final String SHOWN = "/data=ChYqEAgBEgoyMDI0LTEwLTE0GAFCAggBQgIIAA";
+	private static final String DEFAULT = "/data=CgRCAggBQgIIAA";
+	private static final String TURNED_OFF = "/data=ChYqEAgAEgoyMDI0LTEwLTE0GAFCAggBQgIIAA";
+
+	@Test
+	public void theHistoricalImageryIsReadFromTheUrl() {
+		assertEquals(Boolean.TRUE, GoogleEarthWebUrls.showsHistoricalImagery(CAMERA + SHOWN));
+		assertEquals(Boolean.TRUE, GoogleEarthWebUrls.showsHistoricalImagery(CAMERA + GoogleEarthWebUrls.HISTORICAL_IMAGERY_DATA));
+		assertEquals(Boolean.FALSE, GoogleEarthWebUrls.showsHistoricalImagery(CAMERA + DEFAULT));
+		assertEquals(Boolean.FALSE, GoogleEarthWebUrls.showsHistoricalImagery(CAMERA + TURNED_OFF));
+		assertEquals(Boolean.TRUE, GoogleEarthWebUrls.showsHistoricalImagery(CAMERA + SHOWN + "?authuser=0"));
+		assertNull(GoogleEarthWebUrls.showsHistoricalImagery(CAMERA));
+		assertNull(GoogleEarthWebUrls.showsHistoricalImagery(null));
+		// not a protocol buffer: cut short, a field of a type it has not
+		assertNull(GoogleEarthWebUrls.showsHistoricalImagery(CAMERA + "/data=ChYqEAgB"));
+		assertNull(GoogleEarthWebUrls.showsHistoricalImagery(CAMERA + "/data=____"));
+	}
+
+	@Test
+	public void aPageLoadShowsTheHistoricalImageryUnlessTheUserHidIt() {
+		String shown = CAMERA + GoogleEarthWebUrls.HISTORICAL_IMAGERY_DATA;
+		// the first page of a start, a tab of another site, a page whose URL could not be read
+		assertEquals(shown, GoogleEarthWebUrls.withImagery(CAMERA, null));
+		assertEquals(shown, GoogleEarthWebUrls.withImagery(CAMERA, "about:blank"));
+		assertEquals(shown, GoogleEarthWebUrls.withImagery(CAMERA, "https://consent.google.com/m?continue=x"));
+		// Google Earth Web: as the user left it
+		assertEquals(shown, GoogleEarthWebUrls.withImagery(CAMERA, CAMERA + SHOWN));
+		assertEquals(shown, GoogleEarthWebUrls.withImagery(CAMERA, CAMERA));
+		assertEquals(CAMERA, GoogleEarthWebUrls.withImagery(CAMERA, CAMERA + DEFAULT));
+		assertEquals(CAMERA, GoogleEarthWebUrls.withImagery(CAMERA, CAMERA + TURNED_OFF));
+		// a view that cannot be read: loaded as it always was
+		assertEquals(CAMERA, GoogleEarthWebUrls.withImagery(CAMERA, CAMERA + "/data=____"));
+	}
+
+	@Test
+	public void theDataPartOfThePageIsGoogleEarthWebsOnceItRewroteOurs() {
+		assertFalse(GoogleEarthWebUrls.hasPageData(CAMERA));
+		assertFalse(GoogleEarthWebUrls.hasPageData(null));
+		assertFalse(GoogleEarthWebUrls.hasPageData(CAMERA + GoogleEarthWebUrls.HISTORICAL_IMAGERY_DATA));
+		assertTrue(GoogleEarthWebUrls.hasPageData(CAMERA + SHOWN));
+		assertTrue(GoogleEarthWebUrls.hasPageData(CAMERA + DEFAULT));
+	}
 }

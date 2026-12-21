@@ -654,7 +654,7 @@ public class GoogleEarthWebService {
 			twice = twice && inPage.worthTrying(); // the move that just failed may have given it up
 			setState(newTab ? State.OPENING : State.MOVING, plotId, null);
 			// The camera URL changes the path, so a navigation loads the page: no reload needed
-			if (!tab().load(twice ? aboveTheGroundUrl(target) : url, false, PAGE_LOAD_TIMEOUT, superseded)) {
+			if (!loadPage(twice ? aboveTheGroundUrl(target) : url, href, superseded)) {
 				if (superseded.getAsBoolean()) {
 					return;
 				}
@@ -799,7 +799,7 @@ public class GoogleEarthWebService {
 			tab().evaluate(IN_PAGE_NAVIGATION_SCRIPT, url);
 			return url;
 		}
-		if (!tab().load(url, false, PAGE_LOAD_TIMEOUT, superseded) && superseded.getAsBoolean()) {
+		if (!loadPage(url, quickPageUrl(), superseded) && superseded.getAsBoolean()) {
 			return null;
 		}
 		inPage.pageLoaded();
@@ -808,7 +808,7 @@ public class GoogleEarthWebService {
 
 	/**
 	 * Waits for Google Earth Web to take the camera of the page loaded, at the end of its start: the URL with its own
-	 * {@code /data=} suffix, at the plot (on its way it shows the globe). False when superseded.
+	 * {@code /data=} suffix ({@link GoogleEarthWebUrls#hasPageData}, not the one the page was loaded with), at the plot (on its way it shows the globe). False when superseded.
 	 */
 	private boolean awaitLoadedCamera(SimplePlacemarkObject plot, BooleanSupplier superseded) {
 		double latitude = Double.parseDouble(plot.getCoord().getLatitude());
@@ -819,7 +819,7 @@ public class GoogleEarthWebService {
 				return false;
 			}
 			String href = quickPageUrl();
-			if (href != null && href.contains("/data=") && GoogleEarthWebUrls.isCameraAt(href, latitude, longitude)) {
+			if (GoogleEarthWebUrls.hasPageData(href) && GoogleEarthWebUrls.isCameraAt(href, latitude, longitude)) {
 				// a moment for its start to end: a camera sent with the suffix just written was not always followed
 				return sleep(LOADED_CAMERA_PAUSE_MILLIS) && !superseded.getAsBoolean();
 			}
@@ -828,6 +828,14 @@ public class GoogleEarthWebService {
 			}
 		}
 		return !superseded.getAsBoolean();
+	}
+
+	/**
+	 * Loads Google Earth Web at a camera URL, with the historical imagery shown unless the user hid it in the page in the
+	 * tab ({@link GoogleEarthWebUrls#withImagery}): {@code href} is that page's URL, null when not known.
+	 */
+	private boolean loadPage(String cameraUrl, String href, BooleanSupplier superseded) {
+		return tab().load(GoogleEarthWebUrls.withImagery(cameraUrl, href), false, PAGE_LOAD_TIMEOUT, superseded);
 	}
 
 	/** Sleeps; false when interrupted (Collect Earth quitting), the interrupt kept. */
@@ -946,6 +954,21 @@ public class GoogleEarthWebService {
 		return camera == null ? null
 				: "() => { if (location.hostname !== 'earth.google.com' || window !== window.top) return;\n" + camera
 						+ "\nGewCamera.settleSetting(window, 'off', Math.floor(performance.timeOrigin)); }";
+	}
+
+	/** Google Earth Web's own setting of its menu bar (File, Edit, View...), which View › Hide menu bar writes. */
+	static final String MENU_BAR_COLLAPSED_KEY = "earth.ui.isMenuBarCollapsed";
+
+	/**
+	 * The script that hides Google Earth Web's menu bar (File, Edit, View...) before its page reads the setting, run
+	 * before the page's own scripts as {@link #animationOffPreloadScript()} is: the panel of the plots map and the
+	 * imagery are given its height. Only while Google Earth Web has no such setting yet: once the user showed the menu
+	 * bar again (the toolbar's arrow, View, Ctrl+Shift+B), Google Earth Web keeps "false", which stays theirs.
+	 */
+	static String menuBarHiddenPreloadScript() {
+		return "() => { if (location.hostname !== 'earth.google.com' || window !== window.top) return;\n"
+				+ "try { var s = window.localStorage; if (s.getItem('" + MENU_BAR_COLLAPSED_KEY + "') === null) s.setItem('"
+				+ MENU_BAR_COLLAPSED_KEY + "', '\"true\"'); } catch (e) {} }";
 	}
 
 	/** {@link #CAMERA_SCRIPT}; null, with a warning, when it cannot be read. */
@@ -1294,7 +1317,7 @@ public class GoogleEarthWebService {
 					if (plot != null && seeksGround(plot) && inPage.worthTrying() && groundSoughtFor != showCount.get()) {
 						// The first plot after a start mostly comes this way (the page was not Google Earth Web yet when
 						// it was shown): flown to twice as well (see flyTwice)
-						if (!tab().load(aboveTheGroundUrl(plot), false, PAGE_LOAD_TIMEOUT, superseded) && superseded.getAsBoolean()) {
+						if (!loadPage(aboveTheGroundUrl(plot), href, superseded) && superseded.getAsBoolean()) {
 							return;
 						}
 						inPage.pageLoaded();
@@ -1305,7 +1328,7 @@ public class GoogleEarthWebService {
 					} else if (plot != null && !GoogleEarthWebUrls.isCameraAt(href, Double.parseDouble(plot.getCoord().getLatitude()),
 							Double.parseDouble(plot.getCoord().getLongitude()))) {
 						// Through consent / sign-in: Google may have dropped the camera position
-						if (!tab().load(plotUrl(plot, plotDistance(plot)), false, PAGE_LOAD_TIMEOUT, superseded)
+						if (!loadPage(plotUrl(plot, plotDistance(plot)), href, superseded)
 								&& superseded.getAsBoolean()) {
 							return;
 						}
@@ -1354,7 +1377,7 @@ public class GoogleEarthWebService {
 			tab().evaluate(CAMERA_MOVE_SCRIPT, url);
 		} else {
 			BooleanSupplier superseded = this::isSuperseded;
-			if (tab().load(url, false, PAGE_LOAD_TIMEOUT, superseded) || !superseded.getAsBoolean()) {
+			if (loadPage(url, quickPageUrl(), superseded) || !superseded.getAsBoolean()) {
 				injectOverlay(plot, null, superseded);
 			}
 		}

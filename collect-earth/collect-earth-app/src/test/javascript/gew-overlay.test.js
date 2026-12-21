@@ -286,6 +286,25 @@ test("the preload script leaves the user's setting, the frames of GEW and the ot
     }
 });
 
+test("the preload script hides GEW's menu bar until the user shows it again", { skip }, () => {
+    const run = (page, { hostname = "earth.google.com", inFrame = false } = {}) => {
+        page.window.top = inFrame ? {} : page.window;
+        new Function("window", "location", "return (" + scripts["gew-menu-bar-preload"] + ")();")(page.window, { hostname });
+    };
+    const fresh = createPage({ href: A + DATA, now: 1800000000000, storage: {} });
+    run(fresh);
+    assert.equal(fresh.storage.get("earth.ui.isMenuBarCollapsed"), '"true"', "GEW's own setting, as it writes it");
+    // shown again by the user (the toolbar's arrow, View, Ctrl+Shift+B): GEW keeps "false", which stays
+    const shown = createPage({ href: A + DATA, now: 1800000000000, storage: { "earth.ui.isMenuBarCollapsed": '"false"' } });
+    run(shown);
+    assert.equal(shown.storage.get("earth.ui.isMenuBarCollapsed"), '"false"');
+    for (const where of [{ inFrame: true }, { hostname: "livingatlas.arcgis.com" }]) {
+        const page = createPage({ href: A + DATA, now: 1800000000000, storage: {} });
+        run(page, where);
+        assert.equal(page.storage.size, 0, JSON.stringify(where));
+    }
+});
+
 test("where GEW was before a jump, written late, does not move the plot", { skip }, () => {
     const page = gewAt(A, { jumps: true });
     const sentAt = showPlot(page, B);

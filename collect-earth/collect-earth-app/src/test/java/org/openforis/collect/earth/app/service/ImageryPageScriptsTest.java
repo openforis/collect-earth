@@ -149,6 +149,7 @@ public class ImageryPageScriptsTest {
 		write("camera-move.txt", GoogleEarthWebService.CAMERA_MOVE_SCRIPT);
 		write("in-page-probe.txt", GoogleEarthWebService.inPageProbeScript());
 		write("gew-animation-off-preload.txt", GoogleEarthWebService.animationOffPreloadScript());
+		write("gew-menu-bar-preload.txt", GoogleEarthWebService.menuBarHiddenPreloadScript());
 		write("wayback.js", waybackScript());
 	}
 

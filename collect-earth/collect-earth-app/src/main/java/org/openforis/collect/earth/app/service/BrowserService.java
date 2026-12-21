@@ -390,6 +390,18 @@ public class BrowserService implements InitializingBean, DisposableBean, Applica
 	}
 
 	/**
+	 * Has Google Earth Web start with its menu bar (File, Edit, View...) hidden, until the user shows it again (see
+	 * {@link GoogleEarthWebService#menuBarHiddenPreloadScript()}).
+	 */
+	private void hideGoogleEarthWebMenuBar(TabDriver tabDriver) {
+		try {
+			tabDriver.addPreloadScript(GoogleEarthWebService.menuBarHiddenPreloadScript());
+		} catch (RuntimeException e) {
+			logger.info("Imagery window: Google Earth Web's menu bar not hidden: {}", e.getMessage());
+		}
+	}
+
+	/**
 	 * Gives the satellite icon to the windows the imagery browser opened after it started (the window of the other
 	 * sources, see {@link ImageryBrowser#separateWindowsWhen}): called once they are shown, by the window layout.
 	 */
@@ -425,6 +437,7 @@ public class BrowserService implements InitializingBean, DisposableBean, Applica
 				};
 				allowPlotsMapInGoogleEarthWeb(driver);
 				turnGoogleEarthWebAnimationOff(tabDriver);
+				hideGoogleEarthWebMenuBar(tabDriver);
 				imageryStartFailures.started();
 				imageryWindowIcon.apply(processesBefore);
 				recordRunningBrowsers();
