@@ -70,6 +70,13 @@ Made strict the same day, after Demo 2 gave a burnt share in classes of 20 and t
 10 m wide: a percentage is always the ten classes "1-10" ... "91-100" ("0" first only when it can be none); any other
 quantity has one width for every class, a round number giving at most 20 classes (heights 0 to 60 m: "0-5" ... "56-60").
 
+The survey review follows the same rule (2026-12-21), in the same words (`RANGES_RULE`, shared by both prompts): a
+question asked as a number whose answer is a quantity estimated on the imagery is reported as better a choice of
+ranges, saying which, without a change (the review never changes a question's kind once answers are collected: the
+coordinator adds a new question); a list of ranges of the survey that breaks the rule (different widths, a percentage
+not in ten classes of 10, a gap or an overlap) is reported too, with an "item" change only for a class missing in a
+gap. Not a number needed exact, a calculated value, a key or a value of the plot file.
+
 ## Not done
 
 - Answers added under the answers of one of the survey's own lists: only a new list has them.

@@ -12,6 +12,7 @@ import { askParts, LIST_PART_CHARS, PART_CHARS, reviewOutline, reviewParts, salv
 import { zipCep } from '../../src/cep.js';
 import { LOCAL_OFF_ROUTES } from '../../src/local.js';
 import { surveyDesign } from '../../src/survey/design.js';
+import { RANGES_RULE, writeQuestionsSystem } from '../../src/ai/surveyHelp.js';
 import { newSurvey } from '../../src/survey/templates.js';
 import { reviewed, reviewFindings, reviewHashes } from '../../src/routes/surveyReview.js';
 import type { SurveyAskAnswer, SurveyDesign, SurveyDesignAnswer, SurveyLastReviewAnswer, SurveyReviewAnswer } from '../../src/wire/survey.js';
@@ -66,6 +67,17 @@ describe('the survey in parts', () => {
     expect(outline.hidden).toEqual(expect.arrayContaining(['operator', 'actively_saved']));
     expect(surveyReviewSystem('en', 'en')).toContain('A name found there exists');
     expect(surveyAskSystem('en', 'en')).toContain('A name found there exists');
+  });
+
+  it('says code lists rather than numbers, in the same strict ranges as the new attributes, never by changing a kind', () => {
+    const review = surveyReviewSystem('en', 'en');
+    expect(review).toContain('code lists rather than numbers');
+    expect(review).toContain(RANGES_RULE);
+    expect(writeQuestionsSystem('en', 'en', 'section')).toContain(RANGES_RULE);
+    expect(RANGES_RULE).toContain('A percentage (a cover, a share of the plot) is always the ten classes "1-10", "11-20", ... "91-100"');
+    expect(review).toContain('Report it as a finding without a change');
+    // A change request is not a review: it is not told to look for numbers
+    expect(surveyAskSystem('en', 'en')).not.toContain('code lists rather than numbers');
   });
 
   it("names a table's column by its table: two tables can each have a column of the same name", async () => {
