@@ -5,7 +5,7 @@ import { byId, changedAfterSubmit, type FormMessage, indexPlots, leftUnsubmitted
 import { imageryForNumber, reconcileImagery, sameImageryStatus, type ImageryExpectation } from "./imagery";
 import { loadPrefs, savePrefs, type Prefs } from "./prefs";
 import { closeCorrections, openCorrections } from "./settingsApi";
-import { openPracticePlot, startPracticeFrom, type PracticeAnswer } from "./practiceApi";
+import { openPracticePlot, ownPlotOf, startPracticeFrom, type PracticeAnswer } from "./practiceApi";
 import { formWindow, isFormMessage } from "@shared/form/shortcuts";
 import type { ImagerySource, ImageryStatus, LatLng, ListFilter, MapConfig, PeriodAnswer, PeriodFilter, PlotFeature, PlotStatus } from "./types";
 
@@ -441,8 +441,19 @@ export class MapController {
    * in Google Earth Web and a form that stores and sends nothing. Throws the server's refusal (ApiError: not found, the
    * cloud project not reached) for the page to say.
    */
-  openPractice = async (typed: string): Promise<void> => {
+  openPractice = async (typed: string): Promise<"own" | "practice"> => {
+    // One of the person's own plots opens as from the list: theirs to assess, and saved
+    const own = this.ownPlotOf(typed.trim());
+    if (own) {
+      this.selectPlot(own);
+      return "own";
+    }
     const plot = await openPracticePlot(typed.trim());
+    // the id as the server names it (a plot of an own round, typed without its round)
+    if (plot.id in this.plots) {
+      this.selectPlot(plot.id);
+      return "own";
+    }
     if (this.state.formUrl != null) this.noticeIfUnsubmitted(null);
     this.set({
       activeId: plot.id, selected: this.state.selected + 1, practice: { id: plot.id, answers: plot.answers, startedFrom: plot.startedFrom, toDo: plot.toDo },
@@ -450,7 +461,13 @@ export class MapController {
     });
     openAuxiliaryWindows(plot.feature);
     postGewContext(plot.id, plot.near.map((p) => ({ id: p.id, status: "empty", rings: [p.outline] })));
+    return "practice";
   };
+
+  /** The person's own plot a typed id names (ownPlotOf), null when it is none of theirs */
+  ownPlotOf(typed: string): string | null {
+    return ownPlotOf(typed, this.state.order, this.state.labels);
+  }
 
   /** The form of the plot practised on starts again from another answer given to it (its index), or empty (-1) */
   practiceFrom = async (answer: number): Promise<void> => {
