@@ -616,7 +616,8 @@ public abstract class AbstractEarthSurveyService implements DisposableBean {
 		}
 	}
 
-	private static boolean isActivelySaved(CollectRecord record) {
+	/** Whether the record was submitted (actively saved) */
+	public static boolean isActivelySaved(CollectRecord record) {
 		Node<?> node = record.findNodeByPath(ROOT_ENTITY_NAME + "/" + ACTIVELY_SAVED_ATTRIBUTE_NAME); //$NON-NLS-1$
 		return node instanceof BooleanAttribute && ((BooleanAttribute) node).getValue() != null
 				&& Boolean.TRUE.equals(((BooleanAttribute) node).getValue().getValue());

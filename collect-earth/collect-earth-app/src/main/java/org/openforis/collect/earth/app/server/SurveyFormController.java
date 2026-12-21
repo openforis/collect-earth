@@ -56,6 +56,10 @@ public class SurveyFormController {
 	@Autowired(required = false)
 	private MyPlotsService myPlots;
 
+	/** The plot opened with "Jump to plot", whose row is in a plot file of its own */
+	@Autowired(required = false)
+	private org.openforis.collect.earth.app.service.PracticePlotService practice;
+
 	private final Logger logger = LoggerFactory.getLogger(SurveyFormController.class);
 	private final ObjectMapper json = new ObjectMapper();
 
@@ -115,13 +119,14 @@ public class SurveyFormController {
 	}
 
 	@GetMapping("/surveyForm/plot")
-	public void plotValues(@RequestParam("id") String placemarkId, HttpServletResponse response) throws IOException {
+	public void plotValues(@RequestParam("id") String placemarkId, @RequestParam(value = "practice", required = false) String practicing,
+			HttpServletResponse response) throws IOException {
 		response.setHeader("Content-Type", "application/json; charset=UTF-8");
 		response.setHeader("Cache-Control", "no-store");
 		try {
 			Map<String, Object> result = new LinkedHashMap<>();
 			result.put("id", placemarkId);
-			result.put("values", plotValues(placemarkId));
+			result.put("values", plotValues(placemarkId, "1".equals(practicing)));
 			json.writeValue(response.getOutputStream(), result);
 		} catch (Exception e) {
 			logger.error("Error reading the plot file values of plot " + placemarkId, e);
@@ -131,7 +136,7 @@ public class SurveyFormController {
 	}
 
 	@SuppressWarnings("unchecked")
-	private Map<String, String> plotValues(String placemarkId) throws Exception {
+	private Map<String, String> plotValues(String placemarkId, boolean practicing) throws Exception {
 		Map<String, Object> model = getModel();
 		List<String> keys = (List<String>) model.get("keys");
 		List<String> csvFields = (List<String>) model.get("csvFields");
@@ -142,7 +147,8 @@ public class SurveyFormController {
 		for (int i = 0; i < keys.size() && i < keyValues.length; i++) {
 			values.put(keys.get(i), keyValues[i]);
 		}
-		String[] plot = plotRowValues(placemarkId);
+		// A plot opened to practise on: its row is the practice plot's file, not the plot file's
+		String[] plot = practicing ? (practice == null ? null : practice.rowValues(placemarkId)) : plotRowValues(placemarkId);
 		if (plot != null) {
 			if (plot[0] != null) {
 				values.put("collect_coord_location", plot[0]);

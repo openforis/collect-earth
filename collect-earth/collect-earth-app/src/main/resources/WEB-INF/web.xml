@@ -100,6 +100,11 @@
 		<url-pattern>/correction-save-expanded/*</url-pattern>
 		<url-pattern>/correction-create-entity/*</url-pattern>
 		<url-pattern>/correction-delete-entity/*</url-pattern>
+		<!-- "Jump to plot": the form of a plot practised on, kept in memory only (PracticePlotService) -->
+		<url-pattern>/practice-info-expanded/*</url-pattern>
+		<url-pattern>/practice-save-expanded/*</url-pattern>
+		<url-pattern>/practice-create-entity/*</url-pattern>
+		<url-pattern>/practice-delete-entity/*</url-pattern>
 	</filter-mapping>
 	<filter-mapping>
 		<filter-name>apiHeaderFilter</filter-name>
