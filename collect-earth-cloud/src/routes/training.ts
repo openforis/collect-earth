@@ -534,7 +534,8 @@ export async function registerTrainingRoutes(
     return reply.send({ ok: true });
   });
 
-  // The participants (coordinators): { everyone: true } (every member but the coordinators, whoever joins included), or
+  // The participants (coordinators): { everyone: true, userIds? } (every member but the coordinators, whoever joins
+  // included, and the coordinators named), or
   // { userIds } (members of the project, any role).
   app.put('/v1/projects/:pid/training/:setId/members', admin, async (request, reply) => {
     const projectId = request.membership!.projectId;
@@ -542,15 +543,17 @@ export async function registerTrainingRoutes(
     const set = await store.getTrainingSet(projectId, setIdOf(request));
     if (!set) return reply.code(404).send({ error: 'not_found' });
     if (set.finishedAt !== null) return finished(reply);
+    // With everyone, userIds names the coordinators who take part too (to give the expected answers): none when left out
+    const ids = body.everyone === true && body.userIds === undefined ? [] : body.userIds;
+    if (!Array.isArray(ids) || !ids.every((id): id is string => typeof id === 'string' && isUuid(id))) return bad(reply, 'userIds must be a list of user ids, or everyone: true');
+    const roles = new Map((await store.listMembers(projectId)).map((m) => [m.userId, m.role]));
+    if (!ids.every((id) => roles.has(id))) return bad(reply, 'Everyone taking part must be a member of the project.', 'not_member');
     if (body.everyone === true) {
+      await store.setTrainingMembers(projectId, set.id, ids.filter((id) => roles.get(id) === 'admin'), now());
       await store.updateTrainingSet(projectId, set.id, { everyone: true });
       await audit(store, request, 'training.changed', { setId: set.id, change: 'members', name: set.name, everyone: true });
       return reply.send({ ok: true });
     }
-    const ids = body.userIds;
-    if (!Array.isArray(ids) || !ids.every((id): id is string => typeof id === 'string' && isUuid(id))) return bad(reply, 'userIds must be a list of user ids, or everyone: true');
-    const members = new Set((await store.listMembers(projectId)).map((m) => m.userId));
-    if (!ids.every((id) => members.has(id))) return bad(reply, 'Everyone taking part must be a member of the project.', 'not_member');
     await store.setTrainingMembers(projectId, set.id, ids, now());
     if (set.everyone) await store.updateTrainingSet(projectId, set.id, { everyone: false });
     await audit(store, request, 'training.changed', { setId: set.id, change: 'members', name: set.name, people: new Set(ids).size });

@@ -574,7 +574,10 @@ function Participants({ projectId, view, members, onSaved }: { projectId: string
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
   const [error, setError] = useState<unknown>(null);
-  const changed = everyone !== view.set.everyone || (!everyone && (chosen.size !== saved.length || saved.some((id) => !chosen.has(id))));
+  // With everyone, only the coordinators are chosen by name (the others all take part)
+  const coordinators = new Set(members.filter((m) => m.role === "admin").map((m) => m.userId));
+  const named = (ids: Iterable<string>) => [...ids].filter((id) => !everyone || coordinators.has(id)).sort();
+  const changed = everyone !== view.set.everyone || named(chosen).join() !== named(saved).join();
   const people = [...members].sort((a, b) => a.username.localeCompare(b.username));
   const toggle = (id: string) => {
     setDone(false);
@@ -589,7 +592,7 @@ function Participants({ projectId, view, members, onSaved }: { projectId: string
     setBusy(true);
     setError(null);
     try {
-      await setTrainingMembers(projectId, view.set.id, everyone ? { everyone: true } : [...chosen]);
+      await setTrainingMembers(projectId, view.set.id, everyone ? { everyone: true, userIds: named(chosen) } : [...chosen]);
       setDone(true);
       onSaved();
     } catch (err) {
@@ -617,8 +620,8 @@ function Participants({ projectId, view, members, onSaved }: { projectId: string
           {people.map((m) => (
             <FormControlLabel
               key={m.userId}
-              disabled={everyone}
-              control={<Checkbox checked={everyone ? saved.includes(m.userId) : chosen.has(m.userId)} onChange={() => toggle(m.userId)} />}
+              disabled={everyone && m.role !== "admin"}
+              control={<Checkbox checked={everyone && m.role !== "admin" ? saved.includes(m.userId) : chosen.has(m.userId)} onChange={() => toggle(m.userId)} />}
               label={`${m.username} · ${t(`role.${m.role}`)}`}
               sx={{ minWidth: 220, overflowWrap: "anywhere" }}
             />

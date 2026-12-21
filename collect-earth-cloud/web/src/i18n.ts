@@ -477,7 +477,7 @@ const en = {
   "training.copyMake": "Make the training plots",
   "training.nameNeeded": "Give the training a name.",
   "training.everyone": "Everyone in the project, and whoever joins",
-  "training.everyoneHelp": "Every collector and reviewer, including people who join later. Coordinators are left out: tick people one by one to choose.",
+  "training.everyoneHelp": "Every collector and reviewer, including people who join later. Coordinators are left out unless you tick them, for example to give the expected answers.",
   "training.everyoneCount": "Everyone ({count})",
   "training.finish": "Finish the training",
   "training.finishHint": "When the training is over, finish it: its answers are deleted everywhere, the results are kept, and everyone's Collect Earth moves on to their own plots.",

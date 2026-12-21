@@ -474,7 +474,7 @@ export const pt: Catalogue = {
   "training.copyMake": "Criar as parcelas de formação",
   "training.nameNeeded": "Dê um nome à formação.",
   "training.everyone": "Todas as pessoas do projeto, e quem entrar",
-  "training.everyoneHelp": "Todos os coletores e revisores, incluindo pessoas que entrarem mais tarde. Os coordenadores ficam de fora: marque as pessoas uma a uma para escolher.",
+  "training.everyoneHelp": "Todos os coletores e revisores, incluindo pessoas que entrarem mais tarde. Os coordenadores ficam de fora, a menos que os marque, por exemplo para dar as respostas esperadas.",
   "training.everyoneCount": "Todos ({count})",
   "training.finish": "Terminar a formação",
   "training.finishHint": "Quando a formação acabar, termine-a: as suas respostas são excluídas em todo o lado, os resultados são mantidos e o Collect Earth de todos passa para as suas próprias parcelas.",

@@ -317,14 +317,14 @@ export class InMemoryStore implements Store {
     return t;
   }
 
-  /** A set as read: a set given to everyone has every member who is not a coordinator nor disabled, by user id. */
+  /** A set as read: a set given to everyone has every member who is not disabled and is no coordinator, or is one chosen by name, by user id. */
   private copySet(set: TrainingSet): TrainingSet {
     let memberIds = [...set.memberIds];
     if (set.everyone) {
       memberIds = [];
       for (const [key, role] of this.memberships) {
         const [projectId, userId] = key.split(' ');
-        if (projectId === set.projectId && role !== 'admin' && !this.users.get(userId)?.disabledAt) memberIds.push(userId);
+        if (projectId === set.projectId && (role !== 'admin' || set.memberIds.includes(userId)) && !this.users.get(userId)?.disabledAt) memberIds.push(userId);
       }
       memberIds.sort();
     }

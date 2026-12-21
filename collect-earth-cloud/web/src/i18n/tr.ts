@@ -474,7 +474,7 @@ export const tr: Catalogue = {
   "training.copyMake": "Eğitim parsellerini oluştur",
   "training.nameNeeded": "Eğitime bir ad verin.",
   "training.everyone": "Projedeki herkes ve katılan herkes",
-  "training.everyoneHelp": "Daha sonra katılanlar dahil tüm toplayıcılar ve gözden geçirenler. Koordinatörler dahil değildir: seçmek için kişileri tek tek işaretleyin.",
+  "training.everyoneHelp": "Daha sonra katılanlar dahil tüm toplayıcılar ve gözden geçirenler. Koordinatörler, örneğin beklenen yanıtları vermeleri için işaretlemediğiniz sürece dahil değildir.",
   "training.everyoneCount": "Herkes ({count})",
   "training.finish": "Eğitimi bitir",
   "training.finishHint": "Eğitim bittiğinde onu bitirin: yanıtları her yerden silinir, sonuçlar saklanır ve herkesin Collect Earth'ü kendi parsellerine geçer.",

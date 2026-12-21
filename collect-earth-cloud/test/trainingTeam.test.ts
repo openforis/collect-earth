@@ -65,6 +65,15 @@ describe('training the team', () => {
     // and everyone again
     expect((await call('PUT', `/training/${setId}/members`, owner.token, { everyone: true })).statusCode).toBe(200);
     expect((await myAssignment('cy')).assignments).toHaveLength(1);
+    // A coordinator chosen by name takes part with everyone (to give the expected answers); a collector named changes nothing
+    const me = (await call('GET', '/training', owner.token)).json().sets[0].participants.length;
+    expect((await call('PUT', `/training/${setId}/members`, owner.token, { everyone: true, userIds: [owner.userId, people.ana.userId] })).statusCode).toBe(200);
+    const withOwner = (await call('GET', '/training', owner.token)).json().sets[0];
+    expect(withOwner).toMatchObject({ everyone: true });
+    expect(withOwner.participants).toHaveLength(me + 1);
+    expect(withOwner.participants.some((p: { userId: string; role: string }) => p.userId === owner.userId && p.role === 'admin')).toBe(true);
+    expect((await call('PUT', `/training/${setId}/members`, owner.token, { everyone: true })).statusCode).toBe(200);
+    expect((await call('GET', '/training', owner.token)).json().sets[0].participants).toHaveLength(me);
   });
 
   it('a project still being set up takes the records of a training running, and only those', async () => {
