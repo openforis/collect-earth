@@ -753,6 +753,42 @@ export async function registerAssignmentRoutes(
     },
   );
 
+  /**
+   * The sampling design (coordinators): every plot of the project's plot files in one CSV, as the files were uploaded.
+   * One file is sent as it is; several are joined under one header (myPlots.ts mergePlotFiles: a plot in two files
+   * written once, a file whose columns differ left out and named in `x-left-out`, its names URI-encoded).
+   */
+  app.get(
+    '/v1/projects/:pid/sampling-design.csv',
+    { preHandler: requireProjectMembership(store, 'admin') },
+    async (request: FastifyRequest, reply: FastifyReply) => {
+      const projectId = request.membership!.projectId;
+      const [project, metas, info] = await Promise.all([store.getProject(projectId), store.listCsvFiles(projectId), store.getRoundInfo(projectId)]);
+      const parts: PlotFilePart[] = [];
+      for (const meta of metas) {
+        const file = await store.getCsvFile(projectId, meta.id);
+        if (file) parts.push({ csvFileId: meta.id, filename: meta.filename, data: file.data });
+      }
+      if (parts.length === 0) return reply.code(409).send({ error: 'no_plots', reason: 'the project has no plot file yet' });
+      let data: Buffer;
+      let plots: number;
+      let leftOut: string[] = [];
+      if (parts.length === 1) {
+        data = parts[0].data;
+        plots = metas[0].plotCount;
+      } else {
+        const merged = mergePlotFiles(parts, fileKeyCount(info));
+        ({ data, plots } = merged);
+        leftOut = merged.leftOut.map((l) => l.filename);
+      }
+      await audit(store, request, 'export.downloaded', { kind: 'samplingDesign', plots, files: parts.length - leftOut.length });
+      const name = `${(project?.name ?? 'project').replace(/[^\p{L}\p{N} ._-]+/gu, '_').trim() || 'project'} - sampling design.csv`;
+      reply.header('content-type', 'text/csv').header('x-plots', String(plots)).header('content-disposition', attachment(name, 'sampling-design.csv'));
+      if (leftOut.length > 0) reply.header('x-left-out', leftOut.map(encodeURIComponent).join(','));
+      return reply.send(data);
+    },
+  );
+
   await registerDivisionRoutes(app, store, placeReader);
 }
 

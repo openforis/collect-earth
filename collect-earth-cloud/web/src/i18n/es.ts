@@ -1784,6 +1784,7 @@ export const es: Catalogue = {
   "projectPlots.standalone.noPlots": "Todavía no tiene parcelas: asígnele algunas primero, o descargue el archivo con todas las parcelas del proyecto.",
   "projectPlots.standalone.noProjectFile": "Suba primero el archivo del proyecto (Proyecto › Formulario): el archivo para trabajar sin conexión se hace a partir de él.",
   "activity.export.standalone": "el archivo del proyecto para trabajar sin conexión, con sus parcelas",
+  "activity.export.samplingDesign": "el diseño de muestreo (CSV)",
   "projectPlots.intro": "Las {count} parcelas de los {files} archivos del diseño de muestreo, como un solo conjunto: divídalas entre las personas una vez, pase las parcelas sin terminar de alguien, o tome parcelas para evaluarlas usted. Cada persona recibe las suyas en Collect Earth como una sola lista, que se mantiene al día sola.",
   "projectPlots.summary": "{count} parcelas en los {files} archivos del diseño de muestreo, como un solo conjunto. Divídalas entre las personas una vez, pase las parcelas sin terminar de alguien, o tome parcelas para evaluarlas usted.",
   "projectPlots.summaryOneFile": "{count} parcelas en el diseño de muestreo. Divídalas entre las personas una vez, pase las parcelas sin terminar de alguien, o tome parcelas para evaluarlas usted.",
@@ -1900,6 +1901,8 @@ export const es: Catalogue = {
 
   "plots.title": "Diseño de muestreo",
   "plots.seeMap": "Ver en un mapa",
+  "plots.downloadDesign": "Descargar el diseño de muestreo (CSV)",
+  "plots.downloadDesignLeftOut": "No están en el archivo, sus columnas difieren de las de los otros archivos de parcelas: {files}",
   "plots.mapTitle": "El diseño de muestreo en un mapa",
   "plots.mapSeveral": "En varios archivos",
   "plots.mapUnsupportedSrs": "Las coordenadas de la encuesta están en {srs}, no en latitud y longitud WGS84 (EPSG:4326), el único sistema que acepta Collect Earth: las parcelas no se pueden situar en un mapa.",

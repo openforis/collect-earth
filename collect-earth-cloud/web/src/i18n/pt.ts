@@ -1784,6 +1784,7 @@ export const pt: Catalogue = {
   "projectPlots.standalone.noPlots": "Essa pessoa ainda não tem parcelas: dê algumas primeiro, ou baixe o arquivo com todas as parcelas do projeto.",
   "projectPlots.standalone.noProjectFile": "Envie primeiro o arquivo do projeto (Projeto › Formulário): o arquivo para trabalhar sozinho é feito a partir dele.",
   "activity.export.standalone": "o arquivo do projeto para trabalhar sozinho, com suas parcelas",
+  "activity.export.samplingDesign": "o desenho amostral (CSV)",
   "projectPlots.intro": "As {count} parcelas dos {files} arquivos do desenho amostral, como um só conjunto: divida-as entre as pessoas uma vez, passe as parcelas não terminadas de alguém, ou pegue parcelas para avaliar você mesmo. Cada pessoa recebe as suas no Collect Earth como uma só lista, que se mantém atualizada sozinha.",
   "projectPlots.summary": "{count} parcelas nos {files} arquivos do desenho amostral, como um só conjunto. Divida-as entre as pessoas uma vez, passe as parcelas não terminadas de alguém, ou pegue parcelas para avaliar você mesmo.",
   "projectPlots.summaryOneFile": "{count} parcelas no desenho amostral. Divida-as entre as pessoas uma vez, passe as parcelas não terminadas de alguém, ou pegue parcelas para avaliar você mesmo.",
@@ -1900,6 +1901,8 @@ export const pt: Catalogue = {
 
   "plots.title": "Desenho amostral",
   "plots.seeMap": "Ver em um mapa",
+  "plots.downloadDesign": "Baixar o desenho amostral (CSV)",
+  "plots.downloadDesignLeftOut": "Não estão no arquivo, suas colunas diferem das dos outros arquivos de parcelas: {files}",
   "plots.mapTitle": "O desenho amostral em um mapa",
   "plots.mapSeveral": "Em vários arquivos",
   "plots.mapUnsupportedSrs": "As coordenadas da pesquisa estão em {srs}, não em latitude e longitude WGS84 (EPSG:4326), o único sistema que o Collect Earth aceita: as parcelas não podem ser colocadas em um mapa.",

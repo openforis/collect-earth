@@ -218,6 +218,16 @@ export function rebalance(
  * The project file for working alone (docs/plans/2026-11-16-plots-from-the-server.md, stage 4): with all the project's
  * plots ("all"), one person's (their user id), or the caller's own ("mine").
  */
+/**
+ * The sampling design: every plot of the project's plot files in one CSV (coordinators). `leftOut`: the files whose
+ * columns differ from the others', not in it.
+ */
+export async function downloadSamplingDesign(projectId: string): Promise<{ blob: Blob; filename: string; leftOut: string[] }> {
+  const response = await send("GET", `${p(projectId)}/sampling-design.csv`);
+  const leftOut = (response.headers.get("x-left-out") ?? "").split(",").filter((f) => f !== "").map(decodeURIComponent);
+  return { blob: await response.blob(), filename: attachmentName(response, "sampling-design.csv"), leftOut };
+}
+
 export async function downloadStandaloneCep(projectId: string, who: "all" | "mine" | { userId: string }): Promise<{ blob: Blob; filename: string }> {
   const query = who === "all" ? "plots=all" : who === "mine" ? "plots=mine" : `userId=${encodeURIComponent(who.userId)}`;
   const response = await send("GET", `${p(projectId)}/cep/standalone?${query}`);

@@ -12,6 +12,7 @@ import { DotMap, LegendRow, type Dot } from "../components/DotMap";
 import { formatNumber } from "../format";
 import { useT } from "../i18n";
 import { fileColour, fileLegend } from "../samplingMapView";
+import { SamplingDesignDownload } from "./SamplingDesignDownload";
 
 /** Every plot of the project on a map, each in the colour of its plot file; read when the dialog opens. */
 export function SamplingDesignMap({ projectId, onClose }: { projectId: string; onClose: () => void }) {
@@ -81,7 +82,8 @@ export function SamplingDesignMap({ projectId, onClose }: { projectId: string; o
           <Typography variant="body2" sx={{ mt: 1.5 }}>{t("map.notOnMap", { n: n(data.notOnMap) })}</Typography>
         ) : null}
       </DialogContent>
-      <DialogActions>
+      <DialogActions sx={{ justifyContent: "space-between" }}>
+        <SamplingDesignDownload projectId={projectId} variant="text" />
         <Button onClick={onClose}>{t("common.close")}</Button>
       </DialogActions>
     </Dialog>

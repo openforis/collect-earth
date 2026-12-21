@@ -1784,6 +1784,7 @@ export const tr: Catalogue = {
   "projectPlots.standalone.noPlots": "Bu kişinin henüz parseli yok: önce ona parsel verin ya da projenin tüm parselleriyle dosyayı indirin.",
   "projectPlots.standalone.noProjectFile": "Önce proje dosyasını yükleyin (Proje › Anket formu): tek başına çalışma dosyası ondan yapılır.",
   "activity.export.standalone": "tek başına çalışmak için proje dosyasını, parselleriyle",
+  "activity.export.samplingDesign": "örnekleme tasarımını (CSV)",
   "projectPlots.intro": "Örnekleme tasarımının {files} dosyasındaki {count} parsel tek bir küme olarak: bunları kişiler arasında bir kez bölün, birinin bitmemiş parsellerini taşıyın ya da kendiniz değerlendirmek için parsel alın. Her kişi kendi parsellerini Collect Earth’te kendiliğinden güncel kalan tek bir liste olarak alır.",
   "projectPlots.summary": "Örnekleme tasarımının {files} dosyasında tek bir küme olarak {count} parsel. Bunları kişiler arasında bir kez bölün, birinin bitmemiş parsellerini taşıyın ya da kendiniz değerlendirmek için parsel alın.",
   "projectPlots.summaryOneFile": "Örnekleme tasarımında {count} parsel. Bunları kişiler arasında bir kez bölün, birinin bitmemiş parsellerini taşıyın ya da kendiniz değerlendirmek için parsel alın.",
@@ -1900,6 +1901,8 @@ export const tr: Catalogue = {
 
   "plots.title": "Örnekleme tasarımı",
   "plots.seeMap": "Haritada görün",
+  "plots.downloadDesign": "Örnekleme tasarımını indir (CSV)",
+  "plots.downloadDesignLeftOut": "Dosyada yok, sütunları diğer parsel dosyalarınınkinden farklı: {files}",
   "plots.mapTitle": "Örnekleme tasarımı haritada",
   "plots.mapSeveral": "Birden fazla dosyada",
   "plots.mapUnsupportedSrs": "Anketin koordinatları {srs} cinsinden; Collect Earth'ün kabul ettiği tek sistem olan WGS84 enlem ve boylam (EPSG:4326) değil: parseller haritaya yerleştirilemez.",
