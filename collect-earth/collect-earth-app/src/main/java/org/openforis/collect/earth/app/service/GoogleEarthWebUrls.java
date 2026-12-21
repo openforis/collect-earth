@@ -319,12 +319,13 @@ public final class GoogleEarthWebUrls {
 
 	/**
 	 * The {@code /data=} part that opens Google Earth Web with its historical imagery shown, at the newest imagery of the
-	 * place (its time slider locked to the newest date). Google Earth Web keeps the state of its view (historical
-	 * imagery, layers...) in this part of the URL, a protocol buffer in base64: the historical imagery is message 5 of
-	 * message 1, {1: shown, 2: the date, 3: the newest one}. Google Earth Web writes the date there once it took it, so
-	 * the URL it writes is never this one.
+	 * place, its timeline collapsed to the date and its arrows (older, newer). Google Earth Web keeps the state of its
+	 * view (historical imagery, layers...) in this part of the URL, a protocol buffer in base64, which it does not
+	 * document (read from the URLs it writes, 2026-12): the historical imagery is message 5 of message 1, {1: shown,
+	 * 2: the date, 3: the timeline expanded}; with no date it shows the newest. Google Earth Web writes the date there
+	 * once it took it, so the URL it writes is never this one.
 	 */
-	static final String HISTORICAL_IMAGERY_DATA = "/data=CgoqBAgBGAFCAggBQgIIAA";
+	static final String HISTORICAL_IMAGERY_DATA = "/data=CggqAggBQgIIAUICCAA";
 	private static final Pattern DATA = Pattern.compile("/data=([A-Za-z0-9_-]+)");
 
 	/**

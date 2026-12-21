@@ -222,7 +222,7 @@ public class GoogleEarthWebUrlsTest {
 		assertEquals(127, GoogleEarthWebUrls.plotDistance(30, 40));
 	}
 
-	// The data parts Google Earth Web wrote in 2026-12: historical imagery shown at 2024-10-14, locked to the newest;
+	// The data parts Google Earth Web wrote in 2026-12: historical imagery shown at 2024-10-14, its timeline expanded;
 	// the default view (historical imagery hidden); the one written after the user turned it off with Ctrl+H
 	private static final String CAMERA = "https://earth.google.com/web/@-5.5978,150.4686,51a,351d,35y,0h,0t,0r";
 	private static final String SHOWN = "/data=ChYqEAgBEgoyMDI0LTEwLTE0GAFCAggBQgIIAA";
