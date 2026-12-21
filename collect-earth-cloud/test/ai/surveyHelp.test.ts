@@ -623,7 +623,8 @@ describe('POST /survey/help', () => {
     // Code lists over numbers (easier to analyse): a wide quantity in ranges such as 1-10 ... 91-100, which the checks take
     const sectionPrompt = writeQuestionsSystem('en', 'en', 'section');
     expect(sectionPrompt).toContain('Always prefer a choice of a code list to a number or a text');
-    expect(sectionPrompt).toContain('"1-10", "11-20", ... "91-100"');
+    expect(sectionPrompt).toContain('A percentage (a cover, a share of the plot) is always the ten classes "1-10", "11-20", ... "91-100", never wider or narrower');
+    expect(sectionPrompt).toContain('one width for every class');
     expect(sectionPrompt).toContain('a new list of those years (code and label the year, one per year) when they are at most 80');
     expect(yearLists(years)).toEqual(['years']);
     expect(writeQuestionsTurn(years, { page: null, newCard: true }, 'x')).toContain('The survey\'s lists of years: ["years"].');

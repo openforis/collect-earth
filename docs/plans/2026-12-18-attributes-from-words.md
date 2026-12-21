@@ -66,6 +66,10 @@ gap or overlap, at most 80. A number only when the coordinator asks for the exac
 be listed. A year is the survey's list of years, else a new list of the years asked for (one answer per year), a
 number only beyond 80 years. Codes such as "1-10" pass the designer's and Collect's checks (tested).
 
+Made strict the same day, after Demo 2 gave a burnt share in classes of 20 and tree heights 5 m wide up to 30 m then
+10 m wide: a percentage is always the ten classes "1-10" ... "91-100" ("0" first only when it can be none); any other
+quantity has one width for every class, a round number giving at most 20 classes (heights 0 to 60 m: "0-5" ... "56-60").
+
 ## Not done
 
 - Answers added under the answers of one of the survey's own lists: only a new list has them.
