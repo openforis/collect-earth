@@ -44,6 +44,7 @@ import { DeletePlotsDialog } from "./tools/DeletePlotsDialog";
 import { DivideCsvDialog } from "./tools/DivideCsvDialog";
 import { IpccDialog } from "./tools/IpccDialog";
 import { LoadKmlDialog } from "./tools/LoadKmlDialog";
+import { PlotFilesDialog } from "./tools/PlotFilesDialog";
 import { MissingPlotsDialog } from "./tools/MissingPlotsDialog";
 import { NoticeDialog } from "./notices/NoticeDialog";
 import { CloudLoginDialog } from "./project/CloudLoginDialog";
@@ -147,7 +148,7 @@ export function AppBar({ info, texts, reload, onSettings, tips, onIntro }: Props
     dataFolder: quick("openDataFolder"), myDashboard: quick("openDashboard"),
     missingPlots: () => setDialog("missingPlots"), divideCsv: () => setDialog("divideCsv"), deletePlots: () => setDialog("deletePlots"),
     sendToCloud: () => setDialog("sendToCloud"),
-    importCep: () => { setDropped(null); setDialog("importCep"); }, projects: () => setDialog("projects"),
+    importCep: () => { setDropped(null); setDialog("importCep"); }, projects: () => setDialog("projects"), plotFiles: () => setDialog("plotFiles"),
     // Another person collects from now on (docs/plans/2026-12-14-several-people-one-computer.md): in a cloud project the
     // account signs out and the next one signs in; in a local one the name is changed
     switchPerson: () => {
@@ -268,6 +269,7 @@ export function AppBar({ info, texts, reload, onSettings, tips, onIntro }: Props
       <ExportDialog open={dialog === "export"} texts={texts} language={info.language} onClose={close} />
       <ImportDialog open={dialog === "import"} texts={texts} language={info.language} onClose={close} />
       <IpccDialog open={dialog === "lulucf"} texts={texts} onClose={close} />
+      <PlotFilesDialog open={dialog === "plotFiles"} texts={texts} onClose={close} />
       <LoadKmlDialog open={dialog === "loadKml"} texts={texts} onClose={close} kml={dropped?.kind === "kml" ? dropped.path : null} />
       <MissingPlotsDialog open={dialog === "missingPlots"} texts={texts} onClose={close} />
       <DivideCsvDialog open={dialog === "divideCsv"} texts={texts} onClose={close} />

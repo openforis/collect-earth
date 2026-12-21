@@ -87,14 +87,33 @@ public class PlotFileIndex {
 		if (kmlGenerator == null) {
 			throw new IllegalStateException("The plot settings cannot make the plots' shape");
 		}
+		List<String> notWgs84Ids = new java.util.ArrayList<>();
+		int[] notWgs84 = { 0 };
+		index = read(csvFile, stamp, settings, kmlGenerator, notWgs84, notWgs84Ids);
+		cachedIndex = index;
+		sayNotWgs84(csvFile + "@" + stamp, notWgs84[0], notWgs84Ids);
+		return index;
+	}
+
+	/**
+	 * A plot file read apart and not kept: the plot of "Jump to plot" (PracticePlotService), a file of its own, which must
+	 * not take the place of the plot file's index the plots map reads (only one is kept).
+	 */
+	public PlotIndex readApart(String csvFile) throws Exception {
+		KmlGenerator kmlGenerator = kmlGeneratorService.getKmlGenerator();
+		if (kmlGenerator == null) {
+			throw new IllegalStateException("The plot settings cannot make the plots' shape");
+		}
+		return read(csvFile, stampOf(new File(csvFile)), kmlGeneratorService.plotShapeSettings(), kmlGenerator, new int[1], new java.util.ArrayList<>());
+	}
+
+	/** The plot file's rows made into plots; those out of the WGS84 range counted in notWgs84[0], a few of their ids kept */
+	private PlotIndex read(String csvFile, String stamp, String settings, KmlGenerator kmlGenerator, int[] notWgs84, List<String> notWgs84Ids) throws Exception {
 		List<String> ids = new java.util.ArrayList<>();
 		List<String> labels = new java.util.ArrayList<>();
 		List<double[]> places = new java.util.ArrayList<>();
 		List<String[]> rows = new java.util.ArrayList<>();
 		Map<String, Integer> position = new java.util.HashMap<>();
-		// The plots whose coordinates cannot be WGS84 degrees (UTM metres, say): their number and the first ids
-		int notWgs84 = 0;
-		List<String> notWgs84Ids = new java.util.ArrayList<>();
 		String[] headerRow = null;
 		try (CSVReader reader = CsvReaderUtils.getCsvReader(csvFile)) {
 			String[] csvRow;
@@ -126,7 +145,7 @@ public class PlotFileIndex {
 					// A survey in another system refuses every row: that is said once when the project's files are
 					// prepared (KmlGeneratorService.checkCoordinateSystem). A plot out of the range of degrees is said below
 					if (!notWgs84Error.isAboutTheSurvey()) {
-						notWgs84++;
+						notWgs84[0]++;
 						if (notWgs84Ids.size() < KmlGeneratorService.NOT_WGS84_IDS_NAMED) {
 							notWgs84Ids.add(notWgs84Error.getPlotId());
 						}
@@ -138,10 +157,7 @@ public class PlotFileIndex {
 				}
 			}
 		}
-		index = new PlotIndex(csvFile, stamp, settings, kmlGenerator, headerRow, ids, labels, places, rows, position, json);
-		cachedIndex = index;
-		sayNotWgs84(csvFile + "@" + stamp, notWgs84, notWgs84Ids);
-		return index;
+		return new PlotIndex(csvFile, stamp, settings, kmlGenerator, headerRow, ids, labels, places, rows, position, json);
 	}
 
 	/**

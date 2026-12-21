@@ -11,6 +11,10 @@ export const startIpccPrepare = (refresh: boolean) => started(apiPost("jobs/ipcc
 
 export const startIpccOutputs = (answers: unknown) => started(apiPost("jobs/ipccOutputs", answers));
 
+/** The plot files the project file brought (Project > Switch plot file), and the switch to one of them */
+export interface ProjectPlotFile { name: string; path: string; rows: number; current: boolean }
+export const listPlotFiles = (signal?: AbortSignal) => apiGet<{ current: string; files: ProjectPlotFile[] }>("project/plotFiles", signal);
+export const choosePlotFile = (path: string) => apiPost<{ path: string; changed: boolean }>("project/plotFile", { path });
 export const loadKml = (kml: string, csv: string) => apiPost<{ restart: boolean; plots: number; csv: string }>("tools/loadKml", { kml, csv });
 
 export const startMissingPlots = (files: string[]) => started(apiPost("jobs/missingPlots", { files }));

@@ -226,6 +226,25 @@ public class CloudApiClient {
 		}
 	}
 
+	/**
+	 * A plot of the cloud project to practise on ("Jump to plot", GET /v1/projects/:id/plots/:plot/practice): the plot as
+	 * a plot file of its own ({@code csv}), the answers given to it ({@code answers}: operator, submitted, modifiedOn, xml)
+	 * and whether the person still has it to assess ({@code toDo}). null when no plot file of the project has it (404).
+	 */
+	public JsonNode practicePlot(Destination destination, String plot) throws IOException {
+		String path = "/plots/" + java.net.URLEncoder.encode(plot, StandardCharsets.UTF_8.name()).replace("+", "%20") + "/practice"; //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$ //$NON-NLS-4$
+		HttpGet request = new HttpGet(destination.projectUrl(path));
+		prepareWith(request, destination.getToken());
+		try {
+			return executeForJson("practicePlot", request); //$NON-NLS-1$
+		} catch (CloudApiException e) {
+			if (e.getStatus() == 404) {
+				return null;
+			}
+			throw e;
+		}
+	}
+
 	/** Whether the account is the server's administrator (GET /v1/me, isPlatformAdmin); null when the server does not say. */
 	public Boolean isServerAdmin(String baseUrl, String token) throws IOException {
 		HttpGet request = new HttpGet(normalize(baseUrl) + "/v1/me");

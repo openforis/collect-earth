@@ -14,14 +14,14 @@ export interface Menu { id: string; label: string; items: MenuItem[] }
 // The entries built so far: the others show, disabled, until their stage of docs/plans/2026-10-28-html-ui-design.md
 const BUILT = new Set(["quit", "properties", "export", "import",
   "analyse", "lulucf", "loadKml", "dataFolder", "myDashboard", "missingPlots", "divideCsv", "deletePlots", "sendToCloud",
-  "importCep", "projects", "switchPerson", "cloudSignIn", "joinCloud", "cloudStatus", "language", "surveyGuide", "manual", "support", "log", "showExceptions", "updates", "disclaimer", "about",
+  "importCep", "projects", "plotFiles", "switchPerson", "cloudSignIn", "joinCloud", "cloudStatus", "language", "surveyGuide", "manual", "support", "log", "showExceptions", "updates", "disclaimer", "about",
   "showAround", "whatChanged", "tips"]);
 
 /**
  * The entries the Swing window disabled when Collect Earth acts as a client of another instance (serverMenuItems):
  * they act on data this instance does not hold.
  */
-const SERVER_ONLY = new Set(["analyse", "export", "import", "loadKml", "dataFolder", "myDashboard", "missingPlots", "divideCsv", "deletePlots", "sendToCloud"]);
+const SERVER_ONLY = new Set(["plotFiles", "analyse", "export", "import", "loadKml", "dataFolder", "myDashboard", "missingPlots", "divideCsv", "deletePlots", "sendToCloud"]);
 
 const item = (id: string, label: string): MenuItem => ({ id, label, enabled: BUILT.has(id) });
 /** An entry shown disabled, saying why (`reason`), when `off`. */
@@ -61,6 +61,9 @@ function allMenus(app: MenuContext): Menu[] {
       item("importCep", "CollectEarthMenu.0"),
       // The projects loaded before, to go back to one (the Settings page has the same list)
       item("projects", "CollectEarthMenu.switchProject"),
+      // Another of the plot files the project file brought (a grid at another spacing...), in a few clicks; in a cloud
+      // project its coordinator gives out the plot files
+      unless(app.cloud, item("plotFiles", "CollectEarthMenu.plotFiles"), "CollectEarthMenu.plotFilesCloud"),
       // Another person collects on this computer from now on: their own sign-in (a cloud project) or name
       item("switchPerson", "CollectEarthMenu.switchPerson"),
       // With the account's user name and password, no invitation: their cloud projects on this computer too

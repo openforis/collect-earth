@@ -46,7 +46,8 @@ public class WebXmlTest {
 				"/plotsIndex/*", "/plotDetail/*", "/plotStatuses/*", "/mapConfig/*", "/surveyForm/*", "/openAuxiliaryWindows/*", "/generated/*",
 				// the plot's data, which Google Earth Pro's balloons had a looser guard for until 2.0
 				"/placemark-info-expanded/*", "/save-data-expanded/*", "/create-entity/*", "/delete-entity/*", "/plot-activity/*",
-				"/correction-info-expanded/*", "/correction-save-expanded/*", "/correction-create-entity/*", "/correction-delete-entity/*" }) {
+				"/correction-info-expanded/*", "/correction-save-expanded/*", "/correction-create-entity/*", "/correction-delete-entity/*",
+				"/practice-info-expanded/*", "/practice-save-expanded/*", "/practice-create-entity/*", "/practice-delete-entity/*" }) {
 			assertTrue(patterns.get(OWN_PAGES).contains(pattern), pattern);
 		}
 		// Each by its prefix, which matches the path with a slash after it too (/save-data-expanded/), not exactly

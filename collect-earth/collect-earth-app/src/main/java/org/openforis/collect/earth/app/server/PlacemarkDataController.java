@@ -10,6 +10,7 @@ import org.apache.commons.lang3.StringUtils;
 import org.openforis.collect.earth.app.logging.GAlogger;
 import org.openforis.collect.earth.app.service.LocalPropertiesService;
 import org.openforis.collect.earth.app.service.PlotTimeService;
+import org.openforis.collect.earth.app.service.PracticePlotService;
 import org.openforis.collect.earth.app.service.cloud.CorrectionService;
 import org.openforis.collect.earth.app.view.Messages;
 import org.openforis.collect.earth.core.model.PlacemarkLoadResult;
@@ -45,6 +46,14 @@ public class PlacemarkDataController extends AbstractPlacemarkDataController {
 	/** The plots the person corrects, kept apart from the local database (absent in some tests) */
 	@Autowired(required = false)
 	private CorrectionService corrections;
+
+	/** "Jump to plot": a plot opened to show and practise on, whose form stores and sends nothing */
+	@Autowired(required = false)
+	private PracticePlotService practice;
+
+	void setPractice(PracticePlotService practice) {
+		this.practice = practice;
+	}
 
 	void setCorrections(CorrectionService corrections) {
 		this.corrections = corrections;
@@ -221,6 +230,62 @@ public class PlacemarkDataController extends AbstractPlacemarkDataController {
 			setJsonResponse(response, corrections().deleteEntity(params.getPlacemarkId(), params.getEntityName()));
 		} catch (Exception e) {
 			logger.error("Error deleting " + params.getEntityName() + " from the correction of plot " + params.getPlacemarkId(), e);
+			sendError(response);
+		}
+	}
+
+	// ---------------------------------------------------------------------------------------------------------------
+	// Practising on a plot ("Jump to plot", PracticePlotService): the form's calls with practice=1 in its address. The
+	// record is kept in memory only, never in the local database nor sent; no time is counted, and no name is needed.
+
+	private PracticePlotService practice() {
+		if (practice == null) {
+			throw new IllegalStateException("No practice here"); //$NON-NLS-1$
+		}
+		return practice;
+	}
+
+	@GetMapping(value="/practice-info-expanded")
+	public void practiceInfoExpanded(@RequestParam("id") String placemarkId, HttpServletResponse response) throws IOException {
+		try {
+			setJsonResponse(response, practice().load(placemarkId));
+		} catch (Exception e) {
+			logger.error("Error loading the practice plot", e);
+			sendError(response);
+		}
+	}
+
+	@PostMapping(value="/practice-save-expanded")
+	public void practiceSaveExpanded(PlacemarkUpdateRequest updateRequest, HttpServletResponse response) throws IOException {
+		try {
+			Map<String, String> values = adjustParameters(updateRequest);
+			if (values.isEmpty()) {
+				setJsonResponse(response, handleEmptyCollectedData());
+				return;
+			}
+			setJsonResponse(response, practice().save(updateRequest.getPlacemarkId(), new java.util.HashMap<>(values), updateRequest.isPartialUpdate()));
+		} catch (Exception e) {
+			logger.error("Error with the answers of the practice plot", e);
+			sendError(response);
+		}
+	}
+
+	@PostMapping(value="/practice-create-entity")
+	public void practiceCreateEntity(PlacemarkEntityCreateParams params, HttpServletResponse response) throws IOException {
+		try {
+			setJsonResponse(response, practice().addEntity(params.getPlacemarkId(), params.getEntityName(), new java.util.HashMap<>(adjustParameters(params))));
+		} catch (Exception e) {
+			logger.error("Error adding " + params.getEntityName() + " to the practice plot", e);
+			sendError(response);
+		}
+	}
+
+	@PostMapping(value="/practice-delete-entity")
+	public void practiceDeleteEntity(PlacemarkEntityCreateParams params, HttpServletResponse response) throws IOException {
+		try {
+			setJsonResponse(response, practice().deleteEntity(params.getPlacemarkId(), params.getEntityName()));
+		} catch (Exception e) {
+			logger.error("Error deleting " + params.getEntityName() + " from the practice plot", e);
 			sendError(response);
 		}
 	}

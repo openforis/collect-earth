@@ -5,6 +5,7 @@ import { byId, changedAfterSubmit, type FormMessage, indexPlots, leftUnsubmitted
 import { imageryForNumber, reconcileImagery, sameImageryStatus, type ImageryExpectation } from "./imagery";
 import { loadPrefs, savePrefs, type Prefs } from "./prefs";
 import { closeCorrections, openCorrections } from "./settingsApi";
+import { openPracticePlot, ownPlotOf, startPracticeFrom, type PracticeAnswer } from "./practiceApi";
 import { formWindow, isFormMessage } from "@shared/form/shortcuts";
 import type { ImagerySource, ImageryStatus, LatLng, ListFilter, MapConfig, PeriodAnswer, PeriodFilter, PlotFeature, PlotStatus } from "./types";
 
@@ -62,6 +63,12 @@ export interface UiState {
   submitted: { key: number; plotId: string; next: string | null; training?: boolean; correction?: boolean } | null;
   /** A plot changed after it was submitted, and left without submitting it again, for a notice; key tells two apart. */
   unsubmitted: { key: number; plotId: string } | null;
+  /**
+   * The plot open is one opened with "Jump to plot", to show and practise on: its form stores and sends nothing
+   * (PracticePlotService). Its id (any plot of the project, maybe not in the list), the answers given to it, the one its
+   * form starts from (-1: none), and whether the person still has it to assess (then no answers are shown).
+   */
+  practice: { id: string; answers: PracticeAnswer[]; startedFrom: number; toDo: boolean } | null;
 }
 
 /**
@@ -109,7 +116,7 @@ export class MapController {
     this.state = {
       order: [], labels: byId(), statuses: byId(), statusesVersion: 0, loaded: false, training: null, corrections: false, toCorrect: 0, activeId: null, selected: 0, formUrl: null,
       filter: this.prefs.filter ?? "all", query: "", repeat: false, periods: byId(), savedBy: byId(), periodFilter: this.prefs.periodFilter ?? "all", language: "en",
-      imagery: { sources: [], visible: null }, submitted: null, unsubmitted: null,
+      imagery: { sources: [], visible: null }, submitted: null, unsubmitted: null, practice: null,
     };
   }
 
@@ -122,6 +129,11 @@ export class MapController {
   getSnapshot = (): UiState => this.state;
 
   private set(patch: Partial<UiState>): void {
+    // A plot practised on is left when another plot is opened, or the form closed
+    const practice = this.state.practice;
+    if (practice && !("practice" in patch) && (("activeId" in patch && patch.activeId !== practice.id) || patch.formUrl === null)) {
+      patch = { ...patch, practice: null };
+    }
     this.state = { ...this.state, ...patch };
     this.listeners.forEach((l) => l());
   }
@@ -179,7 +191,8 @@ export class MapController {
       const corrections = index.corrections === true;
       // The plot open is closed if it is gone, nothing could be done with it, or if its form was opened for the other
       // mode (training=1, a correction): the same id may be in both files
-      const activeGone = this.state.activeId !== null
+      // (a plot practised on is of no plot file here: it stays)
+      const activeGone = this.state.activeId !== null && this.state.practice === null
         && (!(this.state.activeId in plots) || training !== this.state.training || corrections !== this.state.corrections);
       // nothing to go back to
       if (this.changedAfterSubmit != null && !(this.changedAfterSubmit in plots)) this.changedAfterSubmit = null;
@@ -290,6 +303,8 @@ export class MapController {
   // Same-origin messages from the web form in the iframe, and from its window only
   private onFormMessage = (event: MessageEvent): void => {
     if (!isFormMessage(event, window.location.origin, formWindow())) return;
+    // A plot practised on changes nothing: not its status, not the answers "Same as previous plot" offers, no next plot
+    if (this.state.practice) return;
     const data = event.data as FormMessage | null;
     // ignore anything but the active plot (stale iframe race)
     if (!data?.type || data.plotId == null || data.plotId !== this.state.activeId || !(data.plotId in this.plots)) return;
@@ -418,6 +433,51 @@ export class MapController {
   step = (step: 1 | -1): void => {
     const id = this.neighbourOf(this.state.activeId, step);
     if (id) this.selectPlot(id);
+  };
+
+  // ---------- "Jump to plot" ----------
+  /**
+   * Opens a plot of the project to show and practise on (any plot: one of the person's, someone else's in a cloud project),
+   * in Google Earth Web and a form that stores and sends nothing. Throws the server's refusal (ApiError: not found, the
+   * cloud project not reached) for the page to say.
+   */
+  openPractice = async (typed: string): Promise<"own" | "practice"> => {
+    // One of the person's own plots opens as from the list: theirs to assess, and saved
+    const own = this.ownPlotOf(typed.trim());
+    if (own) {
+      this.selectPlot(own);
+      return "own";
+    }
+    const plot = await openPracticePlot(typed.trim());
+    // the id as the server names it (a plot of an own round, typed without its round)
+    if (plot.id in this.plots) {
+      this.selectPlot(plot.id);
+      return "own";
+    }
+    if (this.state.formUrl != null) this.noticeIfUnsubmitted(null);
+    this.set({
+      activeId: plot.id, selected: this.state.selected + 1, practice: { id: plot.id, answers: plot.answers, startedFrom: plot.startedFrom, toDo: plot.toDo },
+      formUrl: formUrl(plot.feature, "generated", this.state.language, false, false, true) + "&v=" + this.state.selected,
+    });
+    openAuxiliaryWindows(plot.feature);
+    postGewContext(plot.id, plot.near.map((p) => ({ id: p.id, status: "empty", rings: [p.outline] })));
+    return "practice";
+  };
+
+  /** The person's own plot a typed id names (ownPlotOf), null when it is none of theirs */
+  ownPlotOf(typed: string): string | null {
+    return ownPlotOf(typed, this.state.order, this.state.labels);
+  }
+
+  /** The form of the plot practised on starts again from another answer given to it (its index), or empty (-1) */
+  practiceFrom = async (answer: number): Promise<void> => {
+    const practice = this.state.practice;
+    if (!practice) return;
+    await startPracticeFrom(answer);
+    if (this.state.practice?.id !== practice.id || this.state.formUrl == null) return;
+    // another address, so the form is loaded again (its frame is one per address)
+    const formAddress = this.state.formUrl.replace(/&v=\d+$/, "") + "&v=" + (this.state.selected + 1);
+    this.set({ practice: { ...practice, startedFrom: answer }, selected: this.state.selected + 1, formUrl: formAddress });
   };
 
   closeForm = (): void => {
