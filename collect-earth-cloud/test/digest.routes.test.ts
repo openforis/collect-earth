@@ -1,5 +1,5 @@
 import { Writable } from 'node:stream';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { idOnlyCep } from './fixtures/cep.js';
 import type { Config } from '../src/config.js';
 import { dueWeek } from '../src/digest.js';
@@ -11,6 +11,14 @@ import { idToken, otherKey, testKeys } from './oidcKeys.js';
 
 const DAY = 86_400_000;
 const DIGEST_SECRET = 'a-digest-secret-of-at-least-32-characters';
+/**
+ * The real clock of these tests: a Wednesday. The server takes a record saved more than two minutes after it receives
+ * it as saved then (FUTURE_TOLERANCE_MS, a computer's clock running ahead), and the digest's week below is the one
+ * before the server's clock, ten days ahead: from a Friday to a Sunday that week was wholly after the real day, every
+ * plot of it counted as saved on the real day, outside the week, and five tests failed (on 2026-12-18). On a Wednesday
+ * the plots of its Tuesday and Wednesday are no later than the real clock.
+ */
+const REAL_NOW = Date.parse('2026-12-16T12:00:00Z');
 
 describe('email digests (Task 19)', () => {
   let ctx: TestContext;
@@ -72,6 +80,9 @@ describe('email digests (Task 19)', () => {
   const digests = (to?: string) => mailer.sent.filter((m) => m.tag.startsWith('digest.') && (to === undefined || m.to === to));
 
   beforeEach(async () => {
+    // Only Date: the timers stay real (Fastify's, the mailer's)
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(REAL_NOW);
     mailer = new TestMailer();
     // The server's clock is 10 days ahead: everyone last synced 10 days "ago" (quiet), and the week
     // the digest tells about is the one before the server's.
@@ -106,6 +117,7 @@ describe('email digests (Task 19)', () => {
 
   afterEach(async () => {
     await ctx.app.close();
+    vi.useRealTimers();
   });
 
   it('off by default: nobody is subscribed, and without an email a digest cannot be turned on', async () => {
