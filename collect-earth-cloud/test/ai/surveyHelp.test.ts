@@ -571,6 +571,20 @@ describe('POST /survey/help', () => {
     expect(after.pages.flatMap((x) => x.items).find((i) => i.name === 'has_trees')).toEqual(p.questions[0]);
   });
 
+  it('takes ranges coded by their bounds as a new list', async () => {
+    await setUp();
+    const pct = ['0', '1-10', '11-20', '21-30', '91-100'];
+    client = scripted([answer({
+      possible: true, why: 'The burnt share in classes.', cardLabel: '', tableLabel: '', tableRows: '', tableShownWhen: '',
+      lists: [{ list: 'pct', label: 'Burnt area' }], answers: pct.map((code) => ({ list: 'pct', code, label: `${code} %`, under: '' })),
+      attributes: [{ name: 'burnt', label: 'Burnt area', valueType: 'choice', list: 'pct', subListOf: '', inTable: false, mandatory: true, shownWhen: '', lowest: '', highest: '', totalTest: 'none', total: '', message: '', helpText: '' }],
+    })]);
+    const res = await help({ task: 'writeQuestions', scope: 'attribute', page: design.pages[0].name, text: 'how much of the plot burnt', language: 'en' });
+    const p = (res.json() as Extract<SurveyHelpAnswer, { task: 'writeQuestions' }>).proposal!;
+    expect(p.lists[0].items.map((i) => i.code)).toEqual(pct);
+    expect(p.dropped).toEqual([]);
+  });
+
   it('writes one attribute with the development fake: its check, when it is shown, where it goes; or says why not', async () => {
     await setUp();
     const page = design.pages[0].name;
@@ -606,6 +620,11 @@ describe('POST /survey/help', () => {
     // A year is a choice of the survey's list of years (Demo 2's fire year was a number from 2000 to 2024)
     expect(writeQuestionsSystem('en', 'en', 'section')).toContain("A year (of a change, a fire, a disturbance, a planting) is a choice of the survey's list of years");
     const years = { languages: ['en'], questions: [], lists: [{ name: 'years', codes: [{ code: '2015', label: '2015' }, { code: '2024', label: '2024' }] }, { name: 'land_uses', codes: [{ code: 'F', label: 'Forest' }] }] };
+    // Code lists over numbers (easier to analyse): a wide quantity in ranges such as 1-10 ... 91-100, which the checks take
+    const sectionPrompt = writeQuestionsSystem('en', 'en', 'section');
+    expect(sectionPrompt).toContain('Always prefer a choice of a code list to a number or a text');
+    expect(sectionPrompt).toContain('"1-10", "11-20", ... "91-100"');
+    expect(sectionPrompt).toContain('a new list of those years (code and label the year, one per year) when they are at most 80');
     expect(yearLists(years)).toEqual(['years']);
     expect(writeQuestionsTurn(years, { page: null, newCard: true }, 'x')).toContain('The survey\'s lists of years: ["years"].');
     expect(writeQuestionsTurn({ ...years, lists: [years.lists[1]] }, { page: null, newCard: true }, 'x')).toContain('The survey has no list of years.');

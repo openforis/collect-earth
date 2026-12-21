@@ -57,6 +57,15 @@ with its own list of years (text codes). A year is now a choice of the survey's 
 request names the survey's lists whose answers are all years (`yearLists`), and the prompt says to use one, with no
 range check; only without one, a number with its range.
 
+## Code lists rather than numbers (added 2026-12-21)
+
+The coordinator's rule: code items are easier to analyse than numbers. The prompt says to always prefer a choice of a
+code list to a number or a text; a quantity with too many answers to list (a percentage, a cover, a height, a count)
+is a choice of ranges of equal width, coded and labelled by their bounds ("0", "1-10", "11-20" ... "91-100"), with no
+gap or overlap, at most 80. A number only when the coordinator asks for the exact value; a text only for what cannot
+be listed. A year is the survey's list of years, else a new list of the years asked for (one answer per year), a
+number only beyond 80 years. Codes such as "1-10" pass the designer's and Collect's checks (tested).
+
 ## Not done
 
 - Answers added under the answers of one of the survey's own lists: only a new list has them.
