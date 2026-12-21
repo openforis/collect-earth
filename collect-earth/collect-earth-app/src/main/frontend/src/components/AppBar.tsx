@@ -71,6 +71,8 @@ interface Props {
   /** The introduction (App, intro.ts): its tips are on, and what Help asks of it */
   tips: boolean;
   onIntro: (ask: "showAround" | "whatChanged" | "tips") => void;
+  /** Closes the plot open (MapController.closeForm): its last changes are saved as the person who opened it */
+  closeForm: () => void;
 }
 
 /**
@@ -79,7 +81,7 @@ interface Props {
  * when there is none, as the Swing window did at start-up, and once Collect Earth quits it covers the page, which can
  * do nothing more.
  */
-export function AppBar({ info, texts, reload, onSettings, tips, onIntro }: Props) {
+export function AppBar({ info, texts, reload, onSettings, tips, onIntro, closeForm }: Props) {
   const t = useT();
   // Where the project keeps its data and how its sending goes; what /api/app knows until it is read
   const [cloudNow, refreshCloud] = useCloudState(info.cloud);
@@ -150,8 +152,10 @@ export function AppBar({ info, texts, reload, onSettings, tips, onIntro }: Props
     sendToCloud: () => setDialog("sendToCloud"),
     importCep: () => { setDropped(null); setDialog("importCep"); }, projects: () => setDialog("projects"), plotFiles: () => setDialog("plotFiles"),
     // Another person collects from now on (docs/plans/2026-12-14-several-people-one-computer.md): in a cloud project the
-    // account signs out and the next one signs in; in a local one the name is changed
+    // account signs out and the next one signs in; in a local one the name is changed. The plot open is closed first: its
+    // form decided whose it is when it opened, and the next person would otherwise change it without being asked
     switchPerson: () => {
+      closeForm();
       setDialog(null);
       if (!info.cloud) setOperatorOpen(true);
       else if (info.cloudLoginNeeded) setCloudPrompt("login");

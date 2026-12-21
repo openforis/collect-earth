@@ -97,7 +97,7 @@ export function finishTraining(projectId: string, setId: string): Promise<Traini
 }
 
 /** The participants: chosen people, or everyone in the project (and whoever joins). */
-export async function setTrainingMembers(projectId: string, setId: string, who: string[] | { everyone: true }): Promise<void> {
+export async function setTrainingMembers(projectId: string, setId: string, who: string[] | { everyone: true; userIds: string[] }): Promise<void> {
   await send("PUT", `${p(projectId)}/training/${encodeURIComponent(setId)}/members`, { json: Array.isArray(who) ? { userIds: who } : who });
 }
 

@@ -18,9 +18,18 @@ describe("the plot file's columns should", () => {
 
   it("name their attribute from the header, or by their place", () => {
     expect(nameOfColumn(col({ header: "Forest cover (%)" }), new Set())).toBe("forest_cover");
-    expect(nameOfColumn(col({ header: "Région" }), new Set(["region"]))).toBe("region_2");
-    expect(nameOfColumn(col({ header: "2020 cover" }), new Set())).toBe("c_2020_cover");
-    expect(nameOfColumn(col({ header: null, column: 7 }), new Set())).toBe("column_8");
+    expect(nameOfColumn(col({ header: "Région" }), new Set(["region"]))).toBe("region_b");
+    expect(nameOfColumn(col({ header: "2020 cover" }), new Set())).toBe("column_2020_cover");
+    expect(nameOfColumn(col({ header: null, column: 7 }), new Set())).toBe("column8");
+    expect(nameOfColumn(col({ header: "NDVI 2020" }), new Set())).toBe("ndvi2020");
+    expect(nameOfColumn(col({ header: "2020" }), new Set())).toBe("column2020");
+    // Every name made is one the server's checkName takes
+    for (const header of ["ndvi_2020", "a_1_2", "2020", "_", "x_", null, "Région", "é".repeat(50) + "_9"])
+      for (const taken of [new Set<string>(), new Set(["region", "column7", "ndvi2020", "a12"])]) {
+        const name = nameOfColumn(col({ header }), taken);
+        expect(name).toMatch(/^[a-z][a-z0-9_]*$/);
+        expect(name).not.toMatch(/_\d*$/);
+      }
   });
 
   it("offer the columns no attribute takes, from the file that has the most", () => {

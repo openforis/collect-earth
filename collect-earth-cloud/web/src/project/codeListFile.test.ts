@@ -97,7 +97,8 @@ describe("a code list file read as Collect reads one", () => {
       "xl/worksheets/data.xml": strToU8(sheet),
       "xl/sharedStrings.xml": strToU8(shared),
     });
-    expect(xlsxRows(xlsx)).toEqual([["item_code", "item_label_en"], ["10", "Ten & more"], ["B", "Bee"]]);
+    // Each row at its place in the sheet, blank ones kept, so a problem's row number is the sheet's
+    expect(xlsxRows(xlsx)).toEqual([["item_code", "item_label_en"], ["10", "Ten & more"], [], ["B", "Bee"], []]);
     expect(readCodeListFile(xlsx, "list.xlsx", languages).items.map((i) => i.code)).toEqual(["10", "B"]);
   });
 
@@ -128,6 +129,23 @@ describe("a code list file read as Collect reads one", () => {
       { kind: "codeTwice", row: 8, code: "A" },
     ]);
     expect(readCodeListFile(strToU8("PK not a zip"), "list.xlsx", languages).problems).toEqual([{ kind: "unreadable" }]);
+  });
+
+  it("numbers the rows as the file does, blank rows counted", () => {
+    const csv = strToU8("\nitem_code,item_label_en\nA,Ay\n\n,,\nB b,Bee\n");
+    expect(readCodeListFile(csv, "list.csv", languages).problems).toEqual([{ kind: "badCode", row: 6, code: "B b" }]);
+  });
+
+  it("refuses what the server would: more than 20,000 items, more than 10 levels, a level name over 63 characters", () => {
+    const problems = (table: string[][]) => readCodeListRows(table, languages).problems;
+    const many = [["item_code", "item_label_en"], ...Array.from({ length: 20_001 }, (_, i) => [`c${i}`, `C ${i}`])];
+    expect(problems(many)).toEqual([{ kind: "tooManyItems", count: 20_001, max: 20_000 }]);
+    expect(problems(many.slice(0, 20_001))).toEqual([]);
+    const levels = (n: number, name = (i: number) => `l${i}`) => [Array.from({ length: n }, (_, i) => [`${name(i)}_code`, `${name(i)}_label_en`]).flat(), Array.from({ length: n }, (_, i) => [`c${i}`, "C"]).flat()];
+    expect(problems(levels(11))).toEqual([{ kind: "tooManyLevels", count: 11, max: 10 }]);
+    expect(problems(levels(10))).toEqual([]);
+    const long = "l".repeat(64);
+    expect(problems(levels(2, (i) => (i === 0 ? long : "l2")))).toEqual([{ kind: "levelName", level: long, max: 63 }]);
   });
 });
 

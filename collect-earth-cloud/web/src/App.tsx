@@ -19,6 +19,7 @@ import { ProjectsPage } from "./pages/ProjectsPage";
 import { LocalSignedOutPage } from "./pages/LocalSignedOutPage";
 import { ResetPage } from "./pages/ResetPage";
 import { SetupPage } from "./pages/SetupPage";
+import { requestReveal } from "./reveal";
 import { matchRoute, navigate, PROJECT_PLOTS, usePath, type Route } from "./router";
 import { getToken, onOtherTabToken, setToken, storeLanguage } from "./storage";
 import { theme } from "./theme";
@@ -112,6 +113,11 @@ export function App() {
   const [sessionEnded, setSessionEnded] = useState(false);
   const path = usePath();
   const route = matchRoute(path);
+  // an old address naming a place of its page: shown once drawn, its folded card opened
+  const reveal = route.name === "project" ? route.reveal : undefined;
+  useEffect(() => {
+    if (reveal) requestReveal(reveal);
+  }, [reveal]);
 
   useEffect(() => {
     document.documentElement.lang = language;

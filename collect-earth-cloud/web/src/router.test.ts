@@ -29,7 +29,7 @@ describe("matchRoute", () => {
     ["/projects/p-1/settings", { name: "project", projectId: "p-1", tab: "setup", view: "project" }],
     ["/projects/p-1/setup/advanced", { name: "project", projectId: "p-1", tab: "setup", view: "advanced" }],
     // The sections now part of another
-    ["/projects/p-1/setup/areas", { name: "project", projectId: "p-1", tab: "setup", view: "plots" }],
+    ["/projects/p-1/setup/areas", { name: "project", projectId: "p-1", tab: "setup", view: "plots", reveal: "setup-areas" }],
     ["/projects/p-1/setup/schedule", { name: "project", projectId: "p-1", tab: "setup", view: "advanced" }],
     ["/projects/p-1/setup/sharing", { name: "project", projectId: "p-1", tab: "setup", view: "advanced" }],
     ["/projects/p-1/setup/next", { name: "project", projectId: "p-1", tab: "setup", view: "advanced" }],

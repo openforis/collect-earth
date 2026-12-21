@@ -17,7 +17,7 @@ export interface ToolState {
 
 /**
  * Automatic checks: off, or the project's rule (the first plots of each person, a share of them), and the plot files
- * with a rule of their own. Nothing can be drawn before a plot file is divided between people.
+ * with a rule of their own (on: the server's `active`). Nothing can be drawn before a plot file is divided between people.
  */
 export function checksState(view: SamplingView): ToolState {
   if (view.files.length === 0) return { on: false, parts: [{ key: "rules.state.needDivided" }] };
@@ -27,7 +27,7 @@ export function checksState(view: SamplingView): ToolState {
   if (rule?.percent != null) parts.push({ key: "rules.state.percent", values: { percent: rule.percent } });
   const own = Object.values(rule?.files ?? {}).filter((f) => f.use === "own" && (f.firstN != null || f.percent != null)).length;
   if (own > 0) parts.push({ key: "rules.state.ownFiles", values: { count: own } });
-  return parts.length ? { on: true, parts } : { on: false, parts: [{ key: "rules.state.off" }] };
+  return view.active ? { on: true, parts } : { on: false, parts: [{ key: "rules.state.off" }] };
 }
 
 /** Reference plots: those marked in the plot files, and the answers uploaded from a file. */

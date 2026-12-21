@@ -289,13 +289,9 @@ describe('reference plots: marking, copies for every collector, accuracy against
     // The plot page says it is a reference plot, and lists no difference.
     const page = await call('GET', '/plots/1', owner.token);
     expect(page.json()).toMatchObject({ reference: { assessor: 'owner' }, differences: [] });
-    // A reviewer neither finds nor opens a reference plot (which plots they are is the coordinators').
+    // A reviewer does not open a reference plot (which plots they are is the coordinators').
     expect((await call('GET', '/plots/1', people.rita.token)).statusCode).toBe(404);
     expect((await call('GET', '/plots/4', people.rita.token)).statusCode).toBe(200);
-    const found = (q: string, token: string) => call('GET', `/plots/search?q=${q}`, token).then((r) => r.json().plots.map((p: { plot: string }) => p.plot));
-    expect(await found('1', owner.token)).toContain('1');
-    expect(await found('1', people.rita.token)).not.toContain('1');
-    expect(await found('1', people.rita.token)).toContain('10');
     expect((await call('GET', '/plots/4', owner.token)).json().reference).toBeNull();
     // The coordinator's person page shows it; My work never.
     const person = await call('GET', `/people/${people.ana.userId}?tz=UTC`, owner.token);

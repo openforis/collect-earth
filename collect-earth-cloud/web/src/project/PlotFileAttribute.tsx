@@ -23,6 +23,7 @@ import { useApp } from "../appContext";
 import { formatNumber } from "../format";
 import { columnsToAdd, guessType, nameOfColumn, VALUES_SHOWN } from "./plotFileView";
 import type { Words } from "./surveyDesignView";
+import { uniqueName } from "./surveyEditView";
 import { useDraft, useSubmit, type AddResult } from "./surveyDialogs";
 
 /** The plot files' columns for the attributes filled from them, as the survey card loaded them (null: not known) */
@@ -138,8 +139,7 @@ export function AddPlotFileDialog({ w, onClose, onAdd }: { w: Words; onClose: ()
       const type = typeOf(i);
       let list: string | undefined;
       if (type === "choice") {
-        list = r.name;
-        for (let k = 2; lists.has(list); k++) list = `${r.name}_${k}`;
+        list = uniqueName(r.name, lists);
         lists.add(list);
         out.push({ op: "addList", name: list, label: { [language]: r.label }, items: r.guess.codes.map((code) => ({ code, label: { [language]: code } })) });
       }

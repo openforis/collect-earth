@@ -155,7 +155,7 @@ check(
   forRita.coordinator === false && forRita.plots === undefined && forRita.figures?.byPlot === undefined && forRita.figures?.people === undefined && forRita.figures?.checks === 3,
   forRita,
 );
-check('a reviewer neither opens nor finds a reference plot', (await call('GET', a, '/plots/1', undefined, {}, rita.token)).statusCode === 404 && !(await call('GET', a, '/plots/search?q=1', undefined, {}, rita.token)).json().plots.some((p: any) => p.plot === '1'));
+check('a reviewer does not open a reference plot', (await call('GET', a, '/plots/1', undefined, {}, rita.token)).statusCode === 404);
 const decided = await call('PUT', a, '/quality/decisions/1', { decision: 'first' });
 check('a reference plot is never decided (409 reference_plot)', decided.statusCode === 409 && decided.json().error === 'reference_plot', decided.body);
 const exportLines = (await call('GET', a, '/export.csv')).rawPayload.subarray(3).toString('utf8').split(String.fromCharCode(13, 10));

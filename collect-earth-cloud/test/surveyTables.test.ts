@@ -66,6 +66,13 @@ describe('tables', () => {
         { recordKey: '2', summary: { 'collect_entity_land_use_in_the_plot[F].code_land_use_in_the_plot_row': 'F' } },
       ]).effects,
     ).toEqual([{ kind: 'tableDeleted', table: 'land_use_in_the_plot', answered: 1 }]);
+    // An answer of its rows' list deleted: the plots with an answer in that row
+    expect(
+      surveyImpact(withTotal, [{ op: 'deleteItem', list: 'land_uses', code: 'G' }], [
+        { recordKey: '1', summary: { 'collect_entity_land_use_in_the_plot[G].integer_share': '10' } },
+        { recordKey: '2', summary: { 'collect_entity_land_use_in_the_plot[G].integer_share': '', 'collect_entity_land_use_in_the_plot[F].integer_share': '5' } },
+      ]).effects,
+    ).toEqual([{ kind: 'itemDeleted', list: 'land_uses', code: 'G', chosen: 1 }]);
     const gone = apply(withTotal, del);
     expect(items(gone).some((i) => i.name === 'land_use_in_the_plot')).toBe(false);
     expect(new SurveyEdit(gone).problems()).toEqual([]);

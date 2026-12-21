@@ -9,12 +9,14 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.Predicate;
 
+import org.apache.commons.text.StringEscapeUtils;
 import org.openforis.collect.earth.app.service.notices.Notice;
 import org.openforis.collect.earth.app.service.notices.NoticeService;
 import org.openforis.collect.earth.core.utils.CsvReaderUtils;
 import org.openforis.collect.earth.sampler.model.SimplePlacemarkObject;
 import org.openforis.collect.earth.sampler.processor.KmlGenerator;
 import org.openforis.collect.earth.sampler.utils.NotWgs84Exception;
+import org.openforis.collect.model.CollectSurvey;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -214,6 +216,22 @@ public class PlotFileIndex {
 			answer.put("latitudes", latitudes);
 			answer.put("longitudes", longitudes);
 			this.json = mapper.writeValueAsString(answer);
+		}
+
+		/**
+		 * The place ("latitude,longitude") then the values of the "from CSV" attributes of the plot of row {@code at}, as
+		 * the form reads them (SurveyFormController, and the practice plot's file: PracticePlotService)
+		 */
+		public String[] rowValues(int at, CollectSurvey survey) throws Exception {
+			SimplePlacemarkObject plot = generator.getPlotObject(rows[at], null, survey, false);
+			String[] extraColumns = plot.getExtraColumns() == null ? new String[0] : plot.getExtraColumns();
+			String[] values = new String[extraColumns.length + 1];
+			values[0] = plot.getCoord() == null ? null : plot.getCoord().getLatitude() + "," + plot.getCoord().getLongitude(); //$NON-NLS-1$
+			for (int i = 0; i < extraColumns.length; i++) {
+				// getPlotObject escapes them for the KML
+				values[i + 1] = StringEscapeUtils.unescapeXml(extraColumns[i]);
+			}
+			return values;
 		}
 
 		/**

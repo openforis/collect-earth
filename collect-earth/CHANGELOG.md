@@ -6,6 +6,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.0.6] - 2026-12-21
+A maintenance release of Collect Earth 2: any plot can be opened to show or practise on, and Google Earth Web opens ready for historical imagery.
+
+### Added
+- "Jump to plot" opens any plot: one of your own plots opens as usual, to assess; any other plot opens to show or practise on, and its form stores and sends nothing
+- Project menu: Switch plot file, among the plot files the project file brought
+- Collect Earth Cloud: a training given to everyone in the project can include coordinators ticked by name, for example to give the expected answers
+- Collect Earth Cloud: the AI assistant offers code lists rather than numbers for new attributes, with wide quantities in ranges and percentages in ten classes of one width, and its survey review suggests the same
+
+### Changed
+- Google Earth Web opens with historical imagery on, its menu bar hidden and its timeline collapsed
+
 ## [2.0.5] - 2026-12-19
 A maintenance release of Collect Earth 2: a clearer menu and form, and a plot is never assessed while Google Earth looks elsewhere.
 

@@ -251,6 +251,10 @@ describe("LayersPanel", () => {
     const difference = screen.getByRole("checkbox", { name: /Difference/ }) as HTMLInputElement;
     expect(document.getElementById(difference.getAttribute("aria-describedby")!)!.textContent).toBe("Click a point on a chart to show its image here.");
     expect(screen.queryByText("No scene selected.")).toBeNull();
+    // shown from the left, which has its scene, there is no hint to point at: the panel's own note says why
+    fireEvent.click(leftTab());
+    expect(document.getElementById(difference.getAttribute("aria-describedby")!)?.textContent).toBe("No scene selected.");
+    fireEvent.click(rightTab());
     fireEvent.click(screen.getByRole("button", { name: "set scene" }));
     expect(rightTab().textContent).toBe("Right: Landsat 8 2023-11-14");
     expect(radio(/Scene: Landsat 8/).checked).toBe(true);

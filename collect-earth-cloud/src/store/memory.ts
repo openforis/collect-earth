@@ -317,14 +317,14 @@ export class InMemoryStore implements Store {
     return t;
   }
 
-  /** A set as read: a set given to everyone has every member who is not a coordinator nor disabled, by user id. */
+  /** A set as read: a set given to everyone has every member who is not disabled and is no coordinator, or is one chosen by name, by user id. */
   private copySet(set: TrainingSet): TrainingSet {
     let memberIds = [...set.memberIds];
     if (set.everyone) {
       memberIds = [];
       for (const [key, role] of this.memberships) {
         const [projectId, userId] = key.split(' ');
-        if (projectId === set.projectId && role !== 'admin' && !this.users.get(userId)?.disabledAt) memberIds.push(userId);
+        if (projectId === set.projectId && (role !== 'admin' || set.memberIds.includes(userId)) && !this.users.get(userId)?.disabledAt) memberIds.push(userId);
       }
       memberIds.sort();
     }
@@ -2783,10 +2783,11 @@ export class InMemoryStore implements Store {
     return entry ? this.failStale(entry, before, code, message, now) : 0;
   }
 
-  async listAiRuns(projectId: string, limit: number, options: { exceptViews?: boolean } = {}): Promise<AiRunSummary[]> {
+  async listAiRuns(projectId: string, limit: number, options: { exceptViews?: boolean; kind?: AiRunSummary['kind'] } = {}): Promise<AiRunSummary[]> {
     const runs = this.projects.get(projectId)?.aiRuns ?? [];
     return runs
       .filter((r) => !options.exceptViews || (r.kind !== 'views' && r.kind !== 'survey' && r.kind !== 'survey_review'))
+      .filter((r) => options.kind === undefined || r.kind === options.kind)
       .reverse()
       .slice(0, limit)
       .map((r) => {

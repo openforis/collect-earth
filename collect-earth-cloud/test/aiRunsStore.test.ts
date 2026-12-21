@@ -23,6 +23,20 @@ describe('AI runs in the store', () => {
     expect((await store.listAiRuns(projectId, 2)).map((r) => r.kind)).toEqual(['views', 'views']);
   });
 
+  it('finds a survey review by its kind however many help requests came after', async () => {
+    const store = new InMemoryStore();
+    const { projectId } = await store.createProject({ name: 'p' });
+    const ana = await store.createUser({ username: 'ana', passwordHash: 'x', email: null });
+    const end = { status: 'done' as const, result: null, error: null, errorCode: null, finishedAt: NOW, inputTokens: 0, outputTokens: 0, toolCalls: [] };
+    for (const kind of ['survey_review', ...Array<'survey'>(60).fill('survey')] as const) {
+      const r = await store.startAiRun(projectId, { kind, startedBy: ana.id, model: 'm' }, window({ reportsPerDay: 1000 }));
+      if (!r.ok) throw new Error(r.limit);
+      await store.finishAiRun(projectId, r.run.id, end);
+    }
+    expect((await store.listAiRuns(projectId, 50)).some((r) => r.kind === 'survey_review')).toBe(false);
+    expect((await store.listAiRuns(projectId, 1, { kind: 'survey_review' })).map((r) => r.kind)).toEqual(['survey_review']);
+  });
+
   it('a run failed as interrupted counts its tokens to the person\'s month, once', async () => {
     const store = new InMemoryStore();
     const a = (await store.createProject({ name: 'a' })).projectId;

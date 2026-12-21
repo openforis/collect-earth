@@ -41,7 +41,8 @@ export type Route =
   | { name: "setup" }
   | { name: "login" }
   | { name: "signup" }
-  | { name: "project"; projectId: string; tab: ProjectTab; view?: string }
+  /** `reveal`: a place of the page shown on arriving (reveal.ts), for an old address that named it */
+  | { name: "project"; projectId: string; tab: ProjectTab; view?: string; reveal?: string }
   /** One plot file of a project, where its plots are divided between people (under the Plot files tab). */
   | { name: "plotFile"; projectId: string; fileId: string }
   /** One training set's page (coordinators), under the Training tab. */
@@ -157,7 +158,8 @@ export function matchRoute(pathname: string): Route {
   }
   if (first === "projects" && parts.length === 4 && third === "setup" && Object.hasOwn(MOVED_SECTIONS, fourth)) {
     const projectId = decode(second);
-    if (projectId) return { name: "project", projectId, tab: "setup", view: MOVED_SECTIONS[fourth] };
+    // the areas, once a section, are a folded card of Plots: an old bookmark opens it
+    if (projectId) return { name: "project", projectId, tab: "setup", view: MOVED_SECTIONS[fourth], ...(fourth === "areas" ? { reveal: "setup-areas" } : {}) };
   }
   if (first === "projects" && parts.length === 4 && third === "people") {
     const projectId = decode(second);

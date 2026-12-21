@@ -213,7 +213,6 @@ describe('LOCAL_MODE server', () => {
       '/activity',
       '/weekly',
       '/attention',
-      '/plots/search?q=1',
       '/plots/1',
       '/my-work',
       '/members',

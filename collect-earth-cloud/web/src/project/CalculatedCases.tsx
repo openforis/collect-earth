@@ -26,7 +26,7 @@ import DeleteOutline from "@mui/icons-material/DeleteOutlined";
 import PlayArrowOutlined from "@mui/icons-material/PlayArrowOutlined";
 import { useId, useMemo, useState, type ReactNode } from "react";
 import type { ConditionRows, DesignList, DesignQuestion, DesignTable, Formula, NewFormula } from "../api";
-import { allItems, moved, removed, resultOf, sameAsCandidates, tryCases, unreachable, withCase, withCondition, withResult, type CaseCondition, type CaseResult, type TryAnswers } from "./calculatedView";
+import { allItems, fitsType, moved, removed, resultOf, sameAsCandidates, tryCases, unreachable, withCase, withCondition, withResult, type CaseCondition, type CaseResult, type TryAnswers } from "./calculatedView";
 import { ExplainButton } from "./SurveyHelp";
 import { ConditionDialog, ExpressionField } from "./SurveyLogic";
 import { conditionWords, questionLabel, textIn, type Words } from "./surveyDesignView";
@@ -338,7 +338,7 @@ function ResultDialog({ w, q, title, initial, candidates, onClose, onApply }: {
   const list = q.list ? w.lists.get(q.list) : undefined;
   const numeric = q.type === "integer" || q.type === "decimal";
   const result: CaseResult | null =
-    kind === "value" ? (value.trim() !== "" && (!numeric || /^-?\d+(\.\d+)?$/.test(value.trim())) ? { kind, value: value.trim() } : null)
+    kind === "value" ? (value.trim() !== "" && fitsType(q.type, value.trim()) ? { kind, value: value.trim() } : null)
     : kind === "sameAs" ? (name ? { kind, name } : null)
     : text.trim() !== "" && !bad ? { kind, text: text.trim() } : null;
   const initialKey = JSON.stringify(initial);
@@ -374,7 +374,7 @@ function ResultDialog({ w, q, title, initial, candidates, onClose, onApply }: {
               value={value}
               onChange={(e) => setValue(e.target.value)}
               inputMode={numeric ? "decimal" : undefined}
-              error={numeric && value.trim() !== "" && !/^-?\d+(\.\d+)?$/.test(value.trim())}
+              error={value.trim() !== "" && !fitsType(q.type, value.trim())}
             />
           )}
           {kind === "sameAs" && (

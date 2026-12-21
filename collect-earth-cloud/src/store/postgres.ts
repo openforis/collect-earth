@@ -2984,12 +2984,13 @@ export class PostgresStore implements Store {
 
   // --- Training: calibration and learning plots (025_training) ---
 
-  // A set given to everyone has every member who is not a coordinator nor disabled (project_members and users are
+  // A set given to everyone has every member who is not disabled and is no coordinator, or is one chosen by name (project_members and users are
   // global tables, read here under the project's setting as listMembers reads them)
   private static readonly TRAINING_SET_COLUMNS = `s.id, s.project_id, s.kind, s.name, s.filename, s.checksum, s.plot_keys, s.pass_mark,
     s.created_at, s.created_by, s.updated_at, s.everyone, s.finished_at, s.finished_by,
     CASE WHEN s.everyone THEN COALESCE((SELECT array_agg(pm.user_id::text ORDER BY pm.user_id) FROM project_members pm JOIN users u ON u.id = pm.user_id
-                                         WHERE pm.project_id = s.project_id AND pm.role <> 'admin' AND u.disabled_at IS NULL), '{}')
+                                         WHERE pm.project_id = s.project_id AND u.disabled_at IS NULL
+                                           AND (pm.role <> 'admin' OR EXISTS (SELECT 1 FROM training_members m WHERE m.set_id = s.id AND m.user_id = pm.user_id))), '{}')
          ELSE COALESCE((SELECT array_agg(m.user_id::text ORDER BY m.user_id) FROM training_members m WHERE m.set_id = s.id), '{}') END AS member_ids`;
 
   async listTrainingSets(projectId: string): Promise<TrainingSet[]> {
@@ -3914,16 +3915,17 @@ export class PostgresStore implements Store {
     return this.withProject(projectId, (client) => failStaleRuns(client, projectId, before, code, message, now));
   }
 
-  async listAiRuns(projectId: string, limit: number, options: { exceptViews?: boolean } = {}): Promise<AiRunSummary[]> {
+  async listAiRuns(projectId: string, limit: number, options: { exceptViews?: boolean; kind?: AiRunSummary['kind'] } = {}): Promise<AiRunSummary[]> {
     return this.withProject(projectId, async (client) => {
       const res = await client.query(
         `SELECT a.id, a.kind, a.status, a.started_at, a.finished_at, a.model, a.input_tokens, a.output_tokens,
                 a.parent_run, a.finding_index, a.action, a.error_code, u.username
            FROM ai_runs a LEFT JOIN users u ON u.id = a.started_by
           WHERE a.project_id = $1 AND (NOT $3::boolean OR a.kind NOT IN ('views', 'survey', 'survey_review'))
+            AND ($4::text IS NULL OR a.kind = $4::text)
           ORDER BY a.started_at DESC, a.id DESC
           LIMIT $2`,
-        [projectId, limit, options.exceptViews === true],
+        [projectId, limit, options.exceptViews === true, options.kind ?? null],
       );
       return res.rows.map(mapAiRunSummary);
     });

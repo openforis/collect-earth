@@ -13,6 +13,10 @@ const MAX_LABEL = 255;
 const MAX_DESCRIPTION = 1023;
 /** A code the designer writes (letters, digits, _ . -) */
 const CODE = /^[A-Za-z0-9_.-]+$/;
+/** The server's limits on a code list file (src/routes/surveyDesign.ts: MAX_IMPORTED_ITEMS, readImportedItems' depth, setListItems' level names) */
+const MAX_ITEMS = 20_000;
+const MAX_LEVELS = 10;
+const MAX_LEVEL_NAME = 63;
 /** The most problems listed: a file of another kind would give one per row */
 const MAX_PROBLEMS = 20;
 
@@ -70,7 +74,7 @@ export function codeListXlsx(list: DesignList, languages: readonly string[]): Ui
 
 // --- reading ---------------------------------------------------------------------------------------------------------
 
-/** What is wrong in a file: in a row (its number in the file, the header being 1) or in the header */
+/** What is wrong in a file: in a row (its number in the file, blank rows counted) or in the header */
 export type CodeListProblem =
   | { kind: "unreadable" }
   | { kind: "empty" }
@@ -83,7 +87,10 @@ export type CodeListProblem =
   | { kind: "tooLong"; row: number; column: string; max: number }
   | { kind: "missingLabel"; row: number; code: string }
   | { kind: "differentLabel"; row: number; code: string }
-  | { kind: "codeTwice"; row: number; code: string };
+  | { kind: "codeTwice"; row: number; code: string }
+  | { kind: "tooManyLevels"; count: number; max: number }
+  | { kind: "levelName"; level: string; max: number }
+  | { kind: "tooManyItems"; count: number; max: number };
 
 export interface CodeListRead {
   items: ImportedItem[];
@@ -126,11 +133,13 @@ export function readCodeListRows(table: readonly (readonly string[])[], surveyLa
     problems,
     moreProblems: found - problems.length,
   });
-  if (table.length === 0) {
+  // The header: the first row with something in it (blank rows stay in the table, so a row's number is its line's)
+  const first = table.findIndex((r) => r.some((c) => c.trim() !== ""));
+  if (first < 0) {
     problem({ kind: "empty" });
     return done();
   }
-  const header = table[0].map((h) => h.trim());
+  const header = table[first].map((h) => h.trim());
   const levels: string[] = [];
   for (const h of header) {
     const m = /^([a-z]\w*)_code$/i.exec(h);
@@ -140,6 +149,8 @@ export function readCodeListRows(table: readonly (readonly string[])[], surveyLa
     problem({ kind: "noCodeColumn" });
     return done();
   }
+  if (levels.length > MAX_LEVELS) problem({ kind: "tooManyLevels", count: levels.length, max: MAX_LEVELS });
+  for (const l of levels) if (l.length > MAX_LEVEL_NAME) problem({ kind: "levelName", level: l, max: MAX_LEVEL_NAME });
   const fallback = surveyLanguages[0] ?? "en";
   const columns: (Column | null)[] = header.map((h) => {
     if (h === "") return null;
@@ -173,7 +184,7 @@ export function readCodeListRows(table: readonly (readonly string[])[], surveyLa
   const top: ImportedItem[] = [];
   /** Every answer by its code (a code is once in the whole list); `ownRow`: a row of its own named it (not only one under it) */
   const byCode = new Map<string, { item: ImportedItem; parent: ImportedItem | null; ownRow: boolean }>();
-  for (let r = 1; r < table.length; r++) {
+  for (let r = first + 1; r < table.length; r++) {
     const row = table[r];
     const rowNumber = r + 1;
     const cell = (c: number) => (row[c] ?? "").trim();
@@ -266,6 +277,7 @@ export function readCodeListRows(table: readonly (readonly string[])[], surveyLa
     }
   }
   if (top.length === 0 && problems.length === 0) problem({ kind: "empty" });
+  if (byCode.size > MAX_ITEMS) problem({ kind: "tooManyItems", count: byCode.size, max: MAX_ITEMS });
   return done(top, labelLanguages, helpLanguages, levels);
 }
 
@@ -353,10 +365,8 @@ export function xlsxRows(bytes: Uint8Array): string[][] | null {
     while (rows.length < rowNumber - 1) rows.push([]);
     rows[rowNumber - 1] = cells;
   }
-  // Rows with nothing in them are no answers (a sheet often has some at its end)
-  const header = rows.findIndex((r) => r.some((c) => c.trim() !== ""));
-  if (header < 0) return [];
-  return rows.slice(header).filter((r, i) => i === 0 || r.some((c) => c.trim() !== ""));
+  // Blank rows kept, each at its place in the sheet: a problem's row number is the sheet's
+  return rows;
 }
 
 // --- what the file changes -------------------------------------------------------------------------------------------

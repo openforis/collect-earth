@@ -1088,7 +1088,8 @@ export class SurveyEdit {
       else {
         // A value as it is: one of the list's codes, a number, yes or no
         if (list && !listCodes(this.doc, list).has(value) && !given.has(value)) throw new SurveyEditError(`Formula ${i + 1}: the list has no code ${value}.`, 'formulaCode', { index: String(i + 1), code: value });
-        if (node.name === 'number' && !/^-?\d+(\.\d+)?$/.test(value)) throw new SurveyEditError(`Formula ${i + 1}: ${value} is not a number.`, 'formulaNumber', { index: String(i + 1), value });
+        const number = attrValue(this.doc, node, 'type') === 'integer' ? /^-?\d+$/ : /^-?\d+(\.\d+)?$/;
+        if (node.name === 'number' && !number.test(value)) throw new SurveyEditError(`Formula ${i + 1}: ${value} is not a number.`, 'formulaNumber', { index: String(i + 1), value });
         if (node.name === 'boolean' && value !== 'true' && value !== 'false') throw new SurveyEditError(`Formula ${i + 1}: a yes/no value is true or false.`, 'formulaYesNo', { index: String(i + 1) });
         attrs.push(['value', value]);
       }

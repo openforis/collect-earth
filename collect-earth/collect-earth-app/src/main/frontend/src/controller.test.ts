@@ -1,12 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fetchGewStatus, fetchImageryStatus, fetchMapConfig, fetchPlotDetail, fetchPlots, fetchStatuses, formUrl, openAuxiliaryWindows, postGewContext } from "./api";
 import { MapController } from "./controller";
+import { openPracticePlot } from "./practiceApi";
 import type { PlotFeature } from "./types";
 
 vi.mock("./api", () => ({
   fetchMapConfig: vi.fn(), fetchPlots: vi.fn(), fetchPlotDetail: vi.fn(), fetchStatuses: vi.fn(), fetchGewStatus: vi.fn(), fetchImageryStatus: vi.fn(),
   formUrl: vi.fn(), gewMoveCamera: vi.fn(), openAuxiliaryWindows: vi.fn(), postGewContext: vi.fn(), showImagerySource: vi.fn(),
 }));
+
+vi.mock("./practiceApi", async (actual) => ({ ...(await actual<typeof import("./practiceApi")>()), openPracticePlot: vi.fn(), startPracticeFrom: vi.fn() }));
 
 const feature = (id: string): PlotFeature => ({
   type: "Feature", geometry: { type: "GeometryCollection", geometries: [] }, properties: { id, latitude: "1", longitude: "2", climate: "10" },
@@ -235,5 +238,18 @@ describe("a plot submitted in the form", () => {
     expect(controller.getSnapshot()).toMatchObject({ activeId: "1", formUrl: "form?id=1&training=1" });
     expect(controller.getSnapshot().submitted).toMatchObject({ plotId: "1", next: null, training: true });
     expect(controller.getSnapshot().statuses["1"]).toBe("saved");
+  });
+
+  it("ends practising when one of the person's own plots is opened with Jump to plot: its submit counts again", async () => {
+    const controller = await opened();
+    vi.mocked(openPracticePlot).mockResolvedValue({ id: "X-9", feature: feature("X-9"), near: [], answers: [], toDo: false, startedFrom: -1 });
+    expect(await controller.openPractice("X-9")).toBe("practice");
+    expect(controller.getSnapshot()).toMatchObject({ activeId: "X-9", practice: { id: "X-9" } });
+
+    expect(await controller.openPractice(" 2 ")).toBe("own");
+    expect(controller.getSnapshot()).toMatchObject({ activeId: "2", practice: null, formUrl: "form?id=2" });
+    saved("2");
+    expect(controller.getSnapshot().statuses["2"]).toBe("saved");
+    expect(controller.getSnapshot().submitted).toMatchObject({ plotId: "2" });
   });
 });

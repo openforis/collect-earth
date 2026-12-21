@@ -1,5 +1,5 @@
 # Files every installation of this Java version has: see utils/updater_payload.py
-#release 2.0.5
+#release 2.0.6
 78c292f7e6910d51a15fc9088c301fac3b4c0a43ac5ae17499f5763b4dd9aca8 earth-libs/GeographicLib-Java-1.49.jar
 f76b85adb0c00721ae267b7cfde4da7f71d3121cc2160c9fc00c0c89f8c53c8a earth-libs/SparseBitSet-1.3.jar
 ebc7aec252ed0c7d2d04c039d7f00e69f7b86b1f493c741d67b3ef31b986b054 earth-libs/annotations-26.1.0.jar

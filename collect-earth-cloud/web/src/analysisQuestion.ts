@@ -331,10 +331,10 @@ export function drillCountSql(cube: Cube, filters: readonly Filter[]): string {
 }
 
 /** The distinct values of a field with how many rows have each, for a filter's list (most frequent first). */
-export function valuesSql(cube: Cube, column: string, filters: readonly Filter[], limit: number): string {
+export function valuesSql(cube: Cube, column: string, filters: readonly Filter[], limit: number | null): string {
   // the other filters apply, as in Saiku's member list: the values left to choose from
   const others = filters.filter(([c]) => c !== column);
-  return `SELECT ${quoteIdent(column)} AS value, count(*) AS n FROM (${cube.sql}) AS cube WHERE ${whereSql(cube, others).sql} AND ${quoteIdent(column)} IS NOT NULL GROUP BY 1 ORDER BY n DESC, 1 LIMIT ${limit}`;
+  return `SELECT ${quoteIdent(column)} AS value, count(*) AS n FROM (${cube.sql}) AS cube WHERE ${whereSql(cube, others).sql} AND ${quoteIdent(column)} IS NOT NULL GROUP BY 1 ORDER BY n DESC, 1${limit === null ? "" : ` LIMIT ${limit}`}`;
 }
 
 // --- a view in a link -----------------------------------------------------------------------------------------------

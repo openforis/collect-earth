@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import type { SamplingView } from "../api";
 import { checksState, referenceState, warningsState } from "./qualityRulesView";
 
-const sampling = (rule: Partial<SamplingView["rule"]> | null, files = 1) => ({
+const sampling = (rule: Partial<SamplingView["rule"]> | null, files = 1, active = true) => ({
+  active,
   rule: rule === null ? null : { checkers: null, firstN: null, percent: null, files: {}, seed: 1, ...rule },
   files: Array.from({ length: files }, (_, i) => ({ csvFileId: `f${i}`, filename: `f${i}.csv` })),
 }) as unknown as SamplingView;
@@ -12,8 +13,8 @@ describe("the guide's automatic checks", () => {
     expect(checksState(sampling({ firstN: 5 }, 0))).toEqual({ on: false, parts: [{ key: "rules.state.needDivided" }] });
   });
   it("are off with no rule, or a rule with nothing switched on", () => {
-    expect(checksState(sampling(null)).on).toBe(false);
-    expect(checksState(sampling({})).parts).toEqual([{ key: "rules.state.off" }]);
+    expect(checksState(sampling(null, 1, false)).on).toBe(false);
+    expect(checksState(sampling({}, 1, false)).parts).toEqual([{ key: "rules.state.off" }]);
   });
   it("say what the project's rule draws, both parts", () => {
     expect(checksState(sampling({ firstN: 5, percent: 10 }))).toEqual({ on: true, parts: [

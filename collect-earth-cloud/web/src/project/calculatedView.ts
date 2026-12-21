@@ -11,6 +11,10 @@ export type CaseResult = { kind: "value"; value: string } | { kind: "sameAs"; na
 /** When a case holds: the builder's rows, an expression as written, or always (null: "otherwise") */
 export type CaseCondition = { rows: ConditionRows } | { text: string } | null;
 
+/** A value a calculated attribute of this type takes: a whole number for integer (the server's setFormulas), a number for decimal, anything else as it is */
+export const fitsType = (type: string, value: string): boolean =>
+  type === "integer" ? /^-?\d+$/.test(value) : type === "decimal" ? /^-?\d+(\.\d+)?$/.test(value) : true;
+
 export function resultOf(f: Formula): CaseResult {
   if (f.value !== null) return { kind: "value", value: f.value };
   if (f.sameAs) return { kind: "sameAs", name: f.sameAs };

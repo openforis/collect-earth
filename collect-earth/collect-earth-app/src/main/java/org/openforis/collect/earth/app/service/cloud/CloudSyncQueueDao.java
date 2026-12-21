@@ -243,15 +243,16 @@ public class CloudSyncQueueDao {
 	/**
 	 * Adds or refreshes a queue entry for a locally saved (or deleted) record of a cloud project. If a
 	 * row already exists it is reset to PENDING with a new modification time so the
-	 * next sync cycle picks it up again, unless that very version was already sent, refused or in conflict.
+	 * next sync cycle picks it up again, unless that very version is already queued, sent, refused or in conflict: a version
+	 * still waiting keeps the name it was saved under, not that of whoever is signed in when reconcile finds it again.
 	 */
 	public synchronized void enqueue(String recordKey, String surveyUri, String cloudProjectId, String operator, Date localModifiedOn,
 			boolean deleted) {
 		Timestamp modifiedOn = toTimestamp(localModifiedOn);
 		String project = StringUtils.trimToEmpty(cloudProjectId);
 		if (modifiedOn != null && !jdbc().queryForList("SELECT 1 FROM " + TABLE + " WHERE record_key = ?" + SCOPE //$NON-NLS-1$ //$NON-NLS-2$
-				+ " AND sync_status <> ? AND local_modified_on = ?", recordKey, surveyUri, project, STATUS_PENDING, modifiedOn).isEmpty()) { //$NON-NLS-1$
-			// reconcile finds again the records saved since its last run, which the save already queued and sent (or that
+				+ " AND local_modified_on = ?", recordKey, surveyUri, project, modifiedOn).isEmpty()) { //$NON-NLS-1$
+			// reconcile finds again the records saved since its last run, which the save already queued (or sent, or that
 			// the server refused or holds a newer save of: sent again only once saved again)
 			return;
 		}

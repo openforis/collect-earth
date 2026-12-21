@@ -1,16 +1,11 @@
 import { visibleId } from './plotShape.js';
 import { splitKey, type KeyShape } from './rounds.js';
-import type { PlotSearchAnswer } from './wire/review.js';
 
 /**
- * Plot search (Task 8): the plots of a project's plot files by the id the coordinator sees,
- * from the files' parsed ids (plotFileCache), never from the records. An index is built once
- * per version of the files and kept (routes/plotSearch.ts); a search is two binary searches
- * and one pass over the plots whose id starts with what was typed.
+ * The plot index (Task 8): the plots of a project's plot files, from the files' parsed ids
+ * (plotFileCache), never from the records. An index is built once per version of the files and
+ * kept (routes/plotSearch.ts); finding a plot is a binary search.
  */
-
-/** Most plots one search gives. */
-export const MAX_SEARCH_RESULTS = 20;
 
 export interface PlotIndexFile {
   id: string;
@@ -132,44 +127,4 @@ export function unitIndex(index: PlotIndex, plot: string): number {
     if (index.units[index.keyUnit[i]] === plot) return index.keyUnit[i];
   }
   return -1;
-}
-
-/**
- * The plots whose unit or visible id starts with `query` (case ignored, spaces around it
- * trimmed): the shortest ids first, then in text order ("1", "10" ... "19", "100"), each
- * plot once, at most `limit`. `more`: other plots match too (the person types more).
- */
-export function searchPlots(index: PlotIndex, query: string, limit = MAX_SEARCH_RESULTS, skip?: (plot: string) => boolean): PlotSearchAnswer {
-  const q = query.trim().toLowerCase();
-  if (q === '') return { plots: [], more: false };
-  const from = lowerBound(index.keys, q);
-  // The best `limit` (key, unit) pairs, best first, each unit once.
-  const best: { key: string; unit: number }[] = [];
-  const better = (a: string, b: string) => a.length < b.length || (a.length === b.length && a < b);
-  let matching = 0;
-  for (let i = from; i < index.keys.length && index.keys[i].startsWith(q); i++) {
-    const key = index.keys[i];
-    const unit = index.keyUnit[i];
-    // Plots this person may not find (a reviewer: the reference plots, Task 14).
-    if (skip?.(index.units[unit])) continue;
-    // A plot matching by its unit and by its visible id is taken once, by the better of the two.
-    const own = index.units[unit].toLowerCase();
-    const name = index.names[unit].toLowerCase();
-    const other = key === own ? name : own;
-    if (other !== key && other.startsWith(q) && better(other, key)) continue;
-    matching += 1;
-    if (best.length === limit && !better(key, best[limit - 1].key)) continue;
-    insert(best, { key, unit }, better, limit);
-  }
-  return {
-    plots: best.map(({ unit }) => ({ plot: index.units[unit], name: index.names[unit], files: filesOfUnit(index, unit) })),
-    more: matching > best.length,
-  };
-}
-
-function insert(best: { key: string; unit: number }[], item: { key: string; unit: number }, better: (a: string, b: string) => boolean, limit: number): void {
-  let at = best.length;
-  while (at > 0 && better(item.key, best[at - 1].key)) at--;
-  best.splice(at, 0, item);
-  if (best.length > limit) best.pop();
 }

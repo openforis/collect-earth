@@ -244,7 +244,7 @@ export interface CorrectionSavedAnswer {
 }
 
 // ---------------------------------------------------------------------------
-// Plot search (Task 8): GET /v1/projects/:pid/plots/search?q= and GET /v1/projects/:pid/plots/:plot
+// The plot page (Task 8): GET /v1/projects/:pid/plots/:plot
 
 export interface PlotMatch {
   /** The plot unit, as the quality figures, the decisions and the review queue name it. */
@@ -253,12 +253,6 @@ export interface PlotMatch {
   name: string;
   /** The plot files holding it, in the files' order. */
   files: { id: string; filename: string }[];
-}
-
-export interface PlotSearchAnswer {
-  plots: PlotMatch[];
-  /** Other plots match too: typing more narrows them. */
-  more: boolean;
 }
 
 /** Which assessment a record is: the first assessment, a check, or neither (an unknown round). */

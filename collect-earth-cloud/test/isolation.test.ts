@@ -209,7 +209,6 @@ describe('cross-tenant isolation', () => {
       { method: 'GET' as const, url: `/v1/projects/${b.projectId}/quality/queue` },
       { method: 'GET' as const, url: `/v1/projects/${b.projectId}/quality/review-list?state=all` },
       { method: 'GET' as const, url: `/v1/projects/${b.projectId}/analysis/summary` },
-      { method: 'GET' as const, url: `/v1/projects/${b.projectId}/plots/search?q=1` },
       { method: 'GET' as const, url: `/v1/projects/${b.projectId}/plots/17` },
       { method: 'GET' as const, url: `/v1/projects/${b.projectId}/map/plots` },
       { method: 'GET' as const, url: `/v1/projects/${b.projectId}/reference` },

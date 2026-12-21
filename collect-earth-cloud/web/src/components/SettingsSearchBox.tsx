@@ -68,7 +68,7 @@ export function SettingsSearchBox({ projectId, context }: { projectId: string; c
         // searchSettings already chose and ordered them
         filterOptions={(list) => list}
         getOptionLabel={(m) => m.title}
-        isOptionEqualToValue={(a, b) => a.place.id === b.place.id}
+        isOptionEqualToValue={(a, b) => a.place === b.place}
         value={null}
         inputValue={input}
         onInputChange={(_, value, reason) => {
@@ -88,7 +88,7 @@ export function SettingsSearchBox({ projectId, context }: { projectId: string; c
         renderOption={(props, m) => {
           const { key: _key, ...rest } = props as typeof props & { key?: string };
           return (
-            <Box component="li" {...rest} key={m.place.id} sx={{ display: "block !important" }}>
+            <Box component="li" {...rest} key={`${m.place.tab}/${m.place.view ?? ""}/${m.place.id}`} sx={{ display: "block !important" }}>
               <Typography sx={{ wordBreak: "break-word" }}>{m.title}</Typography>
               <Typography variant="body2" color="text.secondary" sx={{ wordBreak: "break-word" }}>
                 {m.where}
