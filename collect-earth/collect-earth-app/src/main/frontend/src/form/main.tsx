@@ -25,6 +25,7 @@ import { useRecordSync } from "../cloud";
 import { uiScaleStyles } from "../uiScale";
 import { translator as pagesTranslator } from "../i18n";
 import { guardedServer, type PlotOwner, PlotOwnership } from "./ownership";
+import { noRecordSync, practiceServer } from "./practice";
 
 // Its errors go to Collect Earth, and from there to Sentry: from now on
 const rootOptions = startErrorReports("form");
@@ -74,7 +75,10 @@ const ownership = new PlotOwnership(
   askTakeOver,
   () => window.location.reload(),
 );
-const server = guardedServer(direct, ownership, pagesT("savedBy.notSaved"));
+// "Jump to plot" (practice=1): a plot opened to show and practise on, whose answers Collect Earth keeps in memory only
+// (PracticePlotService): its own calls, no time counted, nobody's plot to take over, no cloud to send to
+const practicing = params.get("practice") === "1";
+const server = practicing ? practiceServer(direct) : guardedServer(direct, ownership, pagesT("savedBy.notSaved"));
 const store = new FormStore(server, placemarkId, params.get("training") === "1", params.get("correction") === "1");
 window.addEventListener("pagehide", store.saveOnLeave);
 // the plots map tells the form the answers of the plot submitted before
@@ -90,7 +94,7 @@ createRoot(document.getElementById("root")!, rootOptions).render(
       <CssBaseline />
       <GlobalStyles styles={uiScaleStyles} />
       <I18nContext.Provider value={translator(language)}>
-        <FormApp store={store} useRecordSync={useRecordSync} />
+        <FormApp store={store} useRecordSync={practicing ? noRecordSync : useRecordSync} practice={practicing} />
       </I18nContext.Provider>
     </ThemeProvider>
     </PageCrash>

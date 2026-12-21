@@ -2,6 +2,8 @@ import { useMemo } from "react";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Chip from "@mui/material/Chip";
+import MenuItem from "@mui/material/MenuItem";
+import TextField from "@mui/material/TextField";
 import IconButton from "@mui/material/IconButton";
 import Paper from "@mui/material/Paper";
 import Stack from "@mui/material/Stack";
@@ -45,6 +47,8 @@ export function FormPanel({ controller, state, hidden, plotAway, onShowList }: {
   const filterLabel = state.filter !== "all" ? t(`filter.${state.filter}`) : null;
   // and so does the search, which stays when the list is hidden and a plot opened from it
   const query = state.query.trim();
+  // A plot opened with "Jump to plot": shown and practised on, nothing saved; no arrows (it may be in no list)
+  const practice = state.practice;
 
   return (
     <Paper square elevation={0} component="section" aria-label={t("form.label")} data-testid="form-panel" sx={{
@@ -55,15 +59,24 @@ export function FormPanel({ controller, state, hidden, plotAway, onShowList }: {
         <Tooltip title={t("showList")}>
           <IconButton size="small" onClick={onShowList} aria-label={t("showList")} data-testid="show-list"><FormatListBulletedIcon /></IconButton>
         </Tooltip>
-        <Tooltip title={t("form.prev")}>
-          <span><IconButton size="small" onClick={() => controller.step(-1)} disabled={!prev} aria-label={t("form.prev")} data-testid="form-prev" {...{ [HANDS_FOCUS]: true }}><ChevronLeftIcon /></IconButton></span>
-        </Tooltip>
+        {!practice && (
+          <Tooltip title={t("form.prev")}>
+            <span><IconButton size="small" onClick={() => controller.step(-1)} disabled={!prev} aria-label={t("form.prev")} data-testid="form-prev" {...{ [HANDS_FOCUS]: true }}><ChevronLeftIcon /></IconButton></span>
+          </Tooltip>
+        )}
         {/* The plot on its line, never squeezed by the rest (the panel may be 380 px wide), which goes on a line below */}
         <Stack sx={{ flex: 1, minWidth: 0, px: 0.5 }}>
           <Stack direction="row" spacing={1} sx={{ alignItems: "center", minWidth: 0 }}>
             <Typography variant="subtitle1" noWrap sx={{ fontWeight: 600, lineHeight: 1.4 }} data-testid="form-title">{t("form.title", { id: plotLabel(state.labels, id) })}</Typography>
-            <Chip size="small" variant="outlined" color={STATUS_CHIP[status]} label={t(`status.${status}`)} data-testid="form-status" />
+            {practice ? (
+              <Tooltip title={t("practice.tip")}>
+                <Chip size="small" color="info" label={t("practice.chip")} data-testid="form-practice" />
+              </Tooltip>
+            ) : (
+              <Chip size="small" variant="outlined" color={STATUS_CHIP[status]} label={t(`status.${status}`)} data-testid="form-status" />
+            )}
           </Stack>
+          {practice ? <PracticeStart controller={controller} practice={practice} /> : (
           <Stack direction="row" spacing={1} sx={{ alignItems: "center", minWidth: 0, minHeight: 20 }}>
             <Tooltip title={t("progress", { saved: counts.saved, total: counts.total, pct })}>
               <Typography variant="caption" color="text.secondary" noWrap sx={{ flex: "none", lineHeight: 1.4 }} data-testid="form-progress">
@@ -85,10 +98,13 @@ export function FormPanel({ controller, state, hidden, plotAway, onShowList }: {
               </Tooltip>
             )}
           </Stack>
+          )}
         </Stack>
-        <Tooltip title={t("form.next")}>
-          <span><IconButton size="small" onClick={() => controller.step(1)} disabled={!next} aria-label={t("form.next")} data-testid="form-next" {...{ [HANDS_FOCUS]: true }}><ChevronRightIcon /></IconButton></span>
-        </Tooltip>
+        {!practice && (
+          <Tooltip title={t("form.next")}>
+            <span><IconButton size="small" onClick={() => controller.step(1)} disabled={!next} aria-label={t("form.next")} data-testid="form-next" {...{ [HANDS_FOCUS]: true }}><ChevronRightIcon /></IconButton></span>
+          </Tooltip>
+        )}
         <Tooltip title={t("form.close")}>
           <IconButton size="small" onClick={controller.closeForm} aria-label={t("form.close")} data-testid="form-close"><CloseIcon /></IconButton>
         </Tooltip>
@@ -113,5 +129,30 @@ export function FormPanel({ controller, state, hidden, plotAway, onShowList }: {
         )}
       </Box>
     </Paper>
+  );
+}
+
+/**
+ * The plot practised on, under its title: what its form starts from (an answer given to it, or an empty form), or why
+ * no answer is shown (it is the person's own plot still to assess).
+ */
+function PracticeStart({ controller, practice }: { controller: MapController; practice: NonNullable<UiState["practice"]> }) {
+  const t = useT();
+  if (practice.toDo) {
+    return <Typography variant="caption" color="warning.main" sx={{ lineHeight: 1.4 }} data-testid="practice-todo">{t("practice.toDo")}</Typography>;
+  }
+  if (practice.answers.length === 0) {
+    return <Typography variant="caption" color="text.secondary" sx={{ lineHeight: 1.4 }} data-testid="practice-none">{t("practice.noAnswers")}</Typography>;
+  }
+  return (
+    <TextField select size="small" variant="standard" value={practice.startedFrom} label={t("practice.startFrom")}
+      onChange={(e) => void controller.practiceFrom(Number(e.target.value))}
+      sx={{ mt: 0.25, minWidth: 0, maxWidth: "100%", "& .MuiInputBase-input": { fontSize: "0.8rem", py: 0.25 } }}
+      slotProps={{ htmlInput: { "data-testid": "practice-start" } }}>
+      {practice.answers.map((a, i) => (
+        <MenuItem key={i} value={i}>{t(a.submitted ? "practice.answerSubmitted" : "practice.answerDraft", { name: a.operator })}</MenuItem>
+      ))}
+      <MenuItem value={-1}>{t("practice.empty")}</MenuItem>
+    </TextField>
   );
 }

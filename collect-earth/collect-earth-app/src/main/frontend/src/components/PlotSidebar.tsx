@@ -15,6 +15,7 @@ import TextField from "@mui/material/TextField";
 import ToggleButton from "@mui/material/ToggleButton";
 import ToggleButtonGroup from "@mui/material/ToggleButtonGroup";
 import Tooltip from "@mui/material/Tooltip";
+import { JumpToPlot } from "./JumpToPlot";
 import Typography from "@mui/material/Typography";
 import MenuOpenIcon from "@mui/icons-material/MenuOpen";
 import SearchIcon from "@mui/icons-material/Search";
@@ -154,6 +155,8 @@ export function PlotSidebar({ controller, state, onHide }: { controller: MapCont
           data-testid="next-unfinished" {...{ [HANDS_FOCUS]: true }}>
           {t("nextUnfinished")}
         </Button>
+        {/* Any plot of the project, to show and practise on: nothing saved */}
+        <JumpToPlot controller={controller} />
       </Stack>
 
       <Divider />

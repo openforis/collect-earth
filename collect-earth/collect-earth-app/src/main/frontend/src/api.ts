@@ -52,10 +52,11 @@ export async function fetchStatuses(since: number | null): Promise<{ now: number
  * else answered, which the person corrects (CorrectionService): always the generated form, which saves it apart from
  * the local database (a project's own balloon would store it as the person's record)
  */
-export function formUrl(feature: PlotFeature, webForm = "generated", language = "en", training = false, correction = false): string {
-  if (webForm !== "balloon" || correction) {
+export function formUrl(feature: PlotFeature, webForm = "generated", language = "en", training = false, correction = false, practice = false): string {
+  // A plot practised on ("Jump to plot") has the generated form too, which keeps its answers in memory only
+  if (webForm !== "balloon" || correction || practice) {
     return earthBase() + "form?id=" + encodeURIComponent(feature.properties.id) + "&lang=" + encodeURIComponent(language)
-      + (training ? "&training=1" : "") + (correction ? "&correction=1" : "");
+      + (training ? "&training=1" : "") + (correction ? "&correction=1" : "") + (practice ? "&practice=1" : "");
   }
   const params = Object.entries(feature.properties).map(
     ([k, v]) => encodeURIComponent(k) + "=" + encodeURIComponent(v ?? ""));

@@ -88,10 +88,11 @@ export type UseRecordSync = (key: string, saveState: SaveState) => { cloud: bool
 
 /**
  * height: the form's, the window's unless the page puts it in a box of its own (the designer's preview, in a dialog);
- * labelExtra: see LabelExtra
+ * labelExtra: see LabelExtra; practice: a plot opened to practise on (Collect Earth's "Jump to plot"), whose answers are
+ * stored and sent nowhere: the form says so, at the top and in place of the save status
  */
-export function FormApp({ store, useRecordSync, height = "100vh", labelExtra }: { store: FormStore; useRecordSync: UseRecordSync;
-  height?: string; labelExtra?: LabelExtra }) {
+export function FormApp({ store, useRecordSync, height = "100vh", labelExtra, practice = false }: { store: FormStore; useRecordSync: UseRecordSync;
+  height?: string; labelExtra?: LabelExtra; practice?: boolean }) {
   const state = useSyncExternalStore(store.subscribe, store.getState);
   const t = useT();
   useEffect(() => { void store.load(); }, [store]);
@@ -115,13 +116,13 @@ export function FormApp({ store, useRecordSync, height = "100vh", labelExtra }: 
   }
   return (
     <LabelExtraContext.Provider value={labelExtra ?? null}>
-      <ReadyForm store={store} state={state} model={state.model} useRecordSync={useRecordSync} height={height} />
+      <ReadyForm store={store} state={state} model={state.model} useRecordSync={useRecordSync} height={height} practice={practice} />
     </LabelExtraContext.Provider>
   );
 }
 
-function ReadyForm({ store, state, model, useRecordSync, height }: { store: FormStore; state: FormState; model: FormModel; useRecordSync: UseRecordSync;
-  height: string }) {
+function ReadyForm({ store, state, model, useRecordSync, height, practice }: { store: FormStore; state: FormState; model: FormModel; useRecordSync: UseRecordSync;
+  height: string; practice: boolean }) {
   const t = useT();
   const content = useRef<HTMLDivElement>(null);
   // What the footer says of the save: on this computer, and in a cloud project whether the plot was sent (cloud.ts)
@@ -606,6 +607,9 @@ function ReadyForm({ store, state, model, useRecordSync, height }: { store: Form
         </Box>
       )}
 
+      {/* A plot opened to practise on: nothing answered is kept, which is said before anything else */}
+      {practice && <Alert severity="info" data-testid="entry-practice" sx={BANNER_SX}>{t("entry.practice")}</Alert>}
+
       {/* Over the questions, never scrolled away: a plot submitted already, which the first change takes back, and then
           the call to submit it again */}
       {state.unsubmitted ? (
@@ -692,7 +696,9 @@ function ReadyForm({ store, state, model, useRecordSync, height }: { store: Form
         </Box>
         {/* a query of its width: too narrow for the words (Submit and Next both shown in a narrow panel), only the icon */}
         <Box sx={{ flex: 1, minWidth: 0, display: "flex", justifyContent: "center", containerType: "inline-size" }}>
-          <SaveStatus state={state.saveState} view={saveShown} />
+          {practice
+            ? <Chip size="small" variant="outlined" color="info" label={t("entry.practiceStatus")} data-testid="entry-save-state" data-state="practice" sx={{ maxWidth: "100%" }} />
+            : <SaveStatus state={state.saveState} view={saveShown} />}
         </Box>
         <Stack direction="row" spacing={1} sx={{ flex: "none", justifyContent: "flex-end", alignItems: "center" }}>
           {(next < 0 || ready) && !finished && <SubmitButton store={store} state={state} />}
