@@ -313,3 +313,16 @@ export interface PlotPageAnswer {
   /** Set when the survey's coordinates are not latitude and longitude: no place is given. */
   unsupportedSrs?: string;
 }
+
+/**
+ * One plot to practise on in Collect Earth ("Jump to plot", GET /plots/:plot/practice, any member): nothing done on it
+ * is stored or sent. `csv`: a plot file of that plot alone, as Collect Earth gets its plot files (the round and note
+ * columns the server adds); `answers`: the answers given to it, the submitted first, then by time (none to someone who
+ * still has the plot to assess: `toDo`).
+ */
+export interface PracticePlotAnswer {
+  plot: string;
+  csv: string;
+  answers: { operator: string; submitted: boolean; modifiedOn: number; xml: string }[];
+  toDo: boolean;
+}
