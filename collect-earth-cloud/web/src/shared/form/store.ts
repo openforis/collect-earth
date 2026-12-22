@@ -216,13 +216,7 @@ export function previousOf(data: unknown, ownId: string, survey: string | null):
 }
 
 async function fetchWithTimeout(server: FormServer, path: string, init?: RequestInit, timeout = REQUEST_TIMEOUT): Promise<Response> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeout);
-  try {
-    return await server.fetch(path, { ...init, signal: controller.signal });
-  } finally {
-    clearTimeout(timer);
-  }
+  return server.fetch(path, { ...init, signal: AbortSignal.timeout(timeout) });
 }
 
 async function getJson<T>(server: FormServer, path: string): Promise<T> {
