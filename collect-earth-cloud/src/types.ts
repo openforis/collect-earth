@@ -451,7 +451,7 @@ export type RecordXml = Pick<RecordRow, 'recordKey' | 'operator' | 'step' | 'xml
 export const DEFAULT_PROGRESS_SETTINGS: ProgressSettings = { deadline: null, targetPlots: null, quietDays: 3 };
 
 /** A view of the analysis page shared with the team (src/wire/analysis.ts). */
-export type { SharedAnalysisView } from './wire/analysis.js';
+export type { AnalysisReport, SharedAnalysisView } from './wire/analysis.js';
 
 /** The coordinator's decision on one plot unit (the plot as the quality figures pair it). */
 export interface QualityDecision {

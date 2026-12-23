@@ -6,6 +6,7 @@ import ListItemButton from "@mui/material/ListItemButton";
 import ListItemIcon from "@mui/material/ListItemIcon";
 import ListItemText from "@mui/material/ListItemText";
 import { alpha } from "@mui/material/styles";
+import Article from "@mui/icons-material/ArticleOutlined";
 import Assignment from "@mui/icons-material/AssignmentOutlined";
 import Checklist from "@mui/icons-material/Checklist";
 import ExpandMore from "@mui/icons-material/ExpandMore";
@@ -52,6 +53,7 @@ const ICONS: Record<Exclude<ProjectTab, "setup" | "data">, ReactElement> = {
 
 const DATA_ICONS: Record<ProjectView<"data">, ReactElement> = {
   analysis: <PivotTableChart />,
+  reports: <Article />,
   export: <Download />,
   import: <Upload />,
 };

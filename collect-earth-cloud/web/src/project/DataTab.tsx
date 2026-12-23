@@ -33,10 +33,11 @@ const FORMAT_LABELS = { csv: "data.formatCsv", geojson: "data.formatGeojson", km
 const RECORDS_LABELS = { all: "data.records.all", last: "data.records.last", date: "data.records.date", answer: "data.records.answer" } as const;
 type RecordsChoice = keyof typeof RECORDS_LABELS;
 
+const Reports = lazy(() => import("./Reports").then((m) => ({ default: m.Reports })));
 // With the pivot's engine: loaded when shown
 const AnalysisSection = lazy(() => import("../pages/AnalysisPage").then((m) => ({ default: m.AnalysisSection })));
 
-/** The Data tab, one view at a time: analysing the data, exporting it, importing it. */
+/** The Data tab, one view at a time: analysing the data, the reports made of it, exporting it, importing it. */
 export function DataTab({ projectId, view }: { projectId: string; view: ProjectView<"data"> }) {
   const t = useT();
   const local = useLocalMode();
@@ -49,6 +50,7 @@ export function DataTab({ projectId, view }: { projectId: string; view: ProjectV
       {view === "analysis" && <AnalysisSection projectId={projectId} />}
       {/* A repeat survey: how the land changed since the earlier period (docs/plans/2026-11-11-repeat-survey.md) */}
       {view === "analysis" && !local && <ChangeCard projectId={projectId} />}
+      {view === "reports" && <Reports projectId={projectId} />}
       {view === "export" && <ExportData projectId={projectId} />}
       {view === "import" && <CollectImport projectId={projectId} />}
     </Stack>

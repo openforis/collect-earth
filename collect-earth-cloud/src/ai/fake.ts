@@ -11,6 +11,7 @@ import type { AiCall, AiClient, AiRequest, AiResponse } from './client.js';
 import { ANSWER_CHECK_SYSTEM, TOPIC_CHECK_SYSTEM } from './prompts.js';
 import { CHECK_SCHEMA } from './check.js';
 import { ANSWER_SCHEMA, REPORT_SCHEMA } from './run.js';
+import { REPORT_DRAFT_SCHEMA } from './analysisReports.js';
 import { VIEWS_SCHEMA, type AnalysisStructure } from './analysisViews.js';
 import { SURVEY_ASK_SCHEMA, SURVEY_REVIEW_SCHEMA, SURVEY_SUMMARY_SCHEMA } from './surveyReview.js';
 import {
@@ -87,7 +88,8 @@ function respond(req: AiRequest): { text: string | null; calls: AiCall[] } {
   if (req.responseSchema === CHECK_SCHEMA) return json({ ok: true });
   if (req.responseSchema === REPORT_SCHEMA) return json(report(req));
   if (req.responseSchema === ANSWER_SCHEMA) return json(answer(req));
-  if (req.responseSchema === VIEWS_SCHEMA) return json(views(req));
+  if (req.responseSchema === VIEWS_SCHEMA) return json(views(structureOf(req)));
+  if (req.responseSchema === REPORT_DRAFT_SCHEMA) return json(reportDraft(req));
   if (req.responseSchema === DESCRIBE_SCHEMA) return json(describeRule(req));
   if (req.responseSchema === SUGGEST_SCHEMA) return json(suggestRules(req));
   if (req.responseSchema === TRANSLATE_SCHEMA) return json(translate(req));
@@ -126,11 +128,9 @@ function respond(req: AiRequest): { text: string | null; calls: AiCall[] } {
 }
 
 /** Views of the analysis page: the survey's first two code questions, counted and side by side. */
-function views(req: AiRequest): { views: unknown[] } {
-  const line = firstText(req).split('\n').find((l) => l.startsWith('{')) ?? '{}';
-  const structure = (JSON.parse(line) as { survey_structure?: AnalysisStructure }).survey_structure;
+function views(structure: AnalysisStructure | undefined): { views: Record<string, unknown>[] } {
   const codes = (structure?.columns ?? []).filter((c) => c.type === 'code' && c.source === 'answer');
-  const out: unknown[] = [];
+  const out: Record<string, unknown>[] = [];
   if (codes[0]) {
     out.push({ title: `${PREFIX}${codes[0].label}`, why: 'How many plots have each answer.', rows: [codes[0].id], columns: [], measures: ['plots'], chart: 'hbars', filters: [], order: 'largest' });
   }
@@ -138,6 +138,18 @@ function views(req: AiRequest): { views: unknown[] } {
     out.push({ title: `${PREFIX}${codes[0].label} by ${codes[1].label}`, why: 'The two questions side by side.', rows: [codes[0].id], columns: [codes[1].id], measures: ['plots'], chart: 'stacked', filters: [], order: 'name' });
   }
   return { views: out };
+}
+
+/** The structure of the survey in a turn of the analysis (one table's, or a report's list of them). */
+function structureOf<T = AnalysisStructure>(req: AiRequest): T | undefined {
+  const line = firstText(req).split('\n').find((l) => l.startsWith('{')) ?? '{}';
+  return (JSON.parse(line) as { survey_structure?: T }).survey_structure;
+}
+
+/** A report of those views, over the plots. */
+function reportDraft(req: AiRequest): unknown {
+  const { views: sections } = views(structureOf<AnalysisStructure[]>(req)?.[0]);
+  return { title: `${PREFIX}Results of the survey`, text: `${PREFIX}the main questions of the survey, one by one.`, sections: sections.map((s) => ({ ...s, table: 'plot', text: `${PREFIX}${String(s.why)}` })) };
 }
 
 /** The survey designer's help: the structure and the JSON lines of the first turn */

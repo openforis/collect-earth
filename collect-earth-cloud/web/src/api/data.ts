@@ -8,6 +8,12 @@ import type {
   ListItem,
   ProposedView,
   ProposedViewsAnswer,
+  AnalysisReport,
+  AnalysisReportInput,
+  AnalysisReportSaved,
+  AnalysisReportsAnswer,
+  ReportDraft,
+  ReportWish,
   SharedAnalysisView,
   SharedAnalysisViewInput,
   SharedAnalysisViewsAnswer,
@@ -97,10 +103,19 @@ export type {
   AnalysisSummary,
   AnalysisColumn,
   AnalysisModel,
+  AnalysisReport,
+  AnalysisReportInput,
+  AnalysisReportSaved,
+  AnalysisReportSection,
   AnalysisTable,
   AreasSource,
   ColumnType,
   ListItem,
+  ReportDraft,
+  ReportLength,
+  ReportReaders,
+  ReportTopic,
+  ReportWish,
   ProposedFilter,
   ProposedView,
   ViewShow,
@@ -153,6 +168,27 @@ export async function proposeAnalysisViews(projectId: string, table: string, lan
 
 export async function deleteSharedAnalysisView(projectId: string, name: string, table: string): Promise<SharedAnalysisView[]> {
   return (await request<SharedAnalysisViewsAnswer>("DELETE", `${p(projectId)}/analysis/views?${new URLSearchParams({ name, table })}`)).views;
+}
+
+/** The reports saved in the project (Data > Reports), for its coordinators. */
+export async function getAnalysisReports(projectId: string): Promise<AnalysisReport[]> {
+  return (await request<AnalysisReportsAnswer>("GET", `${p(projectId)}/analysis/reports`)).reports;
+}
+
+/** Saves a new report (`id` null) or another version of one: refused (409 report_changed) when someone saved it after `basedOn`. */
+export function saveAnalysisReport(projectId: string, id: string | null, report: AnalysisReportInput): Promise<AnalysisReportSaved> {
+  return id === null
+    ? request("POST", `${p(projectId)}/analysis/reports`, { json: report })
+    : request("PUT", `${p(projectId)}/analysis/reports/${encodeURIComponent(id)}`, { json: report });
+}
+
+export async function deleteAnalysisReport(projectId: string, id: string): Promise<AnalysisReport[]> {
+  return (await request<AnalysisReportsAnswer>("DELETE", `${p(projectId)}/analysis/reports/${encodeURIComponent(id)}`)).reports;
+}
+
+/** A report outlined by the AI assistant, from the survey's structure and the wizard's answers; counted as the views are. */
+export function draftAnalysisReport(projectId: string, wish: ReportWish): Promise<ReportDraft> {
+  return request("POST", `${p(projectId)}/analysis/reports/draft`, { json: wish });
 }
 
 /** The signed-in person's own page ("My work", any member). */

@@ -188,4 +188,64 @@ export interface ProposedViewsAnswer {
   views: ProposedView[];
 }
 
+// --- reports: views of the analysis put together, with words, and saved in the project (coordinators) ---
+
+/** One part of a report: its words and the view it draws (as a shared view is kept), from the data of the day it is opened. */
+export interface AnalysisReportSection {
+  id: string;
+  title: string;
+  text: string;
+  table: string;
+  language: string;
+  config: Record<string, unknown>;
+}
+
+export interface AnalysisReport {
+  id: string;
+  title: string;
+  /** The introduction, under the title. */
+  text: string;
+  sections: AnalysisReportSection[];
+  savedBy: string;
+  savedAt: number;
+}
+
+/** GET /v1/projects/:pid/analysis/reports, and DELETE …/reports/:rid: every report of the project, after the change. */
+export interface AnalysisReportsAnswer {
+  reports: AnalysisReport[];
+}
+
+/** POST …/analysis/reports and PUT …/reports/:rid answer with the report saved, among all of them. */
+export interface AnalysisReportSaved extends AnalysisReportsAnswer {
+  id: string;
+}
+
+/** What is saved: `basedOn` (PUT) is the savedAt of the report that was changed; saved by someone since, 409 `report_changed`. */
+export interface AnalysisReportInput extends Pick<AnalysisReport, 'title' | 'text' | 'sections'> {
+  basedOn?: number;
+}
+
+export type ReportTopic = 'results' | 'change' | 'work' | 'other';
+export type ReportReaders = 'technical' | 'managers' | 'public';
+export type ReportLength = 'short' | 'medium' | 'long';
+
+/** POST …/analysis/reports/draft: what the wizard asked the coordinator. */
+export interface ReportWish {
+  topic: ReportTopic;
+  readers: ReportReaders;
+  length: ReportLength;
+  /** Questions of the plots' table the report must be about, by their names in the model (none: the assistant chooses). */
+  questions: string[];
+  /** What else it must show, in the coordinator's words; needed for the topic "other". */
+  request?: string;
+  language: string;
+}
+
+/** A report outlined by the AI assistant from the survey's structure: it never saw the data, so its words state no figure. */
+export interface ReportDraft {
+  title: string;
+  text: string;
+  sections: { table: string; text: string; view: ProposedView }[];
+}
+
 // --- the uncertainty analysis, the areas and the IPCC exports: their types are in data.ts and plotFiles.ts ---

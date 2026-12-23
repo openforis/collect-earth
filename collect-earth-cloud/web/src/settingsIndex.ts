@@ -55,6 +55,7 @@ export const SETTING_PLACES: readonly SettingPlace[] = [
   // ---- Data ----
   { id: "data-analysis", tab: "data", view: "analysis", title: "analysis.title", words: ["analysis.cardText.short", "uncertainty.open"] },
   { id: "data-change", tab: "data", view: "analysis", title: "change.titleShort", words: ["change.intro.short"], notLocal: true },
+  { id: "data-reports", tab: "data", view: "reports", title: "view.data.reports", words: ["reports.explain.short", "reports.new"], notLocal: true },
   { id: "data-export", tab: "data", view: "export", title: "data.title", words: ["data.explain", "data.format", "data.labels"] },
   { id: "data-ipcc", tab: "data", view: "export", title: "ipcc.title", words: ["ipcc.explain.short"], notLocal: true },
   { id: "data-backup", tab: "data", view: "export", title: "backup.title", words: ["backup.explain.short"], notLocal: true },

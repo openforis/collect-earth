@@ -1,6 +1,6 @@
 // Smoke test of the analysis page's server side on a THROWAWAY PostgreSQL (it drops and creates the database
-// `ceanalysis` and the role `ce_analysis_app`): migration 027 (projects.analysis_views), GET /analysis as the app role,
-// and the views shared with the team through the routes, kept apart between two projects by RLS.
+// `ceanalysis` and the role `ce_analysis_app`): migrations 027 and 057 (projects.analysis_views, analysis_reports), GET /analysis as the app role,
+// and the views shared with the team and the reports through the routes, kept apart between two projects by RLS.
 //
 //   docker run -d --rm --name ce-pg-smoke -e POSTGRES_PASSWORD=pw -p 55481:5432 postgres:16
 //   npx tsx scripts/pg-smoke-analysis.mts 55481        (the superuser is postgres / pw on localhost)
@@ -63,9 +63,20 @@ check('GET /analysis as the app role', res.statusCode === 200 && body.tables[0].
 const view = { name: 'Land use', table: 'plot', language: 'en', config: { plugin: 'Y Bar', group_by: ['Land Use 2025'] } };
 check('PUT a shared view', (await call('PUT', a, '/analysis/views', view)).statusCode === 200);
 const seen = (await call('GET', a, '/analysis/views', undefined, {}, maria)).json().views;
-check('the collector sees it, as saved', seen.length === 1 && seen[0].config.plugin === 'Y Bar' && seen[0].savedBy === 'owner', seen);
+check('the collector sees it, as saved, but not who shared it', seen.length === 1 && seen[0].config.plugin === 'Y Bar' && seen[0].savedBy === '', seen);
 check("the other project's views are its own", (await call('GET', b, '/analysis/views')).json().views.length === 0);
 check('DELETE it', (await call('DELETE', a, '/analysis/views?name=Land%20use&table=plot')).json().views.length === 0);
+
+const report = (title: string, over = {}) => ({ title, text: '', sections: [{ title: 'Land use', text: '', table: 'plot', language: 'en', config: { plugin: 'X Bar' } }], ...over });
+// Saved at once by two coordinators: neither is lost
+const made = await Promise.all(['One', 'Two', 'Three'].map((title) => call('POST', a, '/analysis/reports', report(title))));
+check('three reports saved at once', made.every((r) => r.statusCode === 200), made.map((r) => r.body));
+const reports = (await call('GET', a, '/analysis/reports')).json().reports;
+check('all three are kept', reports.map((r: any) => r.title).join() === 'One,Three,Two' && reports[0].savedBy === 'owner', reports);
+const changed = await Promise.all(['A', 'B'].map((title) => call('PUT', a, `/analysis/reports/${reports[0].id}`, report(title, { basedOn: reports[0].savedAt }))));
+check('one changed twice at once from the same version: one is refused', changed.map((r) => r.statusCode).sort().join() === '200,409', changed.map((r) => r.body));
+check("the other project's reports are its own", (await call('GET', b, '/analysis/reports')).json().reports.length === 0);
+check('DELETE a report', (await call('DELETE', a, `/analysis/reports/${reports[0].id}`)).json().reports.length === 2);
 
 await app.close();
 console.log(failures ? `${failures} FAILED` : 'all ok');

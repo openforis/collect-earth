@@ -22,6 +22,7 @@ import FilterAlt from "@mui/icons-material/FilterAlt";
 import Search from "@mui/icons-material/Search";
 import { useEffect, useMemo, useState } from "react";
 import { filterValues, withRangeFilter, withValuesFilter, type Filter } from "../../analysisQuestion";
+import { countedColumns, countedOf, hasCounted } from "../../analysisCounted";
 import type { Cube, CubeColumn } from "../../analysisView";
 import { formatNumber } from "../../format";
 import { useApp } from "../../appContext";
@@ -51,6 +52,13 @@ export function filterText(column: string, filters: readonly Filter[], t: Return
     .filter(([c]) => c === column)
     .map(([c, op, v]) => `${c} ${op} ${v === null || v === undefined ? "" : show(v)}`.trim())
     .join(" · ");
+}
+
+/** What a view counts and its filters, in words: the line under it in a report. */
+export function viewNote(cube: Cube, filters: readonly Filter[], t: ReturnType<typeof useT>): string {
+  const counted = new Set(countedColumns(cube));
+  const fields = [...new Set(filters.map(([c]) => c).filter((c) => !counted.has(c)))];
+  return [hasCounted(cube) ? t(`analysis.counted.${countedOf(cube, filters)}`) : "", ...fields.map((c) => filterText(c, filters, t))].filter((x) => x).join(" · ");
 }
 
 /**

@@ -11,15 +11,18 @@ import type { AiRunService, RunRequest } from '../ai/service.js';
 import type { Config } from '../config.js';
 import { requirePlatformAdmin, requireProjectMembership } from '../plugins/projectAuth.js';
 import type { Store } from '../store/store.js';
-import type { AiRunRow, AiRunSummary } from '../types.js';
+import type { AiRunRow, AiRunSummary, ServerSettings } from '../types.js';
+import type { AnalysisModel } from '../analysis.js';
 import type { AiRunAnswer, AiRunListed, AiRunsAnswer, AiRunStarted } from '../wire/ai.js';
-import type { ProposedViewsAnswer } from '../wire/analysis.js';
+import type { ProposedViewsAnswer, ReportDraft, ReportWish } from '../wire/analysis.js';
 import type { ProjectAi } from '../wire/projectSettings.js';
 import { areasSource, modelOf } from './analysis.js';
 
 /** Runs listed by default, and at most. */
 export const DEFAULT_LISTED_RUNS = 50;
 export const MAX_LISTED_RUNS = 200;
+/** Questions a report can be asked to be about, at most. */
+const MAX_REPORT_QUESTIONS = 12;
 /** Invisible and control characters taken out of a free question (as run.ts does). */
 const INVISIBLE = /[\p{Cf}\u0000-\u0009\u000B-\u001F\u007F]/gu;
 
@@ -202,6 +205,35 @@ export async function registerAiRoutes(app: FastifyInstance, store: Store, confi
     });
   });
 
+  /** The server's settings when the project may ask the assistant now; else null, the refusal sent. */
+  async function usableSettings(projectId: string, reply: FastifyReply): Promise<ServerSettings | null> {
+    const [settings, enabled] = await Promise.all([store.getSettings(), store.isAiEnabled(projectId)]);
+    if (!aiAvailable(config, settings) || !runs.hasClient) {
+      await reply.code(409).send(UNAVAILABLE);
+      return null;
+    }
+    if (!enabled) {
+      await reply.code(409).send(NOT_ENABLED);
+      return null;
+    }
+    return settings;
+  }
+
+  /** The model of the project's survey, and whether it has areas; else null, the refusal sent. */
+  async function surveyToAnalyse(projectId: string, reply: FastifyReply): Promise<{ model: AnalysisModel; hasAreas: boolean } | null> {
+    const cep = await store.getCep(projectId);
+    if (!cep) {
+      await reply.code(404).send({ error: 'no_project_file', reason: 'Upload the project file first: the views are worked out from its survey.' });
+      return null;
+    }
+    const parsed = modelOf(cep);
+    if (!parsed) {
+      await reply.code(409).send({ error: 'survey_unreadable', reason: 'The survey of the project file cannot be read.' });
+      return null;
+    }
+    return { model: parsed.model, hasAreas: (await areasSource(store, projectId, parsed)) !== null };
+  }
+
   // Views for the analysis page, proposed from the survey's structure (src/ai/analysisViews.ts): the model is sent the
   // questions, their labels and code lists, never a plot, an answer or a person. Waited for (one call, no tools), and
   // counted as a run of its own kind against the project's limits. With `request` (what the coordinator typed), the view
@@ -211,13 +243,8 @@ export async function registerAiRoutes(app: FastifyInstance, store: Store, confi
     if (!userId) {
       return reply.code(403).send(SESSION_REQUIRED);
     }
-    const [settings, enabled] = await Promise.all([store.getSettings(), store.isAiEnabled(projectId)]);
-    if (!aiAvailable(config, settings) || !runs.hasClient) {
-      return reply.code(409).send(UNAVAILABLE);
-    }
-    if (!enabled) {
-      return reply.code(409).send(NOT_ENABLED);
-    }
+    const settings = await usableSettings(projectId, reply);
+    if (!settings) return reply;
     const body = (request.body ?? {}) as { table?: unknown; language?: unknown; request?: unknown };
     const table = body.table === undefined ? 'plot' : body.table;
     const language = body.language === undefined ? 'en' : body.language;
@@ -228,16 +255,9 @@ export async function registerAiRoutes(app: FastifyInstance, store: Store, confi
     if (body.request !== undefined && (wish === '' || wish.length > MAX_REQUEST_CHARS)) {
       return reply.code(400).send(bad(`request must have 1 to ${MAX_REQUEST_CHARS} characters`));
     }
-    const cep = await store.getCep(projectId);
-    if (!cep) {
-      return reply.code(404).send({ error: 'no_project_file', reason: 'Upload the project file first: the views are worked out from its survey.' });
-    }
-    const parsed = modelOf(cep);
-    if (!parsed) {
-      return reply.code(409).send({ error: 'survey_unreadable', reason: 'The survey of the project file cannot be read.' });
-    }
-    const hasAreas = (await areasSource(store, projectId, parsed)) !== null;
-    const structure = analysisStructure(parsed.model, table, language as string, hasAreas);
+    const survey = await surveyToAnalyse(projectId, reply);
+    if (!survey) return reply;
+    const structure = analysisStructure(survey.model, table, language as string, survey.hasAreas);
     if (!structure) {
       return reply.code(400).send(bad('the survey has no such table'));
     }
@@ -247,6 +267,36 @@ export async function registerAiRoutes(app: FastifyInstance, store: Store, confi
       return reply.header('cache-control', 'no-store').send({ views: out.views } satisfies ProposedViewsAnswer);
     }
     return sendOneCallRefusal(reply, out, settings);
+  });
+
+  // A report outlined for the wizard of Data > Reports (src/ai/analysisReports.ts): as the views, from the survey's
+  // structure only, one call waited for and counted as they are. Nothing is saved: the coordinator checks it first.
+  app.post('/v1/projects/:pid/analysis/reports/draft', admin, async (request: FastifyRequest, reply: FastifyReply) => {
+    const { projectId, userId } = request.membership!;
+    if (!userId) {
+      return reply.code(403).send(SESSION_REQUIRED);
+    }
+    const settings = await usableSettings(projectId, reply);
+    if (!settings) return reply;
+    const wish = reportWish(request.body);
+    if (typeof wish === 'string') {
+      return reply.code(400).send(bad(wish));
+    }
+    const survey = await surveyToAnalyse(projectId, reply);
+    if (!survey) return reply;
+    const structures = survey.model.tables
+      .map((x) => analysisStructure(survey.model, x.name, wish.language, survey.hasAreas))
+      .filter((x) => x !== null)
+      .sort((a, b) => Number(b.table === 'plot') - Number(a.table === 'plot'));
+    const known = new Set(structures[0]?.columns.map((c) => c.id));
+    if (wish.questions.some((q) => !known.has(q))) {
+      return reply.code(400).send(bad('questions must be names of questions of the plots'));
+    }
+    await runs.failStale(projectId);
+    const out = await runs.draftReport(projectId, userId, wish, structures, settings);
+    if (!out.ok) return sendOneCallRefusal(reply, out, settings);
+    if (!out.draft) return reply.code(502).send({ error: 'ai_failed', code: 'invalid_answer', reason: FAILURE_MESSAGES.invalid_answer });
+    return reply.header('cache-control', 'no-store').send(out.draft satisfies ReportDraft);
   });
 
   // Reading the runs needs a person too, as starting them: a project token is no one, and
@@ -282,6 +332,22 @@ export async function registerAiRoutes(app: FastifyInstance, store: Store, confi
     }
     return reply.send(runOf(run));
   });
+}
+
+const isOneOf = <T extends string>(all: readonly T[], v: unknown): v is T => (all as readonly unknown[]).includes(v);
+
+/** The body of POST …/analysis/reports/draft, or what is wrong with it. */
+function reportWish(body: unknown): ReportWish | string {
+  const b = (body ?? {}) as Record<string, unknown>;
+  const { topic, readers, length, language = 'en', questions = [] } = b;
+  if (!isOneOf(['results', 'change', 'work', 'other'] as const, topic)) return 'topic must be results, change, work or other';
+  if (!isOneOf(['technical', 'managers', 'public'] as const, readers)) return 'readers must be technical, managers or public';
+  if (!isOneOf(['short', 'medium', 'long'] as const, length)) return 'length must be short, medium or long';
+  if (!isOneOf(AI_LANGUAGES, language)) return `language must be one of ${AI_LANGUAGES.join(', ')}`;
+  if (!Array.isArray(questions) || questions.length > MAX_REPORT_QUESTIONS || !questions.every((q) => typeof q === 'string')) return `questions must be at most ${MAX_REPORT_QUESTIONS} names`;
+  const request = typeof b.request === 'string' ? b.request.replace(INVISIBLE, '').trim() : '';
+  if (request.length > MAX_REQUEST_CHARS || (topic === 'other' && !request)) return `request must have at most ${MAX_REQUEST_CHARS} characters, and at least one for the topic other`;
+  return { topic, readers, length, language, questions: questions as string[], ...(request ? { request } : {}) };
 }
 
 type Refused = { status: 400 | 404; body: { error: string; reason: string } };

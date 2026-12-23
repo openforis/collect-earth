@@ -27,7 +27,7 @@ import { ErrorAlert } from "../components/ErrorAlert";
 import { Explain, MoreInfo } from "../components/Explain";
 import { Loading } from "../components/Loading";
 import { formatNumber } from "../format";
-import { loadLanguage, translator, useT } from "../i18n";
+import { loadLanguage, useT } from "../i18n";
 import ListSubheader from "@mui/material/ListSubheader";
 import Snackbar from "@mui/material/Snackbar";
 import Tooltip from "@mui/material/Tooltip";
@@ -47,7 +47,7 @@ import { useLocalMode } from "../appContext";
 import AutoAwesome from "@mui/icons-material/AutoAwesome";
 import ListItemText from "@mui/material/ListItemText";
 import { decodeView, drillColumns, drillCountSql, encodeView, questionOf, topValuesSql, valuesSql, withOnly, type Filter, type Measure, type Question } from "../analysisQuestion";
-import { chartStyle, seriesOfPaths, takesOut, TREES } from "../analysisColors";
+import { configIn, keepable, paintView, pictureOf, takeView } from "../analysisDraw";
 import { answeredSql, modeOfProposal, resolveMatches, templateFields, templatesOf, unansweredTemplates, viewOfProposal, viewTitle, type Template } from "../analysisSuggest";
 import { startErrorText } from "../aiView";
 import { cubeOf, defaultView, fitToCube, numberRangeQueries, parseSavedViews, rangesOfRow, tableChoices, translateView, withSavedView, type Cube, type NumberRanges, type SavedView, type ViewConfig } from "../analysisView";
@@ -70,15 +70,14 @@ import { changeFields, drillDown, quickFilterFields } from "../analysisInsights"
 import { AnalysisMap } from "../components/analysis/AnalysisMap";
 import { MapExplorer } from "../components/analysis/MapExplorer";
 import type { Region } from "../analysisMapView";
-import { pivotTable, type ReportItem } from "../analysisReport";
+import type { ReportItem } from "../analysisReport";
 import { ReportDialog } from "../components/analysis/ReportDialog";
-import { filterText } from "../components/analysis/FilterBar";
 import Article from "@mui/icons-material/Article";
 import PostAdd from "@mui/icons-material/PostAdd";
 import { ChangeFlows } from "../components/analysis/ChangeFlows";
 import { DrillDialog } from "../components/analysis/DrillDialog";
 import { TeamSummary } from "../components/analysis/TeamSummary";
-import { FilterBar } from "../components/analysis/FilterBar";
+import { FilterBar, viewNote } from "../components/analysis/FilterBar";
 import { CountedBar, CountedWarning } from "../components/analysis/CountedBar";
 import { applyCounted, countedColumns, countedOf, hasCounted, measureSets, measuresFor, summaryOf, summarySql, withCounted, type Counted, type CountedSummary, type MeasureSets } from "../analysisCounted";
 import { QuestionBar, RECENT_FIELDS } from "../components/analysis/QuestionBar";
@@ -232,12 +231,6 @@ function aiTemplates(proposals: { table: string; views: ProposedView[] } | null,
   });
 }
 
-/** A configuration as it is kept: without the table's and title's names, which the page gives when it opens it. */
-function keepable(config: ViewConfig): ViewConfig {
-  const { table: _table, title: _title, ...rest } = config;
-  return rest;
-}
-
 /** The measures a view of the cube shown goes with: by what its filters count (analysisCounted.ts). */
 const measuresOfView = (s: Shown, filters: readonly Filter[] | undefined) => measuresFor(s.cube, s.sets, filters ?? []);
 
@@ -356,22 +349,9 @@ export function Pivot({ projectId, projectName, role, data, language, standalone
       setConfig(await v.save());
     });
 
-  /**
-   * The chart's colours (each category its own, in every chart: analysisColors.ts) and its title, once the view is
-   * shown: Perspective takes the colours in the order of the view's series, which only the view knows.
-   */
+  /** The chart's colours and its title, once the view is shown. */
   const paint = async (v: Viewer, s: Shown) => {
-    const e = engine.current;
-    if (!e) return;
-    const config = await v.save();
-    const plugin = config.plugin ?? "Datagrid";
-    const colour = TREES.has(plugin) ? (config.group_by?.[0] ?? null) : null;
-    const order = plugin === "Datagrid" ? { paths: [], colourValues: null } : await e.chartOrder(v, colour);
-    const style = chartStyle(config, s.cube, data.model, seriesOfPaths(order.paths, (config.split_by ?? []).length), order.colourValues);
-    const title = titleOf(s, config);
-    // Perspective adds the colours restored to those it has: a colour no longer wanted is cleared first
-    if (style && takesOut(config.columns_config, style.columns_config)) await v.restore({ columns_config: null });
-    if (style || title !== config.title) await v.restore({ ...(style ?? {}), title });
+    if (engine.current) await paintView(engine.current, v, s.cube, data.model, (config) => titleOf(s, config));
   };
 
   // the panel's listener, set once, paints with what this render knows (the language, the AI's views)
@@ -417,12 +397,7 @@ export function Pivot({ projectId, projectName, role, data, language, standalone
       void e.rows(answeredSql(cube, fields, t("analysis.noAnswer"))).then((r) => shownRef.current === next && setNoAnswers(unansweredTemplates(next.templates, fields, r[0])), () => undefined);
     });
 
-  const savedConfig = (view: { table: string; language: string; config: ViewConfig }, next: Shown) => {
-    if (view.language === next.language) return view.config;
-    const fromCube = cubeOf(data, view.table, view.language, translator(view.language), ranges.current);
-    const sets = measureSets(fromCube, translator(view.language));
-    return translateView(view.config, fromCube, next.cube, [{ from: sets.once, to: next.sets.once }, { from: sets.many, to: next.sets.many }]);
-  };
+  const savedConfig = (view: { table: string; language: string; config: ViewConfig }, next: Shown) => configIn(data, view, next, ranges.current);
   const templateConfig = (id: string, next: Shown, current: ViewConfig | null, from: Template[] = next.templates) => {
     const tpl = from.find((x) => x.id === id) ?? next.templates[0];
     const base = current ? { ...keepable(current), expressions: {}, aggregates: {}, columns_config: {} } : keepable(defaultView(data, next.cube, t));
@@ -568,13 +543,6 @@ export function Pivot({ projectId, projectName, role, data, language, standalone
     const rows = await e.rows(topValuesSql(s.cube, field, question.filters, count, t("analysis.noAnswer")));
     if (rows.length) void ask(withOnly(question, field, rows.map((r) => r.value)));
   };
-  const dataUrl = (blob: Blob) =>
-    new Promise<string>((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(String(reader.result));
-      reader.onerror = () => reject(reader.error ?? new Error("read"));
-      reader.readAsDataURL(blob);
-    });
   /** What is shown (the table, the chart, the change or the map) pinned to the report, as it is now. */
   const addToReport = () =>
     run(async () => {
@@ -583,15 +551,13 @@ export function Pivot({ projectId, projectName, role, data, language, standalone
       const s = shownRef.current;
       if (!v || !e || !s || !question) return;
       const base = selectedLabel() || tables.find((x) => x.name === s.cube.table)?.label || t("analysis.title");
-      const hiddenFilters = new Set(countedColumns(s.cube));
-      const filterFields = [...new Set(question.filters.map(([c]) => c).filter((c) => !hiddenFilters.has(c)))];
-      const note = [hasCounted(s.cube) ? t(`analysis.counted.${counted}`) : null, ...filterFields.map((c) => filterText(c, question.filters, t))].filter((x): x is string => !!x).join(" · ");
+      const note = viewNote(s.cube, question.filters, t);
       const id = `${Date.now()}-${report.length}`;
       try {
         let item: ReportItem | null = null;
         if (mapping) {
           const blob = await mapPicture.current?.();
-          if (blob) item = { id, kind: "image", title: `${base} · ${t("analysis.mode.map")}`, note, src: await dataUrl(blob) };
+          if (blob) item = { id, title: `${base} · ${t("analysis.mode.map")}`, note, ...(await pictureOf(blob)) };
         } else if (flowing) {
           // the drawing of the change, not an icon of its controls
           const svg = stage.current?.querySelector('svg[role="img"][viewBox]');
@@ -605,12 +571,10 @@ export function Pivot({ projectId, projectName, role, data, language, standalone
             copy.setAttribute("font-size", "13");
             item = { id, kind: "image", title: `${base} · ${t("analysis.mode.flows")}`, note, src: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(new XMLSerializer().serializeToString(copy))}` };
           }
-        } else if (question.chart === "Datagrid") {
-          const { columns, schema, groupBy } = await e.viewColumns(v);
-          item = { id, kind: "table", title: base, note, ...pivotTable(columns, schema, groupBy, t("analysis.report.total")) };
         } else {
-          const picture = await v.export({ method: "plugin" });
-          if (picture instanceof Blob) item = { id, kind: "image", title: base, note, src: await dataUrl(picture) };
+          const taken = await takeView(e, v, t("analysis.report.total"));
+          // its view too: "Save in Reports" keeps what to draw, not this picture
+          if (taken) item = { id, title: base, note, view: { table, language, config: keepable(await v.save()) }, ...taken };
         }
         if (!item) return setNotice(t("analysis.report.failed"));
         const added = item;
@@ -1243,7 +1207,7 @@ export function Pivot({ projectId, projectName, role, data, language, standalone
       {marginsOpen && shown && question && canMargins && (
         <MarginsDialog cube={shown.cube} fields={marginFields} filters={question.filters} query={query} fileName={`${fileBase()} - ${t("analysis.me.file")}`} onClose={() => setMarginsOpen(false)} />
       )}
-      {reportOpen && <ReportDialog projectName={projectName} title={reportTitle} onTitle={setReportTitle} items={report} onItems={setReport} onClose={() => setReportOpen(false)} />}
+      {reportOpen && <ReportDialog projectId={coordinator && !local ? projectId : null} projectName={projectName} title={reportTitle} onTitle={setReportTitle} items={report} onItems={setReport} onClose={() => setReportOpen(false)} />}
       <Dialog open={packOpen} onClose={() => setPackOpen(false)} fullWidth maxWidth="sm">
         <DialogTitle>{t("analysis.standaloneTitle")}</DialogTitle>
         <DialogContent>

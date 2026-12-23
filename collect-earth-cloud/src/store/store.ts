@@ -41,6 +41,7 @@ import type {
   QueuedJoin,
   ProgressSettings,
   TwoFactorState,
+  AnalysisReport,
   SharedAnalysisView,
   PublicQuality,
   ProjectRow,
@@ -904,6 +905,12 @@ export interface Store {
   getAnalysisViews(projectId: string): Promise<SharedAnalysisView[]>;
   /** Replaces the shared analysis views. */
   setAnalysisViews(projectId: string, views: SharedAnalysisView[]): Promise<void>;
+  /**
+   * The reports saved in the project (Data > Reports). `change` is given them as they are now, with no other change
+   * between the reading and the writing, and answers what they become, or null to leave them; the reports after it.
+   */
+  getAnalysisReports(projectId: string): Promise<AnalysisReport[]>;
+  changeAnalysisReports(projectId: string, change: (reports: AnalysisReport[]) => AnalysisReport[] | null): Promise<AnalysisReport[]>;
   /** The uncertainty analysis's setup (src/uncertainty.ts); null when none was saved. */
   getUncertaintySettings(projectId: string): Promise<UncertaintySettings | null>;
   setUncertaintySettings(projectId: string, settings: UncertaintySettings): Promise<void>;

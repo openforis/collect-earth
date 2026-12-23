@@ -58,6 +58,7 @@ import {
   type PlatformStats,
   type PlotAssignment,
   type ProgressSettings,
+  type AnalysisReport,
   type SharedAnalysisView,
   type TwoFactorState,
   type PublicQuality,
@@ -151,6 +152,7 @@ interface ProjectEntry {
   qualitySettings: QualitySettings | null;
   progressSettings: ProgressSettings | null;
   analysisViews: SharedAnalysisView[];
+  analysisReports: AnalysisReport[];
   uncertaintySettings: UncertaintySettings | null;
   areaSettings: AreaSettings | null;
   ceoShapes: CeoShapesJob | null;
@@ -612,6 +614,7 @@ export class InMemoryStore implements Store {
       qualitySettings: null,
       progressSettings: null,
       analysisViews: [],
+      analysisReports: [],
       uncertaintySettings: null,
       areaSettings: null,
       ceoShapes: null,
@@ -2956,6 +2959,17 @@ export class InMemoryStore implements Store {
 
   async setAnalysisViews(projectId: string, views: SharedAnalysisView[]): Promise<void> {
     this.requireProject(projectId).analysisViews = structuredClone(views);
+  }
+
+  async getAnalysisReports(projectId: string): Promise<AnalysisReport[]> {
+    return structuredClone(this.projects.get(projectId)?.analysisReports ?? []);
+  }
+
+  async changeAnalysisReports(projectId: string, change: (reports: AnalysisReport[]) => AnalysisReport[] | null): Promise<AnalysisReport[]> {
+    const project = this.requireProject(projectId);
+    const next = change(structuredClone(project.analysisReports));
+    if (next) project.analysisReports = structuredClone(next);
+    return structuredClone(project.analysisReports);
   }
 
   async getUncertaintySettings(projectId: string): Promise<UncertaintySettings | null> {

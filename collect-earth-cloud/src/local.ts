@@ -203,6 +203,12 @@ export const LOCAL_OFF_ROUTES: readonly string[] = [
   'GET /v1/projects/:pid/ai/runs',
   'GET /v1/projects/:pid/ai/runs/:id',
   'POST /v1/projects/:pid/analysis/proposals',
+  'POST /v1/projects/:pid/analysis/reports/draft',
+  // Saved reports: this store forgets them when Collect Earth closes.
+  'GET /v1/projects/:pid/analysis/reports',
+  'POST /v1/projects/:pid/analysis/reports',
+  'PUT /v1/projects/:pid/analysis/reports/:rid',
+  'DELETE /v1/projects/:pid/analysis/reports/:rid',
   // The IPCC exports: Collect Earth makes them itself.
   'GET /v1/projects/:pid/exports/ipcc',
   'GET /v1/projects/:pid/exports/ipcc/:file',

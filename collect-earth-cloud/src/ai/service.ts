@@ -10,8 +10,10 @@ import type { Store } from '../store/store.js';
 import { AI_INTERRUPTED, type AiRunWindow, type AiToolCall, type RecordRow, type ServerSettings } from '../types.js';
 import { checkModel, type CheckResult } from './check.js';
 import { AiError, type AiClient, type AiResponse } from './client.js';
+import { reportSystem, reportTurn, REPORT_DRAFT_SCHEMA, validateReportDraft } from './analysisReports.js';
 import { MAX_ANSWERS, MAX_PROPOSALS, validateProposals, viewsSystem, viewsTurn, VIEWS_SCHEMA, type AnalysisStructure, type ProposedView } from './analysisViews.js';
 import type { AiLanguage, FollowUpAction } from './prompts.js';
+import type { ReportDraft, ReportWish } from '../wire/analysis.js';
 import {
   FAILURE_MESSAGES,
   questionWithPseudonyms,
@@ -368,34 +370,54 @@ export class AiRunService {
   }
 
   /**
+   * A report outlined from the survey's structure (src/ai/analysisReports.ts), as the views are proposed: a run of the
+   * kind `views`, the coordinator's words sent with the usernames replaced. Null: the answer had no section to use.
+   */
+  async draftReport(projectId: string, userId: string, wish: ReportWish, structures: readonly AnalysisStructure[], settings: ServerSettings): Promise<Exclude<HelpCallResult, { ok: true }> | { ok: true; draft: ReportDraft | null }> {
+    const named = questionWithPseudonyms(wish.request ?? '', wish.request ? (await this.store.listMembers(projectId)).map((m) => m.username) : [], {});
+    const call: HelpCall = {
+      system: reportSystem(wish),
+      turn: reportTurn(structures, wish, named.question),
+      schema: REPORT_DRAFT_SCHEMA,
+      maxOutputTokens: PROPOSALS_OUTPUT_TOKENS,
+    };
+    const out = await this.surveyHelp(projectId, userId, call, settings, { kind: 'views', pseudonyms: named.names, what: 'outlining a report' });
+    if (!out.ok) return out;
+    const draft = validateReportDraft(out.json, structures, wish.length);
+    return { ok: true, draft: draft && withRealNames({ result: draft, pseudonyms: named.names, plots: {} }) };
+  }
+
+  /**
    * One call for the survey designer's help (src/ai/surveyHelp.ts): a run of the kind "survey", counted against the
-   * project's limits as the analysis views are; its JSON answer, which the caller checks.
+   * project's limits as the analysis views are; its JSON answer, which the caller checks. `as`: a report's outline,
+   * which is a run of the views' kind.
    */
   async surveyHelp(
     projectId: string,
     userId: string,
     call: HelpCall,
     settings: ServerSettings,
+    as: { kind: 'survey' | 'views'; pseudonyms: Record<string, string>; what: string } = { kind: 'survey', pseudonyms: {}, what: "the survey designer's help" },
   ): Promise<HelpCallResult> {
     const client = this.options.client;
     if (!client) {
       throw new Error('the AI assistant is not set up');
     }
     const w = this.window(settings);
-    const started = await this.store.startAiRun(projectId, { kind: 'survey', startedBy: userId, model: this.options.model }, w);
+    const started = await this.store.startAiRun(projectId, { kind: as.kind, startedBy: userId, model: this.options.model }, w);
     if (!started.ok) {
       if (started.limit === 'busy') return { ok: false, limit: 'busy' };
       return { ok: false, limit: started.limit, resetsAt: started.limit === 'daily' ? w.nextDay : w.nextMonth };
     }
     const runId = started.run.id;
-    const asked = await this.askJson(client, call, Date.now() + (call.timeoutMs ?? PROPOSALS_TIMEOUT_MS), { projectId, runId, what: "the survey designer's help" });
+    const asked = await this.askJson(client, call, Date.now() + (call.timeoutMs ?? PROPOSALS_TIMEOUT_MS), { projectId, runId, what: as.what });
     const used = { inputTokens: asked.inputTokens, outputTokens: asked.outputTokens };
     const stopped = asked.stopped;
     const outcome: HelpCallResult = asked.failed === null ? { ok: true, json: asked.json } : { ok: false, failed: asked.failed, ...(asked.status !== undefined ? { status: asked.status } : {}) };
     const end = { ...used, toolCalls: [], finishedAt: this.now() };
     // The answer is about the survey's structure: it names no one and no plot
     await (outcome.ok
-      ? this.store.finishAiRun(projectId, runId, { ...end, status: 'done', result: { result: outcome.json, pseudonyms: {}, plots: {} }, error: null, errorCode: null })
+      ? this.store.finishAiRun(projectId, runId, { ...end, status: 'done', result: { result: outcome.json, pseudonyms: as.pseudonyms, plots: {} }, error: null, errorCode: null })
       : 'failed' in outcome
         ? this.store.finishAiRun(projectId, runId, {
             ...end,

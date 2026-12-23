@@ -196,7 +196,7 @@ describe("local mode: Data", () => {
     expect(dataSections(true)).toEqual(["download"]);
     expect(dataSections(false)).toEqual(["download", "ipcc", "backup"]);
     expect(dataViews(true)).toEqual(["analysis", "export"]);
-    expect(dataViews(false)).toEqual(["analysis", "export", "import"]);
+    expect(dataViews(false)).toEqual(["analysis", "reports", "export", "import"]);
     expect(choosePage({ name: "project", projectId: "p1", tab: "data", view: "import" }, local, true, "p1")).toEqual({ kind: "redirect", to: "/projects/p1/data" });
     expect(t("data.explainLocal")).not.toMatch(/person/);
   });

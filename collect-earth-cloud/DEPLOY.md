@@ -780,7 +780,9 @@ sent. The assistant only reads; it changes nothing.
 
 The analysis page's "Ask AI for more views" sends less: the survey's **structure**
 only (its questions, code lists and labels, and which questions are years or dates),
-never a plot, an answer, a figure or a person.
+never a plot, an answer, a figure or a person. A new report in Data › Reports sends the
+same, with what the coordinator answers in its steps; so the assistant's words in a report
+state no result.
 
 The survey designer's help (checks and relevance written from the coordinator's words or
 suggested, a code list's items suggested, reviewed or described, a description drafted,

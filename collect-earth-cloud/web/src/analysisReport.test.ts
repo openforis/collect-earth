@@ -48,3 +48,11 @@ describe("the report", () => {
     expect(html).toContain('<p class="made">Demo, 2 December 2026</p>');
   });
 });
+
+describe("a saved report's words", () => {
+  it("are paragraphs, escaped, before what is drawn; a part with nothing drawn keeps them", () => {
+    const html = reportHtml("R", [{ id: "1", kind: "words", title: "Later", note: "No answers yet", text: "One <b>\nline\n\nTwo" }], { more: String, made: "today", intro: "Hello & welcome" }, "en");
+    expect(html).toContain('<p class="made">today</p><p class="words">Hello &amp; welcome</p>');
+    expect(html).toContain('<h2>Later</h2><p class="words">One &lt;b&gt;<br>line</p><p class="words">Two</p><p class="note">No answers yet</p></section>');
+  });
+});

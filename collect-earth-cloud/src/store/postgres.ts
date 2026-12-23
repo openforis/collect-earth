@@ -62,6 +62,7 @@ import {
   type PlatformStats,
   type PlotAssignment,
   type ProgressSettings,
+  type AnalysisReport,
   type SharedAnalysisView,
   type TwoFactorState,
   type PublicQuality,
@@ -4131,6 +4132,24 @@ export class PostgresStore implements Store {
   async setAnalysisViews(projectId: string, views: SharedAnalysisView[]): Promise<void> {
     await this.withProject(projectId, async (client) => {
       await client.query('UPDATE projects SET analysis_views = $2 WHERE id = $1', [projectId, JSON.stringify(views)]);
+    });
+  }
+
+  async getAnalysisReports(projectId: string): Promise<AnalysisReport[]> {
+    return this.withProject(projectId, async (client) => {
+      const res = await client.query('SELECT analysis_reports FROM projects WHERE id = $1', [projectId]);
+      return (res.rows[0]?.analysis_reports as AnalysisReport[] | null | undefined) ?? [];
+    });
+  }
+
+  async changeAnalysisReports(projectId: string, change: (reports: AnalysisReport[]) => AnalysisReport[] | null): Promise<AnalysisReport[]> {
+    return this.withProject(projectId, async (client) => {
+      // Locked until the transaction ends: two coordinators saving at once do not lose each other's report
+      const res = await client.query('SELECT analysis_reports FROM projects WHERE id = $1 FOR NO KEY UPDATE', [projectId]);
+      const reports = (res.rows[0]?.analysis_reports as AnalysisReport[] | null | undefined) ?? [];
+      const next = change(reports);
+      if (next) await client.query('UPDATE projects SET analysis_reports = $2 WHERE id = $1', [projectId, JSON.stringify(next)]);
+      return next ?? reports;
     });
   }
 

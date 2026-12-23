@@ -1,6 +1,6 @@
 import { audit } from '../activity.js';
 import { isPositionKey, withoutPositions } from '../positions.js';
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
@@ -19,8 +19,8 @@ import { finalAnswers, recordResolver } from '../quality.js';
 import { choicesStamp, loadCorrectedAnswers, loadPlotChoices, type CorrectedAnswer, type PlotChoices } from '../corrections.js';
 import { periodSummaryKey, withPeriodColumns } from '../repeatSurvey.js';
 import type { Store } from '../store/store.js';
-import type { RecordRow, SharedAnalysisView } from '../types.js';
-import type { AnalysisAnswer, AnalysisSummary, AreasSource, SharedAnalysisViewsAnswer, StandaloneAnalysis } from '../wire/analysis.js';
+import type { AnalysisReport, RecordRow, SharedAnalysisView } from '../types.js';
+import type { AnalysisAnswer, AnalysisReportsAnswer, AnalysisReportSaved, AnalysisReportSection, AnalysisSummary, AreasSource, SharedAnalysisViewsAnswer, StandaloneAnalysis } from '../wire/analysis.js';
 import { OPERATOR_SUMMARY_KEY } from '../anonymize.js';
 
 /** The stand-alone page in the built dashboard, and where its data goes in it (web/standalone.config.ts writes both). */
@@ -44,6 +44,31 @@ function standaloneTemplate(webDir: string | null): string | null {
 /** At most so many shared views per project, each at most so big (a view is a few kilobytes). */
 const MAX_VIEWS = 200;
 const MAX_VIEW_BYTES = 64 * 1024;
+/** At most so many reports per project, each of at most so many sections and so big: a section is a view and its words. */
+const MAX_REPORTS = 50;
+const MAX_REPORT_SECTIONS = 30;
+const MAX_REPORT_BYTES = 256 * 1024;
+
+/** A text of a report as it is kept: trimmed; null when it is no text or too long. */
+const textUpTo = (v: unknown, max: number): string | null => (typeof v === 'string' && v.trim().length <= max ? v.trim() : null);
+
+/** The title, introduction and sections of a report to save, each section with an id; null when they are not a report. */
+function reportInput(body: unknown): Pick<AnalysisReport, 'title' | 'text' | 'sections'> | null {
+  const b = (body ?? {}) as Record<string, unknown>;
+  const [title, text] = [textUpTo(b.title, 120), textUpTo(b.text, 4000)];
+  if (!title || text === null || !Array.isArray(b.sections) || b.sections.length === 0 || b.sections.length > MAX_REPORT_SECTIONS) return null;
+  const sections: AnalysisReportSection[] = [];
+  const ids = new Set<string>();
+  for (const raw of b.sections as unknown[]) {
+    const s = (raw ?? {}) as Record<string, unknown>;
+    const [name, words, table, language] = [textUpTo(s.title, 160), textUpTo(s.text, 4000), textUpTo(s.table, 200), textUpTo(s.language, 10)];
+    if (!name || words === null || !table || !language || !s.config || typeof s.config !== 'object' || Array.isArray(s.config)) return null;
+    const id = typeof s.id === 'string' && s.id && s.id.length <= 40 && !ids.has(s.id) ? s.id : randomUUID();
+    ids.add(id);
+    sections.push({ id, title: name, text: words, table, language, config: s.config as Record<string, unknown> });
+  }
+  return { title, text, sections };
+}
 
 export type Parsed = { model: AnalysisModel; regionAreas?: string; attributeAreas?: string } | null;
 /** The model of the last project files, by checksum (reading a survey takes a moment; the file changes rarely). */
@@ -331,6 +356,53 @@ export async function registerAnalysisRoutes(app: FastifyInstance, store: Store,
     if (next.length === views.length) return reply.code(404).send({ error: 'not_found' });
     await store.setAnalysisViews(projectId, next);
     return reply.send({ views: next } satisfies SharedAnalysisViewsAnswer);
+  });
+
+  // The reports of Data > Reports: views put together with words, drawn by the dashboard from the data of the day. For
+  // coordinators: a collector's analysis has only their own plots, and a reviewer's no rows.
+  app.get('/v1/projects/:pid/analysis/reports', coordinator, async (request: FastifyRequest, reply: FastifyReply) =>
+    reply.header('cache-control', 'no-store').send({ reports: await store.getAnalysisReports(request.membership!.projectId) } satisfies AnalysisReportsAnswer),
+  );
+
+  /** Saves a new report, or (`rid`) another version of one. */
+  const saveReport = async (request: FastifyRequest, reply: FastifyReply, rid: string | null) => {
+    const input = reportInput(request.body);
+    if (!input) {
+      return reply.code(400).send({ error: 'invalid_report', message: `A report needs a title (at most 120 characters) and 1 to ${MAX_REPORT_SECTIONS} sections, each with a title and its view.` });
+    }
+    if (Buffer.byteLength(JSON.stringify(input)) > MAX_REPORT_BYTES) return reply.code(413).send({ error: 'report_too_large', message: 'This report is too large to save.' });
+    const basedOn = (request.body as { basedOn?: unknown }).basedOn;
+    const projectId = request.membership!.projectId;
+    const savedBy = (await store.listMembers(projectId)).find((m) => m.userId === request.userId)?.username ?? '';
+    const id = rid ?? randomUUID();
+    let refused: { code: 404 | 409; body: { error: string; message?: string } } | null = null;
+    const reports = await store.changeAnalysisReports(projectId, (all) => {
+      const before = all.find((r) => r.id === id);
+      if (rid && !before) refused = { code: 404, body: { error: 'not_found' } };
+      else if (!rid && all.length >= MAX_REPORTS) refused = { code: 409, body: { error: 'too_many_reports', message: `A project has at most ${MAX_REPORTS} reports: delete some first.` } };
+      else if (before && basedOn !== before.savedAt) refused = { code: 409, body: { error: 'report_changed', message: 'Someone else saved this report since you opened it.' } };
+      if (refused) return null;
+      // later than the version it replaces, whatever the clock says: it is what a later save is checked against
+      const report: AnalysisReport = { id, ...input, savedBy, savedAt: Math.max(Date.now(), (before?.savedAt ?? 0) + 1) };
+      return [...all.filter((r) => r.id !== id), report].sort((a, b) => a.title.localeCompare(b.title));
+    });
+    // assigned in the callback, which the compiler does not follow
+    const no = refused as { code: number; body: object } | null;
+    if (no) return reply.code(no.code).send(no.body);
+    return reply.send({ id, reports } satisfies AnalysisReportSaved);
+  };
+  app.post('/v1/projects/:pid/analysis/reports', coordinator, (request: FastifyRequest, reply: FastifyReply) => saveReport(request, reply, null));
+  app.put('/v1/projects/:pid/analysis/reports/:rid', coordinator, (request: FastifyRequest, reply: FastifyReply) => saveReport(request, reply, (request.params as { rid: string }).rid));
+
+  app.delete('/v1/projects/:pid/analysis/reports/:rid', coordinator, async (request: FastifyRequest, reply: FastifyReply) => {
+    const { rid } = request.params as { rid: string };
+    let found = false;
+    const reports = await store.changeAnalysisReports(request.membership!.projectId, (all) => {
+      found = all.some((r) => r.id === rid);
+      return found ? all.filter((r) => r.id !== rid) : null;
+    });
+    if (!found) return reply.code(404).send({ error: 'not_found' });
+    return reply.send({ reports } satisfies AnalysisReportsAnswer);
   });
 }
 
