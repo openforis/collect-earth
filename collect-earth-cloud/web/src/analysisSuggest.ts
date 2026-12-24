@@ -163,6 +163,11 @@ export function templatesOf(data: Pick<AnalysisAnswer, "model" | "scope" | "area
     const c = gate ? byId.get(`${prefix}${gate}`) : undefined;
     return c?.values?.true ? [[c.name, "==", c.values.true]] : [];
   };
+  /** The filter keeping the rows with an answer: a question asked of some of them only (the natural driver of a change). */
+  const answeredOnly = (id: string): Filter[] => {
+    const c = byId.get(id);
+    return c?.values?.[""] ? [[c.name, "!=", c.values[""]]] : [];
+  };
   const out: Template[] = [];
   const roles = surveyRoles(data.model);
 
@@ -180,7 +185,8 @@ export function templatesOf(data: Pick<AnalysisAnswer, "model" | "scope" | "area
       const options = (c: AnalysisColumn) => (data.model.lists[c.list ?? ""] ?? []).filter((i) => i.level === 0).length;
       for (const c of changes.columns.filter((x) => x.type === "code" && !x.parent && options(x) >= 2 && options(x) <= FEW_OPTIONS && DRIVERS.test(`${x.name} ${Object.values(x.labels).join(" ")}`)).slice(0, 2)) {
         const field = name(c.name);
-        if (field) out.push({ id: `count:${c.name}`, label: t("analysis.tpl.changesBy", { field }), question: q([field], [], ["rows"], "X Bar", [...firsts, ...whenYes(c.relevantIf)], "desc") });
+        const asked = whenYes(c.relevantIf);
+        if (field) out.push({ id: `count:${c.name}`, label: t("analysis.tpl.changesBy", { field }), question: q([field], [], ["rows"], "X Bar", [...firsts, ...(asked.length ? asked : answeredOnly(c.name))], "desc") });
       }
     }
     for (const c of cube.columns.filter((x) => x.group === "entity" && x.kind === "number").slice(0, 2)) {

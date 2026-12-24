@@ -117,6 +117,7 @@ const listed: AnalysisModel = {
         col("to_lu", { type: "code", list: "land_uses", calculated: true, labels: { en: "Land use (recent year)" } }),
         col("change_yr", { type: "code", list: "years", labels: { en: "Year of change" } }),
         col("antro_driver", { type: "code", list: "disturbances", relevantIf: "anthropogenic_cause", labels: { en: "Driver" } }),
+        col("nat_driver", { type: "code", list: "disturbances", labels: { en: "Natural driver" } }),
         col("anthropogenic_cause", { type: "boolean", labels: { en: "Anthropogenic cause" } }),
       ],
     },
@@ -135,6 +136,8 @@ describe("a survey whose changes are listed in a table", () => {
     const views = templatesOf(data({ model: listed }), c, measuresOf(c, t), t);
     expect(views.find((v) => v.id === "year:change_yr")).toMatchObject({ label: "Changes by Year of change", question: { rows: ["Year of change"], measures: ["rows"], chart: "Y Bar" } });
     expect(views.find((v) => v.id === "count:antro_driver")?.question).toMatchObject({ rows: ["Driver"], filters: [["Plot's answer", "==", "Yes"], ["Anthropogenic cause", "==", "Yes"]] });
+    // asked where the cause is not a person's: no yes to filter on, so the rows without an answer are left out
+    expect(views.find((v) => v.id === "count:nat_driver")?.question).toMatchObject({ filters: [["Plot's answer", "==", "Yes"], ["Natural driver", "!=", "No answer"]] });
   });
 
   it("draws a number of a year by its text, not as 2.0K", () => {
