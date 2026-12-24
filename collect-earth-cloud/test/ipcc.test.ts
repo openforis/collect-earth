@@ -4,8 +4,9 @@ import { strFromU8, unzipSync } from 'fflate';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { analysisModel } from '../src/analysis.js';
 import { readCep, readZip, zipCep } from '../src/cep.js';
-import { ghgiXml, IPCC_END_YEAR, IPCC_START_YEAR, ipccPlots, ipccSurvey, landUnitsCsv, matrixSheets, perPlotCsv, strataMatrixSheets, timeSeriesXml, type IpccPlot, type Subdivision } from '../src/ipcc.js';
+import { ghgiXml, IPCC_END_YEAR, IPCC_START_YEAR, ipccPlots, ipccSurvey, landUnitsCsv, landUseIn, matrixSheets, perPlotCsv, strataMatrixSheets, timeSeriesXml, type IpccPlot, type Subdivision } from '../src/ipcc.js';
 import { batchRequest, bearer, createProject, envelope, makeContext, setupPlatformAdmin, type TestContext } from './helpers.js';
+import { newSurvey } from '../src/survey/templates.js';
 import { demoCep, FIXTURE_DATE } from './fixtures/cep.js';
 
 const fixture = (name: string) => readFileSync(fileURLToPath(new URL(`./fixtures/${name}`, import.meta.url)));
@@ -73,6 +74,82 @@ describe('what the survey needs', () => {
       'soil',
       'gez',
     ]);
+  });
+});
+
+describe('a survey made from the multi-purpose template', () => {
+  const made = newSurvey({ template: 'multipurpose', title: 'Many uses', language: 'en', years: { first: 2000, last: 2025 }, projectId: 'abcd1234' }).survey;
+  const multi = ipccSurvey(analysisModel(new TextDecoder().decode(made)));
+  type Row = { yr?: number; type?: string; lu?: string; sub?: string };
+  const summaryOf = (lu: string, sub: string, rows: Row[]) => ({
+    collect_code_lu_t2: lu,
+    collect_code_sub_t2: sub,
+    collect_code_climate: '10',
+    ...Object.fromEntries(
+      rows.flatMap((r, i) => [
+        [`collect_entity_change[${i + 1}].code_change_yr`, String(r.yr ?? '')],
+        [`collect_entity_change[${i + 1}].code_lu_change_type`, r.type ?? 'lu_change'],
+        [`collect_entity_change[${i + 1}].code_from_lu`, r.lu ?? ''],
+        [`collect_entity_change[${i + 1}].code_from_sub`, r.sub ?? ''],
+      ]),
+    ),
+  });
+  const plotWith = (lu: string, sub: string, rows: Row[], area: number | null = null) => ipccPlots(multi, [{ id: '1', summary: summaryOf(lu, sub, rows), area }])[0];
+  const line = (p: IpccPlot) => p.years.map((y) => y.category).join('');
+
+  it('has what the exports need: its land use and its table of changes', () => {
+    expect(multi.missing).toEqual([]);
+    expect(multi.changes).not.toBeNull();
+    // its perennial crops are perennial; the management of the rest is the desktop's
+    expect(multi.subdivisions.filter((s) => s.category === 'C').map((s) => [s.code, s.management])).toEqual([['Annual_crop', 'ANNUAL'], ['Perennial_crop', 'PERENNIAL']]);
+    // the IPCC template is read by its own questions
+    expect(survey.changes).toBeNull();
+  });
+
+  it('gives each year its land use, going back over the changes, however many', () => {
+    expect(line(plotWith('F', 'Forest_type1', []))).toBe('F'.repeat(24));
+    const twice = plotWith('S', 'Settlement_type1', [{ yr: 2018, lu: 'C', sub: 'Annual_crop' }, { yr: 2005, lu: 'F', sub: 'Forest_type1' }]);
+    expect(line(twice)).toBe('FFFFF' + 'C'.repeat(13) + 'SSSSSS');
+    expect(twice.years[4]).toEqual({ category: 'F', subdivision: 'Forest_type1' });
+    expect(twice.years[5]).toEqual({ category: 'C', subdivision: 'Annual_crop' });
+    const thrice = plotWith('S', 'Settlement_type1', [{ yr: 2018, lu: 'C', sub: 'Annual_crop' }, { yr: 2010, lu: 'G', sub: 'Grassland_type1' }, { yr: 2005, lu: 'F', sub: 'Forest_type1' }]);
+    expect(line(thrice)).toBe('FFFFF' + 'GGGGG' + 'CCCCCCCC' + 'SSSSSS');
+    // a change after the last year of the files is not in them yet
+    expect(line(plotWith('C', 'Annual_crop', [{ yr: 2024, lu: 'F', sub: 'Forest_type1' }]))).toBe('F'.repeat(24));
+  });
+
+  it('does not take a disturbance, or a change without its year, for a change of land use', () => {
+    const disturbed = plotWith('F', 'Forest_type2', [{ yr: 2015, type: 'disturbance' }, { yr: 2008, lu: 'C', sub: 'Annual_crop' }, { lu: 'G', sub: 'Grassland_type1' }]);
+    expect(line(disturbed)).toBe('C'.repeat(8) + 'F'.repeat(16));
+    expect(disturbed.answers).toMatchObject({ subcategory: 'CF', changeYear: '2008', secondChange: 'false' });
+  });
+
+  it("says the same as the IPCC template's answers, which the file for the IPCC Inventory Software is made from", () => {
+    const cases: [string, string, Row[]][] = [
+      ['F', 'Forest_type1', []],
+      ['C', 'Annual_crop', [{ yr: 2010, lu: 'F', sub: 'Forest_type1' }]],
+      ['C', 'Perennial_crop', [{ yr: 2012, lu: 'C', sub: 'Annual_crop' }]],
+      ['S', 'Settlement_type1', [{ yr: 2018, lu: 'C', sub: 'Annual_crop' }, { yr: 2005, lu: 'F', sub: 'Forest_type1' }]],
+      ['F', 'Forest_type2', [{ yr: 2016, lu: 'G', sub: 'Grassland_type1' }, { yr: 2003, lu: 'F', sub: 'Forest_type1' }]],
+    ];
+    for (const [lu, sub, rows] of cases) {
+      const p = plotWith(lu, sub, rows);
+      expect(p.years, `${sub} ${JSON.stringify(rows)}`).toEqual(YEARS.map((y) => landUseIn(p.answers, y)));
+    }
+  });
+
+  it('makes the matrices and the file for the IPCC Inventory Software, every hectare in it', () => {
+    const all = ipccPlots(multi, [
+      { id: '1', summary: summaryOf('C', 'Annual_crop', [{ yr: 2010, lu: 'F', sub: 'Forest_type1' }]), area: 100 },
+      { id: '2', summary: summaryOf('C', 'Perennial_crop', [{ yr: 2012, lu: 'C', sub: 'Annual_crop' }]), area: 30 },
+      { id: '3', summary: summaryOf('F', 'Forest_type1', []), area: 7 },
+    ]);
+    const sheet = matrixSheets(multi, all).find((s) => s.title === 'LU Matrix 2009-2010')!;
+    expect(sheet.rows.flat()).toContain(100);
+    const xml = ghgiXml(multi, all, { country: 'SRL', regionOf: () => 'X', soilRemarks: new Map() });
+    const units = [...xml.matchAll(/isSource="true">([^<]*)</g)].map((m) => Number(m[1]));
+    expect(units.sort((a, b) => a - b)).toEqual([7, 30, 100]);
+    expect(xml).toContain('<convYear>2010</convYear>');
   });
 });
 

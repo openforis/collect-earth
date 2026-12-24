@@ -2,7 +2,8 @@
 // made from the plots' first assessments and the survey instead of the database the desktop generates for them
 // (IPCCRDBGenerator):
 // - each plot's land use category and subdivision in each year from 2000 to 2023, by the rules IPCCSurveyAdapter
-//   writes into the survey as calculated questions (or read from the survey's own, when it has them);
+//   writes into the survey as calculated questions (or read from the survey's own, when it has them); a survey made
+//   from the multi-purpose template, which the desktop cannot export, from its land use and its table of changes;
 // - the files made of them, each as its desktop class makes it (named on each function).
 // The areas are the plots' expansion factors, the Analysis page's (routes/analysis.ts, projectFactors).
 import { randomUUID } from 'node:crypto';
@@ -75,6 +76,7 @@ const QUESTIONS = {
   gez: 'gez',
 } as const;
 type Question = keyof typeof QUESTIONS;
+const STRATA: readonly Question[] = ['climate', 'soil', 'gez'];
 export type IpccAnswers = Record<Question, string>;
 type Stratum = 'climate' | 'soil' | 'gez';
 
@@ -90,12 +92,42 @@ export interface Subdivision {
   management: string;
 }
 
+/**
+ * How the multi-purpose template asks for the land use: the current category and subdivision of the plot, and a table of
+ * its changes, the most recent first, each with the year the land use after it is first seen and the one before it.
+ */
+export interface ChangeQuestions {
+  category: AnalysisColumn;
+  subdivision: AnalysisColumn;
+  /** The table's columns: their keys are what follows `collect_entity_change[<row>].` */
+  year: AnalysisColumn;
+  type: AnalysisColumn;
+  fromCategory: AnalysisColumn;
+  fromSubdivision: AnalysisColumn;
+}
+const CHANGE_TABLE = 'change';
+/** The type of a change of land use; the others (a disturbance, a recovery) are of a forest that stays one. */
+const LAND_USE_CHANGE = 'lu_change';
+
+function changeQuestions(model: AnalysisModel): ChangeQuestions | null {
+  const table = model.tables.find((t) => t.name === CHANGE_TABLE)?.columns ?? [];
+  const find = (columns: readonly AnalysisColumn[], name: string) => columns.find((c) => c.name === name && !c.multiple);
+  const [category, subdivision] = [find(model.tables[0].columns, 'lu_t2'), find(model.tables[0].columns, 'sub_t2')];
+  const [year, type, fromCategory, fromSubdivision] = ['change_yr', 'lu_change_type', 'from_lu', 'from_sub'].map((n) => find(table, n));
+  return category && subdivision && year && type && fromCategory && fromSubdivision ? { category, subdivision, year, type, fromCategory, fromSubdivision } : null;
+}
+
+/** A perennial crop by its code or name: the multi-purpose template keeps annual and perennial crops as subdivisions. */
+const PERENNIAL = /perenn|palm|tree.?crop|cocoa|cacao|coffee|caf[eé]|rubber|orchard|vineyard|arbre|arbol|árbol/i;
+
 export interface IpccSurvey {
   /** What the survey lacks for the exports (question or list names): none when they can be made. */
   missing: string[];
   columns: Record<Question, AnalysisColumn>;
   /** The survey's own ipcc_<year>_category and _subdivision questions, by year. */
   own: Map<number, [AnalysisColumn, AnalysisColumn]>;
+  /** The multi-purpose template's questions, when the survey is one of those: the land uses are worked out from them. */
+  changes: ChangeQuestions | null;
   /** The plot's id question (the desktop's files name plots by it). */
   id: AnalysisColumn | undefined;
   subdivisions: Subdivision[];
@@ -109,10 +141,12 @@ export function ipccSurvey(model: AnalysisModel): IpccSurvey {
   const columnOf = (name: string) => plot.find((c) => c.name === name && !c.multiple);
   const missing: string[] = [];
   const columns = {} as Record<Question, AnalysisColumn>;
+  // The IPCC template's questions first; a survey without them can be the multi-purpose one, which says the same otherwise
+  const changes = columnOf(QUESTIONS.subcategory) ? null : changeQuestions(model);
   for (const [key, name] of Object.entries(QUESTIONS) as [Question, string][]) {
     const c = columnOf(name);
     if (c) columns[key] = c;
-    else missing.push(name);
+    else if (!changes || STRATA.includes(key)) missing.push(name);
   }
   const own = new Map<number, [AnalysisColumn, AnalysisColumn]>();
   for (const year of YEARS) {
@@ -123,20 +157,25 @@ export function ipccSurvey(model: AnalysisModel): IpccSurvey {
   const language = model.languages[0] ?? '';
   const listOf = (c: AnalysisColumn | undefined) => (c?.list ? model.lists[c.list] : undefined);
   // The subdivisions: the items under the six categories of the land use list, category by category
-  const landUses = listOf(columns.subdivision) ?? [];
+  const landUse = changes?.subdivision ?? columns.subdivision;
+  const landUses = listOf(landUse) ?? [];
   const subdivisions = IPCC_CATEGORIES.flatMap((category) =>
     landUses
       .filter((i) => i.level === 1 && i.parent === category)
-      .map((i, n): Subdivision => ({ category, code: i.code, name: i.labels[language] ?? '', id: n + 1, management: DEFAULT_MANAGEMENT[category] })),
+      .map((i, n): Subdivision => {
+        const name = i.labels[language] ?? '';
+        const perennial = changes !== null && category === 'C' && PERENNIAL.test(`${i.code} ${name}`);
+        return { category, code: i.code, name, id: n + 1, management: perennial ? 'PERENNIAL' : DEFAULT_MANAGEMENT[category] };
+      }),
   );
-  if (columns.subdivision && subdivisions.length === 0) missing.push(columns.subdivision.list ?? 'land_uses');
+  if (landUse && subdivisions.length === 0) missing.push(landUse.list ?? 'land_uses');
   const labels = {} as IpccSurvey['labels'];
   for (const s of ['climate', 'soil', 'gez'] as const) {
     const list = listOf(columns[s]);
     if (columns[s] && !list) missing.push(columns[s].list ?? s);
     labels[s] = new Map((list ?? []).map((i) => [i.code, i.labels[language] ?? '']));
   }
-  return { missing, columns, own, subdivisions, labels, id: columnOf('id') };
+  return { missing, columns, own, changes, subdivisions, labels, id: columnOf('id') };
 }
 
 /** One plot, as the exports read it: its first assessment's answers and its land uses year by year. */
@@ -155,8 +194,15 @@ export function ipccPlots(survey: IpccSurvey, firsts: Iterable<{ id: string; sum
   const out: IpccPlot[] = [];
   for (const { id, summary, area } of firsts) {
     const answers = {} as IpccAnswers;
-    for (const key of Object.keys(QUESTIONS) as Question[]) answers[key] = cell(survey.columns[key], summary[survey.columns[key].key]);
+    for (const key of Object.keys(QUESTIONS) as Question[]) answers[key] = survey.columns[key] ? cell(survey.columns[key], summary[survey.columns[key].key]) : '';
+    const uses = survey.changes ? landUsesBack(survey.changes, summary) : null;
+    if (uses) Object.assign(answers, answersOf(uses));
     const years = YEARS.map((year) => {
+      // The multi-purpose template: the land use after the last change of or before the year
+      if (uses) {
+        const { category, subdivision } = uses.find((u) => u.since <= year)!;
+        return { category, subdivision };
+      }
       // The survey's own questions when it has them: the desktop adds its rules only to a survey without them
       const own = survey.own.get(year);
       return own ? { category: cell(own[0], summary[own[0].key]), subdivision: cell(own[1], summary[own[1].key]) } : landUseIn(answers, year);
@@ -164,6 +210,56 @@ export function ipccPlots(survey: IpccSurvey, firsts: Iterable<{ id: string; sum
     out.push({ id: (survey.id && cell(survey.id, summary[survey.id.key])) || id, area, answers, years, summary });
   }
   return out;
+}
+
+/** A land use of a plot and the first year it is seen (-Infinity: before every change). */
+interface LandUse {
+  category: string;
+  subdivision: string;
+  since: number;
+}
+
+/** A multi-purpose plot's land uses, the current one first: its changes of land use, back in time. */
+function landUsesBack(q: ChangeQuestions, summary: Record<string, string>): LandUse[] {
+  const uses: LandUse[] = [{ category: cell(q.category, summary[q.category.key]), subdivision: cell(q.subdivision, summary[q.subdivision.key]), since: -Infinity }];
+  for (let row = 1; `collect_entity_${CHANGE_TABLE}[${row}].${q.type.key}` in summary; row++) {
+    const answer = (c: AnalysisColumn) => cell(c, summary[`collect_entity_${CHANGE_TABLE}[${row}].${c.key}`]);
+    const year = yearOf(answer(q.year));
+    const [category, subdivision] = [answer(q.fromCategory), answer(q.fromSubdivision)];
+    const after = uses[uses.length - 1];
+    // Not one of land use, or one with no year or land use before: nothing known of another land use
+    if (answer(q.type) !== LAND_USE_CHANGE || Number.isNaN(year) || !category) continue;
+    if (category === after.category && subdivision === after.subdivision) continue;
+    after.since = year;
+    uses.push({ category, subdivision, since: -Infinity });
+  }
+  return uses;
+}
+
+/**
+ * The land uses as the IPCC template's answers, which the file for the IPCC Inventory Software is made from: the last
+ * change of category and the one before it, or, with none, the last change of subdivision.
+ */
+function answersOf(uses: readonly LandUse[]): Partial<IpccAnswers> {
+  const [now] = uses;
+  if (!now.category) return {};
+  /** The place of the land use before the next change of category after place `i` */
+  const before = (i: number) => uses.findIndex((u, n) => n > i && u.category !== uses[i].category);
+  const first = before(0);
+  if (first < 0) {
+    const same = { subcategory: now.category + now.category, subdivision: now.subdivision, secondChange: 'false' };
+    return uses.length > 1 ? { ...same, subdivisionChanged: 'true', subdivisionYear: String(now.since), initialSubdivision: uses[1].subdivision } : { ...same, subdivisionChanged: 'false' };
+  }
+  const second = before(first);
+  return {
+    subcategory: uses[first].category + now.category,
+    changeYear: String(uses[first - 1].since),
+    subdivision: now.subdivision,
+    initialSubdivision: uses[first].subdivision,
+    subdivisionChanged: 'false',
+    secondChange: String(second > 0),
+    ...(second > 0 ? { secondConversion: uses[second].category + uses[first].category, secondYear: String(uses[second - 1].since), secondSubdivision: uses[second].subdivision } : {}),
+  };
 }
 
 /** A year question's answer as a number; NaN when none (no comparison holds then, as in Collect's expressions). */
