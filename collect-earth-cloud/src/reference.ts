@@ -550,6 +550,20 @@ function comparedQuestions(outline: ReadonlyMap<string, Question>): Question[] {
 }
 
 /**
+ * The plot unit a reference file means: as written, or the only unit of a plot written without the other parts of its key
+ * (its round). A plot of several units (rounds) has to be written whole: which one is meant cannot be told.
+ */
+function unitByPlot(units: ReadonlySet<string>, keyCount: number): (written: string) => string {
+  if (keyCount < 2) return (written) => written;
+  const only = new Map<string, string | null>();
+  for (const unit of units) {
+    const plot = unit.split(',')[0];
+    only.set(plot, only.has(plot) ? null : unit);
+  }
+  return (written) => (units.has(written) ? written : (only.get(written) ?? written));
+}
+
+/**
  * Reads an uploaded reference set: a CSV (its first keyCount columns the plot id, as in a plot
  * file, then one column per question) or a JSON array of objects (`plot`, `plot_id` or `id`, then
  * the questions). A column is a question when its name is the question's summary key, its name
@@ -572,10 +586,17 @@ export function parseReferenceAnswers(
   let table: { plot: string; cells: Record<string, unknown> }[];
   if (Buffer.isBuffer(body)) {
     // A key and one answer are enough here: plot files need 3 columns (a place), reference files do not
-    const file = parsePlotFile(body, keyCount, keyCount + 1);
+    let keys = keyCount;
+    let file = parsePlotFile(body, keys, keys + 1);
+    // The plot id alone, as the page says, also where the plot file has the round after it: a question's column in the
+    // round's place was read as the round, and no plot was found
+    if (keys > 1 && (file.header?.fields ?? []).slice(1, keys).some((name) => byName.has(name.trim().toLowerCase()))) {
+      keys = 1;
+      file = parsePlotFile(body, keys, keys + 1);
+    }
     const header = file.header?.fields ?? [];
-    names = header.slice(keyCount);
-    table = file.rows.map((row) => ({ plot: row.id, cells: Object.fromEntries(names.map((n, i) => [n, row.fields[keyCount + i] ?? ''])) }));
+    names = header.slice(keys);
+    table = file.rows.map((row) => ({ plot: row.id, cells: Object.fromEntries(names.map((n, i) => [n, row.fields[keys + i] ?? ''])) }));
   } else {
     const objects = body.filter((x): x is Record<string, unknown> => x !== null && typeof x === 'object' && !Array.isArray(x));
     const idOf = (o: Record<string, unknown>) => ['plot', 'plot_id', 'id'].find((k) => typeof o[k] === 'string' || typeof o[k] === 'number');
@@ -593,7 +614,9 @@ export function parseReferenceAnswers(
   const unknown = new Set<string>();
   const seen = new Set<string>();
   const rows: ParsedReferenceAnswers['rows'] = [];
-  for (const { plot, cells } of table) {
+  const unitOf = unitByPlot(units, keyCount);
+  for (const { plot: written, cells } of table) {
+    const plot = unitOf(written);
     if (!units.has(plot)) {
       if (plot !== '') unknown.add(plot);
       continue;

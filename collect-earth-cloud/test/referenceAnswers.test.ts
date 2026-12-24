@@ -18,6 +18,18 @@ const outline = new Map<string, Question>([
 const units = new Set(['1', '2', '3']);
 
 describe('parseReferenceAnswers', () => {
+  it("takes the plot id alone where the plot file has the round after it", () => {
+    const rounds = new Set(['1,1', '2,1', '3,1', '3,2']);
+    const alone = parseReferenceAnswers(Buffer.from('id,land_use_category,forest_percentage\n1,Forest,40\n2,G,0\n3,F,50\n'), outline, rounds, 2);
+    expect(alone.columns.map((c) => c.column)).toEqual(['land_use_category', 'forest_percentage']);
+    expect(alone.rows.map((r) => r.plotKey)).toEqual(['1,1', '2,1']);
+    // Two rounds: the file does not say which
+    expect(alone.unknownPlots).toEqual(['3']);
+    const whole = parseReferenceAnswers(Buffer.from('id,round,land_use_category\n1,1,Forest\n3,2,G\n'), outline, rounds, 2);
+    expect(whole.rows.map((r) => r.plotKey)).toEqual(['1,1', '3,2']);
+    expect(parseReferenceAnswers([{ plot: '2', [LAND_USE]: 'G' }], outline, rounds, 2).rows.map((r) => r.plotKey)).toEqual(['2,1']);
+  });
+
   it('reads a CSV keyed by plot id, columns matched by question name, key or label; reports what does not match', () => {
     const csv = Buffer.from('plot,land_use_category,Percentage of Forest,colour\n1,F,80,red\n2,grassland,x,blue\n3,Z,,\n9,F,10,\n');
     const result = parseReferenceAnswers(csv, outline, units, 1);
