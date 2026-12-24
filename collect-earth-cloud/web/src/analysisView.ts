@@ -278,6 +278,7 @@ export function cubeOf(data: Pick<AnalysisAnswer, "model" | "scope" | "areas">, 
         const range = kind === "number" && !time ? ranges[`${tm.name}.${c.name}`] : undefined;
         const step = range ? niceStep(range.min, range.max, c.type === "integer") : null;
         if (range && step !== null) add(`${id}#range`, t("analysis.range", { label }), c.name, rangeSql(col, step, range.max, noneSql), "text", group, undefined, { source });
+        if (kind === "number" && time) add(`${id}#year`, t("analysis.dateYear", { label }), c.name, `COALESCE(CAST(CAST(${col} AS INTEGER) AS VARCHAR), ${noneSql})`, "text", group, undefined, { source, time: true });
         if (kind === "date") {
           add(`${id}#year`, t("analysis.dateYear", { label }), c.name, `COALESCE(strftime(TRY_CAST(${col} AS DATE), '%Y'), ${noneSql})`, "text", group, undefined, { source, time: true });
           add(`${id}#month`, t("analysis.dateMonth", { label }), c.name, `COALESCE(strftime(TRY_CAST(${col} AS DATE), '%Y-%m'), ${noneSql})`, "text", group, undefined, { source, time: true });

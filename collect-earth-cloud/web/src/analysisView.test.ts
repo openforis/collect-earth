@@ -105,6 +105,7 @@ describe("the cube of a table", () => {
       "Trees (%)",
       "Confident?",
       "Year planted",
+      "Year planted (year)",
       "Area",
       "Plot weight",
     ]);
@@ -124,7 +125,7 @@ describe("the cube of a table", () => {
     expect(confident).toMatchObject({ kind: "text", values: { true: "Sí", false: "No", "": "Sin respuesta" } });
     expect(cube.sql).toContain(`CASE t."confident" WHEN TRUE THEN 'Sí' WHEN FALSE THEN 'No' ELSE 'Sin respuesta' END AS "Confident?"`);
     const time = cube.columns.filter((c) => c.time).map((c) => c.id);
-    expect(time).toEqual(["_saved_on", "_saved_month", "_saved_week", "planted"]);
+    expect(time).toEqual(["_saved_on", "_saved_month", "_saved_week", "planted", "planted#year"]);
   });
 
   it("gives a collector no round and no assessment, and leaves the area out without an areas file", () => {

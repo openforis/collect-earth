@@ -2857,6 +2857,7 @@ const en = {
   "analysis.tpl.perWeek": "Plots saved per week",
   "analysis.tpl.myWeeks": "My plots per week",
   "analysis.tpl.rowsBy": "Rows by {field}",
+  "analysis.tpl.changesBy": "Changes by {field}",
   "analysis.views.ready": "Suggested views",
   "analysis.views.team": "Shared with the team",
   "analysis.views.teamNone": "None yet",

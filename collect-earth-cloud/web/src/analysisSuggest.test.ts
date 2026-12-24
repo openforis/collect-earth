@@ -96,6 +96,54 @@ describe("what the survey is about", () => {
   });
 });
 
+/** The multi-purpose template: the changes are rows of a table, the land use before is worked out from them. */
+const listed: AnalysisModel = {
+  ...model,
+  tables: [
+    {
+      ...model.tables[0],
+      columns: [
+        ...model.tables[0].columns.filter((c) => !/change|from_|disturbance/.test(c.name)),
+        col("lu_first_year", { type: "code", list: "land_uses", calculated: true, labels: { en: "Land use in 2000" } }),
+        col("imagery_year", { type: "integer", labels: { en: "Year of the most recent image" } }),
+      ],
+    },
+    {
+      name: "change",
+      labels: { en: "Change" },
+      keyColumn: "change_num",
+      columns: [
+        col("change_num", { type: "integer", keyAttr: true, labels: { en: "Change Num" } }),
+        col("to_lu", { type: "code", list: "land_uses", calculated: true, labels: { en: "Land use (recent year)" } }),
+        col("change_yr", { type: "code", list: "years", labels: { en: "Year of change" } }),
+        col("antro_driver", { type: "code", list: "disturbances", relevantIf: "anthropogenic_cause", labels: { en: "Driver" } }),
+        col("anthropogenic_cause", { type: "boolean", labels: { en: "Anthropogenic cause" } }),
+      ],
+    },
+  ],
+};
+
+describe("a survey whose changes are listed in a table", () => {
+  it("has its land use before worked out by the form, and no year of change among the plot's own questions", () => {
+    const roles = surveyRoles(listed);
+    expect(roles.from?.name).toBe("lu_first_year");
+    expect(roles.year).toBeUndefined();
+  });
+
+  it("has views of the changes: by their year, and by what drove them where that was asked", () => {
+    const c = cubeOf(data({ model: listed }), "change", "en", t);
+    const views = templatesOf(data({ model: listed }), c, measuresOf(c, t), t);
+    expect(views.find((v) => v.id === "year:change_yr")).toMatchObject({ label: "Changes by Year of change", question: { rows: ["Year of change"], measures: ["rows"], chart: "Y Bar" } });
+    expect(views.find((v) => v.id === "count:antro_driver")?.question).toMatchObject({ rows: ["Driver"], filters: [["Plot's answer", "==", "Yes"], ["Anthropogenic cause", "==", "Yes"]] });
+  });
+
+  it("draws a number of a year by its text, not as 2.0K", () => {
+    const planted = { ...listed, tables: [{ ...listed.tables[0], columns: [...listed.tables[0].columns, col("planted", { type: "integer", labels: { en: "Year planted" } })] }] };
+    const c = cubeOf(data({ model: planted }), "plot", "en", t);
+    expect(templatesOf(data({ model: planted }), c, measuresOf(c, t), t).find((v) => v.id === "year:planted")).toMatchObject({ label: "Plots by Year planted", question: { rows: ["Year planted (year)"] } });
+  });
+});
+
 describe("the ready-made views", () => {
   const tpls = templatesOf(data(), cube, measures, t);
 

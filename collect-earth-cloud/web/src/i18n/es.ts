@@ -2854,6 +2854,7 @@ export const es: Catalogue = {
   "analysis.tpl.perWeek": "Parcelas guardadas por semana",
   "analysis.tpl.myWeeks": "Mis parcelas por semana",
   "analysis.tpl.rowsBy": "Filas por {field}",
+  "analysis.tpl.changesBy": "Cambios por {field}",
   "analysis.views.ready": "Vistas sugeridas",
   "analysis.views.team": "Compartidas con el equipo",
   "analysis.views.teamNone": "Ninguna todavía",

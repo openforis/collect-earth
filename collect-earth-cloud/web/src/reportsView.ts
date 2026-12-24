@@ -3,7 +3,7 @@ import type { Translate } from "./i18n";
 import { keepable } from "./analysisDraw";
 import { applyCounted, measureSets } from "./analysisCounted";
 import type { Filter, Question } from "./analysisQuestion";
-import { templatesOf, viewOfProposal, viewTitle } from "./analysisSuggest";
+import { changeTable, templatesOf, viewOfProposal, viewTitle } from "./analysisSuggest";
 import { cubeOf, defaultView, labelIn, type Cube } from "./analysisView";
 
 // Data > Reports: a report is a title, an introduction and sections, each a view of the analysis with a few words. What
@@ -46,10 +46,13 @@ export function readySections(data: Data, table: string, language: string, t: Tr
 /** What a ready-made view of the plots is about, by its id (analysisSuggest.ts, templatesOf). */
 const topicOf = (id: string): ReportTopic => (/^(byCollector|perWeek)$/.test(id) ? "work" : /^(change|year):/.test(id) ? "change" : "results");
 
-/** An outline without the AI assistant: the ready-made views of the plots, those of the topic ticked (the first one when none is). */
+/** An outline without the AI assistant: the ready-made views of the plots, and of its tables of changes, those of the topic ticked (the first one when none is). */
 export function readyOutline(data: Data, topic: ReportTopic, title: string, language: string, t: Translate): Outline {
-  const sections = readySections(data, "plot", language, t);
-  const ticked = sections.map((s) => s.id).filter((id) => topicOf(id) === topic);
+  const plots = readySections(data, "plot", language, t);
+  // The changes listed in a table of their own, one row each: by their year and what drove them
+  const listed = data.model.tables.filter((x) => changeTable(data.model, x.name)).flatMap((x) => readySections(data, x.name, language, t).filter((s) => /^(year|count):/.test(s.id)).map((s) => ({ ...s, id: `${x.name}/${s.id}` })));
+  const sections = [...plots, ...listed];
+  const ticked = [...plots.map((s) => s.id).filter((id) => topicOf(id) === topic), ...(topic === "change" ? listed.map((s) => s.id) : [])];
   return { title, text: "", sections, ticked: ticked.length ? ticked : sections.slice(0, 1).map((s) => s.id) };
 }
 

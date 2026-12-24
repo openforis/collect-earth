@@ -2813,6 +2813,7 @@ export const tr: Catalogue = {
   "analysis.tpl.perWeek": "Haftalık kaydedilen parseller",
   "analysis.tpl.myWeeks": "Haftalık parsellerim",
   "analysis.tpl.rowsBy": "{field} bazında satırlar",
+  "analysis.tpl.changesBy": "{field} bazında değişiklikler",
   "analysis.views.ready": "Önerilen görünümler",
   "analysis.views.team": "Ekiple paylaşılanlar",
   "analysis.views.teamNone": "Henüz yok",

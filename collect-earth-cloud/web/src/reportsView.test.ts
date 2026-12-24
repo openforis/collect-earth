@@ -56,6 +56,15 @@ describe("an outline without the AI assistant", () => {
     expect(results.sections.map((s) => s.id)).toEqual(change.sections.map((s) => s.id));
   });
 
+  it("has the changes listed in a table of their own, ticked for a report on change only", () => {
+    const changes = { name: "change", labels: { en: "Change" }, keyColumn: "n", columns: [col("n", { type: "integer", keyAttr: true }), col("yr", { type: "code", list: "years", labels: { en: "Year of change" } })] };
+    const withChanges = { ...data, model: { ...model, tables: [...model.tables, changes], lists: { ...model.lists, years: [item("2024", "2024", "2024"), item("2010", "2010", "2010")] } } };
+    const change = readyOutline(withChanges, "change", "x", "en", en);
+    expect(change.ticked).toEqual(["change:land_use_before:land_use", "change/year:yr"]);
+    expect(change.sections.find((s) => s.id === "change/year:yr")?.table).toBe("change");
+    expect(readyOutline(withChanges, "results", "x", "en", en).ticked).not.toContain("change/year:yr");
+  });
+
   it("ticks the first view when the survey has none of the topic", () => {
     const [plot, cover] = model.tables;
     const plain = { ...data, model: { ...model, tables: [{ ...plot, columns: plot.columns.filter((c) => c.name !== "land_use_before") }, cover] } };

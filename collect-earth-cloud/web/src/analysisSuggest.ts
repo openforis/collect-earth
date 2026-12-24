@@ -28,6 +28,8 @@ export const REGION = /region|province|district|stratum|strata|zone|county|state
 const CONFIDENCE = /confiden|certain|\bsure\b|segur|confian|fiab/i;
 /** A question on what disturbed the land or drove its change. */
 const DRIVERS = /disturb|driver|degrad|perturb|cause|fire|incend|feu/i;
+/** A question on the imagery the plot was looked at with: its year is not the year of a change. */
+const IMAGERY = /imag|photo|foto|satel/i;
 /** At most so many options for a question to be counted as bars of its own. */
 const FEW_OPTIONS = 12;
 /** The IPCC land categories, by the codes Collect Earth's surveys give them and by words of their labels. */
@@ -89,14 +91,29 @@ export interface SurveyRoles {
   yesNo: AnalysisColumn[];
 }
 
+/** The question of the year of a change: a choice of years, else a number named a year (not the imagery's). */
+function yearQuestion(model: AnalysisModel, columns: readonly AnalysisColumn[]): AnalysisColumn | undefined {
+  const words = (c: AnalysisColumn) => `${c.name} ${Object.values(c.labels).join(" ")}`;
+  return columns.find((c) => c.type === "code" && isYearList(model, c.list)) ?? columns.find((c) => c.type === "integer" && /year|año|année/i.test(words(c)) && !IMAGERY.test(words(c)));
+}
+
+/** A table whose rows are changes, each with its year (the multi-purpose template's): its answered columns, else null. */
+export function changeTable(model: AnalysisModel, table: string): { year: AnalysisColumn; columns: AnalysisColumn[] } | null {
+  const columns = table === "plot" ? [] : (model.tables.find((x) => x.name === table)?.columns ?? []).filter(answered);
+  const year = columns.find((c) => c.type === "code" && isYearList(model, c.list));
+  return year ? { year, columns } : null;
+}
+
 export function surveyRoles(model: AnalysisModel): SurveyRoles {
   const plot = model.tables.find((x) => x.name === "plot");
   const main = mainQuestion(model);
   if (!plot || !main) return { main, few: [], yesNo: [] };
   const cols = plot.columns.filter(answered);
   const child = plot.columns.find((c) => c.type === "code" && c.parent === main.name);
-  const from = cols.find((c) => c.type === "code" && c.list === main.list && c !== main && c !== child && !c.parent);
-  const year = cols.find((c) => (c.type === "code" && isYearList(model, c.list)) || (c.type === "integer" && /year|año|année/i.test(`${c.name} ${Object.values(c.labels).join(" ")}`)));
+  // Answered, or else worked out by the form (the land use before the changes a person lists in a table)
+  const before = (c: AnalysisColumn) => c.type === "code" && c.list === main.list && c !== main && c !== child && !c.parent;
+  const from = cols.find(before) ?? plot.columns.find((c) => before(c) && c.calculated && !c.fromPlotFile && !c.multiple);
+  const year = yearQuestion(model, cols);
   const labelOf = (c: AnalysisColumn) => (Object.values(c.labels)[0] ?? c.name).trim().toLowerCase();
   const seen = new Set<string>();
   const few: AnalysisColumn[] = [];
@@ -155,6 +172,17 @@ export function templatesOf(data: Pick<AnalysisAnswer, "model" | "scope" | "area
     out.push({ id: "default", label: t("analysis.tpl.rowsBy", { field: key ?? "" }), question: q([key], [], ["rows", "plots"], "X Bar", firsts, "desc") });
     const lu = name(roles.main ? `plot.${roles.main.name}` : undefined);
     if (key && lu) out.push({ id: "byLandUse", label: t("analysis.tpl.byTwo", { a: key, b: lu }), question: q([key], [lu], ["rows"], "Y Bar") });
+    // The changes a person lists, one row each: when they happened, and what drove them
+    const changes = changeTable(data.model, cube.table);
+    if (changes) {
+      const year = name(changes.year.name);
+      if (year) out.push({ id: `year:${changes.year.name}`, label: t("analysis.tpl.changesBy", { field: year }), question: q([year], [], ["rows"], "Y Bar") });
+      const options = (c: AnalysisColumn) => (data.model.lists[c.list ?? ""] ?? []).filter((i) => i.level === 0).length;
+      for (const c of changes.columns.filter((x) => x.type === "code" && !x.parent && options(x) >= 2 && options(x) <= FEW_OPTIONS && DRIVERS.test(`${x.name} ${Object.values(x.labels).join(" ")}`)).slice(0, 2)) {
+        const field = name(c.name);
+        if (field) out.push({ id: `count:${c.name}`, label: t("analysis.tpl.changesBy", { field }), question: q([field], [], ["rows"], "X Bar", [...firsts, ...whenYes(c.relevantIf)], "desc") });
+      }
+    }
     for (const c of cube.columns.filter((x) => x.group === "entity" && x.kind === "number").slice(0, 2)) {
       out.push({ id: `avg:${c.id}`, label: t("analysis.tpl.avgBy", { measure: c.name, field: key ?? "" }), question: q([key], [], [`avg:${c.id}`]) });
     }
@@ -186,8 +214,9 @@ export function templatesOf(data: Pick<AnalysisAnswer, "model" | "scope" | "area
       change: { from, to: main },
     });
   }
-  const year = name(roles.year?.name);
-  if (year) out.push({ id: `year:${roles.year!.name}`, label: t("analysis.tpl.plotsBy", { field: year }), question: q([year], [], [size], "Y Bar", [...firsts, ...whenYes(roles.year!.relevantIf)]) });
+  // A number of a year by its text: drawn as a number, the chart's axis said "2.0K"
+  const year = name(roles.year && `${roles.year.name}#year`) ?? name(roles.year?.name);
+  if (year) out.push({ id: `year:${roles.year!.name}`, label: t("analysis.tpl.plotsBy", { field: name(roles.year!.name) ?? year }), question: q([year], [], [size], "Y Bar", [...firsts, ...whenYes(roles.year!.relevantIf)]) });
   for (const c of roles.few) {
     const field = name(c.name);
     if (field) out.push({ id: `count:${c.name}`, label: t("analysis.tpl.plotsBy", { field }), question: q([field], [], [size], "X Bar", [...firsts, ...whenYes(c.relevantIf)], "desc") });
