@@ -94,6 +94,13 @@ public class NoticeAppender extends AbstractAppender {
 	@Override
 	public void append(LogEvent event) {
 		try {
+			// A full disk, said plainly whatever the setting: no save works until there is space (DiskFull)
+			if (DiskFull.in(event.getThrown()) || DiskFull.says(event.getMessage() == null ? null : event.getMessage().getFormattedMessage())) {
+				if (DiskFull.tellNow(System.currentTimeMillis())) {
+					notices.post(new Notice("diskFull", Notice.ERROR, Messages.getString("NoticesPage.diskFull.title"), Messages.getString("NoticesPage.diskFull.message")));
+				}
+				return;
+			}
 			if (!isShown()) {
 				return;
 			}

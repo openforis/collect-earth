@@ -11,6 +11,8 @@ import org.openforis.collect.model.NodeChangeSet;
 import org.openforis.idm.metamodel.CodeAttributeDefinition;
 import org.openforis.idm.metamodel.EntityDefinition;
 import org.openforis.idm.metamodel.NodeDefinition;
+import org.openforis.idm.model.Code;
+import org.openforis.idm.model.CodeAttribute;
 import org.openforis.idm.model.Entity;
 
 /**
@@ -77,7 +79,13 @@ public class EntityHandler extends AbstractAttributeHandler<Entity> {
 			} else {
 				childEntity = CollectSurveyUtils.getChildEntity(parentEntity, childEntityName, keyValueOrIndex);
 				if (childEntity == null) {
-					throw new IllegalStateException(String.format("Enumerated entity expected but not found: %s[%s]", childEntityName, keyValueOrIndex));
+					// A record without the row of that item: saved before the item was added to the list (Sentry: "cambios[1]",
+					// 130 reports from projects with their own form). Read, the row is empty; saved, it is added as Collect
+					// adds the enumerated rows of a new record, the item's code as its key
+					if (!CollectSurveyUtils.getEnumeratingCodes(keyCodeAttribute).contains(keyValueOrIndex)) {
+						throw new IllegalStateException(String.format("Enumerated entity expected but not found: %s[%s]", childEntityName, keyValueOrIndex));
+					}
+					childEntity = createIfMissing ? addEnumeratedRow(parentEntity, childEntityDef, keyCodeAttribute, keyValueOrIndex) : null;
 				}
 			}
 		} else {
@@ -87,6 +95,19 @@ public class EntityHandler extends AbstractAttributeHandler<Entity> {
 	}
 	
 	
+	/** A row of an enumerated entity added for the item of that code, its key set to the code */
+	private Entity addEnumeratedRow(Entity parentEntity, EntityDefinition rowDef, CodeAttributeDefinition keyDef, String code) {
+		recordUpdater.addEntity(parentEntity, rowDef);
+		Entity row = (Entity) parentEntity.getChild(rowDef, parentEntity.getCount(rowDef) - 1);
+		CodeAttribute key = (CodeAttribute) row.getChild(keyDef);
+		if (key == null) {
+			recordUpdater.addAttribute(row, keyDef.getName(), new Code(code));
+		} else {
+			recordUpdater.updateAttribute(key, new Code(code));
+		}
+		return row;
+	}
+
 	@Override
 	public String getParameterValue(Entity value) {
 		throw new UnsupportedOperationException("Cannot create a value for a Entity object");

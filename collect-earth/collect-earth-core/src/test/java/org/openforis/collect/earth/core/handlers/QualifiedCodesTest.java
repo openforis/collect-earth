@@ -169,7 +169,7 @@ class QualifiedCodesTest {
 	}
 
 	/** The items of the code lists of the survey, without a database */
-	private static class InMemoryCodeListService implements CodeListService {
+	static class InMemoryCodeListService implements CodeListService {
 
 		@SuppressWarnings("unchecked")
 		@Override

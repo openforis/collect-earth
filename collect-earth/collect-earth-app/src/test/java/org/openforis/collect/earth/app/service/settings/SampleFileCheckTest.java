@@ -56,6 +56,28 @@ public class SampleFileCheckTest {
 		assertTrue(SampleFileCheck.isBlocking(check.check(" ")));
 	}
 
+	// A cloud project's my-plots.csv before any plot is given: Collect's check of the file against the survey failed on it
+	// with a NullPointerException (no columns), logged as an error and reported to Sentry
+	@Test
+	public void anEmptyFileSaysItHasNoPlotsWithoutTheSurveysCheck() throws Exception {
+		java.util.concurrent.atomic.AtomicInteger validated = new java.util.concurrent.atomic.AtomicInteger();
+		SampleFileCheck empty = new SampleFileCheck(file -> {
+			validated.incrementAndGet();
+			throw new NullPointerException("no columns");
+		}, () -> EXPECTED);
+		for (File file : new File[] { csv("none.csv"), csv("blank.csv", "", " ") }) {
+			Map<String, Object> answer = empty.check(file.getAbsolutePath());
+			assertEquals(0, answer.get("plots"));
+			assertTrue(SampleFileCheck.isBlocking(answer));
+			assertEquals(1, problems(answer).size(), problems(answer).toString());
+		}
+		assertEquals(0, validated.get());
+		Map<String, Object> answer = empty.check(csv("nothing.csv").getAbsolutePath());
+		// Said plainly, unless the file was found to be something else first
+		Object code = problems(answer).get(0).get("code");
+		assertTrue("empty".equals(code) || "INVALID_FILE_TYPE".equals(code), String.valueOf(code));
+	}
+
 	@Test
 	public void theCoordinatesComeAfterAllTheKeyColumns() throws Exception {
 		// A survey keyed by the plot and the round: read at columns 2 and 3, every plot had the round as its latitude

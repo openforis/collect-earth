@@ -412,15 +412,19 @@ public class ImageryBrowserTest {
 	}
 
 	@Test
-	public void aPageTooBusyToRunAScriptIsReportedOnceAsAWarning() {
+	public void aPageTooBusyToRunAScriptIsReportedOnceAsAWarningOnlyWhenItKeepsHappening() {
 		// Google Earth Web starting: Firefox did not run the script before the BiDi answer was due. Not a fault, but a
-		// page that is always busy would otherwise go unseen in the field
-		for (int i = 0; i < 2; i++) {
+		// page that is always busy would otherwise go unseen in the field. Reported at the first one, it was Sentry's most
+		// frequent report (29 people in two weeks): Google Earth Web is busy now and then in every session
+		for (int i = 0; i < ImageryBrowser.BUSY_REPORTED_AFTER + 3; i++) {
 			PageScriptException busy = assertThrows(PageScriptException.class,
 					() -> imagery.call(ImagerySource.GOOGLE_EARTH_WEB, (d, t) -> {
 						throw PageScriptException.pageBusy("no answer in time");
 					}));
 			assertTrue(busy.isPageBusy());
+			if (i == ImageryBrowser.BUSY_REPORTED_AFTER - 2) {
+				assertTrue(reporter.sent.isEmpty(), "not reported before it keeps happening");
+			}
 		}
 		assertEquals(1, reporter.sent.size(), reporter.sent.toString());
 		assertEquals("page_busy", reporter.sent.get(0).get("imagery.error"));

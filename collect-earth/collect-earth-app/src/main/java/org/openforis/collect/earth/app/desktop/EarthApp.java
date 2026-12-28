@@ -63,6 +63,7 @@ import org.springframework.web.context.WebApplicationContext;
 
 
 import org.openforis.collect.earth.app.ErrorReports;
+import org.openforis.collect.earth.app.logging.DiskFull;
 import io.sentry.Sentry;
 import io.sentry.protocol.User;
 
@@ -205,6 +206,8 @@ public class EarthApp {
 			Sentry.init(options -> {
 				options.setDsn( ErrorReports.SENTRY_DSN );
 				options.setRelease(releaseName);
+				// A full disk is no fault of Collect Earth: the first of a session only, not one per save (DiskFull)
+				options.setBeforeSend((event, hint) -> DiskFull.in(event.getThrowable()) && !DiskFull.firstReport() ? null : event);
 				} );
 			if (!StringUtils.isEmpty(UpdateIniUtils.getVersionReleaseDateInstalled())) {
 				Sentry.setTag("ReleaseDate", UpdateIniUtils.getVersionReleaseDateInstalled());
