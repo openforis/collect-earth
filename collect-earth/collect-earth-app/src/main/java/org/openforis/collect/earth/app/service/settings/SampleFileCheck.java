@@ -130,10 +130,20 @@ public class SampleFileCheck {
 		}
 		boolean outOfRange = read(file, answer, problems, wgs84Survey);
 		CSVFileValidationResult validation = null;
-		try {
-			validation = validator.apply(file);
-		} catch (RuntimeException e) {
-			logger.error("The plots file could not be checked against the survey: " + file, e);
+		boolean nothing = Integer.valueOf(0).equals(answer.get("plots")) && answer.get("foundColumns") instanceof List
+				&& ((List<?>) answer.get("foundColumns")).isEmpty();
+		if (nothing) {
+			// No header and no plot (a cloud project's my-plots.csv before any plot is given): nothing to check against
+			// the survey, whose check fails on it with a NullPointerException (reported to Sentry)
+			if (problems.stream().noneMatch(p -> Boolean.TRUE.equals(p.get("blocking")))) {
+				problems.add(problem("empty", Messages.getString("SettingsPage.sampleFile.empty"), true, null));
+			}
+		} else {
+			try {
+				validation = validator.apply(file);
+			} catch (RuntimeException e) {
+				logger.error("The plots file could not be checked against the survey: " + file, e);
+			}
 		}
 		if (validation != null && !validation.isSuccessful() && !isAboutSize(validation)
 				&& !(outOfRange && onlyAboutTheRange(validation))) {

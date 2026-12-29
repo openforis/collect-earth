@@ -650,11 +650,81 @@ public class LocalPropertiesService extends Observable {
 				}
 
 			}
+			repairPlotFilePath();
 		} catch (final FileNotFoundException e) {
 			logger.error("Could not find properties file", e);
 		} catch (final IOException e) {
 			logger.error("Could not open properties file", e);
 		}
+	}
+
+	/**
+	 * The plot file's path as Collect Earth 1 left it, repaired. It wrote earth.properties as Windows-1252 text, where a
+	 * character that encoding lacks became "?": the accent of "He\u0301ctor" written as a mark of its own, as files from a
+	 * Mac often are (Sentry, 1.23.19: "Malla_..._He?ctor_B2.csv", which Windows refuses as a name). The character is lost,
+	 * but a path that does not exist, with a "?" in it, is found again when one name of its folder, and one only, has a
+	 * character where it has the "?". Collect Earth 2 writes the file escaped to ASCII, which keeps every character.
+	 */
+	private void repairPlotFilePath() {
+		String path = properties.getProperty(EarthProperty.SAMPLE_FILE.toString());
+		String repaired = repairedPath(path);
+		if (repaired != null && !repaired.equals(path)) {
+			logger.info("The plot file's path, with characters Collect Earth 1 had lost, found again: {}", repaired);
+			setValue(EarthProperty.SAMPLE_FILE, repaired);
+		}
+	}
+
+	/** One character lost as "?": a pair of surrogates (an emoji) was one "?" too */
+	private static final String LOST_CHARACTER = "(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|.)";
+
+	/**
+	 * A path with characters lost as "?" (see {@link #repairPlotFilePath()}), found again folder by folder: the path of
+	 * the one file or folder at each level whose name matches, each "?" standing for one character. The path as it is
+	 * when it exists, has no "?", or a level has no such name or more than one.
+	 */
+	static String repairedPath(String path) {
+		if (StringUtils.isBlank(path) || path.indexOf('?') < 0 || new File(path).exists()) {
+			return path;
+		}
+		String[] parts = path.split("[\\\\/]", -1);
+		File current = parts[0].isEmpty() ? new File(File.separator) : new File(parts[0] + File.separator);
+		for (int i = 1; i < parts.length; i++) {
+			String part = parts[i];
+			if (part.isEmpty()) {
+				continue;
+			}
+			File next = new File(current, part);
+			if (part.indexOf('?') >= 0 && !next.exists()) {
+				StringBuilder regex = new StringBuilder();
+				String[] pieces = part.split("\\?", -1);
+				for (int p = 0; p < pieces.length; p++) {
+					if (p > 0) {
+						regex.append(LOST_CHARACTER);
+					}
+					regex.append(java.util.regex.Pattern.quote(pieces[p]));
+				}
+				java.util.regex.Pattern pattern = java.util.regex.Pattern.compile(regex.toString(), java.util.regex.Pattern.DOTALL);
+				String[] names = current.list();
+				if (names == null) {
+					return path;
+				}
+				String found = null;
+				for (String name : names) {
+					if (pattern.matcher(name).matches()) {
+						if (found != null) {
+							return path; // more than one: not this one or that one by a guess
+						}
+						found = name;
+					}
+				}
+				if (found == null) {
+					return path;
+				}
+				next = new File(current, found);
+			}
+			current = next;
+		}
+		return current.exists() ? current.getPath() : path;
 	}
 
 	/**

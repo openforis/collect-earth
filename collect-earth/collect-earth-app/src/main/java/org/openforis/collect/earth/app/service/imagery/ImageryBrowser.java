@@ -1231,6 +1231,17 @@ public class ImageryBrowser {
 		return oldest;
 	}
 
+	/** How many times the page of a source was too busy to run a script before it is reported (once per source) */
+	static final int BUSY_REPORTED_AFTER = 10;
+	private final Map<String, Integer> busy = new HashMap<>();
+
+	/** The page of that source was too busy once more: how many times now, since the start */
+	private int busyTimes(ImagerySource source) {
+		synchronized (busy) {
+			return busy.merge(String.valueOf(source), 1, Integer::sum);
+		}
+	}
+
 	private <T> void execute(Command<T> queuedCommand) {
 		if (queuedCommand.result.isDone()) {
 			return; // its caller gave up waiting
@@ -1260,9 +1271,14 @@ public class ImageryBrowser {
 			if (e.isFault()) {
 				reporter.report(queuedCommand.source, "page_script", e);
 			} else if (e.isPageBusy()) {
-				// A page busy loading, not a fault, but it held up the other tabs meanwhile; reported once per source,
-				// as a warning, so that a page that is always busy is seen in the field
-				reporter.report(queuedCommand.source, "page_busy", e, SentryLevel.WARNING);
+				// A page busy loading, not a fault, but it held up the other tabs meanwhile. Reported, once per source and
+				// as a warning, only when it keeps happening, so that a page that is always busy is seen in the field:
+				// reported at the first, it was Sentry's most frequent report (29 people in two weeks), Google Earth Web
+				// being busy now and then in every session
+				reporter.breadcrumb(queuedCommand.source, "page busy");
+				if (busyTimes(queuedCommand.source) == BUSY_REPORTED_AFTER) {
+					reporter.report(queuedCommand.source, "page_busy", e, SentryLevel.WARNING);
+				}
 			}
 			queuedCommand.result.completeExceptionally(e);
 		} catch (BidiCommandException e) {

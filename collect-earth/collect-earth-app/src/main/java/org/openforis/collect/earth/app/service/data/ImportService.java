@@ -142,6 +142,10 @@ public class ImportService {
 				context.progress(-1, Messages.getString("ImportDialogProcessMonitor.8") + " " + file.original.getName());
 				try {
 					summarise(file, includeNonFinished, context);
+				} catch (NotAnExportException e) {
+					// The person chose another kind of file: said to them, nothing for Sentry
+					logger.warn("Not a data export, not imported: {}", file.original.getName());
+					file.errors.add(e.getMessage());
 				} catch (Exception e) {
 					logger.error("Error reading the data to import from " + file.original, e);
 					file.errors.add(Messages.getString("CollectEarthWindow.7") + ": " + StringUtils.defaultIfBlank(e.getMessage(), e.getClass().getSimpleName()));
@@ -170,6 +174,11 @@ public class ImportService {
 	private void summarise(PreparedFile file, boolean includeNonFinished, JobContext context) throws Exception {
 		if (!file.original.isFile()) {
 			throw new IOException(Messages.getString("SettingsPage.sampleFile.missing"));
+		}
+		// Before Collect's reader, which takes any file and fails on one that is no export with "Survey uri not specified
+		// and packaged survey not found", logged as an error (330 reports in Sentry: a ZIP of shapefiles, a CSV...)
+		if (!isDataExport(file.original)) {
+			throw new NotAnExportException(Messages.getString("DataPage.import.notExport"));
 		}
 		file.file = isCollectDataExport(file.original) ? transformCollectDataFile(file.original) : file.original;
 		XMLDataImportProcess process = data.getImportSummary(file.file, includeNonFinished);
@@ -402,6 +411,28 @@ public class ImportService {
 			LoggerFactory.getLogger(ImportService.class).warn("The lines of {} could not be counted", file, e);
 		}
 		return count;
+	}
+
+	/** A file chosen to import that is no data export of Collect Earth or Collect: said as it is, never reported */
+	static class NotAnExportException extends IOException {
+		private static final long serialVersionUID = 1L;
+
+		NotAnExportException(String message) {
+			super(message);
+		}
+	}
+
+	/**
+	 * Whether a file is a data export Collect's reader can take: a ZIP with the survey at its root (idml.xml), as Collect
+	 * Earth's XML export and Collect's .collect-data are. Not a ZIP, or one without it (shapefiles, a plot file zipped):
+	 * false.
+	 */
+	static boolean isDataExport(File file) {
+		try (java.util.zip.ZipFile zip = new java.util.zip.ZipFile(file)) {
+			return zip.getEntry("idml.xml") != null;
+		} catch (IOException e) {
+			return false;
+		}
 	}
 
 	private static boolean isCollectDataExport(File file) {

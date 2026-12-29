@@ -58,8 +58,17 @@ public class ImportServiceTest {
 
 	@BeforeEach
 	public void aZipToImport() throws Exception {
-		zip = new File(folder, "data.zip");
-		Files.write(zip.toPath(), "not really a zip".getBytes(StandardCharsets.UTF_8));
+		zip = exportZip(new File(folder, "data.zip"));
+	}
+
+	/** A file shaped as a data export (a ZIP with the survey at its root); what it holds is read by the mocked process */
+	private static File exportZip(File file) throws Exception {
+		try (java.util.zip.ZipOutputStream out = new java.util.zip.ZipOutputStream(Files.newOutputStream(file.toPath()))) {
+			out.putNextEntry(new java.util.zip.ZipEntry("idml.xml"));
+			out.write("<survey/>".getBytes(StandardCharsets.UTF_8));
+			out.closeEntry();
+		}
+		return file;
 	}
 
 	/** A summary process of a file with records to import and conflicting ones, reporting its count as it reads. */
@@ -142,8 +151,7 @@ public class ImportServiceTest {
 	@Test
 	@SuppressWarnings("unchecked")
 	public void aFileThatCannotBeReadHasItsErrorsAndTheOthersGoOn() throws Exception {
-		File broken = new File(folder, "broken.zip");
-		Files.write(broken.toPath(), "x".getBytes(StandardCharsets.UTF_8));
+		File broken = exportZip(new File(folder, "broken.zip"));
 		XMLDataImportProcess readable = summaryProcess(1, 0);
 		when(data.getImportSummary(broken, true)).thenThrow(new IllegalStateException("not a zip"));
 		when(data.getImportSummary(zip, true)).thenReturn(readable);
@@ -189,11 +197,34 @@ public class ImportServiceTest {
 		assertThrows(ExpiredImportException.class, () -> service.importPrepared(null, Collections.emptyList()));
 	}
 
+	// 330 reports in Sentry: a ZIP of shapefiles, a CSV... reached Collect's reader, which failed with "Survey uri not
+	// specified and packaged survey not found", logged as an error and shown as such
+	@Test
+	@SuppressWarnings("unchecked")
+	public void aFileThatIsNoDataExportIsSaidSoWithoutReadingIt() throws Exception {
+		File notZip = new File(folder, "plots.csv");
+		Files.write(notZip.toPath(), "id,x,y\n1,2,3\n".getBytes(StandardCharsets.UTF_8));
+		File shapes = new File(folder, "shapes.zip");
+		try (java.util.zip.ZipOutputStream out = new java.util.zip.ZipOutputStream(Files.newOutputStream(shapes.toPath()))) {
+			out.putNextEntry(new java.util.zip.ZipEntry("area.shp"));
+			out.write(new byte[] { 1, 2, 3 });
+			out.closeEntry();
+		}
+		Map<String, Object> result = (Map<String, Object>) service.summaries(Arrays.asList(notZip.getPath(), shapes.getPath()), false).run(new RecordingContext());
+		List<Map<String, Object>> files = (List<Map<String, Object>>) result.get("files");
+		for (Map<String, Object> file : files) {
+			assertEquals(Collections.singletonList(org.openforis.collect.earth.app.view.Messages.getString("DataPage.import.notExport")), file.get("errors"));
+		}
+		assertNull(result.get("token"));
+		verify(data, never()).getImportSummary(any(), anyBoolean());
+		assertTrue(ImportService.isDataExport(zip));
+		assertTrue(!ImportService.isDataExport(notZip) && !ImportService.isDataExport(shapes));
+	}
+
 	@Test
 	@SuppressWarnings("unchecked")
 	public void aCancelledImportCountsOnlyWhatItWroteAndStops() throws Exception {
-		File other = new File(folder, "other.zip");
-		Files.write(other.toPath(), "x".getBytes(StandardCharsets.UTF_8));
+		File other = exportZip(new File(folder, "other.zip"));
 		XMLDataImportProcess process = summaryProcess(3, 0);
 		XMLDataImportProcess otherProcess = summaryProcess(2, 0);
 		when(data.getImportSummary(zip, false)).thenReturn(process);
