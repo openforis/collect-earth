@@ -67,6 +67,16 @@ class DamagedPathsTest {
 		assertEquals(emoji.getPath(), LocalPropertiesService.repairedPath(damaged(emoji.getPath())));
 	}
 
+	// A project file double-clicked in a Chinese user's folder on a Western Windows: Java gives the path through the
+	// system's code page, each letter it lacks as "?"
+	@Test
+	void aDoubleClickedProjectFileInAFolderOfAnotherAlphabetIsFoundAgain() throws Exception {
+		File project = file("\u5f20\u4f1f", "Desktop", "\u9879\u76ee Ma\u0142opolska.cep");
+		String passed = damaged(project.getPath());
+		assertEquals(true, passed.contains("??"));
+		assertEquals(project.getPath(), LostCharacters.repaired(passed));
+	}
+
 	@Test
 	void anAmbiguousOrMissingOneIsLeftAsItIs() throws Exception {
 		file("ambiguous", "plots_a.csv");

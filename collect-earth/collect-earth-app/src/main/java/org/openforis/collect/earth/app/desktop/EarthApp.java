@@ -64,6 +64,7 @@ import org.springframework.web.context.WebApplicationContext;
 
 import org.openforis.collect.earth.app.ErrorReports;
 import org.openforis.collect.earth.app.logging.DiskFull;
+import org.openforis.collect.earth.app.service.LostCharacters;
 import io.sentry.Sentry;
 import io.sentry.protocol.User;
 
@@ -180,7 +181,9 @@ public class EarthApp {
 			String doubleClickedProjectFile = null;
 
 			if (args != null && args.length == 1) {
-				doubleClickedProjectFile = args[0];
+				// Java gives the arguments on Windows through the system's code page: a letter it lacks (another alphabet,
+				// an accent written apart) arrives as "?", which no Windows name has. Found again when it can be
+				doubleClickedProjectFile = LostCharacters.repaired(args[0]);
 			} else if (getProjectsService().getProjectList().size() == 0) {
 				doubleClickedProjectFile = "resources/demo_survey.cep";
 			}
@@ -372,9 +375,20 @@ public class EarthApp {
 		}
 	}
 
+	/** What the person is told of a project file double-clicked that is not there, with the way to open it instead */
+	static String projectNotFound(String path) {
+		return MessageFormat.format(Messages.getString("EarthApp.projectNotFound"), path, //$NON-NLS-1$
+				Messages.getString("CollectEarthWindow.10") + " \u203a " + Messages.getString("CollectEarthMenu.0")); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+	}
+
 	public static void openProjectFileInRunningCollectEarth(String doubleClickedProjecFile) throws IOException {
 		final File projectFile = new File(doubleClickedProjecFile);
 
+		if (!projectFile.exists()) {
+			// Nothing happened at all before: the running Collect Earth was not even asked
+			logger.warn("The project file double-clicked was not found: {}", doubleClickedProjecFile); //$NON-NLS-1$
+			JOptionPane.showMessageDialog(null, projectNotFound(doubleClickedProjecFile), "Collect Earth", JOptionPane.WARNING_MESSAGE); //$NON-NLS-1$
+		}
 		if (projectFile.exists()) {
 
 			String hostAddress = runningServerAddress();
@@ -854,6 +868,10 @@ public class EarthApp {
 
 				if (projectFile.exists()) {
 					getProjectsService().loadCompressedProjectFile(projectFile);
+				} else {
+					// Said, where Collect Earth used to start with the project before and nothing else
+					logger.warn("The project file double-clicked was not found: {}", doubleClickedProjectFile); //$NON-NLS-1$
+					notify(Notice.ERROR, StringEscapeUtils.escapeHtml4(projectNotFound(doubleClickedProjectFile)));
 				}
 			}
 		} catch (final Exception e) {
