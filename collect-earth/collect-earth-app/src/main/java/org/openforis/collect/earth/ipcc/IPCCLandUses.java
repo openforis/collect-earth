@@ -10,6 +10,7 @@ import org.openforis.collect.earth.app.service.EarthSurveyService;
 import org.openforis.collect.earth.app.service.ExportType;
 import org.openforis.collect.earth.app.service.RDBConnector;
 import org.openforis.collect.earth.app.service.SchemaService;
+import org.openforis.collect.earth.app.service.jobs.JobRefusal;
 import org.openforis.collect.earth.ipcc.model.AbstractLandUseSubdivision;
 import org.openforis.collect.earth.ipcc.model.CroplandSubdivision;
 import org.openforis.collect.earth.ipcc.model.CroplandTypeEnum;
@@ -23,6 +24,9 @@ import org.openforis.collect.earth.ipcc.model.SettlementSubdivision;
 import org.openforis.collect.earth.ipcc.model.SettlementTypeEnum;
 import org.openforis.collect.earth.ipcc.model.VegetationTypeEnum;
 import org.openforis.collect.earth.ipcc.model.WetlandSubdivision;
+import org.openforis.collect.earth.core.rdb.RelationalSchemaContext;
+import org.openforis.collect.relational.model.RelationalSchemaConfig;
+import org.openforis.collect.relational.util.CodeListTables;
 import org.openforis.idm.metamodel.CodeList;
 import org.openforis.idm.metamodel.CodeListLevel;
 import org.slf4j.Logger;
@@ -80,7 +84,7 @@ public class IPCCLandUses extends RDBConnector {
 		}
 		
 		if (this.CODE_LIST_LAND_USE == null) {
-			throw new IllegalArgumentException("No land use table found in the database");
+			throw new JobRefusal("The survey has no land use list (land_uses or land_use): the IPCC export needs one, as in the IPCC template");
 		}
 
 		// Italy --> land_use_conversions  --  Benin --> land_use_subcategory
@@ -94,33 +98,50 @@ public class IPCCLandUses extends RDBConnector {
 		}
 		
 		if (this.CODE_LIST_LAND_USE_SUBCATEGORY == null) {
-			throw new IllegalArgumentException("No land use subcategory table found in the database");
+			throw new JobRefusal("The survey has no list of land use conversions (land_use_conversions or land_use_subcategory): the IPCC export needs one, as in the IPCC template");
 		}
 		
-		// Check if the LU_TaABLE exists in the database for the possible suffixes
-		// We made an error and changed the name of this attribute in the new template and it doesn't match the pre-IPCC attribute
-		String[] possibleSuffixes = new String[] { "category", "use" };
-		for (String suffix : possibleSuffixes) {
-			if (codeListAndLevelExists(CODE_LIST_LAND_USE, suffix )) {
-				LU_CATEGORY_COLUMN = CODE_LIST_LAND_USE + "_" + suffix;
-				LU_TABLE = LU_CATEGORY_COLUMN + "_code";
-				break;
+		// The level of the land use categories: its name changed between the templates (category, use). The subdivisions
+		// are the level after it, whatever its name
+		CodeList landUseList = earthSurveyService.getCollectSurvey().getCodeList(CODE_LIST_LAND_USE);
+		List<CodeListLevel> levels = landUseList.getHierarchy();
+		int categoryLevel = -1;
+		for (String name : new String[] { "category", "use" }) {
+			for (int i = 0; i < levels.size() && categoryLevel < 0; i++) {
+				if (levels.get(i).getName().equalsIgnoreCase(name)) {
+					categoryLevel = i;
+				}
 			}
 		}
-
-		if (LU_TABLE == null) {
+		if (categoryLevel < 0) {
 			// Without this the names of the tables and the columns were built from a null, and the queries asked for a table
 			// called "null_code" and a column called "null_id"
-			throw new IllegalArgumentException(
-					"No land use category level ( category / use ) found in the code list " + CODE_LIST_LAND_USE);
+			throw new JobRefusal("The list " + CODE_LIST_LAND_USE
+					+ " has no level of land use categories (a level called use or category): the IPCC export needs one, as in the IPCC template");
+		}
+		if (categoryLevel + 1 >= levels.size()) {
+			throw new JobRefusal("The list " + CODE_LIST_LAND_USE + " has no level of land use subdivisions after its level "
+					+ levels.get(categoryLevel).getName() + ": the IPCC export needs the subdivisions of each land use category there, as in the IPCC template");
 		}
 
-		LU_CATEGORY_ID = LU_TABLE + "_id";
-		
-		LU_SUBDIVISION = CODE_LIST_LAND_USE + "_subdivision";
-		LU_SUBDIVISION_LABEL = LU_SUBDIVISION + "_label";
-		LU_SUBDIVISION_TABLE = LU_SUBDIVISION + "_code";
-		
+		// The names of the tables and columns as Collect makes them for the levels of the list (its table name, if it has
+		// one, then the level's name). They were built here as land_use_subdivision_code with a column
+		// land_use_use_code_id, which a survey whose subdivisions level has another name does not have (a list of its own
+		// called land_use_subdivision has that table, without the column: "no such column: land_use_use_code_id", Sentry)
+		// With the configuration Collect Earth makes its database with (the id columns end in "_id", Collect's in "_id_")
+		RelationalSchemaConfig config = new RelationalSchemaContext().getRdbConfig();
+		LU_TABLE = CodeListTables.getTableName(config, landUseList, categoryLevel);
+		LU_CATEGORY_COLUMN = CodeListTables.getCodeColumnName(config, LU_TABLE);
+		// the subdivisions' link to their category: the key of the categories' table, as Collect names it in the child level
+		LU_CATEGORY_ID = CodeListTables.getIdColumnName(config, LU_TABLE);
+		LU_SUBDIVISION_TABLE = CodeListTables.getTableName(config, landUseList, categoryLevel + 1);
+		LU_SUBDIVISION = CodeListTables.getCodeColumnName(config, LU_SUBDIVISION_TABLE);
+		LU_SUBDIVISION_LABEL = CodeListTables.getLabelColumnName(config, LU_SUBDIVISION_TABLE);
+	}
+
+	/** The tables and columns the subdivisions are read from, for the tests: category table, its code and id, subdivisions table, code, label */
+	String[] tableNames() {
+		return new String[] { LU_TABLE, LU_CATEGORY_COLUMN, LU_CATEGORY_ID, LU_SUBDIVISION_TABLE, LU_SUBDIVISION, LU_SUBDIVISION_LABEL };
 	}
 	
 	private boolean codeListExists(String codeListName) {
@@ -133,22 +154,6 @@ public class IPCCLandUses extends RDBConnector {
 		}
 	}
 
-	
-	private boolean codeListAndLevelExists(String codeListName, String levelName) {
-		try {
-			CodeList codeList = earthSurveyService.getCollectSurvey().getCodeList(codeListName);
-			List<CodeListLevel> levels = codeList.getHierarchy();
-			for (CodeListLevel codeListLevel : levels) {
-				if (codeListLevel.getName().equalsIgnoreCase(levelName)) {
-					return true;
-				}
-			}
-			return false;
-		} catch (Exception e) {
-			logger.error("Error checking if code list and level exists " + codeListName + " - " + levelName, e);
-			return false;
-		}
-	}
 	
 	public List<AbstractLandUseSubdivision> getLandUseSubdivisions() {
 

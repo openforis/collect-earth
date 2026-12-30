@@ -169,6 +169,9 @@ public class JobService {
 				// services often say that they saw the flag by throwing: that is the cancellation, not a failure
 				state = CANCELLED;
 				logger.debug("The job {} stopped when cancelled", kind, e);
+			} else if (e instanceof JobRefusal) {
+				// said to the person, who can do something about it; nothing for Sentry
+				logger.warn("The job {} could not be done: {}", kind, e.getMessage());
 			} else {
 				// Throwable, not Exception: a LinkageError, as when a library is missing from earth-libs, ends the job
 				// as a failure rather than its thread

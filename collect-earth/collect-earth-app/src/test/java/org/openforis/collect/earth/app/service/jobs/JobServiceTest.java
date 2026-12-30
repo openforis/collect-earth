@@ -66,6 +66,17 @@ public class JobServiceTest {
 	}
 
 	@Test
+	public void aRefusalIsSaidAsAFailure() throws Exception {
+		// logged as a warning, so not sent to Sentry: the person's survey, not a fault of Collect Earth's
+		String id = jobs.start("ipcc", ctx -> {
+			throw new JobRefusal("The survey has no land use list");
+		});
+		Map<String, Object> job = waitUntilOver(id);
+		assertEquals("FAILED", job.get("state"));
+		assertEquals("The survey has no land use list", job.get("error"));
+	}
+
+	@Test
 	public void aFailureWithNoMessageSaysWhatFailed() throws Exception {
 		String id = jobs.start("export", ctx -> {
 			throw new NullPointerException();
