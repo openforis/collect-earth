@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Definitions (mock-up)</title>
+<style>
+:root{--g:#587F2E;--gd:#476825;--b:#0066CC;--ink:#161922;--mut:#626262;--sand:#EFECE6;--line:#dcd8cf;--warn:#9a4a00;--warnbg:#fff3e0;--bad:#b3261e}
+*{box-sizing:border-box}body{margin:0;background:var(--sand);color:var(--ink);font:15px/1.5 Poppins,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+header{background:#fff;border-bottom:1px solid var(--line);padding:12px 24px;font-weight:600}header small{font-weight:400;color:var(--mut);margin-left:10px}
+main{max-width:1240px;margin:0 auto;padding:24px;display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:24px}
+h1{font-size:26px;margin:0 0 4px}h2{font-size:18px;margin:0 0 2px}p{margin:4px 0 12px}.mut{color:var(--mut)}
+.card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:20px;margin-top:18px}
+.seg{display:flex;flex-wrap:wrap;gap:8px}.seg button,.btn{font:inherit;font-size:14px;border:1px solid #b9b4a8;background:#fff;color:var(--ink);border-radius:8px;padding:7px 13px;cursor:pointer;text-align:left}
+.seg button[aria-pressed=true]{background:var(--g);border-color:var(--g);color:#fff}.btn.p{background:var(--g);border-color:var(--g);color:#fff}.btn:disabled{background:#e4e1da;border-color:#e4e1da;color:#77736a;cursor:not-allowed}
+button:focus-visible,input:focus-visible{outline:3px solid #4A9CD5;outline-offset:2px}
+.limits{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin:16px 0}.limits label{font-weight:500;display:block}.limits input{width:100%;accent-color:var(--g)}
+.pics{display:flex;gap:18px;flex-wrap:wrap}.pic{width:170px}.pic svg{width:100%;border-radius:8px;display:block}.pic b{display:block;margin-top:6px}
+.strip{position:relative;height:46px;display:flex;border-radius:8px;overflow:hidden;margin-top:12px}.strip div{display:flex;align-items:center;justify-content:center;font-size:13px;color:#fff;overflow:hidden;text-align:center;line-height:1.15;padding:0 4px}
+.strip .gap{background:repeating-linear-gradient(45deg,#fff,#fff 6px,#f2c7c4 6px,#f2c7c4 12px);color:var(--bad);font-weight:600}
+.axis{position:relative;height:22px;font-size:12px;color:var(--mut)}.axis span{position:absolute;transform:translateX(-50%)}.axis span:first-child{transform:none}.axis span:last-child{transform:translateX(-100%)}
+.msg{border-radius:8px;padding:10px 14px;margin-top:10px;font-size:14px}.msg.bad{background:#fdeceb;color:var(--bad)}.msg.ok{background:#edf4e4;color:#345015}.msg .btn{margin:8px 8px 0 0}
+.case{border-top:1px solid var(--line);padding:14px 0}.case:first-of-type{border-top:0}.case b{font-weight:600}.case p{margin:0 0 8px;font-size:14px}.tag{font-size:12px;border-radius:20px;padding:2px 9px;margin-left:8px;white-space:nowrap}.tag.un{background:var(--warnbg);color:var(--warn)}.tag.fao{background:#e6f0fa;color:#004c99}
+aside{position:sticky;top:18px;align-self:start}aside .card{margin-top:0;margin-bottom:18px}aside h2{font-size:16px}aside ul{margin:6px 0 0;padding-left:18px;font-size:14px}aside li{margin-bottom:5px}.quote{background:#f7f5f0;border-left:4px solid var(--g);border-radius:4px;padding:10px 12px;font-size:14px}
+table{width:100%;border-collapse:collapse;font-size:14px}td{border-top:1px solid var(--line);padding:9px 8px 9px 0;vertical-align:top}td:nth-child(2){width:180px;font-weight:600}tr:first-child td{border-top:0}
+@media(max-width:940px){main{grid-template-columns:1fr;padding:16px}aside{position:static}.limits{grid-template-columns:1fr}}
+</style></head><body>
+<header>Collect Earth <small>Project › Setup › Definitions &nbsp;·&nbsp; mock-up, nothing is saved</small></header>
+<main><div>
+<h1>Definitions</h1><p class="mut">Choose what each word of your survey means. Operators read it beside the answers, and Collect Earth checks the answers against it.</p>
+<section class="card"><h2>1. What is a forest?</h2><p class="mut">Start from a known definition, then adjust it if your country's is different.</p>
+<div class="seg" id="preset"></div>
+<div class="limits" id="limits"></div>
+<div class="pics" id="pics"></div>
+<h2 style="margin-top:22px;font-size:16px">Where each amount of tree cover goes</h2><p class="mut" style="margin:0">Land that is not farmed, built on or water, from no trees to closed canopy.</p>
+<div class="strip" id="strip"></div><div class="axis" id="axis"></div><div id="legend" style="font-size:13px;margin-top:4px"></div><div id="fix" aria-live="polite"></div></section>
+<section class="card"><h2>2. Land that is hard to place</h2><p class="mut">These are the cases where people disagree most. Pick one answer for each, or say it does not occur in your country.</p><div id="cases"></div></section>
+<section class="card"><h2>3. A plot with more than one land use</h2><p class="mut">Example: 55% forest, 25% fields and 20% houses.</p><div class="seg" id="mixed"></div><p id="mixedSay" style="margin:10px 0 0;font-size:14px"></p></section>
+<section class="card"><h2>4. When is it a change?</h2><div id="change"></div></section>
+<section class="card"><h2>5. Try your definitions</h2><p class="mut">What your choices say about six places. If one looks wrong, change the choice behind it.</p><table id="tryit"></table></section>
+</div><aside><div class="card"><h2 id="state"></h2><p class="mut" id="stateSay" style="font-size:14px"></p><button class="btn p" id="pub">Use these definitions</button></div>
+<div class="card"><h2>What operators will read</h2><div class="quote" id="quote"></div></div>
+<div class="card"><h2>Checks added to the form</h2><ul id="checks"></ul></div></aside></main>
+<script>
+const $=i=>document.getElementById(i);
+const S={preset:'form',cover:30,height:null,area:null,dense:80,grassTop:10,cases:{},mixed:null,cycle:null,cleared:null};
+const CASES=[
+['fallow','Old fields where bush or trees grow back','Shifting cultivation: a field, then years of regrowth, then a field again.',[['C','Always cropland'],['F10','Forest after 10 years without a field'],['F','Forest as soon as it reaches the limits above']],null],
+['palm','Oil palm and fruit trees','Planted for their crop: oil palm, cashew, mango, olive.',[['C','Cropland'],['F','Forest']],'C'],
+['agro','Crops under trees','Cocoa or coffee under shade trees.',[['C','Cropland'],['F','Forest']],'C'],
+['rubber','Rubber and timber plantations','Trees planted for wood or latex.',[['F','Forest'],['C','Cropland']],'F'],
+['mangrove','Mangroves','Trees in tidal water.',[['F','Forest'],['W','Wetland']],'F'],
+['savanna','Grazed savanna with enough trees to be forest','Tree cover above your limit, with grass and cattle below.',[['F','Forest'],['G','Grassland']],null]];
+const N={F:'Forest',C:'Cropland',G:'Grassland',W:'Wetland',S:'Settlement',X:'Does not occur'};
+const seg=(el,opts,val,on)=>{el.innerHTML='';for(const[k,l]of opts){const b=document.createElement('button');b.textContent=l;b.setAttribute('aria-pressed',val===k);b.onclick=()=>{on(k);draw()};el.append(b)}};
+function trees(p){let s=7,r=()=>(s=(s*16807)%2147483647)/2147483647,c=[],t=0;while(c.length<p/.62&&t++<20000){const x=5+r()*90,y=5+r()*90;if(c.every(q=>(q[0]-x)**2+(q[1]-y)**2>68))c.push([x,y])}
+ return `<svg viewBox="0 0 100 100" role="img" aria-label="Plot seen from above, ${p}% tree cover"><rect width="100" height="100" fill="#d9c98f"/>${c.map(([x,y])=>`<circle cx="${x+1.2}" cy="${y+1.4}" r="4.44" fill="#8d7f4d" opacity=".45"/><circle cx="${x}" cy="${y}" r="4.44" fill="#3f6b2a"/>`).join('')}</svg>`}
+const both=a=>a.length>1?a.slice(0,-1).join(', ')+' and '+a.at(-1):a[0]||'';
+function site(k){const c=S.cases;switch(k){
+ case 0:return 12<S.grassTop?'G':12>=S.cover?(c.savanna||null):'none';
+ case 1:return c.fallow==='X'?'X':c.fallow?'C':null;
+ case 2:return c.fallow==='X'?'X':c.fallow?(c.fallow==='C'?'C':'F'):null;
+ case 3:return c.palm||null;case 4:return c.agro||null;
+ case 5:return S.mixed?(S.mixed==='big'?'F':'S'):null}}
+function draw(){
+ seg($('preset'),[['form','As your form says today'],['fao','FAO: 10% trees, 5 m, 0.5 ha'],['own','My country\'s own']],S.preset,k=>{S.preset=k;if(k==='form')Object.assign(S,{cover:30,height:null,area:null,grassTop:10});if(k==='fao'){Object.assign(S,{cover:10,height:5,area:.5,grassTop:10});for(const c of CASES)if(c[4]&&!S.cases[c[0]])S.cases[c[0]]=c[4]}if(k==='own'){S.height??=5;S.area??=.5}});
+ $('limits').innerHTML=[['cover','Tree cover, at least',10,30,5,'%'],['height','Tree height, at least',2,5,1,' m'],['area','Area, at least',.1,1,.1,' ha']].map(([k,l,a,b,s,u])=>`<label>${l}<br><span style="font-size:20px;font-weight:600">${S[k]===null?'not said':S[k]+u}</span><input type="range" data-k="${k}" min="${a}" max="${b}" step="${s}" value="${S[k]??a}" style="${S[k]===null?'opacity:.35':''}"></label>`).join('');
+ document.querySelectorAll('#limits input').forEach(i=>i.onchange=()=>{S[i.dataset.k]=+i.value;S.preset='own';S.height??=5;S.area??=.5;draw();document.querySelector(`#limits input[data-k=${i.dataset.k}]`).focus()});
+ const lo=S.cover-4,hi=S.cover+4,cls=p=>p>=S.cover?'Forest':p<S.grassTop?'Grassland':'In no class';
+ $('pics').innerHTML=[lo,hi].map(p=>`<div class="pic">${trees(p)}<b>${cls(p)}</b><span class="mut">${p}% tree cover</span></div>`).join('')+`<p class="mut" style="flex:1;min-width:200px;align-self:center">Your limit is ${S.cover}%. These two plots are just below and just above it: this is the difference operators have to see.</p>`;
+ const g=S.grassTop,c=S.cover,part=[[0,Math.min(g,c),'#a98b2d','Grassy savanna']];if(g<c)part.push([g,c,'gap','No class']);part.push([c,S.dense,'#6d8f3a','Open forest and wooded savanna'],[S.dense,100,'#2f5320','Dense forest']);
+ $('strip').innerHTML=part.map(([a,b,k,l])=>`<div ${k==='gap'?'class="gap"':''} style="flex:0 0 ${b-a}%;${k==='gap'?'':'background:'+k}" title="${l}: ${a} to ${b}%">${b-a>=15?l:''}</div>`).join('');
+ $('axis').innerHTML=[...new Set([0,Math.min(g,c),c,S.dense,100])].map(v=>`<span style="left:${v}%">${v}%</span>`).join('');
+ $('legend').innerHTML=part.map(([a,b,k,l])=>`<span style="margin-right:16px;white-space:nowrap"><i style="display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px;background:${k==='gap'?'#f2c7c4':k}"></i>${l}, ${a} to ${b}%</span>`).join('');
+ const gap=g<c;$('fix').innerHTML=gap?`<div class="msg bad"><b>Land with ${g} to ${c}% tree cover is in no class.</b> Each operator will decide alone.<br><button class="btn" id="f1">Forest starts at ${g}%</button><button class="btn" id="f2">Count it as grassland</button></div>`:`<div class="msg ok">Every amount of tree cover has exactly one class.</div>`;
+ if(gap){$('f1').onclick=()=>{S.cover=g;S.height??=5;S.area??=.5;S.preset=g===10&&S.height===5&&S.area===.5?'fao':'own';draw()};$('f2').onclick=()=>{S.grassTop=c;S.height??=5;S.area??=.5;S.preset='own';draw()}}
+ $('cases').innerHTML='';for(const[k,t,d,o,fao]of CASES){const e=document.createElement('div');e.className='case';const v=S.cases[k];e.innerHTML=`<b>${t}</b>${v?(fao&&v===fao?'<span class="tag fao">as FAO defines it</span>':''):'<span class="tag un">not decided</span>'}<p class="mut">${d}</p><div class="seg"></div>`;$('cases').append(e);seg(e.querySelector('.seg'),[...o,['X','Does not occur here']],v,x=>S.cases[k]=x)}
+ seg($('mixed'),[['big','The largest share decides'],['prio','By priority: settlement, then cropland, then forest…']],S.mixed,k=>S.mixed=k);
+ $('mixedSay').innerHTML=S.mixed==='big'?'The example is <b>Forest</b>.':S.mixed==='prio'?'The example is <b>Settlement</b>: any use covering at least 20% counts, and settlement comes first.':'<span class="tag un" style="margin:0">not decided</span>';
+ $('change').innerHTML=`<div class="case"><b>A fallow is cleared for a new field</b>${S.cycle?'':'<span class="tag un">not decided</span>'}<div class="seg" id="cyc" style="margin-top:8px"></div></div><div class="case"><b>Trees are cut but will grow back</b>${S.cleared?'':'<span class="tag un">not decided</span>'}<div class="seg" id="clr" style="margin-top:8px"></div></div>`;
+ seg($('cyc'),[['no','No change: it stays cropland'],['yes','A change each time']],S.cycle,k=>S.cycle=k);seg($('clr'),[['5','Still forest for 5 years'],['10','Still forest for 10 years'],['0','No longer forest at once']],S.cleared,k=>S.cleared=k);
+ const sites=['Grass and cattle, with trees 6 m tall over 12% of 3 ha','Bush 3 m tall, four years after the last field','Trees 12 m tall over 60%, 25 years after the last field','Oil palms in rows','Cocoa under tall shade trees','55% forest, 25% fields, 20% houses'];
+ $('tryit').innerHTML=sites.map((s,i)=>{const r=site(i);return`<tr><td>${s}</td><td>${r==='none'?'<span style="color:var(--bad)">In no class</span>':r?N[r]:'<span class="tag un" style="margin:0">not decided</span>'}</td></tr>`}).join('');
+ const open=CASES.filter(x=>!S.cases[x[0]]).length+!S.mixed+!S.cycle+!S.cleared,left=open+(gap?1:0)+(S.height===null?1:0);
+ $('state').textContent=left?`${left} ${left===1?'choice':'choices'} left`:'Everything is decided';$('stateSay').textContent=left?'What is open today is decided by each operator alone.':'The next step: two people classify 20 example plots with this page, and you see where they still differ.';$('pub').disabled=!!left;
+ const inn=[],out=[];for(const[k,t]of CASES){const v=S.cases[k];if(!v||v==='X')continue;const n={fallow:v==='F10'?'fallow after 10 years without a field':'regrowth on old fields',palm:'oil palm and fruit trees',agro:'crops under trees',rubber:'rubber and timber plantations',mangrove:'mangroves',savanna:'grazed savanna above this limit'}[k];(v[0]==='F'?inn:out).push(n)}
+ $('quote').innerHTML=`<b>Forest</b><br>Trees cover at least ${S.cover}% of the land${S.height?`, can reach ${S.height} m, on at least ${S.area} ha`:''}.${inn.length?` Includes ${both(inn)}.`:''}${out.length?` Does not include ${both(out)}.`:''}`;
+ const ch=[`“Forest” with less than ${S.cover}% trees: ask the operator to look again.`];if(!gap)ch.push(`“Grassy savanna” with ${S.grassTop}% trees or more: ask to look again.`);ch.push(`“Dense forest” with less than ${S.dense}% trees: ask to look again.`);if(S.cycle==='no')ch.push('Fallow to field and back, recorded as a change: ask to look again.');if(S.cases.palm==='C')ch.push('“Forest” where most trees are oil palm: ask to look again.');
+ $('checks').innerHTML=ch.map(x=>`<li>${x}</li>`).join('');}
+draw();
+</script></body></html>
