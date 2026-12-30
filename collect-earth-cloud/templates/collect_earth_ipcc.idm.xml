@@ -359,10 +359,10 @@ You can modify the labels if they do not fit your language. DO NOT MODIFY THE CA
             <label xml:lang="fr">Prairie</label>
             <label xml:lang="pt">Pastagem</label>
             <label xml:lang="es">Pradera</label>
-            <description xml:lang="en">Lands covered with herbaceous vegetation, &lt;10% tree or shrub cover.</description>
-            <description xml:lang="fr">Terres couvertes de végétation herbacée, &lt;10 % de couverture arborée ou arbustive.</description>
-            <description xml:lang="es">Tierras cubiertas de vegetación herbácea, &lt;10 % de cobertura arbórea o arbustiva.</description>
-            <description xml:lang="pt">Terras cobertas por vegetação herbácea, &lt;10 % de cobertura arbórea ou arbustiva.</description>
+            <description xml:lang="en">Land covered with herbaceous vegetation, with less than 5% tree cover and less than 10% shrub cover.</description>
+            <description xml:lang="fr">Terres couvertes de végétation herbacée, avec moins de 5 % de couverture arborée et moins de 10 % de couverture arbustive.</description>
+            <description xml:lang="es">Tierras cubiertas de vegetación herbácea, con menos del 5 % de cobertura arbórea y menos del 10 % de cobertura arbustiva.</description>
+            <description xml:lang="pt">Terras cobertas por vegetação herbácea, com menos de 5 % de cobertura arbórea e menos de 10 % de cobertura arbustiva.</description>
           </item>
           <item id="2013004">
             <code xml:lang="en">grassland_trees</code>
@@ -370,10 +370,10 @@ You can modify the labels if they do not fit your language. DO NOT MODIFY THE CA
             <label xml:lang="fr">Prairie arborée</label>
             <label xml:lang="pt">Pastagem com árvores</label>
             <label xml:lang="es">Pradera con árboles</label>
-            <description xml:lang="en">Grassland with scattered trees, canopy cover 10–30%.</description>
-            <description xml:lang="fr">Prairies avec arbres dispersés, couverture arborée 10–30 %.</description>
-            <description xml:lang="pt">Pastagens com árvores dispersas, cobertura arbórea 10–30 %.</description>
-            <description xml:lang="es">Pastizal con árboles dispersos, cobertura arbórea 10–30 %.</description>
+            <description xml:lang="en">Grassland with scattered trees, tree cover 5–10%. From 10% it is forest.</description>
+            <description xml:lang="fr">Prairies avec arbres dispersés, couverture arborée 5–10 %. À partir de 10 %, c'est une forêt.</description>
+            <description xml:lang="pt">Pastagens com árvores dispersas, cobertura arbórea 5–10 %. A partir de 10 % é floresta.</description>
+            <description xml:lang="es">Pastizal con árboles dispersos, cobertura arbórea 5–10 %. A partir del 10 % es bosque.</description>
           </item>
           <item id="2013005">
             <code xml:lang="en">grassland_shrubs</code>
@@ -392,10 +392,10 @@ You can modify the labels if they do not fit your language. DO NOT MODIFY THE CA
             <label xml:lang="fr">Prairie arborée et arbustive</label>
             <label xml:lang="pt">Pastagem com árvores e arbustos</label>
             <label xml:lang="es">Pradera con árboles y arbustos</label>
-            <description xml:lang="en">Grassland with scattered trees and shrubs, combined canopy &lt;30%.</description>
-            <description xml:lang="fr">Prairie avec arbres et arbustes dispersés, canopée combinée &lt; 30 %.</description>
-            <description xml:lang="pt">Pastagens com árvores e arbustos dispersos, cobertura combinada &lt;30 %.</description>
-            <description xml:lang="es">Pastizales con árboles y arbustos dispersos, dosel combinado &lt;30%.</description>
+            <description xml:lang="en">Grassland with scattered trees and shrubs, tree cover under 10%, trees and shrubs together under 30%.</description>
+            <description xml:lang="fr">Prairies avec arbres et arbustes dispersés, couverture arborée de moins de 10 %, arbres et arbustes ensemble moins de 30 %.</description>
+            <description xml:lang="pt">Pastagens com árvores e arbustos dispersos, cobertura arbórea inferior a 10 %, árvores e arbustos juntos menos de 30 %.</description>
+            <description xml:lang="es">Pastizal con árboles y arbustos dispersos, cobertura arbórea inferior al 10 %, árboles y arbustos juntos menos del 30 %.</description>
           </item>
           <item id="2013007">
             <code xml:lang="en">shrubland</code>
@@ -403,10 +403,10 @@ You can modify the labels if they do not fit your language. DO NOT MODIFY THE CA
             <label xml:lang="fr">Maquis</label>
             <label xml:lang="pt">Mata de arbustos</label>
             <label xml:lang="es">Matorral</label>
-            <description xml:lang="en">Land with shrub cover &gt;10% and tree cover &lt;10%</description>
-            <description xml:lang="fr">Terres avec couverture arbustive &gt;10 % et couverture arborée &lt;10 %.</description>
-            <description xml:lang="pt">Terreno com cobertura arbustiva &gt;10% e cobertura arbórea &lt;10%</description>
-            <description xml:lang="es">Tierras con cobertura arbustiva &gt;10 % y cobertura arbórea &lt;10 %.</description>
+            <description xml:lang="en">Land with more than 30% shrub cover and less than 5% tree cover.</description>
+            <description xml:lang="fr">Terres avec plus de 30 % de couverture arbustive et moins de 5 % de couverture arborée.</description>
+            <description xml:lang="pt">Terras com mais de 30 % de cobertura arbustiva e menos de 5 % de cobertura arbórea.</description>
+            <description xml:lang="es">Tierras con más del 30 % de cobertura arbustiva y menos del 5 % de cobertura arbórea.</description>
           </item>
           <item id="2013008">
             <code xml:lang="en">shrubland_trees</code>
@@ -414,10 +414,10 @@ You can modify the labels if they do not fit your language. DO NOT MODIFY THE CA
             <label xml:lang="fr">Maquis arboré</label>
             <label xml:lang="pt">Mata de arbustos com árvores</label>
             <label xml:lang="es">Matorral con árboles</label>
-            <description xml:lang="en">Shrubland with scattered trees, tree cover 10–30%.</description>
-            <description xml:lang="fr">Maquis avec arbres dispersés, couverture arborée 10–30 %.</description>
-            <description xml:lang="pt">Mata de arbustos com árvores dispersas, cobertura arbórea 10–30 %.</description>
-            <description xml:lang="es">Matorral con árboles dispersos, cobertura arbórea 10–30 %.</description>
+            <description xml:lang="en">Shrubland with scattered trees, tree cover 5–10%. From 10% it is forest.</description>
+            <description xml:lang="fr">Maquis avec arbres dispersés, couverture arborée 5–10 %. À partir de 10 %, c'est une forêt.</description>
+            <description xml:lang="pt">Mata de arbustos com árvores dispersas, cobertura arbórea 5–10 %. A partir de 10 % é floresta.</description>
+            <description xml:lang="es">Matorral con árboles dispersos, cobertura arbórea 5–10 %. A partir del 10 % es bosque.</description>
           </item>
           <item id="2013009">
             <code xml:lang="en">lichens_mosses</code>

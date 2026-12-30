@@ -2148,14 +2148,14 @@
                 "id" : 2013003,
                 "code" : "grassland",
                 "label" : "Grassland",
-                "description" : "Lands covered with herbaceous vegetation, <10% tree or shrub cover.",
+                "description" : "Land covered with herbaceous vegetation, with less than 5% tree cover and less than 10% shrub cover.",
                 "parentId" : 2013002
               },
               {
                 "id" : 2013004,
                 "code" : "grassland_trees",
                 "label" : "Grassland with trees",
-                "description" : "Grassland with scattered trees, canopy cover 10–30%.",
+                "description" : "Grassland with scattered trees, tree cover 5–10%. From 10% it is forest.",
                 "parentId" : 2013002
               },
               {
@@ -2169,21 +2169,21 @@
                 "id" : 2013006,
                 "code" : "grassland_trees_shrubs",
                 "label" : "Grassland with trees and shrubs",
-                "description" : "Grassland with scattered trees and shrubs, combined canopy <30%.",
+                "description" : "Grassland with scattered trees and shrubs, tree cover under 10%, trees and shrubs together under 30%.",
                 "parentId" : 2013002
               },
               {
                 "id" : 2013007,
                 "code" : "shrubland",
                 "label" : "Shrubland",
-                "description" : "Land with shrub cover >10% and tree cover <10%",
+                "description" : "Land with more than 30% shrub cover and less than 5% tree cover.",
                 "parentId" : 2013002
               },
               {
                 "id" : 2013008,
                 "code" : "shrubland_trees",
                 "label" : "Shrubland with trees",
-                "description" : "Shrubland with scattered trees, tree cover 10–30%.",
+                "description" : "Shrubland with scattered trees, tree cover 5–10%. From 10% it is forest.",
                 "parentId" : 2013002
               },
               {
@@ -2655,14 +2655,14 @@
                 "id" : 2013003,
                 "code" : "grassland",
                 "label" : "Grassland",
-                "description" : "Lands covered with herbaceous vegetation, <10% tree or shrub cover.",
+                "description" : "Land covered with herbaceous vegetation, with less than 5% tree cover and less than 10% shrub cover.",
                 "parentId" : 2013002
               },
               {
                 "id" : 2013004,
                 "code" : "grassland_trees",
                 "label" : "Grassland with trees",
-                "description" : "Grassland with scattered trees, canopy cover 10–30%.",
+                "description" : "Grassland with scattered trees, tree cover 5–10%. From 10% it is forest.",
                 "parentId" : 2013002
               },
               {
@@ -2676,21 +2676,21 @@
                 "id" : 2013006,
                 "code" : "grassland_trees_shrubs",
                 "label" : "Grassland with trees and shrubs",
-                "description" : "Grassland with scattered trees and shrubs, combined canopy <30%.",
+                "description" : "Grassland with scattered trees and shrubs, tree cover under 10%, trees and shrubs together under 30%.",
                 "parentId" : 2013002
               },
               {
                 "id" : 2013007,
                 "code" : "shrubland",
                 "label" : "Shrubland",
-                "description" : "Land with shrub cover >10% and tree cover <10%",
+                "description" : "Land with more than 30% shrub cover and less than 5% tree cover.",
                 "parentId" : 2013002
               },
               {
                 "id" : 2013008,
                 "code" : "shrubland_trees",
                 "label" : "Shrubland with trees",
-                "description" : "Shrubland with scattered trees, tree cover 10–30%.",
+                "description" : "Shrubland with scattered trees, tree cover 5–10%. From 10% it is forest.",
                 "parentId" : 2013002
               },
               {
@@ -3205,14 +3205,14 @@
                 "id" : 2013003,
                 "code" : "grassland",
                 "label" : "Grassland",
-                "description" : "Lands covered with herbaceous vegetation, <10% tree or shrub cover.",
+                "description" : "Land covered with herbaceous vegetation, with less than 5% tree cover and less than 10% shrub cover.",
                 "parentId" : 2013002
               },
               {
                 "id" : 2013004,
                 "code" : "grassland_trees",
                 "label" : "Grassland with trees",
-                "description" : "Grassland with scattered trees, canopy cover 10–30%.",
+                "description" : "Grassland with scattered trees, tree cover 5–10%. From 10% it is forest.",
                 "parentId" : 2013002
               },
               {
@@ -3226,21 +3226,21 @@
                 "id" : 2013006,
                 "code" : "grassland_trees_shrubs",
                 "label" : "Grassland with trees and shrubs",
-                "description" : "Grassland with scattered trees and shrubs, combined canopy <30%.",
+                "description" : "Grassland with scattered trees and shrubs, tree cover under 10%, trees and shrubs together under 30%.",
                 "parentId" : 2013002
               },
               {
                 "id" : 2013007,
                 "code" : "shrubland",
                 "label" : "Shrubland",
-                "description" : "Land with shrub cover >10% and tree cover <10%",
+                "description" : "Land with more than 30% shrub cover and less than 5% tree cover.",
                 "parentId" : 2013002
               },
               {
                 "id" : 2013008,
                 "code" : "shrubland_trees",
                 "label" : "Shrubland with trees",
-                "description" : "Shrubland with scattered trees, tree cover 10–30%.",
+                "description" : "Shrubland with scattered trees, tree cover 5–10%. From 10% it is forest.",
                 "parentId" : 2013002
               },
               {

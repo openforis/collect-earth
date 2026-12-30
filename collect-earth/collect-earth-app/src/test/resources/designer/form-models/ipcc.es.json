@@ -2148,14 +2148,14 @@
                 "id" : 2013003,
                 "code" : "grassland",
                 "label" : "Pradera",
-                "description" : "Tierras cubiertas de vegetación herbácea, <10 % de cobertura arbórea o arbustiva.",
+                "description" : "Tierras cubiertas de vegetación herbácea, con menos del 5 % de cobertura arbórea y menos del 10 % de cobertura arbustiva.",
                 "parentId" : 2013002
               },
               {
                 "id" : 2013004,
                 "code" : "grassland_trees",
                 "label" : "Pradera con árboles",
-                "description" : "Pastizal con árboles dispersos, cobertura arbórea 10–30 %.",
+                "description" : "Pastizal con árboles dispersos, cobertura arbórea 5–10 %. A partir del 10 % es bosque.",
                 "parentId" : 2013002
               },
               {
@@ -2169,21 +2169,21 @@
                 "id" : 2013006,
                 "code" : "grassland_trees_shrubs",
                 "label" : "Pradera con árboles y arbustos",
-                "description" : "Pastizales con árboles y arbustos dispersos, dosel combinado <30%.",
+                "description" : "Pastizal con árboles y arbustos dispersos, cobertura arbórea inferior al 10 %, árboles y arbustos juntos menos del 30 %.",
                 "parentId" : 2013002
               },
               {
                 "id" : 2013007,
                 "code" : "shrubland",
                 "label" : "Matorral",
-                "description" : "Tierras con cobertura arbustiva >10 % y cobertura arbórea <10 %.",
+                "description" : "Tierras con más del 30 % de cobertura arbustiva y menos del 5 % de cobertura arbórea.",
                 "parentId" : 2013002
               },
               {
                 "id" : 2013008,
                 "code" : "shrubland_trees",
                 "label" : "Matorral con árboles",
-                "description" : "Matorral con árboles dispersos, cobertura arbórea 10–30 %.",
+                "description" : "Matorral con árboles dispersos, cobertura arbórea 5–10 %. A partir del 10 % es bosque.",
                 "parentId" : 2013002
               },
               {
@@ -2655,14 +2655,14 @@
                 "id" : 2013003,
                 "code" : "grassland",
                 "label" : "Pradera",
-                "description" : "Tierras cubiertas de vegetación herbácea, <10 % de cobertura arbórea o arbustiva.",
+                "description" : "Tierras cubiertas de vegetación herbácea, con menos del 5 % de cobertura arbórea y menos del 10 % de cobertura arbustiva.",
                 "parentId" : 2013002
               },
               {
                 "id" : 2013004,
                 "code" : "grassland_trees",
                 "label" : "Pradera con árboles",
-                "description" : "Pastizal con árboles dispersos, cobertura arbórea 10–30 %.",
+                "description" : "Pastizal con árboles dispersos, cobertura arbórea 5–10 %. A partir del 10 % es bosque.",
                 "parentId" : 2013002
               },
               {
@@ -2676,21 +2676,21 @@
                 "id" : 2013006,
                 "code" : "grassland_trees_shrubs",
                 "label" : "Pradera con árboles y arbustos",
-                "description" : "Pastizales con árboles y arbustos dispersos, dosel combinado <30%.",
+                "description" : "Pastizal con árboles y arbustos dispersos, cobertura arbórea inferior al 10 %, árboles y arbustos juntos menos del 30 %.",
                 "parentId" : 2013002
               },
               {
                 "id" : 2013007,
                 "code" : "shrubland",
                 "label" : "Matorral",
-                "description" : "Tierras con cobertura arbustiva >10 % y cobertura arbórea <10 %.",
+                "description" : "Tierras con más del 30 % de cobertura arbustiva y menos del 5 % de cobertura arbórea.",
                 "parentId" : 2013002
               },
               {
                 "id" : 2013008,
                 "code" : "shrubland_trees",
                 "label" : "Matorral con árboles",
-                "description" : "Matorral con árboles dispersos, cobertura arbórea 10–30 %.",
+                "description" : "Matorral con árboles dispersos, cobertura arbórea 5–10 %. A partir del 10 % es bosque.",
                 "parentId" : 2013002
               },
               {
@@ -3205,14 +3205,14 @@
                 "id" : 2013003,
                 "code" : "grassland",
                 "label" : "Pradera",
-                "description" : "Tierras cubiertas de vegetación herbácea, <10 % de cobertura arbórea o arbustiva.",
+                "description" : "Tierras cubiertas de vegetación herbácea, con menos del 5 % de cobertura arbórea y menos del 10 % de cobertura arbustiva.",
                 "parentId" : 2013002
               },
               {
                 "id" : 2013004,
                 "code" : "grassland_trees",
                 "label" : "Pradera con árboles",
-                "description" : "Pastizal con árboles dispersos, cobertura arbórea 10–30 %.",
+                "description" : "Pastizal con árboles dispersos, cobertura arbórea 5–10 %. A partir del 10 % es bosque.",
                 "parentId" : 2013002
               },
               {
@@ -3226,21 +3226,21 @@
                 "id" : 2013006,
                 "code" : "grassland_trees_shrubs",
                 "label" : "Pradera con árboles y arbustos",
-                "description" : "Pastizales con árboles y arbustos dispersos, dosel combinado <30%.",
+                "description" : "Pastizal con árboles y arbustos dispersos, cobertura arbórea inferior al 10 %, árboles y arbustos juntos menos del 30 %.",
                 "parentId" : 2013002
               },
               {
                 "id" : 2013007,
                 "code" : "shrubland",
                 "label" : "Matorral",
-                "description" : "Tierras con cobertura arbustiva >10 % y cobertura arbórea <10 %.",
+                "description" : "Tierras con más del 30 % de cobertura arbustiva y menos del 5 % de cobertura arbórea.",
                 "parentId" : 2013002
               },
               {
                 "id" : 2013008,
                 "code" : "shrubland_trees",
                 "label" : "Matorral con árboles",
-                "description" : "Matorral con árboles dispersos, cobertura arbórea 10–30 %.",
+                "description" : "Matorral con árboles dispersos, cobertura arbórea 5–10 %. A partir del 10 % es bosque.",
                 "parentId" : 2013002
               },
               {

@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - Collect Earth Cloud: in new surveys from the multi-purpose template, open forest starts at 10% tree cover (30% before, which left land with 10 to 30% in no class)
+- Collect Earth Cloud: in new surveys from the IPCC template, grassland and shrubland with trees have 5 to 10% tree cover (10 to 30% before, which was forest too), and shrubland starts at 30% shrubs
 
 ## [2.0.6] - 2026-12-21
 A maintenance release of Collect Earth 2: any plot can be opened to show or practise on, and Google Earth Web opens ready for historical imagery.

@@ -54,13 +54,23 @@ describe('a new survey', () => {
 
   it('defines every land use of the multipurpose template, each tree cover in one class', () => {
     const uses = surveyDesign(newSurvey({ template: 'multipurpose', title: 'Multi', language: 'en', projectId }).survey).lists.find((l) => l.name === 'land_uses')!.items;
-    const all = uses.flatMap((u) => [u, ...(u.items ?? [])]);
+    const all = uses.flatMap((u) => [u, ...u.items]);
     // The types a project names itself have none, and need none
     const undefinedIn = (language: string) => all.filter((i) => !i.help[language]?.trim() && !/^</.test(i.label.en ?? '')).map((i) => i.code);
     for (const language of ['en', 'es', 'fr', 'pt']) expect(undefinedIn(language), language).toEqual([]);
     const numbers = (code: string, language: string) => (all.find((i) => i.code === code)!.help[language].match(/\d+(?=%)/g) ?? []).map(Number);
     for (const language of ['en', 'es', 'fr', 'pt']) {
       expect(['F', 'Forest_type1', 'Forest_type2', 'G', 'Grassland_type1'].map((c) => numbers(c, language)), language).toEqual([[10], [80], [10, 80], [10], [10]]);
+    }
+  });
+
+  it('keeps the tree cover of the IPCC template\'s grassland under its forest\'s', () => {
+    const uses = surveyDesign(newSurvey({ template: 'ipcc', title: 'IPCC', language: 'en', projectId }).survey).lists.find((l) => l.name === 'land_uses')!.items;
+    const help = (code: string, language: string) => uses.flatMap((u) => [u, ...u.items]).find((i) => i.code === code)!.help[language];
+    for (const language of ['en', 'es', 'fr', 'pt']) {
+      const numbers = (code: string) => (help(code, language).match(/\d+/g) ?? []).map(Number);
+      expect(['grassland', 'grassland_trees', 'grassland_shrubs', 'grassland_trees_shrubs', 'shrubland', 'shrubland_trees'].map(numbers), language)
+        .toEqual([[5, 10], [5, 10, 10], [10, 30], [10, 30], [30, 5], [5, 10, 10]]);
     }
   });
 
