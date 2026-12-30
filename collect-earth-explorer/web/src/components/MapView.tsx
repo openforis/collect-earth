@@ -64,8 +64,36 @@ export function setImagery(map: MlMap, tileUrl: string | undefined) {
   map.addLayer({ id: IMAGERY_SOURCE, type: "raster", source: IMAGERY_SOURCE }, OUTLINE_LAYER);
 }
 
-/** How a map frames a plot: when it opens and on the R key. */
+/** How a map frames a plot: when it opens and on the R key, with fitIn's padding for its box. */
 export const FIT = { padding: 80, maxZoom: 16 };
+
+/** The room, in pixels, the plot keeps in a map box too small for FIT's padding. */
+const MIN_ROOM = 40;
+
+/**
+ * FIT for the map box `el`. MapLibre (6.23) works out a NaN camera, and throws "Invalid LngLat object: (NaN, NaN)" from
+ * `new Map`, when the padding leaves exactly no room: a box 160 px high or wide with 80 on each side (Sentry, the viewer).
+ * A box too small for FIT gets less padding, still leaving MIN_ROOM for the plot; one smaller than that (hidden, being
+ * laid out) gets padding that leaves less than none, which MapLibre takes as "cannot fit": the camera stays where it is,
+ * at `plotCamera` when the map opens. A pixel either way from rounding the box's size never leaves exactly none.
+ */
+export function fitIn(el: HTMLElement | null) {
+  const room = el ? Math.min(el.clientWidth, el.clientHeight) : 0;
+  if (room >= 2 * FIT.padding + MIN_ROOM) return FIT;
+  const padding = room > MIN_ROOM ? Math.floor((room - MIN_ROOM) / 2) : Math.ceil(room / 2) + 1;
+  return { ...FIT, padding };
+}
+
+/** Where a map opens: framed on `plot` in its box `el`, or, when the box cannot hold it, at the plot's centre. */
+export function plotCamera(plot: Polygon, el: HTMLElement | null) {
+  const [[west, south], [east, north]] = polygonBounds(plot);
+  return {
+    center: [(west + east) / 2, (south + north) / 2] as [number, number],
+    zoom: FIT.maxZoom,
+    bounds: polygonBounds(plot),
+    fitBoundsOptions: fitIn(el),
+  };
+}
 
 /** The R key brings `mapRef`'s map back to `home`, as the page opened. Not with Ctrl/Alt/Meta (reload) or while typing or choosing in a list. */
 export function useHomeKey(mapRef: RefObject<MlMap | null>, home: Polygon) {
@@ -74,7 +102,8 @@ export function useHomeKey(mapRef: RefObject<MlMap | null>, home: Polygon) {
       if (e.key.toLowerCase() !== "r" || e.ctrlKey || e.metaKey || e.altKey) return;
       const el = e.target as HTMLInputElement;
       if (el.isContentEditable || el.tagName === "SELECT" || el.tagName === "TEXTAREA" || (el.tagName === "INPUT" && !/^(radio|checkbox|range)$/.test(el.type))) return;
-      mapRef.current?.fitBounds(polygonBounds(home), FIT);
+      const map = mapRef.current;
+      map?.fitBounds(polygonBounds(home), fitIn(map.getContainer()));
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -117,8 +146,7 @@ export default function MapView({ plot, home = plot, tileUrl, onMap }: Props) {
     const map = new MlMap({
       container: el.current!,
       style: BASE_STYLE,
-      bounds: polygonBounds(plot),
-      fitBoundsOptions: FIT,
+      ...plotCamera(plot, el.current),
       locale: MAP_LOCALE,
     });
     map.addControl(new NavigationControl(), "top-right");

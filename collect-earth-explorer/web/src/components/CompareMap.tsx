@@ -2,9 +2,9 @@ import { useEffect, useRef } from "react";
 import { Map as MlMap } from "maplibre-gl";
 import Compare from "@maplibre/maplibre-gl-compare";
 import "@maplibre/maplibre-gl-compare/dist/maplibre-gl-compare.css";
-import { BASE_STYLE, FIT, addPlotOutline, setImagery, useHomeKey } from "./MapView";
+import { BASE_STYLE, addPlotOutline, plotCamera, setImagery, useHomeKey } from "./MapView";
 import { MAP_LOCALE } from "../lib/i18n";
-import { polygonBounds, type Polygon } from "../lib/urlParams";
+import type { Polygon } from "../lib/urlParams";
 
 interface Props {
   plot: Polygon;
@@ -37,14 +37,10 @@ export default function CompareMap({ plot, home = plot, leftTileUrl, rightTileUr
   /* oxlint-disable react-hooks/exhaustive-deps */
   useEffect(() => {
     let disposed = false;
-    const opts = {
-      style: BASE_STYLE,
-      bounds: polygonBounds(plot),
-      fitBoundsOptions: FIT,
-      locale: MAP_LOCALE,
-    };
-    const left = new MlMap({ container: leftEl.current!, ...opts });
-    const right = new MlMap({ container: rightEl.current!, ...opts });
+    const opts = { style: BASE_STYLE, locale: MAP_LOCALE };
+    // each framed for its own box
+    const left = new MlMap({ container: leftEl.current!, ...opts, ...plotCamera(plot, leftEl.current) });
+    const right = new MlMap({ container: rightEl.current!, ...opts, ...plotCamera(plot, rightEl.current) });
     // Under StrictMode the first pair is removed before its styles load; a
     // late "style.load" must not touch a removed map or steal the refs.
     // "load" would wait for every background tile in view; sources and layers only need the style.
