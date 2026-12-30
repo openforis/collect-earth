@@ -30,31 +30,37 @@
             {
               "code" : "F",
               "label" : "Tierras forestales",
+              "description" : "Tierra de más de 0,5 ha con árboles de más de 5 m de altura y una cobertura arbórea del 10% o más, o con árboles capaces de alcanzar allí estos límites. No la tierra usada sobre todo para la agricultura o como asentamiento.",
               "fields" : [ ]
             },
             {
               "code" : "C",
               "label" : "Tierras de cultivo",
+              "description" : "Tierra usada para cultivar: cultivos anuales, arrozales, cultivos arbóreos como palma aceitera, cacao o frutales, y campos en barbecho entre cultivos.",
               "fields" : [ ]
             },
             {
               "code" : "G",
               "label" : "Pastizales",
+              "description" : "Tierra cubierta sobre todo de hierbas o arbustos, pastoreada o no, con una cobertura arbórea inferior al 10%, y no cultivada.",
               "fields" : [ ]
             },
             {
               "code" : "S",
               "label" : "Asentamientos",
+              "description" : "Tierra ocupada por edificios, carreteras y otras obras: caseríos, ciudades, infraestructuras, minas, con los patios y jardines que hay entre ellos.",
               "fields" : [ ]
             },
             {
               "code" : "W",
               "label" : "Humedales",
+              "description" : "Tierra cubierta o saturada de agua todo el año o parte de él, que no es bosque, cultivo, pastizal ni asentamiento.",
               "fields" : [ ]
             },
             {
               "code" : "O",
               "label" : "Otras tierras",
+              "description" : "Roca, arena, suelo desnudo, hielo y toda tierra que no entra en ninguna de las otras cinco categorías.",
               "fields" : [ ]
             }
           ]
@@ -70,32 +76,38 @@
               {
                 "id" : 2070602,
                 "code" : "F",
-                "label" : "Tierras forestales"
+                "label" : "Tierras forestales",
+                "description" : "Tierra de más de 0,5 ha con árboles de más de 5 m de altura y una cobertura arbórea del 10% o más, o con árboles capaces de alcanzar allí estos límites. No la tierra usada sobre todo para la agricultura o como asentamiento."
               },
               {
                 "id" : 2070610,
                 "code" : "C",
-                "label" : "Tierras de cultivo"
+                "label" : "Tierras de cultivo",
+                "description" : "Tierra usada para cultivar: cultivos anuales, arrozales, cultivos arbóreos como palma aceitera, cacao o frutales, y campos en barbecho entre cultivos."
               },
               {
                 "id" : 2070615,
                 "code" : "G",
-                "label" : "Pastizales"
+                "label" : "Pastizales",
+                "description" : "Tierra cubierta sobre todo de hierbas o arbustos, pastoreada o no, con una cobertura arbórea inferior al 10%, y no cultivada."
               },
               {
                 "id" : 2070617,
                 "code" : "S",
-                "label" : "Asentamientos"
+                "label" : "Asentamientos",
+                "description" : "Tierra ocupada por edificios, carreteras y otras obras: caseríos, ciudades, infraestructuras, minas, con los patios y jardines que hay entre ellos."
               },
               {
                 "id" : 2070621,
                 "code" : "W",
-                "label" : "Humedales"
+                "label" : "Humedales",
+                "description" : "Tierra cubierta o saturada de agua todo el año o parte de él, que no es bosque, cultivo, pastizal ni asentamiento."
               },
               {
                 "id" : 2070624,
                 "code" : "O",
-                "label" : "Otras tierras"
+                "label" : "Otras tierras",
+                "description" : "Roca, arena, suelo desnudo, hielo y toda tierra que no entra en ninguna de las otras cinco categorías."
               }
             ]
           }
@@ -113,32 +125,35 @@
                 "id" : 2070603,
                 "code" : "Forest_type1",
                 "label" : "Bosque denso",
-                "description" : "Bosque denso húmedo semicaducifolio y bosque denso seco, cobertura arbórea > 80%",
+                "description" : "Bosque denso húmedo semicaducifolio y bosque denso seco, con una cobertura arbórea superior al 80%.",
                 "parentId" : 2070602
               },
               {
                 "id" : 2070604,
                 "code" : "Forest_type2",
                 "label" : "Bosque abierto y sabana arbolada",
-                "description" : "Bosque abierto y sabana arbolada. El bosque abierto tiene árboles espaciados y un dosel ralo, con una cobertura arbórea entre el 30% y el 80%. La sabana arbolada tiene una cobertura arbórea importante pero no densa, una mezcla de árboles y zonas herbáceas abiertas, también con una cobertura arbórea entre el 30% y el 80%.",
+                "description" : "Bosque con una cobertura arbórea del 10% al 80%. El bosque abierto tiene árboles espaciados y un dosel ralo; la sabana arbolada es una mezcla de árboles y zonas herbáceas abiertas.",
                 "parentId" : 2070602
               },
               {
                 "id" : 2070608,
                 "code" : "Plantation",
                 "label" : "Plantación forestal",
+                "description" : "Árboles plantados para madera o látex, como teca, eucalipto, pino, acacia o caucho.",
                 "parentId" : 2070602
               },
               {
                 "id" : 2070611,
                 "code" : "Annual_crop",
                 "label" : "Cultivo anual",
+                "description" : "Cultivos sembrados y cosechados dentro del año, como maíz, arroz o maní, y campos en descanso entre ellos.",
                 "parentId" : 2070610
               },
               {
                 "id" : 2070612,
                 "code" : "Perennial_crop",
                 "label" : "Cultivo perenne",
+                "description" : "Cultivos que permanecen varios años, como palma aceitera, cacao, café, frutales o vid.",
                 "parentId" : 2070610
               },
               {
@@ -164,6 +179,7 @@
                 "id" : 2070618,
                 "code" : "Settlement_type1",
                 "label" : "Zona urbanizada",
+                "description" : "Casas y otros edificios, con los patios y calles que hay entre ellos: caseríos, pueblos, ciudades.",
                 "parentId" : 2070617
               },
               {
@@ -177,6 +193,7 @@
                 "id" : 2070620,
                 "code" : "Settlement_other",
                 "label" : "Otro",
+                "description" : "Cualquier otro asentamiento, como minas, canteras o vertederos.",
                 "parentId" : 2070617
               },
               {
@@ -203,6 +220,7 @@
                 "id" : 2070625,
                 "code" : "Other_land_type1",
                 "label" : "Superficie rocosa o con coraza",
+                "description" : "Roca o coraza en la superficie, con poca o ninguna vegetación.",
                 "parentId" : 2070624
               },
               {
@@ -216,6 +234,7 @@
                 "id" : 2070627,
                 "code" : "Other_land_type3",
                 "label" : "Suelo erosionado y desnudo",
+                "description" : "Suelo que la erosión ha dejado desnudo, con poca o ninguna vegetación.",
                 "parentId" : 2070624
               }
             ]
@@ -446,32 +465,38 @@
                   {
                     "id" : 2070602,
                     "code" : "F",
-                    "label" : "Tierras forestales"
+                    "label" : "Tierras forestales",
+                    "description" : "Tierra de más de 0,5 ha con árboles de más de 5 m de altura y una cobertura arbórea del 10% o más, o con árboles capaces de alcanzar allí estos límites. No la tierra usada sobre todo para la agricultura o como asentamiento."
                   },
                   {
                     "id" : 2070610,
                     "code" : "C",
-                    "label" : "Tierras de cultivo"
+                    "label" : "Tierras de cultivo",
+                    "description" : "Tierra usada para cultivar: cultivos anuales, arrozales, cultivos arbóreos como palma aceitera, cacao o frutales, y campos en barbecho entre cultivos."
                   },
                   {
                     "id" : 2070615,
                     "code" : "G",
-                    "label" : "Pastizales"
+                    "label" : "Pastizales",
+                    "description" : "Tierra cubierta sobre todo de hierbas o arbustos, pastoreada o no, con una cobertura arbórea inferior al 10%, y no cultivada."
                   },
                   {
                     "id" : 2070617,
                     "code" : "S",
-                    "label" : "Asentamientos"
+                    "label" : "Asentamientos",
+                    "description" : "Tierra ocupada por edificios, carreteras y otras obras: caseríos, ciudades, infraestructuras, minas, con los patios y jardines que hay entre ellos."
                   },
                   {
                     "id" : 2070621,
                     "code" : "W",
-                    "label" : "Humedales"
+                    "label" : "Humedales",
+                    "description" : "Tierra cubierta o saturada de agua todo el año o parte de él, que no es bosque, cultivo, pastizal ni asentamiento."
                   },
                   {
                     "id" : 2070624,
                     "code" : "O",
-                    "label" : "Otras tierras"
+                    "label" : "Otras tierras",
+                    "description" : "Roca, arena, suelo desnudo, hielo y toda tierra que no entra en ninguna de las otras cinco categorías."
                   }
                 ]
               }
@@ -600,32 +625,38 @@
                   {
                     "id" : 2070602,
                     "code" : "F",
-                    "label" : "Tierras forestales"
+                    "label" : "Tierras forestales",
+                    "description" : "Tierra de más de 0,5 ha con árboles de más de 5 m de altura y una cobertura arbórea del 10% o más, o con árboles capaces de alcanzar allí estos límites. No la tierra usada sobre todo para la agricultura o como asentamiento."
                   },
                   {
                     "id" : 2070610,
                     "code" : "C",
-                    "label" : "Tierras de cultivo"
+                    "label" : "Tierras de cultivo",
+                    "description" : "Tierra usada para cultivar: cultivos anuales, arrozales, cultivos arbóreos como palma aceitera, cacao o frutales, y campos en barbecho entre cultivos."
                   },
                   {
                     "id" : 2070615,
                     "code" : "G",
-                    "label" : "Pastizales"
+                    "label" : "Pastizales",
+                    "description" : "Tierra cubierta sobre todo de hierbas o arbustos, pastoreada o no, con una cobertura arbórea inferior al 10%, y no cultivada."
                   },
                   {
                     "id" : 2070617,
                     "code" : "S",
-                    "label" : "Asentamientos"
+                    "label" : "Asentamientos",
+                    "description" : "Tierra ocupada por edificios, carreteras y otras obras: caseríos, ciudades, infraestructuras, minas, con los patios y jardines que hay entre ellos."
                   },
                   {
                     "id" : 2070621,
                     "code" : "W",
-                    "label" : "Humedales"
+                    "label" : "Humedales",
+                    "description" : "Tierra cubierta o saturada de agua todo el año o parte de él, que no es bosque, cultivo, pastizal ni asentamiento."
                   },
                   {
                     "id" : 2070624,
                     "code" : "O",
-                    "label" : "Otras tierras"
+                    "label" : "Otras tierras",
+                    "description" : "Roca, arena, suelo desnudo, hielo y toda tierra que no entra en ninguna de las otras cinco categorías."
                   }
                 ]
               }
@@ -649,32 +680,35 @@
                     "id" : 2070603,
                     "code" : "Forest_type1",
                     "label" : "Bosque denso",
-                    "description" : "Bosque denso húmedo semicaducifolio y bosque denso seco, cobertura arbórea > 80%",
+                    "description" : "Bosque denso húmedo semicaducifolio y bosque denso seco, con una cobertura arbórea superior al 80%.",
                     "parentId" : 2070602
                   },
                   {
                     "id" : 2070604,
                     "code" : "Forest_type2",
                     "label" : "Bosque abierto y sabana arbolada",
-                    "description" : "Bosque abierto y sabana arbolada. El bosque abierto tiene árboles espaciados y un dosel ralo, con una cobertura arbórea entre el 30% y el 80%. La sabana arbolada tiene una cobertura arbórea importante pero no densa, una mezcla de árboles y zonas herbáceas abiertas, también con una cobertura arbórea entre el 30% y el 80%.",
+                    "description" : "Bosque con una cobertura arbórea del 10% al 80%. El bosque abierto tiene árboles espaciados y un dosel ralo; la sabana arbolada es una mezcla de árboles y zonas herbáceas abiertas.",
                     "parentId" : 2070602
                   },
                   {
                     "id" : 2070608,
                     "code" : "Plantation",
                     "label" : "Plantación forestal",
+                    "description" : "Árboles plantados para madera o látex, como teca, eucalipto, pino, acacia o caucho.",
                     "parentId" : 2070602
                   },
                   {
                     "id" : 2070611,
                     "code" : "Annual_crop",
                     "label" : "Cultivo anual",
+                    "description" : "Cultivos sembrados y cosechados dentro del año, como maíz, arroz o maní, y campos en descanso entre ellos.",
                     "parentId" : 2070610
                   },
                   {
                     "id" : 2070612,
                     "code" : "Perennial_crop",
                     "label" : "Cultivo perenne",
+                    "description" : "Cultivos que permanecen varios años, como palma aceitera, cacao, café, frutales o vid.",
                     "parentId" : 2070610
                   },
                   {
@@ -700,6 +734,7 @@
                     "id" : 2070618,
                     "code" : "Settlement_type1",
                     "label" : "Zona urbanizada",
+                    "description" : "Casas y otros edificios, con los patios y calles que hay entre ellos: caseríos, pueblos, ciudades.",
                     "parentId" : 2070617
                   },
                   {
@@ -713,6 +748,7 @@
                     "id" : 2070620,
                     "code" : "Settlement_other",
                     "label" : "Otro",
+                    "description" : "Cualquier otro asentamiento, como minas, canteras o vertederos.",
                     "parentId" : 2070617
                   },
                   {
@@ -739,6 +775,7 @@
                     "id" : 2070625,
                     "code" : "Other_land_type1",
                     "label" : "Superficie rocosa o con coraza",
+                    "description" : "Roca o coraza en la superficie, con poca o ninguna vegetación.",
                     "parentId" : 2070624
                   },
                   {
@@ -752,6 +789,7 @@
                     "id" : 2070627,
                     "code" : "Other_land_type3",
                     "label" : "Suelo erosionado y desnudo",
+                    "description" : "Suelo que la erosión ha dejado desnudo, con poca o ninguna vegetación.",
                     "parentId" : 2070624
                   }
                 ]

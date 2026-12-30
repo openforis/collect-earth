@@ -30,31 +30,37 @@
             {
               "code" : "F",
               "label" : "Forest",
+              "description" : "Land of more than 0.5 ha with trees higher than 5 m and a tree cover of 10% or more, or with trees able to reach these limits there. Not land used mainly for farming or as a settlement.",
               "fields" : [ ]
             },
             {
               "code" : "C",
               "label" : "Cropland",
+              "description" : "Land used to grow crops: annual crops, rice fields, tree crops such as oil palm, cocoa or fruit trees, and fields left fallow between crops.",
               "fields" : [ ]
             },
             {
               "code" : "G",
               "label" : "Grassland",
+              "description" : "Land covered mainly by grasses, herbs or shrubs, grazed or not, with a tree cover under 10%, and not farmed.",
               "fields" : [ ]
             },
             {
               "code" : "S",
               "label" : "Settlement",
+              "description" : "Land used for buildings, roads and other works: hamlets, towns, infrastructure, mines, with the yards and gardens among them.",
               "fields" : [ ]
             },
             {
               "code" : "W",
               "label" : "Wetland",
+              "description" : "Land covered or soaked by water all year or part of it, that is not forest, cropland, grassland or settlement.",
               "fields" : [ ]
             },
             {
               "code" : "O",
               "label" : "Otherland",
+              "description" : "Rock, sand, bare soil, ice, and any land that is none of the other five categories.",
               "fields" : [ ]
             }
           ]
@@ -70,32 +76,38 @@
               {
                 "id" : 2070602,
                 "code" : "F",
-                "label" : "Forest"
+                "label" : "Forest",
+                "description" : "Land of more than 0.5 ha with trees higher than 5 m and a tree cover of 10% or more, or with trees able to reach these limits there. Not land used mainly for farming or as a settlement."
               },
               {
                 "id" : 2070610,
                 "code" : "C",
-                "label" : "Cropland"
+                "label" : "Cropland",
+                "description" : "Land used to grow crops: annual crops, rice fields, tree crops such as oil palm, cocoa or fruit trees, and fields left fallow between crops."
               },
               {
                 "id" : 2070615,
                 "code" : "G",
-                "label" : "Grassland"
+                "label" : "Grassland",
+                "description" : "Land covered mainly by grasses, herbs or shrubs, grazed or not, with a tree cover under 10%, and not farmed."
               },
               {
                 "id" : 2070617,
                 "code" : "S",
-                "label" : "Settlement"
+                "label" : "Settlement",
+                "description" : "Land used for buildings, roads and other works: hamlets, towns, infrastructure, mines, with the yards and gardens among them."
               },
               {
                 "id" : 2070621,
                 "code" : "W",
-                "label" : "Wetland"
+                "label" : "Wetland",
+                "description" : "Land covered or soaked by water all year or part of it, that is not forest, cropland, grassland or settlement."
               },
               {
                 "id" : 2070624,
                 "code" : "O",
-                "label" : "Otherland"
+                "label" : "Otherland",
+                "description" : "Rock, sand, bare soil, ice, and any land that is none of the other five categories."
               }
             ]
           }
@@ -113,32 +125,35 @@
                 "id" : 2070603,
                 "code" : "Forest_type1",
                 "label" : "Dense forest",
-                "description" : "Semi-deciduous moist dense forest and dense dry forest > 80% tree cover",
+                "description" : "Semi-deciduous moist dense forest and dense dry forest, with a tree cover over 80%.",
                 "parentId" : 2070602
               },
               {
                 "id" : 2070604,
                 "code" : "Forest_type2",
                 "label" : "Open forest and wooded savanna",
-                "description" : "Open forest and wooded savanna. Open forest is forest with spaced trees and a sparse canopy, with a tree cover between 30% and 80%. Wooded savanna has a significant but not dense tree cover, a mix of trees and open grassy areas, also with a tree cover between 30% and 80%.",
+                "description" : "Forest with a tree cover from 10% to 80%. Open forest has spaced trees and a sparse canopy; wooded savanna is a mix of trees and open grassy areas.",
                 "parentId" : 2070602
               },
               {
                 "id" : 2070608,
                 "code" : "Plantation",
                 "label" : "Forest plantation",
+                "description" : "Trees planted for wood or latex, such as teak, eucalyptus, pine, acacia or rubber.",
                 "parentId" : 2070602
               },
               {
                 "id" : 2070611,
                 "code" : "Annual_crop",
                 "label" : "Annual Crop",
+                "description" : "Crops sown and harvested within a year, such as maize, rice or groundnuts, and fields resting between them.",
                 "parentId" : 2070610
               },
               {
                 "id" : 2070612,
                 "code" : "Perennial_crop",
                 "label" : "Perennial Crop",
+                "description" : "Crops that stay for several years, such as oil palm, cocoa, coffee, fruit trees or vines.",
                 "parentId" : 2070610
               },
               {
@@ -164,6 +179,7 @@
                 "id" : 2070618,
                 "code" : "Settlement_type1",
                 "label" : "Built-up area",
+                "description" : "Houses and other buildings, with the yards and streets among them: hamlets, villages, towns.",
                 "parentId" : 2070617
               },
               {
@@ -177,6 +193,7 @@
                 "id" : 2070620,
                 "code" : "Settlement_other",
                 "label" : "Other",
+                "description" : "Any other settlement, such as mines, quarries or landfills.",
                 "parentId" : 2070617
               },
               {
@@ -203,6 +220,7 @@
                 "id" : 2070625,
                 "code" : "Other_land_type1",
                 "label" : "Rocky or hardpan surface",
+                "description" : "Rock or hardened crust at the surface, with little or no vegetation.",
                 "parentId" : 2070624
               },
               {
@@ -216,6 +234,7 @@
                 "id" : 2070627,
                 "code" : "Other_land_type3",
                 "label" : "Eroded bare soil",
+                "description" : "Soil laid bare by erosion, with little or no vegetation.",
                 "parentId" : 2070624
               }
             ]
@@ -446,32 +465,38 @@
                   {
                     "id" : 2070602,
                     "code" : "F",
-                    "label" : "Forest"
+                    "label" : "Forest",
+                    "description" : "Land of more than 0.5 ha with trees higher than 5 m and a tree cover of 10% or more, or with trees able to reach these limits there. Not land used mainly for farming or as a settlement."
                   },
                   {
                     "id" : 2070610,
                     "code" : "C",
-                    "label" : "Cropland"
+                    "label" : "Cropland",
+                    "description" : "Land used to grow crops: annual crops, rice fields, tree crops such as oil palm, cocoa or fruit trees, and fields left fallow between crops."
                   },
                   {
                     "id" : 2070615,
                     "code" : "G",
-                    "label" : "Grassland"
+                    "label" : "Grassland",
+                    "description" : "Land covered mainly by grasses, herbs or shrubs, grazed or not, with a tree cover under 10%, and not farmed."
                   },
                   {
                     "id" : 2070617,
                     "code" : "S",
-                    "label" : "Settlement"
+                    "label" : "Settlement",
+                    "description" : "Land used for buildings, roads and other works: hamlets, towns, infrastructure, mines, with the yards and gardens among them."
                   },
                   {
                     "id" : 2070621,
                     "code" : "W",
-                    "label" : "Wetland"
+                    "label" : "Wetland",
+                    "description" : "Land covered or soaked by water all year or part of it, that is not forest, cropland, grassland or settlement."
                   },
                   {
                     "id" : 2070624,
                     "code" : "O",
-                    "label" : "Otherland"
+                    "label" : "Otherland",
+                    "description" : "Rock, sand, bare soil, ice, and any land that is none of the other five categories."
                   }
                 ]
               }
@@ -655,32 +680,38 @@
                   {
                     "id" : 2070602,
                     "code" : "F",
-                    "label" : "Forest"
+                    "label" : "Forest",
+                    "description" : "Land of more than 0.5 ha with trees higher than 5 m and a tree cover of 10% or more, or with trees able to reach these limits there. Not land used mainly for farming or as a settlement."
                   },
                   {
                     "id" : 2070610,
                     "code" : "C",
-                    "label" : "Cropland"
+                    "label" : "Cropland",
+                    "description" : "Land used to grow crops: annual crops, rice fields, tree crops such as oil palm, cocoa or fruit trees, and fields left fallow between crops."
                   },
                   {
                     "id" : 2070615,
                     "code" : "G",
-                    "label" : "Grassland"
+                    "label" : "Grassland",
+                    "description" : "Land covered mainly by grasses, herbs or shrubs, grazed or not, with a tree cover under 10%, and not farmed."
                   },
                   {
                     "id" : 2070617,
                     "code" : "S",
-                    "label" : "Settlement"
+                    "label" : "Settlement",
+                    "description" : "Land used for buildings, roads and other works: hamlets, towns, infrastructure, mines, with the yards and gardens among them."
                   },
                   {
                     "id" : 2070621,
                     "code" : "W",
-                    "label" : "Wetland"
+                    "label" : "Wetland",
+                    "description" : "Land covered or soaked by water all year or part of it, that is not forest, cropland, grassland or settlement."
                   },
                   {
                     "id" : 2070624,
                     "code" : "O",
-                    "label" : "Otherland"
+                    "label" : "Otherland",
+                    "description" : "Rock, sand, bare soil, ice, and any land that is none of the other five categories."
                   }
                 ]
               }
@@ -704,32 +735,35 @@
                     "id" : 2070603,
                     "code" : "Forest_type1",
                     "label" : "Dense forest",
-                    "description" : "Semi-deciduous moist dense forest and dense dry forest > 80% tree cover",
+                    "description" : "Semi-deciduous moist dense forest and dense dry forest, with a tree cover over 80%.",
                     "parentId" : 2070602
                   },
                   {
                     "id" : 2070604,
                     "code" : "Forest_type2",
                     "label" : "Open forest and wooded savanna",
-                    "description" : "Open forest and wooded savanna. Open forest is forest with spaced trees and a sparse canopy, with a tree cover between 30% and 80%. Wooded savanna has a significant but not dense tree cover, a mix of trees and open grassy areas, also with a tree cover between 30% and 80%.",
+                    "description" : "Forest with a tree cover from 10% to 80%. Open forest has spaced trees and a sparse canopy; wooded savanna is a mix of trees and open grassy areas.",
                     "parentId" : 2070602
                   },
                   {
                     "id" : 2070608,
                     "code" : "Plantation",
                     "label" : "Forest plantation",
+                    "description" : "Trees planted for wood or latex, such as teak, eucalyptus, pine, acacia or rubber.",
                     "parentId" : 2070602
                   },
                   {
                     "id" : 2070611,
                     "code" : "Annual_crop",
                     "label" : "Annual Crop",
+                    "description" : "Crops sown and harvested within a year, such as maize, rice or groundnuts, and fields resting between them.",
                     "parentId" : 2070610
                   },
                   {
                     "id" : 2070612,
                     "code" : "Perennial_crop",
                     "label" : "Perennial Crop",
+                    "description" : "Crops that stay for several years, such as oil palm, cocoa, coffee, fruit trees or vines.",
                     "parentId" : 2070610
                   },
                   {
@@ -755,6 +789,7 @@
                     "id" : 2070618,
                     "code" : "Settlement_type1",
                     "label" : "Built-up area",
+                    "description" : "Houses and other buildings, with the yards and streets among them: hamlets, villages, towns.",
                     "parentId" : 2070617
                   },
                   {
@@ -768,6 +803,7 @@
                     "id" : 2070620,
                     "code" : "Settlement_other",
                     "label" : "Other",
+                    "description" : "Any other settlement, such as mines, quarries or landfills.",
                     "parentId" : 2070617
                   },
                   {
@@ -794,6 +830,7 @@
                     "id" : 2070625,
                     "code" : "Other_land_type1",
                     "label" : "Rocky or hardpan surface",
+                    "description" : "Rock or hardened crust at the surface, with little or no vegetation.",
                     "parentId" : 2070624
                   },
                   {
@@ -807,6 +844,7 @@
                     "id" : 2070627,
                     "code" : "Other_land_type3",
                     "label" : "Eroded bare soil",
+                    "description" : "Soil laid bare by erosion, with little or no vegetation.",
                     "parentId" : 2070624
                   }
                 ]

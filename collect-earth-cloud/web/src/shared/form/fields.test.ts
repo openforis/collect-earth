@@ -57,6 +57,36 @@ describe("the description of a question", () => {
   });
 });
 
+describe("the definition of the answer chosen", () => {
+  const items = [
+    { id: 1, code: "F", label: "Forest", description: "Trees over  10%\n\t of the land" },
+    { id: 2, code: "C", label: "Cropland", description: "Cropland." },
+    { id: 3, code: "O", label: "Other" },
+  ];
+  const use: Field = { kind: "field", name: "collect_code_use", type: "code", label: "Use", code: { layout: "buttons", items } };
+
+  it("shows under the question, for the answer chosen only", () => {
+    expect(page(use, { value: "F" })).toMatch(/data-testid="entry-definition"[^>]*>.*Trees over 10% of the land</);
+    expect(page(use)).not.toContain("entry-definition");
+  });
+
+  it("is not there for an answer without one, or with only its label again", () => {
+    expect(page(use, { value: "C" })).not.toContain("entry-definition");
+    expect(page(use, { value: "O" })).not.toContain("entry-definition");
+  });
+
+  it("comes after its label where several answers are chosen, and not in a table", () => {
+    expect(page({ ...use, multiple: true }, { value: "F===O" })).toMatch(/>Forest: <\/span>Trees over 10% of the land</);
+    expect(page(use, { value: "F", dense: true })).not.toContain("entry-definition");
+  });
+
+  it("describes a list, whose answer does not say it", () => {
+    const list: Field = { ...use, code: { layout: "dropdown", items: [...items, ...Array.from({ length: 30 }, (_, i) => ({ id: 10 + i, code: `x${i}`, label: `X${i}` }))] } };
+    expect(page(list, { value: "F" })).toMatch(/aria-describedby="[^"]*collect_code_use-definition"/);
+    expect(page(use, { value: "F" })).not.toMatch(/aria-describedby="[^"]*-definition"/);
+  });
+});
+
 describe("a choice says whether it is required or in error", () => {
   const trees: Field = { kind: "field", name: "collect_boolean_trees", type: "boolean", label: "Trees" };
   const uses: Field = { kind: "field", name: "collect_code_uses", type: "code", label: "Uses", multiple: true,

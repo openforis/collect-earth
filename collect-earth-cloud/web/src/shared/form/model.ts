@@ -136,6 +136,17 @@ export function selectCodes(value: string | null | undefined, codes: string[]): 
   return formatCodes(codes.map((code) => ({ code, qualifier: current.find((c) => c.code === code)?.qualifier ?? "" })));
 }
 
+/** The definitions of the answers chosen: those with a description that says more than their label */
+export function definitionsOf(value: string | null | undefined, items: CodeItem[]): { code: string; label: string; text: string }[] {
+  const plain = (text: string) => text.replace(/\s+/g, " ").trim();
+  const same = (a: string, b: string) => plain(a).replace(/\.$/, "").toLowerCase() === plain(b).toLowerCase();
+  return parseCodes(value).flatMap(({ code }) => {
+    const item = items.find((i) => i.code === code);
+    const text = plain(item?.description ?? "");
+    return item && text && !same(text, item.label) ? [{ code, label: item.label, text }] : [];
+  });
+}
+
 /**
  * The codes selected once the button of `code` is clicked, or null when nothing changes: a multiple choice toggles the
  * code, a single choice picks it, and a click on the answer already chosen keeps it (clearing it takes the clear button

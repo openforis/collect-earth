@@ -6,6 +6,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- The form shows the definition of the answer chosen under the question, where the survey has one; before, it showed only with the mouse over the answer
+- Collect Earth Cloud: new surveys from the multi-purpose template define every land use, in English, Spanish, French and Portuguese
+
+### Changed
+- Collect Earth Cloud: in new surveys from the multi-purpose template, open forest starts at 10% tree cover (30% before, which left land with 10 to 30% in no class)
+
 ## [2.0.6] - 2026-12-21
 A maintenance release of Collect Earth 2: any plot can be opened to show or practise on, and Google Earth Web opens ready for historical imagery.
 

@@ -52,6 +52,18 @@ describe('a new survey', () => {
     expect(() => newSurvey({ template: 'ipcc', title: 'x', language: 'en', projectId, years: { first: 2020, last: 2000 } })).toThrow(/first year/);
   });
 
+  it('defines every land use of the multipurpose template, each tree cover in one class', () => {
+    const uses = surveyDesign(newSurvey({ template: 'multipurpose', title: 'Multi', language: 'en', projectId }).survey).lists.find((l) => l.name === 'land_uses')!.items;
+    const all = uses.flatMap((u) => [u, ...(u.items ?? [])]);
+    // The types a project names itself have none, and need none
+    const undefinedIn = (language: string) => all.filter((i) => !i.help[language]?.trim() && !/^</.test(i.label.en ?? '')).map((i) => i.code);
+    for (const language of ['en', 'es', 'fr', 'pt']) expect(undefinedIn(language), language).toEqual([]);
+    const numbers = (code: string, language: string) => (all.find((i) => i.code === code)!.help[language].match(/\d+(?=%)/g) ?? []).map(Number);
+    for (const language of ['en', 'es', 'fr', 'pt']) {
+      expect(['F', 'Forest_type1', 'Forest_type2', 'G', 'Grassland_type1'].map((c) => numbers(c, language)), language).toEqual([[10], [80], [10, 80], [10], [10]]);
+    }
+  });
+
   it('becomes a project file Collect Earth opens: survey, properties, plot layout', () => {
     const files = readCep(newProjectFile({ template: 'basic', title: 'Basic', language: 'en', projectId }, new Date(Date.UTC(2026, 10, 18))));
     const properties = cepProperties(files);

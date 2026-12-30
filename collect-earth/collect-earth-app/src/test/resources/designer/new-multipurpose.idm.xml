@@ -189,17 +189,20 @@ https://www.ipcc-nggip.iges.or.jp/public/2019rf/pdf/4_Volume4/19R_V4_Ch03_Land%2
 					<label xml:lang="fr">Terres forestières</label>
 					<label xml:lang="es">Tierras forestales</label>
 					<label xml:lang="pt">Terras florestais</label>
+					<description>Land of more than 0.5 ha with trees higher than 5 m and a tree cover of 10% or more, or with trees able to reach these limits there. Not land used mainly for farming or as a settlement.</description>
+					<description xml:lang="fr">Terres de plus de 0,5 ha avec des arbres de plus de 5 m de haut et un couvert arboré d'au moins 10%, ou avec des arbres capables d'y atteindre ces seuils. Pas les terres utilisées surtout pour l'agriculture ou comme établissement.</description>
+					<description xml:lang="es">Tierra de más de 0,5 ha con árboles de más de 5 m de altura y una cobertura arbórea del 10% o más, o con árboles capaces de alcanzar allí estos límites. No la tierra usada sobre todo para la agricultura o como asentamiento.</description>
+					<description xml:lang="pt">Terra de mais de 0,5 ha com árvores de mais de 5 m de altura e cobertura arbórea de 10% ou mais, ou com árvores capazes de atingir ali estes limites. Não inclui terra usada sobretudo para agricultura ou como assentamento.</description>
 					<item id="2070603">
 						<code>Forest_type1</code>
 						<label>Dense forest</label>
 						<label xml:lang="fr">Forêt dense</label>
 						<label xml:lang="es">Bosque denso</label>
 						<label xml:lang="pt">Floresta densa</label>
-						<description>Semi-deciduous moist dense forest and dense dry forest &gt; 80% tree cover</description>
-						<description xml:lang="fr">For&#234;t dense humide semi-d&#233;cidue
-et for&#234;t dense s&#232;che &gt; 80% de couverture arbor&#233;e</description>
-						<description xml:lang="es">Bosque denso húmedo semicaducifolio y bosque denso seco, cobertura arbórea &gt; 80%</description>
-						<description xml:lang="pt">Floresta densa úmida semidecídua e floresta densa seca, cobertura arbórea &gt; 80%</description>
+						<description>Semi-deciduous moist dense forest and dense dry forest, with a tree cover over 80%.</description>
+						<description xml:lang="fr">Forêt dense humide semi-décidue et forêt dense sèche, avec un couvert arboré de plus de 80%.</description>
+						<description xml:lang="es">Bosque denso húmedo semicaducifolio y bosque denso seco, con una cobertura arbórea superior al 80%.</description>
+						<description xml:lang="pt">Floresta densa úmida semidecídua e floresta densa seca, com cobertura arbórea superior a 80%.</description>
 					</item>
 					<item id="2070604">
 						<code>Forest_type2</code>
@@ -207,16 +210,10 @@ et for&#234;t dense s&#232;che &gt; 80% de couverture arbor&#233;e</description>
 						<label xml:lang="fr">For&#234;t claire et savane bois&#233;e</label>
 						<label xml:lang="es">Bosque abierto y sabana arbolada</label>
 						<label xml:lang="pt">Floresta aberta e savana arborizada</label>
-						<description>Open forest and wooded savanna. Open forest is forest with spaced trees and a sparse canopy, with a tree cover between 30% and 80%. Wooded savanna has a significant but not dense tree cover, a mix of trees and open grassy areas, also with a tree cover between 30% and 80%.</description>
-						<description xml:lang="fr">For&#234;t claire d&#233;signe une for&#234;t
-ouverte avec des arbres espac&#233;s et une canop&#233;e clairsem&#233;e avec un
-couvert arbor&#233; compris entre 30 % et 80 %. Savane bois&#233;e d&#233;crit
-une savane bois&#233;e avec un couvert arbor&#233; significatif mais pas
-dense, cr&#233;ant un m&#233;lange d'arbres et de zones herbeuses ouvertes
-o&#249; coexistent les deux types de v&#233;g&#233;tation, avec un couvert
-arbor&#233; &#233;galement compris entre 30 % et 80 %.</description>
-						<description xml:lang="es">Bosque abierto y sabana arbolada. El bosque abierto tiene árboles espaciados y un dosel ralo, con una cobertura arbórea entre el 30% y el 80%. La sabana arbolada tiene una cobertura arbórea importante pero no densa, una mezcla de árboles y zonas herbáceas abiertas, también con una cobertura arbórea entre el 30% y el 80%.</description>
-						<description xml:lang="pt">Floresta aberta e savana arborizada. A floresta aberta tem árvores espaçadas e um dossel esparso, com cobertura arbórea entre 30% e 80%. A savana arborizada tem uma cobertura arbórea significativa mas não densa, uma mistura de árvores e áreas abertas de capim, também com cobertura arbórea entre 30% e 80%.</description>
+						<description>Forest with a tree cover from 10% to 80%. Open forest has spaced trees and a sparse canopy; wooded savanna is a mix of trees and open grassy areas.</description>
+						<description xml:lang="fr">Forêt avec un couvert arboré de 10% à 80%. La forêt claire a des arbres espacés et une canopée clairsemée ; la savane boisée est un mélange d'arbres et de zones herbeuses ouvertes.</description>
+						<description xml:lang="es">Bosque con una cobertura arbórea del 10% al 80%. El bosque abierto tiene árboles espaciados y un dosel ralo; la sabana arbolada es una mezcla de árboles y zonas herbáceas abiertas.</description>
+						<description xml:lang="pt">Floresta com cobertura arbórea de 10% a 80%. A floresta aberta tem árvores espaçadas e um dossel esparso; a savana arborizada é uma mistura de árvores e áreas abertas de capim.</description>
 					</item>
 					<item id="2070608">
 						<code>Plantation</code>
@@ -224,6 +221,10 @@ arbor&#233; &#233;galement compris entre 30 % et 80 %.</description>
 						<label xml:lang="fr">Plantation foresti&#232;re</label>
 						<label xml:lang="es">Plantación forestal</label>
 						<label xml:lang="pt">Plantação florestal</label>
+						<description>Trees planted for wood or latex, such as teak, eucalyptus, pine, acacia or rubber.</description>
+						<description xml:lang="fr">Arbres plantés pour le bois ou le latex : teck, eucalyptus, pin, acacia ou hévéa, par exemple.</description>
+						<description xml:lang="es">Árboles plantados para madera o látex, como teca, eucalipto, pino, acacia o caucho.</description>
+						<description xml:lang="pt">Árvores plantadas para madeira ou látex, como teca, eucalipto, pinheiro, acácia ou seringueira.</description>
 					</item>
 				</item>
 				<item id="2070610">
@@ -232,12 +233,20 @@ arbor&#233; &#233;galement compris entre 30 % et 80 %.</description>
 					<label xml:lang="fr">Terres cultivées</label>
 					<label xml:lang="es">Tierras de cultivo</label>
 					<label xml:lang="pt">Terras agrícolas</label>
+					<description>Land used to grow crops: annual crops, rice fields, tree crops such as oil palm, cocoa or fruit trees, and fields left fallow between crops.</description>
+					<description xml:lang="fr">Terres utilisées pour les cultures : cultures annuelles, rizières, cultures arborées comme le palmier à huile, le cacao ou les arbres fruitiers, et champs laissés en jachère entre deux cultures.</description>
+					<description xml:lang="es">Tierra usada para cultivar: cultivos anuales, arrozales, cultivos arbóreos como palma aceitera, cacao o frutales, y campos en barbecho entre cultivos.</description>
+					<description xml:lang="pt">Terra usada para cultivo: culturas anuais, arrozais, culturas arbóreas como dendê, cacau ou árvores frutíferas, e campos em pousio entre culturas.</description>
 					<item id="2070611">
 						<code>Annual_crop</code>
 						<label>Annual Crop</label>
 						<label xml:lang="fr">Culture annuelle</label>
 						<label xml:lang="es">Cultivo anual</label>
 						<label xml:lang="pt">Cultura anual</label>
+						<description>Crops sown and harvested within a year, such as maize, rice or groundnuts, and fields resting between them.</description>
+						<description xml:lang="fr">Cultures semées et récoltées dans l'année, comme le maïs, le riz ou l'arachide, et champs au repos entre elles.</description>
+						<description xml:lang="es">Cultivos sembrados y cosechados dentro del año, como maíz, arroz o maní, y campos en descanso entre ellos.</description>
+						<description xml:lang="pt">Culturas semeadas e colhidas dentro de um ano, como milho, arroz ou amendoim, e campos em descanso entre elas.</description>
 					</item>
 					<item id="2070612">
 						<code>Perennial_crop</code>
@@ -245,6 +254,10 @@ arbor&#233; &#233;galement compris entre 30 % et 80 %.</description>
 						<label xml:lang="fr">Culture pérenne</label>
 						<label xml:lang="es">Cultivo perenne</label>
 						<label xml:lang="pt">Cultura perene</label>
+						<description>Crops that stay for several years, such as oil palm, cocoa, coffee, fruit trees or vines.</description>
+						<description xml:lang="fr">Cultures qui restent plusieurs années, comme le palmier à huile, le cacao, le café, les arbres fruitiers ou la vigne.</description>
+						<description xml:lang="es">Cultivos que permanecen varios años, como palma aceitera, cacao, café, frutales o vid.</description>
+						<description xml:lang="pt">Culturas que permanecem vários anos, como dendê, cacau, café, árvores frutíferas ou videira.</description>
 					</item>
 				</item>
 				<item id="2070615">
@@ -253,6 +266,10 @@ arbor&#233; &#233;galement compris entre 30 % et 80 %.</description>
 					<label xml:lang="fr">Prairies</label>
 					<label xml:lang="es">Pastizales</label>
 					<label xml:lang="pt">Pastagens</label>
+					<description>Land covered mainly by grasses, herbs or shrubs, grazed or not, with a tree cover under 10%, and not farmed.</description>
+					<description xml:lang="fr">Terres couvertes surtout d'herbes ou d'arbustes, pâturées ou non, avec un couvert arboré de moins de 10%, et non cultivées.</description>
+					<description xml:lang="es">Tierra cubierta sobre todo de hierbas o arbustos, pastoreada o no, con una cobertura arbórea inferior al 10%, y no cultivada.</description>
+					<description xml:lang="pt">Terra coberta sobretudo por capins, ervas ou arbustos, pastejada ou não, com cobertura arbórea inferior a 10%, e não cultivada.</description>
 					<item id="2070616">
 						<code>Grassland_type1</code>
 						<label>Grassy savanna</label>
@@ -287,12 +304,20 @@ pas d'arbres ou d'arbustes et un couvert arbor&#233; de moins de 10%.</descripti
 					<label xml:lang="fr">Établissements</label>
 					<label xml:lang="es">Asentamientos</label>
 					<label xml:lang="pt">Assentamentos</label>
+					<description>Land used for buildings, roads and other works: hamlets, towns, infrastructure, mines, with the yards and gardens among them.</description>
+					<description xml:lang="fr">Terres occupées par des bâtiments, des routes et d'autres ouvrages : hameaux, villes, infrastructures, mines, avec les cours et jardins qui s'y trouvent.</description>
+					<description xml:lang="es">Tierra ocupada por edificios, carreteras y otras obras: caseríos, ciudades, infraestructuras, minas, con los patios y jardines que hay entre ellos.</description>
+					<description xml:lang="pt">Terra ocupada por edifícios, estradas e outras obras: vilarejos, cidades, infraestruturas, minas, com os quintais e jardins entre eles.</description>
 					<item id="2070618">
 						<code>Settlement_type1</code>
 						<label>Built-up area</label>
 						<label xml:lang="fr">Agglomération</label>
 						<label xml:lang="es">Zona urbanizada</label>
 						<label xml:lang="pt">Área urbanizada</label>
+						<description>Houses and other buildings, with the yards and streets among them: hamlets, villages, towns.</description>
+						<description xml:lang="fr">Maisons et autres bâtiments, avec les cours et les rues qui s'y trouvent : hameaux, villages, villes.</description>
+						<description xml:lang="es">Casas y otros edificios, con los patios y calles que hay entre ellos: caseríos, pueblos, ciudades.</description>
+						<description xml:lang="pt">Casas e outros edifícios, com os quintais e ruas entre eles: vilarejos, aldeias, cidades.</description>
 					</item>
 					<item id="2070619">
 						<code>Settlement_type2</code>
@@ -312,6 +337,10 @@ marches, etc.</description>
 						<label xml:lang="fr">Autre</label>
 						<label xml:lang="es">Otro</label>
 						<label xml:lang="pt">Outro</label>
+						<description>Any other settlement, such as mines, quarries or landfills.</description>
+						<description xml:lang="fr">Tout autre établissement, comme les mines, les carrières ou les décharges.</description>
+						<description xml:lang="es">Cualquier otro asentamiento, como minas, canteras o vertederos.</description>
+						<description xml:lang="pt">Qualquer outro assentamento, como minas, pedreiras ou aterros.</description>
 					</item>
 				</item>
 				<item id="2070621">
@@ -320,6 +349,10 @@ marches, etc.</description>
 					<label xml:lang="fr">Terres humides</label>
 					<label xml:lang="es">Humedales</label>
 					<label xml:lang="pt">Zonas úmidas</label>
+					<description>Land covered or soaked by water all year or part of it, that is not forest, cropland, grassland or settlement.</description>
+					<description xml:lang="fr">Terres couvertes ou gorgées d'eau toute l'année ou une partie de l'année, qui ne sont ni forêts, ni terres cultivées, ni prairies, ni établissements.</description>
+					<description xml:lang="es">Tierra cubierta o saturada de agua todo el año o parte de él, que no es bosque, cultivo, pastizal ni asentamiento.</description>
+					<description xml:lang="pt">Terra coberta ou encharcada de água o ano todo ou parte dele, que não é floresta, cultivo, pastagem nem assentamento.</description>
 					<item id="2070622">
 						<code>Water_body</code>
 						<label>Water body</label>
@@ -358,12 +391,20 @@ ou permanents</description>
 					<label xml:lang="fr">Autres terres</label>
 					<label xml:lang="es">Otras tierras</label>
 					<label xml:lang="pt">Outras terras</label>
+					<description>Rock, sand, bare soil, ice, and any land that is none of the other five categories.</description>
+					<description xml:lang="fr">Roche, sable, sol nu, glace, et toute terre qui n'entre dans aucune des cinq autres catégories.</description>
+					<description xml:lang="es">Roca, arena, suelo desnudo, hielo y toda tierra que no entra en ninguna de las otras cinco categorías.</description>
+					<description xml:lang="pt">Rocha, areia, solo exposto, gelo e toda terra que não se encaixa em nenhuma das outras cinco categorias.</description>
 					<item id="2070625">
 						<code>Other_land_type1</code>
 						<label>Rocky or hardpan surface</label>
 						<label xml:lang="fr">Surface rocheuse ou cuirass&#233;e</label>
 						<label xml:lang="es">Superficie rocosa o con coraza</label>
 						<label xml:lang="pt">Superfície rochosa ou couraçada</label>
+						<description>Rock or hardened crust at the surface, with little or no vegetation.</description>
+						<description xml:lang="fr">Roche ou cuirasse à la surface, avec peu ou pas de végétation.</description>
+						<description xml:lang="es">Roca o coraza en la superficie, con poca o ninguna vegetación.</description>
+						<description xml:lang="pt">Rocha ou couraça na superfície, com pouca ou nenhuma vegetação.</description>
 					</item>
 					<item id="2070626">
 						<code>Other_land_type2</code>
@@ -382,6 +423,10 @@ ou permanents</description>
 						<label xml:lang="fr">Sol érodé, dénudé</label>
 						<label xml:lang="es">Suelo erosionado y desnudo</label>
 						<label xml:lang="pt">Solo erodido e exposto</label>
+						<description>Soil laid bare by erosion, with little or no vegetation.</description>
+						<description xml:lang="fr">Sol mis à nu par l'érosion, avec peu ou pas de végétation.</description>
+						<description xml:lang="es">Suelo que la erosión ha dejado desnudo, con poca o ninguna vegetación.</description>
+						<description xml:lang="pt">Solo exposto pela erosão, com pouca ou nenhuma vegetação.</description>
 					</item>
 				</item>
 			</items>

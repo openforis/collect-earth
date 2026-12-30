@@ -23,7 +23,7 @@ import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
 import { type MessageKey, type Translate, useT } from "./i18n";
 import { type PressedKey, choiceKey, focusMovedByKey, isKeyboardClick, isPlainEnter } from "./shortcuts";
 import {
-  type CodeItem, type Field, type FieldInfo, clickCode, codeControl, coordinateFromInput, coordinateProblem, coordinateToInput, dateFromInput,
+  type CodeItem, type Field, type FieldInfo, clickCode, codeControl, definitionsOf, coordinateFromInput, coordinateProblem, coordinateToInput, dateFromInput,
   dateToInput, normalizeNumber, numberProblem, parseCodes, plainMessage, qualify, rangeDraft, rangeFromInput, rangeToInput, requiredMessage,
   selectCodes, timeToInput,
 } from "./model";
@@ -137,6 +137,8 @@ function Description({ title, children }: { title: string; children: ReactElemen
 const errorId = (field: Field) => `${field.name}-error`;
 /** The id of the description of a field, which its control is described by too */
 const descriptionId = (field: Field) => `${field.name}-description`;
+/** The id of the definition of the answer chosen, which a list is described by (a button says its own) */
+const definitionId = (field: Field) => `${field.name}-definition`;
 
 /** Read by a screen reader, not shown. 1px written out: MUI reads a width or height of 1 as 100%, which made every hidden
  * text as wide and tall as the form, and the page scroll both ways past it */
@@ -175,6 +177,25 @@ export function ErrorLine({ id, text, testId = "entry-field-error" }: { id: stri
   );
 }
 
+/**
+ * What the answer chosen means, under the question and always in sight: before, its description was only in the tooltip
+ * of its button or of its line of the list, which nobody sees who does not rest the mouse there. Of several answers,
+ * each after its label.
+ */
+function Definitions({ field, definitions }: { field: Field; definitions: ReturnType<typeof definitionsOf> }) {
+  if (!definitions.length) return null;
+  return (
+    <Box id={definitionId(field)} data-testid="entry-definition" sx={{ mt: 0.5 }}>
+      {definitions.map((d) => (
+        <Typography key={d.code} variant="body2" color="text.secondary" sx={{ lineHeight: 1.4 }}>
+          {field.multiple && <Box component="span" sx={{ fontWeight: 600 }}>{d.label}: </Box>}
+          {d.text}
+        </Typography>
+      ))}
+    </Box>
+  );
+}
+
 /** Label, description, control and the error message of one field. */
 export const FieldView = memo(function FieldView(props: FieldProps) {
   const t = useT();
@@ -192,8 +213,12 @@ export const FieldView = memo(function FieldView(props: FieldProps) {
     onFocus: () => setByKey(focusMovedByKey(lastKey, performance.now())),
     onBlur: (e: FocusEvent) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setByKey(false); },
   } : undefined;
-  const describedBy = [error?.trim() ? errorAt ?? errorId(field) : null, description && descriptionId(field)].filter(Boolean).join(" ") || undefined;
-  const buttons = (field.type === "code" && codeControl(field, props.items) !== "select") || (field.type === "boolean" && !field.affirmativeOnly);
+  const select = field.type === "code" && codeControl(field, props.items) === "select";
+  // a table has no room for them: they stay in its lists
+  const definitions = field.type === "code" && !dense ? definitionsOf(value, props.items) : [];
+  const describedBy = [error?.trim() ? errorAt ?? errorId(field) : null, description && descriptionId(field), select && definitions.length > 0 && definitionId(field)]
+    .filter(Boolean).join(" ") || undefined;
+  const buttons = (field.type === "code" && !select) || (field.type === "boolean" && !field.affirmativeOnly);
   // Nothing to answer: the value goes on the label's line, one row instead of two
   if (field.readOnly && !dense) {
     return (
@@ -229,6 +254,7 @@ export const FieldView = memo(function FieldView(props: FieldProps) {
         </Stack>
       )}
       <Control {...props} error={!!error} describedBy={describedBy} editing={editing} onEditing={setEditing} />
+      <Definitions field={field} definitions={definitions} />
       {!errorAt && <ErrorMessage field={field} text={error} />}
       {description}
     </Box>

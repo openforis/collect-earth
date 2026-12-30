@@ -1,7 +1,7 @@
 # The Definitions page: choosing what the survey's words mean
 
 Date: 30 December 2026. Branch `ce-2026-auto-reading`. **Status: design with a clickable mock-up
-(`2026-12-30-definitions-mockup.html`), nothing built.**
+(`2026-12-30-definitions-mockup.html`). Step 1 built for the multi-purpose template and the form; the page is not.**
 
 ## Goal
 
@@ -68,6 +68,11 @@ read differently, for example "Old fields: 6 of 9 agreed", next to the choice to
 
 1. **Repair the templates and show definitions in the form.** Describe every class of the multi-purpose template, close
    the 10–30 % gap, remove the IPCC overlap, and show the definition under the chosen answer. The template texts need the owner's yes.
+   *Built 30 December 2026*, the owner having chosen open forest for 10–30 %: the multi-purpose template's land uses, in its
+   four languages (new projects only), and the definition under the chosen answer in Collect Earth and the dashboard's
+   preview. *Left*: the IPCC template, whose limits need a decision. Proposed: grassland with trees and shrubland with
+   trees at 5–10 % tree cover (10–30 % today; 5 % is where FAO's "other wooded land" starts), plain grassland under
+   5 % trees; and shrubland from 30 % shrubs (10 % today, which overlaps "Grassland with shrubs", 10–30 %).
 2. **The page for tree cover and hard cases** (1, 2 and 5 above), writing the descriptions.
 3. **Checks, mixed plots and change** (3 and 4), with the impact on collected plots.
 4. **Agreement per definition**, from training sets.
